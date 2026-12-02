@@ -2,12 +2,12 @@
 export const ENTRY_REST_HEIGHTS = [72, 100, 84, 120, 112, 148, 132] as const;
 export const ENTRY_BAR_GAP = 4;
 export const ENTRY_CONNECT_LIFT = 6;
-export const ENTRY_RISE_MS = 700;
-export const ENTRY_STAGGER_MS = 60;
+export const ENTRY_RISE_MS = 300;
+export const ENTRY_STAGGER_MS = 25;
 export const ENTRY_STAIRS_MS = ENTRY_RISE_MS + ENTRY_STAGGER_MS * (ENTRY_REST_HEIGHTS.length - 1);
 export const ENTRY_SPREAD_MS = 300;
 export const ENTRY_BAR_BLEED = 64;
-export const ENTRY_FADE_MS = 300;
+export const ENTRY_FADE_MS = 200;
 export const ENTRY_SUCCESS_MS = ENTRY_STAIRS_MS + ENTRY_FADE_MS;
 
 const clamp = (value: number) => {

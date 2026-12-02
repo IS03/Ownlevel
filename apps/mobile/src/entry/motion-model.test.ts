@@ -38,7 +38,7 @@ describe('entry bars stay anchored while waiting and entering', () => {
     });
     // No jump at a column's first frame: its velocity starts at zero.
     const start = top(entryBarFrame(0, 390, 844, 1, 0));
-    expect(start - top(entryBarFrame(0, 390, 844, 1, 1 / ENTRY_STAIRS_MS))).toBeLessThan(0.01);
+    expect(start - top(entryBarFrame(0, 390, 844, 1, 1 / ENTRY_STAIRS_MS))).toBeLessThan(0.05);
     expect(ENTRY_STAIRS_MS).toBe(ENTRY_RISE_MS + 6 * ENTRY_STAGGER_MS);
   });
   it.each([[390, 844], [320, 568], [844, 390]])('keeps a filled tail below the screen throughout breathing, waiting and success on %s × %s', (width, height) => {

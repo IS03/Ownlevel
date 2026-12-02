@@ -30,7 +30,7 @@ export function EntryTransitionProvider({ children, client }: PropsWithChildren<
     setPresentation({ status, attempted: status === 'SIGNING_IN' || (status === 'SIGNED_IN' && presentation.attempted) });
   }
   const [startup, setStartup] = useState(() => status === 'BOOTSTRAPPING' || status === 'SIGNED_IN' ? 'pending' : 'done');
-  if (startup !== 'done' && status !== 'BOOTSTRAPPING' && (status !== 'SIGNED_IN' || !client)) {
+  if (startup !== 'done' && status !== 'BOOTSTRAPPING' && status !== 'SIGNED_IN') {
     setStartup('done');
   }
   const [entryLaidOut, setEntryLaidOut] = useState(false);
@@ -43,21 +43,19 @@ export function EntryTransitionProvider({ children, client }: PropsWithChildren<
     markRestored();
     if (status !== 'SIGNED_IN' || startup !== 'pending' || !client) return;
     let active = true;
-    const started = Date.now();
-    // Reserve time for the exit fade so its last frame also fits in the startup budget.
-    const timer = setTimeout(() => { active = false; setStartup('fade'); }, FIRST_DATA_HOLD_MS - ENTRY_FADE_MS);
+    // The same short exit runs on a fast read and at the deadline.
+    const timer = setTimeout(() => { active = false; setStartup('ready'); }, FIRST_DATA_HOLD_MS - ENTRY_SUCCESS_MS);
     void prepareHome(client, homeDay().today).finally(() => {
       if (!active) return;
-      const fullTransitionFits = Date.now() - started + ENTRY_SUCCESS_MS <= FIRST_DATA_HOLD_MS;
-      setStartup(fullTransitionFits ? 'ready' : 'fade');
+      setStartup('ready');
     });
     return () => { active = false; clearTimeout(timer); };
   }, [client, startup, status]);
 
   const startupWaiting = startup === 'pending' && status === 'SIGNED_IN';
-  const startupComplete = status === 'SIGNED_IN' && (startup === 'ready' || startup === 'fade');
+  const startupComplete = status === 'SIGNED_IN' && startup === 'ready';
   const complete = startupComplete || (presentation.attempted && status === 'SIGNED_IN');
-  const fadeOnly = reduced || startup === 'fade';
+  const fadeOnly = reduced;
   const boot = status === 'BOOTSTRAPPING' || (!entryMounted && (status === 'SIGNED_OUT' || (status === 'TRANSIENT_ERROR' && !state.session)));
   const motion = useMemo(() => ({ level, arrival, spread, reduced, registerEntry }), [arrival, spread, level, reduced]);
   const finish = useCallback(() => {

@@ -287,12 +287,29 @@ describe('EN-C entry presentation', () => {
     fireEvent(view.getByTestId('entry-bootstrap'), 'layout');
     mockState = { status: 'SIGNED_IN', session: {} as never };
     view.rerender(<EntryHarness client={startupClient} />);
-    act(() => { jest.advanceTimersByTime(FIRST_DATA_HOLD_MS - ENTRY_FADE_MS - 1); });
+    act(() => { jest.advanceTimersByTime(FIRST_DATA_HOLD_MS - ENTRY_SUCCESS_MS - 1); });
     expect(view.queryByText('Inicio real', { includeHiddenElements: true })).toBeNull();
+    jest.mocked(withTiming).mockClear();
     act(() => { jest.advanceTimersByTime(1); });
     expect(view.getByText('Inicio real', { includeHiddenElements: true })).toBeTruthy();
-    act(() => { jest.advanceTimersByTime(ENTRY_FADE_MS); });
+    expect(jest.mocked(withTiming).mock.calls.some(([, config]) => config?.duration === ENTRY_STAIRS_MS)).toBe(true);
+    act(() => { jest.advanceTimersByTime(ENTRY_SUCCESS_MS); });
     expect(view.queryByTestId('entry-success-transition')).toBeNull();
+  });
+  it('waits for a late API client after auth restores instead of dropping the startup handoff', async () => {
+    jest.mocked(prepareHome).mockResolvedValueOnce([undefined, undefined]);
+    mockState = { status: 'BOOTSTRAPPING' };
+    const view = render(<EntryHarness />);
+    fireEvent(view.getByTestId('entry-bootstrap'), 'layout');
+    mockState = { status: 'SIGNED_IN', session: {} as never };
+    view.rerender(<EntryHarness />);
+    expect(view.queryByText('Inicio real', { includeHiddenElements: true })).toBeNull();
+    expect(prepareHome).not.toHaveBeenCalled();
+    await act(async () => { view.rerender(<EntryHarness client={startupClient} />); });
+    expect(prepareHome).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('entry-success-transition')).toBeTruthy();
+    act(() => { jest.advanceTimersByTime(ENTRY_SUCCESS_MS); });
+    expect(view.getByText('Inicio real')).toBeTruthy();
   });
   it('opens the Terms and the Privacy Policy from the legal line', () => {
     const view = render(<EntryHarness />);
