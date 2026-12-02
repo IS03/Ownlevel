@@ -62,24 +62,34 @@ export function useUnfinishedMeals({ userId, plate, meals, today, listen = nativ
   // The manual draft taken back from storage: saving or discarding it ends it; leaving it again keeps it.
   const resuming = useRef(false);
   const written = useRef<PlateState['draft'] | undefined>(undefined);
+  const restored = useRef(false);
   const plateController = plate?.controller, mealController = meals?.controller;
 
   useEffect(() => {
     let live = true;
     written.current = undefined;
+    restored.current = false;
     void repository.read().then(value => { if (live) setStored(value); });
     return () => { live = false; };
   }, [repository, setStored]);
   // Back to the plate kept from before the app was closed, once it can take it.
   useEffect(() => {
-    if (!stored?.plate || !plateController || plate?.state.phase !== 'idle' || plate.state.draft) return;
-    if (plateController.restore(stored.plate.draft)) written.current = stored.plate.draft;
-  }, [plate?.state.draft, plate?.state.phase, plateController, stored?.plate]);
+    if (!stored || !plateController || plate?.state.phase !== 'idle' || restored.current) return;
+    restored.current = true;
+    if (stored.plate && !plate.state.draft && plateController.restore(stored.plate.draft)) written.current = stored.plate.draft;
+  }, [plate?.state.draft, plate?.state.phase, plateController, stored]);
+  // A confirmed receipt consumes the device copy before the intent can be cleared and another plate opened.
+  useEffect(() => plateController?.subscribeConsumed(async () => {
+    const next = await repository.writePlate(null);
+    restored.current = true;
+    written.current = null;
+    setStored(next);
+  }), [plateController, repository, setStored]);
   // The plate as it is, every time it changes (a registration or «Vaciar» empties it, and then nothing is kept).
   const draft = plate?.state.draft, plateReady = !!stored && plate?.state.phase === 'idle' && !plate.state.intent;
   useEffect(() => {
     if (!plateReady || draft === undefined || draft === written.current) return;
-    if (written.current === undefined && !draft && stored?.plate) return; // not restored yet: never erase what is kept
+    if (!restored.current && !draft && stored?.plate) return; // not hydrated yet: never erase what is kept
     written.current = draft;
     void repository.writePlate(draft).then(setStored).catch(() => undefined);
   }, [draft, plateReady, repository, setStored, stored?.plate]);

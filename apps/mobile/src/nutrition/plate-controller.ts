@@ -40,6 +40,7 @@ export class PlateController {
     foodsError: false, saved: null, savedLoading: false, savedError: false, preview: null, previewLoading: false, intent: null, message: null, errors: {} };
   private listeners = new Set<() => void>(); private disposed = false; private busy = false; private previewGeneration = 0; private foodsGeneration = 0; private savedGeneration = 0;
   private confirmedListeners = new Set<(meal: NutritionDayMeal, date: string) => void>();
+  private consumedListeners = new Set<(draft: PlateDraft) => Promise<void>>();
   constructor(private api: PlateApi, private repository: PlateIntentRepository, private invalidate: () => void,
     private newKey: () => string = () => `plate:${Date.now()}:${Math.random().toString(36).slice(2)}`,
     /** This device's last confirmed lists: shown at the first opening while the plate reads them again. */
@@ -47,8 +48,9 @@ export class PlateController {
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   subscribeConfirmed = (f: (meal: NutritionDayMeal, date: string) => void) => { this.confirmedListeners.add(f); return () => { this.confirmedListeners.delete(f); }; };
+  subscribeConsumed = (f: (draft: PlateDraft) => Promise<void>) => { this.consumedListeners.add(f); return () => { this.consumedListeners.delete(f); }; };
   private update(patch: Partial<PlateState>) { if (!this.disposed) { this.state = { ...this.state, ...patch }; this.listeners.forEach(f => f()); } }
-  dispose() { this.disposed = true; this.previewGeneration++; this.foodsGeneration++; this.savedGeneration++; this.listeners.clear(); this.confirmedListeners.clear(); }
+  dispose() { this.disposed = true; this.previewGeneration++; this.foodsGeneration++; this.savedGeneration++; this.listeners.clear(); this.confirmedListeners.clear(); this.consumedListeners.clear(); }
   private get editable() { return this.state.phase === 'idle' && !this.state.intent && !this.busy; }
 
   async initialize() {
@@ -239,6 +241,8 @@ export class PlateController {
     let registered = result.data.nutrition.data.meals.find(meal => meal.id === receipt.resourceId);
     // The version created by THIS write: «Deshacer» must conflict if someone edited it since.
     if (registered) registered = { ...registered, updatedAt: receipt.updatedAt };
+    try { await Promise.all([...this.consumedListeners].map(listener => listener(stored.draft))); }
+    catch { this.update({ phase: 'confirmed', message: 'El plato está registrado. No pudimos limpiar el borrador local; comprobalo antes de seguir.' }); return; }
     await this.repository.clear(stored.intent.idempotencyKey);
     this.update({ phase: 'idle', intent: null, open: false, draft: null, view: 'pick', tab: 'foods', preview: null, message: null, errors: {}, search: '' });
     if (registered) this.confirmedListeners.forEach(f => f(registered!, receipt.date));
