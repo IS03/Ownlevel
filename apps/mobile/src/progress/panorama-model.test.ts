@@ -1,7 +1,12 @@
 import { expect, it } from '@jest/globals';
 import { atlasHistory, atlasReport } from './panorama-daily.test-helper';
 import { panoramaFixture } from './panorama-fixture.test-helper';
-import { panoramaCalendar, panoramaCalories, panoramaWeightGeometry } from './panorama-model';
+import { panoramaCalendar, panoramaCalendarSlots, panoramaCalories, panoramaWeightGeometry } from './panorama-model';
+
+it('reserves the same calendar slots before and after the daily read', () => {
+  expect(panoramaCalendarSlots('2026-10-11', 30)).toBe(42);
+  expect(panoramaCalendarSlots('2026-11-02', 30)).toBe(35);
+});
 
 it('aligns the real calendar to Monday, preserves empty days and rejects unavailable or inconsistent snapshots', () => {
   const data = panoramaFixture(), history = atlasHistory(data);

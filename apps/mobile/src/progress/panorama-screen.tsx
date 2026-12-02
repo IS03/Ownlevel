@@ -8,7 +8,7 @@ import { AppIcon, AppText, Button, GlassSurface, brandTokens, radius, useOwnleve
 import { exactPeriodRange } from '@/insights/period-model';
 import { progressStateForRange, shortRange, type DateRange } from './progress-range';
 import { usePanoramaReads } from './panorama-resource';
-import { MyViews } from './my-views';
+import { MyViewsContent, useMyViewsRead } from './my-views';
 import { PanoramaAtlas, type AtlasDaily } from './panorama-atlas';
 import { PanoramaTools, type PortadaTool } from './panorama-tools';
 import { ProgressFindings } from './progress-findings';
@@ -145,20 +145,23 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
     const [comparing, setComparing] = useState(false);
     const reduced = useReduceMotion();
     const { query, summary, history, report } = usePanoramaReads(client, today);
+    const views = useMyViewsRead(client, query);
+    const { refresh: refreshViews } = views;
     const { from } = query, { state, data, refresh } = summary;
     const { refresh: refreshHistory } = history, { refresh: refreshReport } = report;
-    const refreshAll = useCallback(async () => { await Promise.all([refresh(), refreshHistory(), refreshReport()]); },
-      [refresh, refreshHistory, refreshReport]);
+    const refreshAll = useCallback(async () => { await Promise.all([refresh(), refreshHistory(), refreshReport(), refreshViews()]); },
+      [refresh, refreshHistory, refreshReport, refreshViews]);
     const pull = usePullRefresh(refreshAll);
     const historyLoading = history.state.status === 'loading', reportLoading = report.state.status === 'loading';
-    const waiting = state.status === 'loading' || historyLoading || reportLoading;
-    const [expiredWindow, setExpiredWindow] = useState<string | null>(null);
+    const waiting = state.status === 'loading' || historyLoading || reportLoading || views.state.status === 'loading';
+    const [expiredWindow, setExpiredWindow] = useState<{ client: typeof client; today: string } | null>(null);
+    const expired = expiredWindow?.client === client && expiredWindow.today === today;
     useEffect(() => {
-      if (!waiting || expiredWindow === today) return;
-      const timer = setTimeout(() => setExpiredWindow(today), PANORAMA_WAIT_MS);
+      if (!waiting || expired) return;
+      const timer = setTimeout(() => setExpiredWindow({ client, today }), PANORAMA_WAIT_MS);
       return () => clearTimeout(timer);
-    }, [expiredWindow, today, waiting]);
-    const holding = waiting && expiredWindow !== today && (state.status === 'loading' || state.status === 'ready');
+    }, [client, expired, today, waiting]);
+    const holding = waiting && !expired && (state.status === 'loading' || state.status === 'ready');
     const daily: AtlasDaily = { history: history.data, report: report.data,
       historyStale: history.state.status === 'unavailable' && !!history.data, reportStale: report.state.status === 'unavailable' && !!report.data,
       historyLoading, reportLoading };
@@ -198,7 +201,7 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
             </Animated.View>
           </> : state.status === 'loading' ? <PanoramaSkeleton /> : <UnavailableState title="No pudimos leer tu progreso"
             description="Tus registros siguen guardados." action={<Button label="Reintentar" onPress={() => void refreshAll()} />} />}
-        <MyViews portadaQuery={query} />
+        <MyViewsContent portadaQuery={query} resource={views} />
         {data && !holding ? <ProgressFindings items={data.findings} sourcesUnavailable={data.training.status !== 'ok' || data.nutrition.status !== 'ok'}
           selected={selected} onSelect={onSelect} onOpen={item => open(item.destination, null, item)} /> : null}
         <PanoramaTools today={today} onTool={tool} />
