@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, LinearTransition } from 'react-native-reanimated';
 import { AppIcon, AppText, Button, GlassSurface, LinkRow, LoadingState, SegmentedControl, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
@@ -105,6 +105,18 @@ function PlateReviewActions({ label, saving, locked, blocked, onRegister, onEmpt
  * moment and «Guardar en mis comidas». Closing keeps the plate for next time.
  */
 export function PlateEditor({ controller, state, externalLocked = false }: { controller: PlateController; state: PlateState; externalLocked?: boolean }) {
+  const [retained, setRetained] = useState<PlateState | null>(null);
+  if (state.open && retained !== state) setRetained(state);
+  const shown = state.open ? state : retained;
+  if (!shown) return null;
+  return <PlateEditorContent controller={controller} state={state.open ? state : { ...shown, open: false }} externalLocked={externalLocked}
+    visible={state.open} onClosed={() => {
+      if (state.open) return;
+      setRetained(null);
+    }} />;
+}
+
+function PlateEditorContent({ controller, state, externalLocked, visible, onClosed }: { controller: PlateController; state: PlateState; externalLocked: boolean; visible: boolean; onClosed: () => void }) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
   const draft = state.draft;
@@ -125,7 +137,7 @@ export function PlateEditor({ controller, state, externalLocked = false }: { con
     : (state.saved ?? []).map(meal => ({ kind: 'saved' as const, meal })), [state.tab, state.foods, state.saved]);
   const shownSources = useMemo(() => sources.filter(s => !query || searchable(sourceName(s)).includes(query)), [sources, query]);
   const inPlate = useMemo(() => new Map((draft?.items ?? []).map(item => [sourceId(item.source), item])), [draft]);
-  if (!state.open || !state.date || !draft) return null;
+  if (!state.date || !draft) return null;
   const add = (source: PlateSource) => {
     if (draft.items.length >= PLATE_MAX) { Alert.alert('Plato completo', `Un plato admite hasta ${PLATE_MAX} ingredientes.`); return; }
     haptics.selection(); controller.add(source);
@@ -162,7 +174,7 @@ export function PlateEditor({ controller, state, externalLocked = false }: { con
 
   const confirmed = state.preview?.snapshot;
   const kcalOf = (item: PlateItem) => state.preview?.items.find(row => row.id === sourceId(item.source))?.calories ?? itemEstimate(item)?.calories;
-  return <MealSheet list={picker} listHidden={review} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
+  return <MealSheet list={picker} listHidden={review} visible={visible} onClosed={onClosed} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
     subtitle={review ? count(draft.items.length) : draft.items.length ? undefined : 'Elegí qué va en el plato'}
     onClose={review && !state.intent ? () => controller.showPicker() : () => controller.close()} onDismiss={() => controller.close()} back={review && !state.intent}
     dismissable={!running} running={running} testID="plate-editor"
