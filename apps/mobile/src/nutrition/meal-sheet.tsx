@@ -29,8 +29,10 @@ export function SheetHeader({ title, subtitle, left, right }: { title: string; s
  * Full-height sheet for the loading flows. Swiping down closes it natively when nothing would be lost (`dismissable`);
  * with unsaved changes iOS resists and the close confirmation asks. A swipe from the left edge goes back (or closes).
  */
-export function MealSheet({ title, subtitle, children, onClose, onDismiss, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, testID }: PropsWithChildren<{
+export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClosed, visible = true, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, testID }: PropsWithChildren<{
   title: string; subtitle?: string; onClose: () => void; back?: boolean; right?: ReactNode; running?: boolean; embedded?: boolean;
+  /** Keep native sheet content alive until its dismiss animation completes. */
+  visible?: boolean; onClosed?: () => void;
   /**
    * #479: a virtualized list that owns the vertical scroll (never nested in a ScrollView). The header stays fixed above it.
    * While `listHidden` (reviewing one of its rows), the list stays mounted, so its scroll position, query and letter survive,
@@ -72,7 +74,9 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, back,
       </View>}
     </KeyboardAvoidingView>
   </Animated.View></GestureDetector></GestureHandlerRootView>;
-  return embedded ? body : <Modal visible animationType={reduced ? 'fade' : 'slide'} presentationStyle="pageSheet" onRequestClose={onDismiss ?? onClose}
+  useEffect(() => { if (!visible && Platform.OS !== 'ios') onClosed?.(); }, [onClosed, visible]);
+  return embedded ? body : <Modal visible={visible} animationType={reduced ? 'fade' : 'slide'} presentationStyle="pageSheet" onRequestClose={onDismiss ?? onClose}
+    onDismiss={onClosed}
     allowSwipeDismissal={dismissable && !running}>{body}</Modal>;
 }
 function MealReview({ footer, children }: PropsWithChildren<{ footer: ReactNode }>) {

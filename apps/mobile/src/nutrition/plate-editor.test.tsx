@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
-import { Alert, Keyboard, Platform, type KeyboardEvent } from 'react-native';
+import { Alert, Keyboard, Modal, Platform, type KeyboardEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { PersonalFood } from '@/api/nutrition-food';
@@ -102,8 +102,27 @@ describe('Plato', () => {
     expect(view.queryByTestId(`plate-food-${bread.id}`)).toBeNull();
     fireEvent.press(view.getByLabelText('Agregar QUESO CREMA al plato'));
     act(() => { c.close(); });
+    expect(view.UNSAFE_getByType(Modal).props.visible).toBe(false);
     expect(view.queryByTestId('plate-editor')).toBeNull();
+    act(() => fireEvent(view.UNSAFE_getByType(Modal), 'dismiss'));
+    expect(view.UNSAFE_queryByType(Modal)).toBeNull();
     await act(async () => { c.open(DATE); });
     expect(view.getByLabelText('Cantidad de QUESO CREMA').props.value).toBe('100');
+  });
+  it('keeps the closing sheet mounted through the native dismissal after X or a swipe', async () => {
+    const { c, view } = fixture();
+    await act(async () => { await c.initialize(); c.open(DATE); });
+    fireEvent.press(view.getByLabelText('Agregar PAN LACTAL al plato'));
+    fireEvent.press(view.getByLabelText('Cerrar Plato'));
+    expect(c.getSnapshot()).toMatchObject({ open: false, draft: { items: [{ quantity: '1' }] } });
+    expect(view.UNSAFE_getByType(Modal).props.visible).toBe(false);
+    act(() => fireEvent(view.UNSAFE_getByType(Modal), 'dismiss'));
+    expect(view.UNSAFE_queryByType(Modal)).toBeNull();
+    await act(async () => c.open(DATE));
+    expect(view.getByLabelText('Cantidad de PAN LACTAL').props.value).toBe('1');
+    fireEvent(view.UNSAFE_getByType(Modal), 'requestClose');
+    expect(c.getSnapshot().open).toBe(false);
+    act(() => fireEvent(view.UNSAFE_getByType(Modal), 'dismiss'));
+    expect(view.UNSAFE_queryByType(Modal)).toBeNull();
   });
 });
