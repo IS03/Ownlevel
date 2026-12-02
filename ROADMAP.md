@@ -1,0 +1,150 @@
+# OWNLEVEL — Roadmap de evolución del producto
+
+> Inicio de la nueva etapa: 2026-12-02. **Roadmap vivo, elaborado entre el Product Owner y Dirección de producto.** El orden siguiente es la propuesta de partida; las especificaciones de cada funcionalidad se desarrollarán y aprobarán una por una. Este documento no es una autorización de implementación ni una declaración de que los issues actuales están resueltos.
+>
+> Contexto técnico inicial: main `81aa63e37b10e3039a185341c556d59ed0c36832`, 13 issues abiertos y ningún PR abierto al consultar GitHub. El Product Owner informa que Codex trabaja localmente en los issues actuales y que hará una nueva build, firma y tests. El estado local de Codex no se ha inspeccionado. Revalidar al comenzar cualquier tarea.
+
+## 1. Visión y personalidad
+
+OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y hábitos, comprender la evolución y actuar con menos fricción. Mobile es la experiencia prioritaria de uso cotidiano; Web conserva capacidades y semántica equivalentes. Queremos que se sienta como una aplicación nativa, propia y madura, no como una web trasladada a un teléfono ni como un conjunto de pantallas sin conexión.
+
+- Construir funcionalidades útiles y coherentes; avanzar sin caer en ciclos indefinidos de cambios estéticos.
+- En modo claro, preferir superficies neutras cálidas, claras, de poco contraste entre fondos; reservar champagne para acciones, selecciones, indicadores y datos que merezcan atención. No oscurecer grandes recuadros por defecto. Modo oscuro sigue siendo un tema propio.
+- Identidad, tipografía, movimiento, accesibilidad, Liquid Glass y tono argentino conciso según [IDENTIDAD.md](docs/brand/ownlevel-marca/IDENTIDAD.md) y tokens canónicos. No introducir una paleta paralela. Si se necesita cambiar un token global, justificarlo y decidirlo explícitamente.
+- La aplicación no juzga a la persona por su comida, cuerpo o rendimiento. Distinguir cero, ausencia, datos parciales, incertidumbre y error. No inventar recomendaciones, tendencias ni datos.
+- Menos fricción: registrar desde donde esté el usuario, aprovechar el contexto sin automatizar escrituras no consentidas y conservar acciones reversibles/confirmadas cuando corresponda.
+- Progreso aún requiere una dirección de producto mejor resuelta. Evitar otro rediseño integral puramente cosmético; definir cómo conviven evolución, relaciones y pronósticos en Intelligence antes de decidir una nueva jerarquía.
+
+## 2. Fuentes de verdad y memoria del proyecto
+
+| Fuente | Responsabilidad |
+| --- | --- |
+| [AGENTS.md](AGENTS.md) y [CLAUDE.md](CLAUDE.md) | Instrucciones de ingeniería, arquitectura, marca y seguridad obligatorias. |
+| Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
+| [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
+| [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
+| `docs/product/specs/` (convención propuesta) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. No existen aún por el mero hecho de nombrarlas. |
+| [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
+| Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
+
+No depender de memoria de un chat ni de recordar un prompt largo. Los agentes deben poder retomar el producto desde el repositorio, los documentos relevantes y los issues. No mantener dos copias divergentes de una especificación; preferir MD canónico cuando sea extensa, issue con resumen ejecutable y enlace. Un issue autosuficiente basta para un cambio acotado. Registrar las decisiones y sus motivos en el cuerpo del issue o en el MD, no únicamente en comentarios. Si hay conflicto entre fuentes, señalarlo y resolverlo antes de ejecutar; las invariantes de AGENTS.md y el estado real del código no se sustituyen por un roadmap.
+
+## 3. Plan post-issues
+
+### F0 — Estabilización y Diario
+
+**Frente actual del Product Owner:** Codex resuelve los issues ya definidos, valida y prepara nueva build/firma; el Product Owner realizará tests y cierre. No iniciar otro frente de producto en paralelo.
+
+- Pendientes verificados en GitHub al corte: #685–#695 (incluida épica #690), #701 y #702. Verificar listado real y merges; no tratar esta lista como estado permanente.
+- Priorizar integridad de los borradores y registros (#692), rendimiento/arranque (#689, #691), errores funcionales y luego pulido. #702 tiene dirección A+B aprobada.
+- [#690 — Intelligence](https://github.com/IS03/Ownlevel/issues/690) es una épica de futuro, no un bug a resolver ni una condición de cierre de F0.
+- Validar cambios integrados, seguir [guía Diario](docs/mobile/ios-daily-release.md), comprobar identidad, firma y UDID; no desinstalar. Separar validaciones automatizadas, merge, deploy, build, instalación y QA real.
+- Cerrar issues resueltos con evidencia concreta en el cuerpo. No exigir QA física como gate general de cierre de implementación ni inventar una prueba no realizada. Si reaparece un defecto, registrar regresión. Los fallos de seguridad, integridad o datos bloquean el avance hasta resolver/contener; ajustes estéticos menores se agrupan en una cola de pulido.
+- Salida: verificar el estado real después de la tanda de Codex y decidir que el producto está suficientemente estable para comenzar F1. No fijar fecha ni declarar F0 completada por anticipado.
+
+### F1 — Suplementos (siguiente especificación a diseñar)
+
+**Estado:** idea existente, por definir; no implementación autorizada. [Notion Suplementos](https://app.notion.com/p/3fca0fc666a4815b8a9adae107ff9028), [propuesta histórica](bocetos/ROADMAP.md).
+
+Objetivo: gestionar suplementos personales y registrarlos con poco esfuerzo, con historial y constancia fiables en Web/Mobile. Diseñar junto al Product Owner:
+- Dónde vive el módulo, si es opcional y cómo entra en Inicio, Nutrición, historial y Progreso.
+- Definiciones personales: nombre, unidad, dosis, momentos, frecuencia/días, orden, icono, archivo. Evaluar múltiples dosis en un día y días de entrenamiento.
+- Registrar, editar, deshacer y revisar; guardar hora y dosis histórica. No registrado ≠ no tomado. Decidir explícitamente «Hoy no», dosis parcial, cambios de pauta y registros retrospectivos.
+- Evaluar qué suplementos aportan nutrición (p. ej. proteína) sin duplicar macros ni confundir el registro con una comida; no prescribir dosis.
+- Recordatorios optativos y stock como incrementos posteriores a la decisión MVP. Reusar Avisos cuando corresponda.
+- Evaluar modelo, RLS, snapshots, CAS/idempotencia, Mobile API v1 y paridad. Esquema de tablas del plan histórico es una hipótesis, no contrato aprobado.
+- Dejar una fuente elegible para Intelligence sin prometer relaciones causales.
+
+Entregable antes de programar: spec aprobado, decisiones de UX/semántica, escenarios y criterios; entonces issues por incrementos reales (EXPAND/ADOPT si aplica).
+
+### F2 — Acciones nativas iOS: Spotlight, Siri y Atajos
+
+**Estado:** propuesta por desarrollar.
+
+Objetivo: que OWNLEVEL sea invocable desde el sistema, no solo desde su icono. Prioridad inicial: iniciar/continuar rutina y cargar comida. Candidatos posteriores: agua, peso, métricas, suplementos, consultar nutrición, abrir Progreso. Evaluar App Intents/App Shortcuts, rutas profundas, acciones rápidas del icono, Siri, botón de acción y Centro de control según soporte real.
+
+- Primero navegación segura hacia flujos existentes; confirmación del usuario donde sea necesaria. Después valorar acciones de escritura sin abrir app, con semántica e idempotencia equivalentes.
+- Verificar sesión, cuenta, ruta, estado activo, recuperación de operaciones inciertas y comportamiento al abrir app fría/caliente. No duplicar rutinas, no exponer datos privados en Spotlight sin decisión.
+- Investigación previa de compatibilidad con Expo, configuración nativa reproducible, Diario/Dev, firma Personal Team y entitlements. No asumir que una acción siempre aparecerá en Spotlight ni que un servicio de pago sea obligatorio. El sistema decide presentación/disponibilidad.
+- Decidir la experiencia para crear/configurar Atajos desde la aplicación, parámetros y frases, sin prometer APIs no disponibles. MVP de dos o tres acciones útiles antes de ampliar catálogo.
+
+### F3 — Widgets iOS
+
+**Estado:** propuesta. La configuración de Expo ya incluye infraestructura Live Activity; el listado convencional de widgets estaba vacío al revisar. Esto no demuestra capacidad de firma de un widget nuevo.
+
+Objetivo: consultar el día y actuar desde pantalla de inicio y bloqueo. Candidatos: calorías/proteína, entrenamiento semanal y próxima rutina, suplementos pendientes, agua/métricas, evolución corporal. Priorizar dos widgets iniciales según uso real, luego tamaños y variantes.
+
+- Usar contratos de lectura confirmados, estados sin datos/obsoletos y fecha efectiva. No inventar metas, datos o actualización instantánea; iOS controla timelines.
+- Investigar extensión y App Groups existentes, variantes de firma, privacidad, almacenamiento compartido mínimo por cuenta y limpieza al salir. No guardar credenciales en snapshots.
+- Acciones mediante mecanismos compatibles y reutilización de F2 cuando corresponda. Separar lectura de escritura interactiva. Proteger contra replays y doble registro.
+- Diseñar tamaños/estados de claro, oscuro y tintado; sin degradar inicio, consumo de red, batería ni acceso fuera de la app. No polling para simular tiempo real.
+
+### F4 — Biblioteca de ejercicios 2.0
+
+**Estado:** biblioteca personal, edición, búsqueda, filtros, rutinas e historial ya existen en Web/Mobile; catálogo externo y media no implementados según [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md).
+
+Objetivo: enriquecer la biblioteca existente sin sustituir identidades ni historiales. Diseñar ficha de ejercicio, visual/animación, técnica, músculos principales/secundarios, equipamiento, alternativas, exploración por grupos, uso en rutinas y acceso a historial.
+- Investigar fuentes y licencias de imágenes/datasets, calidad, duplicados, cobertura y costos; no copiar material sin permiso ni importar indiscriminadamente. Decidir catálogo curado vs datos externos.
+- Separar catálogo de referencia de ejercicios personales, asociaciones y snapshots históricos. Preservar edición, archivo, identificadores, rutinas y datos ya registrados.
+- MVP acotado y medible: elegir un conjunto de ejercicios y formato antes de cargar todo el catálogo; medios optimizados y carga diferida, accesibilidad, fallback sin conexión.
+
+### F5 — OWNLEVEL Intelligence
+
+**Estado:** épica [#690](https://github.com/IS03/Ownlevel/issues/690), [plan maestro](https://app.notion.com/p/425a0fc666a481d4a941cd979b69d645). No duplicar motor ni reabrir inferencia descartada.
+
+- Evolución: conservar gráficos, filtros y comparación, dirección y cobertura.
+- Tendencias: descubrimiento descriptivo dinámico entre entrenamiento, nutrición, cuerpo, sueño, trabajo, métricas propias y suplementos cuando sean elegibles.
+- Pronósticos: investigar por separado un objetivo futuro preciso; evidencia temporal, comparación con basal, calibración y abstención. Los resultados negativos de #367/#441 se conservan como límites, no se sortean usando IA.
+- Avisos: mostrar hallazgos relevantes dentro de la app; notificaciones inteligentes solo después de validación y decisión de infraestructura.
+- Web y Mobile con mismo contrato/semántica, no UI idéntica obligatoria. Revisar junto al Product Owner la dirección de Progreso antes de ampliar su UI.
+- R0 de lectura y diseño puede prepararse sin bloquear otras especificaciones; ejecutar un único incremento activo tras autorización. El valor descriptivo no depende de que el predictor sea viable.
+
+### Otras líneas conservadas, sin orden aprobado
+
+Módulos personalizables, onboarding, importación Apple Salud/Health Connect, exportación de datos, mejoras de Web/identidad, seguridad y preparación de publicación (Apple login, página pública/soporte, privacidad y gates de release). Revisar prioridades y dependencias de Notion y documentos vigentes; no declararlas canceladas ni arrancarlas automáticamente. No iniciar publicación pública, servicios pagos o cambios de infraestructura por leer este plan.
+
+## 4. Método de trabajo: diseñar una función, aprobarla, construirla
+
+**Roles**
+- **Product Owner (usuario):** visión, prioridades, preferencias y aprobación del alcance de producto. Prueba Diario y decide cuándo pasar a implementación.
+- **Dirección de producto (conversación con ChatGPT):** explorar ideas, hacer preguntas relevantes, comparar alternativas, diseñar bocetos, documentar decisiones y casos, conciliar Notion/GitHub; no programar por defecto.
+- **Project Manager técnico (Claude Code o Codex, según tarea y continuidad):** dueño del plan de ejecución; verificar código real, detectar contradicciones, cuestionar la especificación, decidir arquitectura, dividir en incrementos y adaptar detalles de implementación. No es un ejecutor ciego. Tiene autoridad para elegir soluciones y resolver ambigüedades de bajo impacto dentro del alcance y conservar memoria del porqué.
+- **Subagentes:** modelos eficientes para inspecciones acotadas, componentes independientes, tests, QA y documentación. Modelo de mayor capacidad para síntesis, arquitectura, seguridad, concurrencia, contratos, decisiones difíciles y review. El PM asigna y revisa; no pedir a cada subagente releer todo el proyecto ni gastar contexto en auditorías repetidas.
+
+**Límites de autonomía**
+El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas mejores, replantear secuencia y recomendar cambios al roadmap. Debe conservar invariantes, registrar las decisiones y justificar desviaciones. Si cambia el alcance aprobado, significado de los datos, modelo de seguridad/privacidad, una decisión visual explícita del Product Owner, dependencias pagas o infraestructura productiva, plantear el cambio y obtener autorización antes de implementarlo. No aceptar instrucciones contradictorias en un issue sin contrastar AGENTS.md y el código. No bloquear por decisiones menores que pueda resolver con evidencia.
+
+**Ciclo de vida**
+1. IDEA → definir problema, utilidad, alcance, ejemplos, preguntas pendientes. Explorar opciones y bocetos sin tocar código de producto.
+2. ESPECIFICACIÓN → cerrar decisiones con el Product Owner, guardar un MD versionado (`docs/product/specs/<nombre>.md` si extenso) o un issue autosuficiente. Incorporar enlaces al roadmap y referencias existentes.
+3. APROBADO → crear/actualizar issue de implementación con spec, dependencias, criterios, límites, estado y autorización inequívoca. El roadmap no inicia trabajo automáticamente.
+4. PREFLIGHT DEL PM → leer AGENTS.md, este roadmap, spec e issue elegido; verificar main, rama, worktree, cambios locales, PRs y código relevante. Si se detecta una solución mejor, explicarla y aplicar la autonomía delegada. Si falta una decisión de producto material, elevarla.
+5. IMPLEMENTAR → un frente de escritura coordinado; subagentes con archivos/áreas disjuntas o de lectura, tests y revisión. EXPAND → ADOPT → OBSERVE → CONTRACT si cambia backend; preservar builds instaladas. No auto-stash, no ampliar alcance silenciosamente, no deploy/merge sin autorización correspondiente. No exigir un PR por cada microtarea.
+6. VERIFICAR → tests y métricas relevantes, accesibilidad, estados límite y regresiones. Separar prueba automatizada, simulador, build, firma, instalación y QA física. Declarar lo no verificado.
+7. CERRAR → evidencia y decisiones en el issue/spec, actualizar solo estado y enlaces del roadmap cuando cambie la fase. No reescribir todos los documentos en cada PR.
+
+### Plantilla de una especificación de producto
+
+- Estado/fecha/revisión; objetivos y no objetivos; problema real.
+- Decisiones aprobadas, alternativas descartadas y por qué; preguntas abiertas.
+- UX, flujos, ejemplos ficticios, estados vacíos/error/pendiente, accesibilidad, claro/oscuro.
+- Contrato de datos, identidad, fechas, ownership, consistencia, compatibilidad Web/Mobile, historial, casos ambiguos.
+- Dependencias, arquitectura propuesta o preguntas técnicas; riesgos, costo, rendimiento, firma/entitlements cuando corresponda.
+- Incrementos, criterios verificables de aceptación, pruebas, evidencia y límites.
+- Referencias al código/docs/issues; decisiones técnicas del PM con fecha y motivación.
+- No duplicar AGENTS.md, identidad ni documentación de arquitectura: enlazar la fuente canónica.
+
+### Encargo breve para implementar una especificación aprobada
+
+> Actuá como Project Manager técnico de OWNLEVEL. Leé AGENTS.md, ROADMAP.md y la especificación/issue indicado. Verificá main, estado local y dependencias antes de trabajar. Cuestioná la propuesta si el código o una solución mejor lo justifican; resolvé detalles dentro del alcance y escalá únicamente decisiones materiales. Elegí un modelo principal adecuado, delegá tareas acotadas a subagentes más eficientes si están disponibles y revisá sus resultados. Un frente de implementación, cambios mínimos coherentes, pruebas y evidencia. No reinicies trabajo local ni implementes fases futuras por inercia. Entregá cambios, decisiones, límites y siguiente paso.
+
+## 5. Registro de decisiones (vivo)
+
+| Fecha | Decisión | Estado |
+| --- | --- | --- |
+| 2026-12-02 | Finalizar tanda de issues con Codex, preparar Diario y probar; avanzar hacia funcionalidades después. | Dirección aprobada por Product Owner; resultado pendiente de evidencia. |
+| 2026-12-02 | Priorizar Suplementos como primera función a diseñar; nativas, widgets, biblioteca e Intelligence como secuencia inicial flexible. | Propuesta de orden; alcance detallado pendiente de aprobación individual. |
+| 2026-12-02 | Evitar ciclos estéticos indefinidos; superficies claras ligeras en modo claro, Progreso merece definición propia. | Dirección de producto. |
+| 2026-12-02 | Documentar specs e issues antes de implementación; PM técnico con autonomía razonada y subagentes eficientes. | Método de trabajo acordado. |
+
+**Siguiente conversación de producto: F1 — Suplementos.** No comenzar implementación hasta tener su especificación aprobada y hasta reconciliar el trabajo actual de Codex.
