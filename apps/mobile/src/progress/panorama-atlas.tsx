@@ -9,7 +9,7 @@ import { haptics } from '@/platform/haptics';
 import { exactPeriodDate, exactPeriodRange } from '@/insights/period-model';
 import { formatValue } from './progress-format';
 import { shortRange } from './progress-range';
-import { panoramaCalendar, panoramaCalories, panoramaWeightGeometry } from './panorama-model';
+import { panoramaCalendar, panoramaCalendarSlots, panoramaCalories, panoramaWeightGeometry } from './panorama-model';
 
 export type AtlasDaily = { history?: HistoryRange; report?: NutritionReport; historyStale?: boolean; reportStale?: boolean; historyLoading?: boolean; reportLoading?: boolean };
 const value = (n: number, unit: string) => formatValue(unit === 'kg' ? Math.round(n * 10) / 10 : n, unit, unit === 'kg' ? undefined : 'integer');
@@ -57,6 +57,7 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
   const t = data.training.status === 'ok' ? data.training.data : null, n = data.nutrition.status === 'ok' ? data.nutrition.data : null;
   const w = data.panorama?.weight, coverage = data.panorama?.nutrition;
   const cells = panoramaCalendar(data, daily?.history), days = panoramaCalories(data, daily?.report);
+  const calendarSlots = panoramaCalendarSlots(data.period.start, data.period.days);
   const max = Math.max(1, ...(cells ?? []).map(d => d?.count ?? 0));
   const ink = { text: colors.text, textMuted: colors.textMuted }, intensity = brandTokens.intensity[isDark ? 'dark' : 'light'];
   const calendarText = cells ? `${t!.trainingDays} días con sesiones finalizadas. ${cells.filter(d => d && d.count > 0).map(d => `${exactPeriodDate(d!.date)}: ${d!.count}`).join('. ')}. Los demás días de la ventana no tienen sesiones finalizadas registradas.` : daily?.historyLoading ? 'Calendario pendiente.' : 'Calendario diario no disponible en esta lectura.';
@@ -82,11 +83,12 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
           <View style={styles.number}><AppText numeric variant="heroNumber" style={{ color: ink.text }}>{t ? t.sessions : '—'}</AppText>
             <AppText variant="footnote" style={[styles.sessionLabel, { color: ink.textMuted, maxWidth: fontScale > 1.3 ? '100%' : brandTokens.layout.minTouch * 2 + spacing.sm }]}>sesiones finalizadas</AppText></View>
           <View style={styles.calendar} testID="panorama-calendar" accessible accessibilityLabel={calendarText}>
-            {cells ? <>
-              <View style={styles.week}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <AppText key={i} variant="caption" style={[styles.weekday, { color: ink.textMuted }]}>{d}</AppText>)}</View>
-              <View style={styles.cells}>{cells.map((d, i) => <View key={d?.date ?? `blank${i}`} testID={d ? `panorama-day-${d.date}-${d.count}` : undefined}
+            <View style={styles.week}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <AppText key={i} variant="caption" style={[styles.weekday, { color: ink.textMuted }]}>{d}</AppText>)}</View>
+            {cells ? <View style={styles.cells}>{cells.map((d, i) => <View key={d?.date ?? `blank${i}`} testID={d ? `panorama-day-${d.date}-${d.count}` : undefined}
                 style={styles.cellSlot}><View style={[styles.cell, isDark && d?.count === 0 && { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, { backgroundColor: intensity[d ? d.count === 0 ? 0 : Math.max(1, Math.ceil(d.count / max * 4)) : 0], opacity: d ? 1 : 0 }]} /></View>)}</View>
-            </> : <View style={styles.calendarPlaceholder}><AppText variant="caption" style={{ color: ink.textMuted }}>{daily?.historyLoading ? 'Calendario pendiente' : 'Calendario diario no disponible.'}</AppText></View>}
+              : <View style={styles.cells}>{Array.from({ length: calendarSlots }, (_, i) => <View key={i} style={styles.cellSlot}><View style={[styles.cell, { opacity: 0 }]} /></View>)}
+                <View style={styles.calendarPlaceholder}><AppText variant="caption" style={{ color: ink.textMuted }}>{daily?.historyLoading ? 'Calendario pendiente' : 'Calendario diario no disponible.'}</AppText></View>
+              </View>}
           </View>
         </View>
         <AppText numeric variant="footnote" style={[styles.trainingFooter, { color: ink.text }]}>{t ? `${t.trainingDays} ${t.trainingDays === 1 ? 'día entrenado' : 'días entrenados'} · ${t.sets} ${t.sets === 1 ? 'serie' : 'series'}` : 'No pudimos leer Entrenamiento.'}</AppText>
@@ -126,7 +128,7 @@ const styles = StyleSheet.create({
   nutritionNumber: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.xs },
   week: { flexDirection: 'row', marginBottom: spacing.xs }, weekday: { width: `${100 / 7}%`, textAlign: 'center' },
   cells: { flexDirection: 'row', flexWrap: 'wrap' }, cellSlot: { width: `${100 / 7}%`, padding: spacing.xs / 2 }, cell: { aspectRatio: 1, borderRadius: brandTokens.space.xxs },
-  calendarPlaceholder: { minHeight: 140, justifyContent: 'center' }, pair: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.lg },
+  calendarPlaceholder: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center' }, pair: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.lg },
   half: { flex: 1, minWidth: 0 }, divider: { width: StyleSheet.hairlineWidth }, horizontalDivider: { width: '100%', height: StyleSheet.hairlineWidth },
   stacked: { flexDirection: 'column', alignItems: 'stretch' }, plot: { minHeight: 64, justifyContent: 'center' },
 });

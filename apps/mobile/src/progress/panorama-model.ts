@@ -2,6 +2,9 @@ import type { HistoryRange } from '@/api/history';
 import type { NutritionReport } from '@/api/nutrition-report';
 import type { ProgressOverview, ProgressSparkPoint } from '@/api/progress';
 
+const calendarLead = (start: string) => (new Date(`${start}T12:00:00Z`).getUTCDay() + 6) % 7;
+export const panoramaCalendarSlots = (start: string, days: number) => Math.ceil((calendarLead(start) + days) / 7) * 7;
+
 /** These readers are independent snapshots. Never pair a different window or mismatched totals. */
 export function panoramaCalendar(overview: ProgressOverview, history: HistoryRange | undefined) {
   if (!history || overview.training.status !== 'ok' || history.availability.training !== 'ok'
@@ -10,7 +13,7 @@ export function panoramaCalendar(overview: ProgressOverview, history: HistoryRan
   if (days.some(d => d.completedSessionsCount === null)
     || days.reduce((sum, d) => sum + d.completedSessionsCount!, 0) !== overview.training.data.sessions
     || days.filter(d => d.completedSessionsCount! > 0).length !== overview.training.data.trainingDays) return null;
-  const lead = (new Date(`${history.effectiveRange.from}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const lead = calendarLead(history.effectiveRange.from);
   const cells: ({ date: string; count: number } | null)[] = Array.from({ length: lead }, () => null);
   cells.push(...days.map(d => ({ date: d.date, count: d.completedSessionsCount! })));
   while (cells.length % 7) cells.push(null);

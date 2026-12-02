@@ -97,6 +97,22 @@ it('starts all visible reads immediately and keeps the shaped skeleton until the
     expect(view.queryByTestId('panorama-skeleton')).toBeNull();
     expect(view.getAllByTestId(/^panorama-day-/)).toHaveLength(30);
 });
+it('holds the portada until Mis vistas settles, then reveals both without an extra read', async () => {
+    const regular = read.getMockImplementation()!;
+    let finish!: () => void;
+    read.mockImplementation(options => options.path.startsWith('/api/mobile/v1/progress/views')
+        ? new Promise(resolve => { finish = () => { void regular(options).then(resolve); }; })
+        : regular(options));
+    const view = render(wrap());
+    await act(async () => {});
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(view.getByTestId('panorama-skeleton')).toBeTruthy();
+    expect(view.queryByTestId('progress-panorama')).toBeNull();
+    await act(async () => finish());
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
+    expect(view.getByTestId('my-views-empty')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(4);
+});
 it('reveals ready areas at the deadline and distinguishes a pending calendar from an unavailable one', async () => {
     jest.useFakeTimers();
     try {

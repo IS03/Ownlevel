@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
+import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
 import { AppIcon, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
@@ -85,13 +86,23 @@ function tileFigure(view: ProgressViewsRead['views'][number]): string {
 
 /** S1 · Mis vistas, on top of Progreso: saved queries in the shared period. Empty is useful and neutral. */
 export function MyViews({ standalone = false, portadaQuery }: { standalone?: boolean; portadaQuery?: ProgressQuery }) {
-  const router = useRouter();
   const { client } = useMobileApi();
-  const { colors } = useOwnlevelTheme();
   const range = useProgressRange();
   const query = portadaQuery ?? range.query, compare = portadaQuery ? null : range.compare;
+  const resource = useMyViewsRead(client, query, compare);
+  return <MyViewsContent standalone={standalone} portadaQuery={portadaQuery} resource={resource} />;
+}
+
+export function useMyViewsRead(client: MobileApiClient | null, query: ProgressQuery, compare: Parameters<typeof fetchProgressViews>[3] = null) {
   const load = useCallback((c: NonNullable<typeof client>, s: AbortSignal) => fetchProgressViews(c, query, s, compare), [query, compare]);
-  const { state, data, refresh } = useProgressResource(client, `views|${progressRequestKey(query, compare)}`, load);
+  return useProgressResource(client, `views|${progressRequestKey(query, compare)}`, load);
+}
+
+export function MyViewsContent({ standalone = false, portadaQuery, resource }: { standalone?: boolean; portadaQuery?: ProgressQuery; resource: ReturnType<typeof useMyViewsRead> }) {
+  const router = useRouter();
+  const { colors } = useOwnlevelTheme();
+  const range = useProgressRange();
+  const { state, data, refresh } = resource;
   const inheritPortadaRange = () => {
     if (!portadaQuery?.from || !portadaQuery.to) return;
     const next = progressStateForRange(portadaQuery.from, portadaQuery.to, range.state, range.today);
