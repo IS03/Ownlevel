@@ -29,7 +29,7 @@ export function SheetHeader({ title, subtitle, left, right }: { title: string; s
  * Full-height sheet for the loading flows. Swiping down closes it natively when nothing would be lost (`dismissable`);
  * with unsaved changes iOS resists and the close confirmation asks. A swipe from the left edge goes back (or closes).
  */
-export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClosed, visible = true, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, testID }: PropsWithChildren<{
+export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClosed, visible = true, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, compactReviewFooter = false, testID }: PropsWithChildren<{
   title: string; subtitle?: string; onClose: () => void; back?: boolean; right?: ReactNode; running?: boolean; embedded?: boolean;
   /** Keep native sheet content alive until its dismiss animation completes. */
   visible?: boolean; onClosed?: () => void;
@@ -39,6 +39,8 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
    * and `children` scroll in the usual screen.
    */
   list?: ReactNode; listHidden?: boolean; reviewFooter?: ReactNode;
+  /** Bring the floating review control slightly closer to the bottom, without changing other meal editors. */
+  compactReviewFooter?: boolean;
   /** Nothing to lose: a swipe down dismisses at once (no resistance bounce). */
   dismissable?: boolean;
   /** What a swipe down (or Android back) does when it differs from the header button (which may go back). */
@@ -69,7 +71,7 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
         <ScreenGlow />
         <View style={styles.fixed}>{header}</View>
         <View style={[styles.fill, listHidden && styles.hidden]} accessibilityElementsHidden={listHidden} importantForAccessibility={listHidden ? 'no-hide-descendants' : 'auto'}>{list}</View>
-        {listHidden ? reviewFooter ? <MealReview footer={reviewFooter}>{children}</MealReview>
+        {listHidden ? reviewFooter ? <MealReview footer={reviewFooter} compact={compactReviewFooter}>{children}</MealReview>
           : <ScrollScreen glow={false} safeAreaEdges={['left', 'right', 'bottom']} contentContainerStyle={styles.content}>{children}</ScrollScreen> : null}
       </View>}
     </KeyboardAvoidingView>
@@ -79,7 +81,7 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
     onDismiss={onClosed}
     allowSwipeDismissal={dismissable && !running}>{body}</Modal>;
 }
-function MealReview({ footer, children }: PropsWithChildren<{ footer: ReactNode }>) {
+function MealReview({ footer, compact, children }: PropsWithChildren<{ footer: ReactNode; compact: boolean }>) {
   const { bottom } = useSafeAreaInsets();
   const [keyboardOpen, setKeyboardOpen] = useState(() => Keyboard.isVisible());
   const [footerHeight, setFooterHeight] = useState<number>(brandTokens.layout.buttonHeight);
@@ -88,7 +90,7 @@ function MealReview({ footer, children }: PropsWithChildren<{ footer: ReactNode 
     const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => { shown.remove(); hidden.remove(); };
   }, []);
-  const inset = Math.max(bottom, brandTokens.space.sm);
+  const inset = compact ? Math.max(bottom - brandTokens.space.xs, brandTokens.space.sm) : Math.max(bottom, brandTokens.space.sm);
   return <View style={styles.fill}>
     <ScrollScreen glow={false} safeAreaEdges={['left', 'right', 'bottom']} testID="meal-review-scroll" contentContainerStyle={[
       styles.content, !keyboardOpen && { paddingBottom: footerHeight + inset + brandTokens.space.sm },
