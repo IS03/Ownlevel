@@ -174,7 +174,7 @@ function PlateEditorContent({ controller, state, externalLocked, visible, onClos
 
   const confirmed = state.preview?.snapshot;
   const kcalOf = (item: PlateItem) => state.preview?.items.find(row => row.id === sourceId(item.source))?.calories ?? itemEstimate(item)?.calories;
-  return <MealSheet list={picker} listHidden={review} visible={visible} onClosed={onClosed} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
+  return <MealSheet list={picker} listHidden={review} compactReviewFooter visible={visible} onClosed={onClosed} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
     subtitle={review ? count(draft.items.length) : draft.items.length ? undefined : 'Elegí qué va en el plato'}
     onClose={review && !state.intent ? () => controller.showPicker() : () => controller.close()} onDismiss={() => controller.close()} back={review && !state.intent}
     dismissable={!running} running={running} testID="plate-editor"

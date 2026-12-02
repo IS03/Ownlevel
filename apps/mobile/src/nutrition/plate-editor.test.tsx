@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
-import { Alert, Keyboard, Modal, Platform, type KeyboardEvent } from 'react-native';
+import { Alert, Keyboard, Modal, Platform, StyleSheet, type KeyboardEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { PersonalFood } from '@/api/nutrition-food';
@@ -81,7 +81,10 @@ describe('Plato', () => {
       await act(async () => { await c.initialize(); c.open(DATE); });
       fireEvent.press(view.getByLabelText('Agregar PAN LACTAL al plato'));
       fireEvent.press(view.getByTestId('plate-bar'));
-      expect(view.getByTestId('meal-review-footer')).toBeTruthy();
+      const footer = view.getByTestId('meal-review-footer');
+      const footerBottom = StyleSheet.flatten(footer.props.style).bottom as number;
+      expect(footerBottom).toBeGreaterThan(0);
+      expect(footerBottom).toBeLessThan(34);
       expect(view.getByTestId('meal-review-scroll').findAllByProps({ testID: 'plate-review-actions' })).toHaveLength(0);
       act(() => listeners.get(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow')?.({} as KeyboardEvent));
       expect(view.queryByTestId('plate-review-actions')).toBeNull();
