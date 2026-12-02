@@ -96,6 +96,19 @@ describe('Plato · opens on the lists kept on this device', () => {
 });
 
 describe('Plato · controller', () => {
+  it('keeps the confirmed receipt when clearing the local draft fails, then recovers without sending again', async () => {
+    const f = fixture(); await f.controller.initialize();
+    f.controller.open(DATE); await settle(); f.controller.add(F(bread)); f.controller.rename('PAN');
+    await f.controller.requestPreview();
+    let fail = true;
+    f.controller.subscribeConsumed(async () => { if (fail) throw new Error('storage unavailable'); });
+    await f.controller.save();
+    expect(f.controller.getSnapshot()).toMatchObject({ phase: 'confirmed', intent: { receipt: { status: 'registered' } } });
+    expect(f.controller.getSnapshot().draft).not.toBeNull();
+    fail = false; await f.controller.recover();
+    expect(f.controller.getSnapshot()).toMatchObject({ phase: 'idle', draft: null, intent: null });
+    expect(f.api.confirm).toHaveBeenCalledTimes(1);
+  });
   it('closing keeps the plate; reopening brings it back on its review; it reads foods and saved meals', async () => {
     const f = fixture(); await f.controller.initialize();
     f.controller.open(DATE); await settle();

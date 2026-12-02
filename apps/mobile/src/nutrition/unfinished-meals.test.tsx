@@ -76,12 +76,12 @@ function controllers(port: ReturnType<typeof memory>['port']) {
   const mealApi: MealApi = { mutate: jest.fn<MealApi['mutate']>(), read: jest.fn<MealApi['read']>().mockImplementation(async d => ({ status: 'ok', data: nutritionFixture(d), meta })) };
   const plate = new PlateController(plateApi, new PlateIntentRepository(port, 'owner'), () => undefined);
   const meals = new MealController(mealApi, new MealIntentRepository(port, 'owner'), () => undefined);
-  return { plate, meals, mealApi };
+  return { plate, meals, mealApi, plateApi };
 }
 
 describe('Continuar carga (#645)', () => {
   function setup(port = memory().port) {
-    const { plate, meals } = controllers(port);
+    const { plate, meals, plateApi } = controllers(port);
     const sync = jest.fn<(state: unknown) => Promise<void>>(async () => undefined);
     let send: ((event: { target?: string; timestamp?: number }) => void) | null = null;
     const listen = (listener: typeof send & object) => { send = listener; return { remove: jest.fn() }; };
@@ -91,8 +91,27 @@ describe('Continuar carga (#645)', () => {
       return useUnfinishedMeals({ userId: 'owner', plate: { controller: plate, state: plateState }, meals: { controller: meals, state: mealState }, today: TODAY,
         listen, sync: sync as never, storage: port });
     });
-    return { plate, meals, sync, view, port, discard: (timestamp: number) => send?.({ target: MEAL_DISCARD, timestamp }) };
+    return { plate, meals, plateApi, sync, view, port, discard: (timestamp: number) => send?.({ target: MEAL_DISCARD, timestamp }) };
   }
+  it('consumes a confirmed plate before returning to idle, without restoring it or removing a manual draft', async () => {
+    const { port } = memory(); const s = setup(port);
+    await act(async () => { await s.plate.initialize(); await s.meals.initialize(); await settle(); });
+    act(() => { s.plate.open(TODAY); s.plate.add({ kind: 'food', food: bread }); s.plate.rename('PAN'); s.view.result.current.park(manual()); });
+    await act(settle);
+    expect(s.view.result.current.stored?.plate).not.toBeNull();
+    jest.mocked(s.plateApi.preview).mockImplementation(async selection => ({ status: 'ok', data: { status: 'preview', selection, snapshot: { title: 'PAN', description: '', calories: 65, proteinG: null, carbsG: null, fatG: null, precision: null, contextType: 'food_plate', sourceNote: null }, items: [] }, meta } as never));
+    jest.mocked(s.plateApi.confirm).mockImplementation(async intent => ({ status: 'ok', data: { status: 'registered', operation: 'register', date: intent.date, resourceId: '41100000-0000-4000-8000-000000000002', updatedAt: '2026-11-25T18:00:00Z' }, meta } as never));
+    await act(async () => { await s.plate.requestPreview(); await s.plate.save(); await settle(); });
+    expect(s.plate.getSnapshot()).toMatchObject({ phase: 'idle', draft: null, intent: null });
+    expect(s.view.result.current.stored?.plate).toBeNull();
+    expect(s.view.result.current.stored?.manual?.draft.title).toBe('TOSTADAS');
+    expect(s.plateApi.confirm).toHaveBeenCalledTimes(1);
+    s.view.unmount();
+    const restarted = setup(port);
+    await act(async () => { await restarted.plate.initialize(); await restarted.meals.initialize(); await settle(); });
+    expect(restarted.plate.getSnapshot().draft).toBeNull();
+    expect(restarted.view.result.current.stored?.plate).toBeNull();
+  });
   it('keeps the plate across a restart, brings it back closed, and offers it as «Plato sin terminar»', async () => {
     const { port } = memory();
     const first = setup(port);
