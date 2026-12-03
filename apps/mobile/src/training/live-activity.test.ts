@@ -17,7 +17,8 @@ describe('liveActivityState', () => {
   it('shows the session alone when there is no rest, with the brand colors', () => {
     const { state } = liveActivityState(presence(), null, 1000);
     expect(state).toEqual({ sessionId: 'session-1', props: { sessionName: 'Torso A', startedAt: null, rest: null, sets: null, next: null,
-      controls: null, stopwatch: null, colors: { background: palette.dark.bg, text: palette.dark.text, muted: palette.dark.textMuted, accent: palette.dark.accent } } });
+      controls: null, stopwatch: null, colors: { background: palette.dark.bg, text: palette.dark.text, muted: palette.dark.textMuted,
+        track: palette.dark.elevated, accent: palette.dark.accent } } });
   });
 
   it('keeps when a rest started when it is lengthened, and restarts it for the next set', () => {
@@ -113,5 +114,29 @@ describe('syncLiveActivity', () => {
   it('does nothing without the native module', async () => {
     const sync = createLiveActivitySync(() => null, { url });
     await expect(sync(liveActivityState(presence(), null, 1000).state)).resolves.toBeUndefined();
+  });
+
+  it('waits for the shared logo before starting and drops preparation after the session ends', async () => {
+    const { api, live } = fakeApi();
+    let finish: ((value: string) => void) | undefined;
+    const prepare = jest.fn((props: { sessionName: string }) => new Promise<{ sessionName: string; logoUri: string }>(resolve => {
+      finish = logoUri => resolve({ ...props, logoUri });
+    }));
+    const sync = createLiveActivitySync(() => api as LiveActivityApi<{ sessionName: string; logoUri?: string }>, { url, prepare });
+    const pending = sync({ sessionId: 'session-1', props: { sessionName: 'Torso A' } });
+    await Promise.resolve();
+    expect(prepare).toHaveBeenCalledTimes(1);
+    const ending = sync(null);
+    finish?.('file:///shared/brand.png');
+    await Promise.all([pending, ending]);
+    expect(live).toHaveLength(0);
+    expect(api.start).not.toHaveBeenCalled();
+
+    const again = sync({ sessionId: 'session-2', props: { sessionName: 'Piernas' } });
+    await Promise.resolve();
+    finish?.('file:///shared/brand.png');
+    await again;
+    expect(api.start).toHaveBeenCalledWith({ sessionName: 'Piernas', logoUri: 'file:///shared/brand.png' },
+      'ownlevel-dev://train/session/session-2', undefined);
   });
 });
