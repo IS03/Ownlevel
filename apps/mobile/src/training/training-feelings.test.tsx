@@ -131,6 +131,21 @@ const toggle = (view: ReturnType<typeof show>) => view.getByTestId('feelings-pre
 describe('start capture with the shared scale control (#462)', () => {
   beforeEach(() => { mockTrigger.mockReset(); jest.mocked(withTiming).mockClear(); });
   afterEach(() => { jest.restoreAllMocks(); });
+  it('keeps separate visible capsules for Energía and Fatiga before and after layout, and none for an unanswered scale', async () => {
+    const { journal } = journalWith({ energyPre: fact('energyPre', 2), fatiguePre: fact('fatiguePre', 2) }); await journal.refresh();
+    const view = show(journal, 'pre'); fireEvent.press(toggle(view));
+    for (const field of ['energyPre', 'fatiguePre']) {
+      const capsule = view.getByTestId(`summary-${field}-pill-container`, { includeHiddenElements: true });
+      expect(StyleSheet.flatten(capsule.props.style)).toMatchObject({ width: '20%', borderWidth: StyleSheet.hairlineWidth });
+      expect(view.getByTestId(`summary-${field}-pill`, { includeHiddenElements: true })).toBeTruthy();
+      fireEvent(view.getByLabelText(`${field === 'energyPre' ? 'Energía' : 'Fatiga'}, al empezar, opcional`), 'layout',
+        { nativeEvent: { layout: { x: 0, y: 0, width: 308, height: 52 } } });
+    }
+    expect(StyleSheet.flatten(view.getByTestId('summary-energyPre-pill-container', { includeHiddenElements: true }).props.style).width).toBeGreaterThan(0);
+    await act(async () => { await journal.change('energyPre', null); });
+    expect(view.queryByTestId('summary-energyPre-pill-container', { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId('summary-fatiguePre-pill-container', { includeHiddenElements: true })).toBeTruthy();
+  });
   it('selects, clears and answers partially or fully on the shared control, announcing feeling, word, score and selection', async () => {
     const { journal, writes } = journalWith(); await journal.refresh();
     const view = show(journal, 'pre');
