@@ -218,6 +218,26 @@ describe('start capture with the shared scale control (#462)', () => {
     fail = false; await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Volver a leer sensaciones' })); await settle(); });
     expect(view.queryByText(/No pudimos leer las sensaciones/)).toBeNull(); expect(view.queryByRole('button', { name: 'Volver a leer sensaciones' })).toBeNull();
   });
+  it('does not flash an automatic read error with confirmed answers, but offers reread if it persists', async () => {
+    let fail = false;
+    const stored = new Map<string, string>();
+    const journal = new TrainingFeelingsJournal({ getItem: async k => stored.get(k) ?? null, setItem: async (k, v) => { stored.set(k, v); } }, {
+      read: async () => fail ? { status: 'unavailable' } : { status: 'ok', data: serverWith({ energyPre: fact('energyPre', 4) }) },
+      write: async () => ({ status: 'unavailable' }),
+    }, 'owner', sid, 'mobile', () => 'synthetic:auto');
+    await journal.refresh();
+    const view = show(journal, 'pre');
+    jest.useFakeTimers();
+    try {
+      fail = true; await act(async () => { await journal.refreshAutomatic(); });
+      expect(view.getByText('Energía alta')).toBeTruthy();
+      expect(view.queryByText(/No pudimos leer las sensaciones/)).toBeNull();
+      expect(view.queryByRole('button', { name: 'Volver a leer sensaciones' })).toBeNull();
+      await act(async () => { jest.advanceTimersByTime(750); });
+      expect(view.getByText(/No pudimos leer las sensaciones/)).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Volver a leer sensaciones' })).toBeEnabled();
+    } finally { view.unmount(); journal.dispose(); jest.useRealTimers(); }
+  });
   it('re-reads quietly on return after a failed read: no check line, notice or disabled reread while it is in flight (QA)', async () => {
     let next: 'ok' | 'fail' | 'hold' = 'ok'; let release: (() => void) | null = null;
     const ok = { status: 'ok' as const, data: serverWith({ energyPre: fact('energyPre', 4) }) };

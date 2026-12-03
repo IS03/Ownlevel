@@ -344,7 +344,7 @@ export class ActiveSessionController {
     this.refreshFlight = flight; return flight;
   }
   private async loadDetail() {
-    void this.feelings?.refresh();
+    void this.feelings?.refreshAutomatic();
     this.writesPaused = true; this.pauseTimers(); this.update({ refreshing: true, storageError: false });
     await Promise.all([...this.entries.values()].map(entry => entry.flight));
     await Promise.all([...this.recoveryFlights.values()]);
