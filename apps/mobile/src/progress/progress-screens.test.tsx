@@ -5,7 +5,7 @@ import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AppState, Modal, RefreshControl, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { OwnlevelThemeProvider, brandTokens, spacing } from '@/design-system';
 import { parseProgressBody, parseProgressMetrics, parseProgressOverview, type ProgressBody, type ProgressComparison, type ProgressMetrics, type ProgressOverview, type ProgressQuery } from '@/api/progress';
 import { ProgressPeriodOverviewScreen as ProgressOverviewScreen } from './overview-screen';
 import { BodyTrendsScreen } from './body-trends-screen';
@@ -310,6 +310,18 @@ describe('Progress Overview', () => {
 });
 
 describe('Body Trends', () => {
+  it('keeps the register control floating without an opaque footer and reserves scroll space below the last row', async () => {
+    const view = wrap(<BodyTrendsScreen />); await flush();
+    const dock = view.getByTestId('progress-bottom-dock');
+    const style = StyleSheet.flatten(dock.props.style);
+    expect(dock.props.pointerEvents).toBe('box-none');
+    expect(style.position).toBe('absolute');
+    expect(style.backgroundColor).toBeUndefined();
+    expect(style.bottom).toBeGreaterThanOrEqual(brandTokens.layout.tabBarHeight + brandTokens.layout.tabBarInset + spacing.sm);
+    expect(StyleSheet.flatten(view.getByTestId('progress-dock-scroll-room').props.style).height)
+      .toBeGreaterThanOrEqual(style.bottom + brandTokens.layout.buttonHeight);
+    expect(view.getByTestId('body-add-menu')).toBeTruthy();
+  });
   it('shows the weight period, marks real records and opens their originals', async () => {
     const view = wrap(<BodyTrendsScreen />); await flush();
     expect(mockBody).toHaveBeenLastCalledWith(mockClient, MONTH, null);
