@@ -22,7 +22,7 @@ import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-f
 
 const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
-let mockHeaderOptions: { headerRight?: () => ReactElement; headerLeft?: () => ReactElement } = {};
+let mockHeaderOptions: { headerRight?: () => ReactElement; headerLeft?: () => ReactElement; headerShown?: boolean } = {};
 const mockHeaderListeners = new Set<() => void>();
 const mockSubscribeHeader = (listener: () => void) => { mockHeaderListeners.add(listener); return () => { mockHeaderListeners.delete(listener); }; };
 const mockGetHeader = () => mockHeaderOptions;
@@ -927,10 +927,40 @@ describe('native finish screen (M3.4-2)', () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     await completeSet(view, controller); jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: completedDetail(), meta });
     await act(async () => { await controller.finish(); for (let i = 0; i < 40; i++) await Promise.resolve(); });
-    fireEvent.press(view.getByRole('button', { name: 'Listo' }));
-    // The sheet must close: the Train stack stays mounted behind the Home tab.
-    expect(view.queryByTestId('post-workout-screen')).toBeNull();
-    expect(mockReplace).toHaveBeenCalledWith('/(tabs)/train'); expect(mockNavigate).not.toHaveBeenCalled(); controller.dispose();
+    let leaveFrame: FrameRequestCallback | undefined;
+    const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => { leaveFrame = callback; return 1; });
+    try {
+      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
+      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
+      // Keep the receipt on screen and mask the closed session before the stack replacement begins.
+      expect(view.getByTestId('post-workout-screen')).toBeTruthy();
+      expect(view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true })).toBeTruthy();
+      expect(mockHeaderOptions.headerShown).toBe(false);
+      expect(mockReplace).not.toHaveBeenCalled();
+      act(() => leaveFrame?.(0));
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith('/(tabs)/train'); expect(mockNavigate).not.toHaveBeenCalled();
+    } finally { frame.mockRestore(); controller.dispose(); }
+  });
+  it('keeps the finish-sheet receipt above the outgoing session until Training replaces it', async () => {
+    const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
+    await completeSet(view, controller);
+    jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: completedDetail(), meta });
+    fireEvent.press(view.getByRole('button', { name: 'Finalizar entrenamiento' }));
+    await act(async () => { await controller.finish(); for (let i = 0; i < 40; i++) await Promise.resolve(); });
+    expect(view.getByTestId('post-workout-screen')).toBeTruthy();
+    let leaveFrame: FrameRequestCallback | undefined;
+    const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => { leaveFrame = callback; return 1; });
+    try {
+      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
+      expect(view.getByTestId('post-workout-screen')).toBeTruthy();
+      expect(view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true })).toBeTruthy();
+      expect(mockHeaderOptions.headerShown).toBe(false);
+      expect(mockReplace).not.toHaveBeenCalled();
+      act(() => leaveFrame?.(0));
+      expect(mockReplace).toHaveBeenCalledWith('/(tabs)/train');
+      expect(api.finish).toHaveBeenCalledTimes(1);
+    } finally { frame.mockRestore(); controller.dispose(); }
   });
   it('records pain on an iOS-style slider: no default, values including 0, Sin dolor twice returns to unanswered', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);

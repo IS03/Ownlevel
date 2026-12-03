@@ -194,7 +194,7 @@ export function CompletedSessionView({ detail, finished, onHome, onTraining, onO
     </Animated.View> : null}
     {actions}
     {onTraining ? <LinkRow kind="back" label="Volver a Entrenar" onPress={onTraining} /> : null}
-    {finished && postWorkoutOpen && !discarded ? <PostWorkoutScreen finished={finished} detail={detail} readSummary={readSummary} onHome={() => { setPostWorkoutOpen(false); (onTraining ?? onHome)(); }} onViewSession={() => setPostWorkoutOpen(false)} /> : null}
+    {finished && postWorkoutOpen && !discarded ? <PostWorkoutScreen finished={finished} detail={detail} readSummary={readSummary} onHome={() => (onTraining ?? onHome)()} onViewSession={() => setPostWorkoutOpen(false)} /> : null}
   </ScrollScreen>;
 }
 const styles = StyleSheet.create({
