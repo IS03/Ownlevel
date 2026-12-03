@@ -23,7 +23,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
 | [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
-| `docs/product/specs/` (convención propuesta) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. No existen aún por el mero hecho de nombrarlas. |
+| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. Primera: Suplementos. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
 
@@ -33,29 +33,27 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 ### F0 — Estabilización y Diario
 
-**Frente actual del Product Owner:** Codex resuelve los issues ya definidos, valida y prepara nueva build/firma; el Product Owner realizará tests y cierre. No iniciar otro frente de producto en paralelo.
+**Actualización verificada 03/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`. GitHub muestra cuatro issues abiertos: #689 (rendimiento), #690 (épica futura), #702 (Live Activity), #712 (cero explícito en métricas). No se verificó worktree local, build instalada ni QA física en esta actualización. Reconciliar pendientes funcionales antes de autorizar F1; agrupar pulido visual menor. No iniciar otro frente de código en paralelo.
 
-- Pendientes verificados en GitHub al corte: #685–#695 (incluida épica #690), #701 y #702. Verificar listado real y merges; no tratar esta lista como estado permanente.
+- Corte histórico del 02/12: #685–#695, #701 y #702 abiertos entonces. La lista actualizada de arriba sustituye ese snapshot; verificar estados reales y evidencia de cierre en GitHub, no reabrir por inercia.
 - Priorizar integridad de los borradores y registros (#692), rendimiento/arranque (#689, #691), errores funcionales y luego pulido. #702 tiene dirección A+B aprobada.
 - [#690 — Intelligence](https://github.com/IS03/Ownlevel/issues/690) es una épica de futuro, no un bug a resolver ni una condición de cierre de F0.
 - Validar cambios integrados, seguir [guía Diario](docs/mobile/ios-daily-release.md), comprobar identidad, firma y UDID; no desinstalar. Separar validaciones automatizadas, merge, deploy, build, instalación y QA real.
 - Cerrar issues resueltos con evidencia concreta en el cuerpo. No exigir QA física como gate general de cierre de implementación ni inventar una prueba no realizada. Si reaparece un defecto, registrar regresión. Los fallos de seguridad, integridad o datos bloquean el avance hasta resolver/contener; ajustes estéticos menores se agrupan en una cola de pulido.
 - Salida: verificar el estado real después de la tanda de Codex y decidir que el producto está suficientemente estable para comenzar F1. No fijar fecha ni declarar F0 completada por anticipado.
 
-### F1 — Suplementos (siguiente especificación a diseñar)
+### F1 — Suplementos
 
-**Estado:** idea existente, por definir; no implementación autorizada. [Notion Suplementos](https://app.notion.com/p/3fca0fc666a4815b8a9adae107ff9028), [propuesta histórica](bocetos/ROADMAP.md).
+**Estado: especificación de producto aprobada y documentada (03/12/2026). Pendiente de preflight técnico, issues ejecutables y autorización de implementación.** Fuente canónica: [docs/product/specs/supplements.md](docs/product/specs/supplements.md). [Notion — idea original](https://app.notion.com/p/3fca0fc666a4815b8a9adae107ff9028) conserva el antecedente, no sustituye las decisiones del spec.
 
-Objetivo: gestionar suplementos personales y registrarlos con poco esfuerzo, con historial y constancia fiables en Web/Mobile. Diseñar junto al Product Owner:
-- Dónde vive el módulo, si es opcional y cómo entra en Inicio, Nutrición, historial y Progreso.
-- Definiciones personales: nombre, unidad, dosis, momentos, frecuencia/días, orden, icono, archivo. Evaluar múltiples dosis en un día y días de entrenamiento.
-- Registrar, editar, deshacer y revisar; guardar hora y dosis histórica. No registrado ≠ no tomado. Decidir explícitamente «Hoy no», dosis parcial, cambios de pauta y registros retrospectivos.
-- Evaluar qué suplementos aportan nutrición (p. ej. proteína) sin duplicar macros ni confundir el registro con una comida; no prescribir dosis.
-- Recordatorios optativos y stock como incrementos posteriores a la decisión MVP. Reusar Avisos cuando corresponda.
-- Evaluar modelo, RLS, snapshots, CAS/idempotencia, Mobile API v1 y paridad. Esquema de tablas del plan histórico es una hipótesis, no contrato aprobado.
-- Dejar una fuente elegible para Intelligence sin prometer relaciones causales.
+- Inicio B: resumen compacto y hoja rápida; apartado completo en Nutrición y administración separada; sin nueva pestaña. Activación de Inicio al crear primer suplemento.
+- Frecuencias diaria, días elegidos, entrenamiento, descanso explícito/planificado y ocasional. Múltiples tomas, parciales, Hoy no, grupos y retroactivo; registro instantáneo y Deshacer.
+- Unidades estándar/custom y equivalencias opcionales; cambios de pauta con fecha efectiva y preservación de historia. Contexto confirmado + selector manual cuando haga falta.
+- Vínculo nutricional opcional con tres modos y sin duplicar macros; recuperación/idempotencia y ownership de efectos.
+- Historial individual y Explorar con A/B, cobertura y significado de datos. UI nativa, editorial, ligera en claro; Glass solo en controles, movimiento/hápticos accesibles.
+- F1.0 preflight y contrato; F1.1 base funcional; F1.2 experiencia y adopción Web/Mobile; F1.3 Progreso. El PM puede reorganizar incrementos sin perder alcance ni invariantes. Recordatorios, stock, accesos directos en Entrenar, widgets/Atajos e Intelligence quedan para etapas posteriores.
 
-Entregable antes de programar: spec aprobado, decisiones de UX/semántica, escenarios y criterios; entonces issues por incrementos reales (EXPAND/ADOPT si aplica).
+No iniciar F1 por leer este documento. Resolver dependencias y decisiones materiales del spec, preservar trabajo local, recibir autorización del PO y crear issue(s) con enlace a la especificación.
 
 ### F2 — Acciones nativas iOS: Spotlight, Siri y Atajos
 
@@ -147,4 +145,6 @@ El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas me
 | 2026-12-02 | Evitar ciclos estéticos indefinidos; superficies claras ligeras en modo claro, Progreso merece definición propia. | Dirección de producto. |
 | 2026-12-02 | Documentar specs e issues antes de implementación; PM técnico con autonomía razonada y subagentes eficientes. | Método de trabajo acordado. |
 
-**Siguiente conversación de producto: F1 — Suplementos.** No comenzar implementación hasta tener su especificación aprobada y hasta reconciliar el trabajo actual de Codex.
+| 2026-12-03 | F1 Suplementos: especificación consolidada después de decisiones de producto; ver spec para alcance y salvedades. | Diseño aprobado; sin autorización de implementación. |
+
+**Siguiente paso:** decidir cuándo activar F1 y crear issue(s) de ejecución; se puede diseñar F2 en conversación sin programar en paralelo. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código.
