@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchMobileTrainingExercises, useApiResource } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import type { QuickSessionHistoryDto, SessionDetailDto, SessionExerciseDto } from '@/api/active-session';
@@ -72,6 +73,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
   const close = () => setOpen(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const { fontScale } = useWindowDimensions(), large = fontScale > 1.3;
+  const { bottom } = useSafeAreaInsets();
   // The set-number column grows with the text so a range («10–12») never pushes its load out of line.
   const numberWidth = Math.ceil(40 * Math.min(Math.max(fontScale, 1), 2));
   return <RoutineEditorSheet open={open} pending={false} onClose={close} onDismissed={onClose}><View style={styles.root}>
@@ -80,7 +82,8 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
       <Chip kind="toggle" label="Todas" selected={filter === null} onPress={() => setFilter(null)} />
       {[...routines].map(([id, name]) => <Chip kind="toggle" key={id} label={name} selected={filter === id} onPress={() => setFilter(id)} />)}
     </ScrollView>
-    <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.historyContent}>
+    <ScrollView testID="quick-history-scroll" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
+      contentContainerStyle={[styles.historyContent, { paddingBottom: Math.max(bottom, spacing.lg) + spacing.lg }]}>
       {history.status === 'unavailable' ? <InlineUnavailable message="No pudimos consultar las últimas sesiones. Podés seguir entrenando." actionLabel="Reintentar" onAction={onRefresh} /> :
         visible.length === 0 ? <><EmptyState title={filter ? `Todavía no lo hiciste en ${routines.get(filter)}` : 'Todavía sin registros'} description={filter ? 'Estas son las últimas seis sesiones disponibles.' : 'No hay sesiones finalizadas con este ejercicio.'} />{filter ? <LinkRow label="Ver todas" onPress={() => setFilter(null)} /> : null}</> : visible.map(session =>
           <QuickHistoryCard key={session.sessionId} session={session} showRoutine={filter === null} expanded={expanded.has(session.sessionId)} large={large} numberWidth={numberWidth} canUse={canUse}
@@ -97,14 +100,15 @@ export function QuickHistoryCard({ session, showRoutine, expanded, large, number
   /** Without it the card only shows the session (#537 evidence): nothing is copied from there. */
   onExpand: () => void; onUse?: (session: QuickSessionHistoryDto) => void;
 }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, isDark } = useOwnlevelTheme();
   const date = quickHistoryDate(session.logDate);
   const rows = quickHistoryRows(session.sets), rir = quickHistoryTargetRir(session.sets);
   const completed = rows.reduce((total, row) => total + row.count, 0);
   const { shown, hiddenSets } = quickHistoryFold(rows, expanded);
   const summary = completed === 0 ? 'Sin series completadas'
     : `${completed} ${completed === 1 ? 'serie' : 'series'}${typeof rir === 'number' ? ` · RIR obj. ${compactActual(rir)}` : ''}`;
-  return <Surface testID={`quick-history-session-${session.sessionId}`} style={styles.card}>
+  return <Surface testID={`quick-history-session-${session.sessionId}`}
+    style={[styles.card, { backgroundColor: isDark ? colors.surface : colors.field, borderColor: colors.fieldBorder }]}>
     {/* Date and summary share the 44 pt «Usar» row, so the target adds no empty band under the date. */}
     <View style={styles.cardHeader}>
       <View style={styles.flex}>
@@ -150,7 +154,7 @@ function UseAction({ date, disabled, onPress }: { date: string; disabled: boolea
 }
 const styles = StyleSheet.create({ root: { flex: 1 }, header: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }, chips: { flexGrow: 0 }, chipContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md }, historyContent: { padding: spacing.lg, gap: spacing.md }, flex: { flex: 1 },
   // Local override of Surface (not global): tighter padding and inner gap than the default card.
-  card: { paddingTop: spacing.md, paddingBottom: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.xs },
+  card: { paddingTop: spacing.md, paddingBottom: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   sets: { marginTop: spacing.xs, gap: spacing.xs },
   setRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
