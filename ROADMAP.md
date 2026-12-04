@@ -23,7 +23,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
 | [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
-| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas y F3 Widgets. |
+| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas, F3 Widgets y F4 Biblioteca. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
 
@@ -82,12 +82,16 @@ No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear iss
 
 ### F4 — Biblioteca de ejercicios 2.0
 
-**Estado:** biblioteca personal, edición, búsqueda, filtros, rutinas e historial ya existen en Web/Mobile; catálogo externo y media no implementados según [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md).
+**Estado: especificación de producto aprobada y documentada (03/12/2026). Pendiente de autorización y preflight F4.0.** Fuente canónica: [docs/product/specs/exercise-library.md](docs/product/specs/exercise-library.md). [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md) documenta la base personal existente.
 
-Objetivo: enriquecer la biblioteca existente sin sustituir identidades ni historiales. Diseñar ficha de ejercicio, visual/animación, técnica, músculos principales/secundarios, equipamiento, alternativas, exploración por grupos, uso en rutinas y acceso a historial.
-- Investigar fuentes y licencias de imágenes/datasets, calidad, duplicados, cobertura y costos; no copiar material sin permiso ni importar indiscriminadamente. Decidir catálogo curado vs datos externos.
-- Separar catálogo de referencia de ejercicios personales, asociaciones y snapshots históricos. Preservar edición, archivo, identificadores, rutinas y datos ya registrados.
-- MVP acotado y medible: elegir un conjunto de ejercicios y formato antes de cargar todo el catálogo; medios optimizados y carga diferida, accesibilidad, fallback sin conexión.
+- Mis ejercicios + Explorar, catálogo curado de aproximadamente 150 ejercicios, ficha General/Rendimiento/Técnica, favoritos en ambas bibliotecas, búsqueda local y filtros, anatomía interactiva, músculos principales/secundarios, alternativas, historial/récords y notas.
+- Crear desde catálogo o vincular existentes mediante confirmación manual y desvinculación reversible; conservar IDs personales, rutinas, series, cargas, modos históricos y estadísticas. No fusionar por nombre ni sobrescribir datos personales.
+- Consulta contextual y sustituciones en sesión activa, opción sesión sola o también rutina, preservar series realizadas, no copiar cargas entre implementos. Verificar contrato y recuperación antes de habilitar sustituciones.
+- Índice textual local, media híbrida bajo demanda con caché, offline con texto y recursos cacheados. Reutilizar virtualización, caché, SVG, historial y contratos existentes; sin API externa por búsqueda, ni motor de estadísticas nuevo.
+- F4.0 obligatorio: auditar RepDB primero y alternativas, verificar licencia/atribución/procedencia, galería y archivos, muestra de 10, prototipo aislado, compatibilidad de identidad/sesión y medición Release. No importar 150 ni aprobar proveedor sin evidencia. Objetivos propuestos: búsqueda ≤100 ms, caché ≤300 ms, desplazamiento fluido 60 FPS o mejor y miniaturas ≤30 KB cuando viable; no son resultados medidos.
+- F4.1 catálogo/índice; F4.2 biblioteca/vínculos; F4.3 ficha/media/anatomía; F4.4 rendimiento; F4.5 sustituciones; F4.6 optimización y paridad Web. Secuencia ajustable por PM. Si falla licencia o viabilidad, alternativa/fallback seguro, elevar cambios materiales.
+
+No iniciar F4 por leer el spec; prioridad explícita de fluidez y viabilidad, preservar un solo frente de código. Crear issues de ejecución solo al autorizar.
 
 ### F5 — OWNLEVEL Intelligence
 
@@ -150,5 +154,6 @@ El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas me
 | 2026-12-03 | F1 Suplementos: especificación consolidada después de decisiones de producto; ver spec para alcance y salvedades. | Diseño aprobado; sin autorización de implementación. |
 | 2026-12-03 | F2 Integraciones nativas: superficies, catálogo, ejecución híbrida, fechas, privacidad, personalización, plantillas y origen aprobados; ver spec. | Diseño aprobado; F2.0 pendiente y sin autorización de implementación. |
 | 2026-12-03 | F3 Widgets: diez familias, primera entrega de siete, estilos fijos, personalización, privacidad, interacción híbrida, galería y frescura contextual aprobados; ver spec. | Diseño aprobado; F3.0 pendiente y sin autorización de implementación. |
+| 2026-12-03 | F4 Biblioteca 2.0: catálogo curado de ~150, fuente sujeta a auditoría, ficha, anatomía, vínculos, favoritos, sustitución y offline aprobados; fluidez y viabilidad demostrada como gate. | Diseño aprobado; F4.0 pendiente y sin autorización de implementación. |
 
-**Siguiente paso de producto: F4 — Biblioteca de ejercicios 2.0.** F1–F3 están especificadas; decidir cuándo activar cada una y crear issue(s) de ejecución. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código. Diseñar F4 no autoriza un frente paralelo de implementación.
+**Siguiente paso de producto: F5 — OWNLEVEL Intelligence.** Revisar la épica #690 y decisiones/documentos vigentes antes de redefinir, conciliar issues de Progreso relacionados (#714, #715, #725 entre otros) sin duplicar motores ni trabajo. F1–F4 están especificadas; decidir activación y crear issue(s) de ejecución. Reconciliar F0 y trabajo local de Codex. Diseñar F5 no autoriza un frente paralelo de implementación.
