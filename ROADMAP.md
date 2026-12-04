@@ -23,7 +23,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
 | [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
-| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos y F2 Integraciones nativas. |
+| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas y F3 Widgets. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
 
@@ -33,7 +33,7 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 ### F0 — Estabilización y Diario
 
-**Actualización verificada 03/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`. GitHub muestra ocho issues abiertos: #689 (rendimiento), #690 (épica futura), #702 (Live Activity), #712 (cero explícito en métricas), #713 (editor de métricas), #714 (evolución de tres meses), #715 (investigación de relaciones) y #716 (resumen de energía/fatiga). No se verificó worktree local, build instalada ni QA física en esta actualización. Reconciliar pendientes funcionales antes de autorizar F1; agrupar pulido visual menor. No iniciar otro frente de código en paralelo.
+**Actualización verificada 03/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`. GitHub muestra 18 issues abiertos: #689, #690 (épica futura), #702 y #712–#726. Incluyen rendimiento, métricas, Live Activity y revisión de Progreso/Cuerpo/Entrenar/Ajustes; #718 es seguimiento de Cuerpo y no debe contarse como entrega independiente de sus hijos. No se verificó worktree local, build instalada ni QA física en esta actualización. Reconciliar pendientes funcionales antes de autorizar F1; agrupar pulido visual menor. No iniciar otro frente de código en paralelo.
 
 - Corte histórico del 02/12: #685–#695, #701 y #702 abiertos entonces. La lista actualizada de arriba sustituye ese snapshot; verificar estados reales y evidencia de cierre en GitHub, no reabrir por inercia.
 - Priorizar integridad de los borradores y registros (#692), rendimiento/arranque (#689, #691), errores funcionales y luego pulido. #702 tiene dirección A+B aprobada.
@@ -70,14 +70,15 @@ No iniciar F2 por leer el spec. Reutilizar F1 y contratos canónicos; crear issu
 
 ### F3 — Widgets iOS
 
-**Estado:** propuesta. La configuración de Expo ya incluye infraestructura Live Activity; el listado convencional de widgets estaba vacío al revisar. Esto no demuestra capacidad de firma de un widget nuevo.
+**Estado: especificación de producto aprobada y documentada (03/12/2026). Pendiente de autorización y preflight F3.0.** Fuente canónica: [docs/product/specs/ios-widgets.md](docs/product/specs/ios-widgets.md).
 
-Objetivo: consultar el día y actuar desde pantalla de inicio y bloqueo. Candidatos: calorías/proteína, entrenamiento semanal y próxima rutina, suplementos pendientes, agua/métricas, evolución corporal. Priorizar dos widgets iniciales según uso real, luego tamaños y variantes.
+- Catálogo de diez widgets; primera entrega: calorías, proteína, nutrición completa, entrenamiento, suplementos, métricas individuales/múltiples y Tu día. Ampliación: evolución corporal, agua independiente y acciones rápidas. Agua puede estar disponible antes dentro de Métricas/Tu día.
+- Formatos pequeño, mediano, grande y bloqueo según utilidad y soporte; configuración por instancia, estilos fijos de OWNLEVEL, nutrición destaca consumido, entrenamiento semanal/próxima rutina/combinado, Tu día con selección y orden. Galería en Ajustes → Integraciones → Widgets.
+- Interacción híbrida: lectura y navegación segura, registro directo únicamente con operaciones fiables de F2 y F1 para suplementos. No confundir cambio visual con persistencia ni replicar Live Activity.
+- Privacidad protegida por defecto en bloqueo, habilitación visible explícita; snapshots mínimos por cuenta/variante, invalidación al salir/cambiar cuenta, fecha efectiva, antigüedad contextual y diferencia cero/ausencia/error. WidgetKit administra refresh: no prometer tiempo real ni introducir polling.
+- F3.0 preflight, firma y privacidad; F3.1 nutrición; F3.2 entrenamiento; F3.3 métricas; F3.4 suplementos; F3.5 Tu día/galería; F3.6 ampliaciones. Secuencia delegable al PM. Comprobar SDK, Personal Team, App Groups, configuración independiente y ejecución real; no afirmar soporte instalado por documentación o Live Activity existente.
 
-- Usar contratos de lectura confirmados, estados sin datos/obsoletos y fecha efectiva. No inventar metas, datos o actualización instantánea; iOS controla timelines.
-- Investigar extensión y App Groups existentes, variantes de firma, privacidad, almacenamiento compartido mínimo por cuenta y limpieza al salir. No guardar credenciales en snapshots.
-- Acciones mediante mecanismos compatibles y reutilización de F2 cuando corresponda. Separar lectura de escritura interactiva. Proteger contra replays y doble registro.
-- Diseñar tamaños/estados de claro, oscuro y tintado; sin degradar inicio, consumo de red, batería ni acceso fuera de la app. No polling para simular tiempo real.
+No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear issue(s) al autorizar y preservar un solo frente de código.
 
 ### F4 — Biblioteca de ejercicios 2.0
 
@@ -148,5 +149,6 @@ El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas me
 | 2026-12-02 | Documentar specs e issues antes de implementación; PM técnico con autonomía razonada y subagentes eficientes. | Método de trabajo acordado. |
 | 2026-12-03 | F1 Suplementos: especificación consolidada después de decisiones de producto; ver spec para alcance y salvedades. | Diseño aprobado; sin autorización de implementación. |
 | 2026-12-03 | F2 Integraciones nativas: superficies, catálogo, ejecución híbrida, fechas, privacidad, personalización, plantillas y origen aprobados; ver spec. | Diseño aprobado; F2.0 pendiente y sin autorización de implementación. |
+| 2026-12-03 | F3 Widgets: diez familias, primera entrega de siete, estilos fijos, personalización, privacidad, interacción híbrida, galería y frescura contextual aprobados; ver spec. | Diseño aprobado; F3.0 pendiente y sin autorización de implementación. |
 
-**Siguiente paso de producto: F3 — Widgets iOS.** F1 y F2 están especificadas; decidir cuándo activar cada una y crear issue(s) de ejecución. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código. Diseñar F3 no autoriza un frente paralelo de implementación.
+**Siguiente paso de producto: F4 — Biblioteca de ejercicios 2.0.** F1–F3 están especificadas; decidir cuándo activar cada una y crear issue(s) de ejecución. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código. Diseñar F4 no autoriza un frente paralelo de implementación.
