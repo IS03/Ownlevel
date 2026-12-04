@@ -208,6 +208,8 @@ Do not invent a Mobile workaround that weakens architecture.
 
 ## Current roadmap
 
+For new product initiatives after the current stabilization batch, read [ROADMAP.md](ROADMAP.md): product evolution, approved-spec workflow, Project Manager autonomy, and efficient subagent coordination. It complements the existing milestone history and operating manual; it is not permission to implement future phases. Revalidate the active issue and local work before starting.
+
 M0 Foundation audit: CLOSED
 M1 Foundation/Auth/API: CLOSED
 M2 Native Home: CLOSED
