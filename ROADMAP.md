@@ -23,7 +23,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
 | [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
-| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. Primera: Suplementos. |
+| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos y F2 Integraciones nativas. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
 
@@ -33,7 +33,7 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 ### F0 — Estabilización y Diario
 
-**Actualización verificada 03/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`. GitHub muestra cuatro issues abiertos: #689 (rendimiento), #690 (épica futura), #702 (Live Activity), #712 (cero explícito en métricas). No se verificó worktree local, build instalada ni QA física en esta actualización. Reconciliar pendientes funcionales antes de autorizar F1; agrupar pulido visual menor. No iniciar otro frente de código en paralelo.
+**Actualización verificada 03/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`. GitHub muestra ocho issues abiertos: #689 (rendimiento), #690 (épica futura), #702 (Live Activity), #712 (cero explícito en métricas), #713 (editor de métricas), #714 (evolución de tres meses), #715 (investigación de relaciones) y #716 (resumen de energía/fatiga). No se verificó worktree local, build instalada ni QA física en esta actualización. Reconciliar pendientes funcionales antes de autorizar F1; agrupar pulido visual menor. No iniciar otro frente de código en paralelo.
 
 - Corte histórico del 02/12: #685–#695, #701 y #702 abiertos entonces. La lista actualizada de arriba sustituye ese snapshot; verificar estados reales y evidencia de cierre en GitHub, no reabrir por inercia.
 - Priorizar integridad de los borradores y registros (#692), rendimiento/arranque (#689, #691), errores funcionales y luego pulido. #702 tiene dirección A+B aprobada.
@@ -55,16 +55,18 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 No iniciar F1 por leer este documento. Resolver dependencias y decisiones materiales del spec, preservar trabajo local, recibir autorización del PO y crear issue(s) con enlace a la especificación.
 
-### F2 — Acciones nativas iOS: Spotlight, Siri y Atajos
+### F2 — Integraciones nativas iOS: Spotlight, Siri, Atajos y menú del icono
 
-**Estado:** propuesta por desarrollar.
+**Estado: especificación de producto aprobada y documentada (03/12/2026). Pendiente de autorización y preflight de viabilidad F2.0.** Fuente canónica: [docs/product/specs/ios-integrations.md](docs/product/specs/ios-integrations.md).
 
-Objetivo: que OWNLEVEL sea invocable desde el sistema, no solo desde su icono. Prioridad inicial: iniciar/continuar rutina y cargar comida. Candidatos posteriores: agua, peso, métricas, suplementos, consultar nutrición, abrir Progreso. Evaluar App Intents/App Shortcuts, rutas profundas, acciones rápidas del icono, Siri, botón de acción y Centro de control según soporte real.
+- Superficies aprobadas: Spotlight, Atajos, Siri y Quick Actions del icono. Centro de control y una integración dedicada del botón de acción quedan fuera de F2; asignar un atajo mediante iOS es una posibilidad del sistema, no una garantía.
+- Catálogo: iniciar rutina (selector o específica), continuar sesión, registrar comida guardada, suplementos (depende de F1), métricas personalizadas, agua, peso, pasos, sueño y consultar Nutrición. Ejecución híbrida: navegación segura, escrituras parametrizadas y consultas cuando sean viables.
+- Menú personalizable, ordenable y contextual con sesión activa; Ajustes → Integraciones con catálogo, ejemplos/plantillas de Atajos, configuración, privacidad y actividad con origen verificable.
+- Hoy por defecto, fechas retrospectivas donde el dominio lo permita; pedir parámetros faltantes o abrir editor precompletado. Confirmación contextual ante reemplazos/conflictos, autenticación para datos personales y escrituras con dispositivo bloqueado. Nunca deducir consumos por disparadores ni duplicar efectos.
+- F2.0 viabilidad y firma; F2.1 catálogo/routing seguro; F2.2 descubrimiento y menú; F2.3 escrituras; F2.4 consultas/Siri/automatizaciones; F2.5 Ajustes, origen y validación integral. Orden orientativo: PM puede reorganizar sin perder alcance.
+- Verificar Expo SDK y runtime nativo, Personal Team, entitlements, autenticación, idempotencia y recuperación. Sin garantía de ejecución background, aparición exacta en Spotlight, identificación de invocador o plantillas importables hasta comprobarlo. Si no es seguro, fallback a app autenticada; no duplicar dominio ni cambiar SDK, firma o servicios pagos por inercia.
 
-- Primero navegación segura hacia flujos existentes; confirmación del usuario donde sea necesaria. Después valorar acciones de escritura sin abrir app, con semántica e idempotencia equivalentes.
-- Verificar sesión, cuenta, ruta, estado activo, recuperación de operaciones inciertas y comportamiento al abrir app fría/caliente. No duplicar rutinas, no exponer datos privados en Spotlight sin decisión.
-- Investigación previa de compatibilidad con Expo, configuración nativa reproducible, Diario/Dev, firma Personal Team y entitlements. No asumir que una acción siempre aparecerá en Spotlight ni que un servicio de pago sea obligatorio. El sistema decide presentación/disponibilidad.
-- Decidir la experiencia para crear/configurar Atajos desde la aplicación, parámetros y frases, sin prometer APIs no disponibles. MVP de dos o tres acciones útiles antes de ampliar catálogo.
+No iniciar F2 por leer el spec. Reutilizar F1 y contratos canónicos; crear issue(s) al autorizar ejecución. F3 reutilizará acciones elegibles sin incorporarse a F2.
 
 ### F3 — Widgets iOS
 
@@ -144,7 +146,7 @@ El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas me
 | 2026-12-02 | Priorizar Suplementos como primera función a diseñar; nativas, widgets, biblioteca e Intelligence como secuencia inicial flexible. | Propuesta de orden; alcance detallado pendiente de aprobación individual. |
 | 2026-12-02 | Evitar ciclos estéticos indefinidos; superficies claras ligeras en modo claro, Progreso merece definición propia. | Dirección de producto. |
 | 2026-12-02 | Documentar specs e issues antes de implementación; PM técnico con autonomía razonada y subagentes eficientes. | Método de trabajo acordado. |
-
 | 2026-12-03 | F1 Suplementos: especificación consolidada después de decisiones de producto; ver spec para alcance y salvedades. | Diseño aprobado; sin autorización de implementación. |
+| 2026-12-03 | F2 Integraciones nativas: superficies, catálogo, ejecución híbrida, fechas, privacidad, personalización, plantillas y origen aprobados; ver spec. | Diseño aprobado; F2.0 pendiente y sin autorización de implementación. |
 
-**Siguiente paso:** decidir cuándo activar F1 y crear issue(s) de ejecución; se puede diseñar F2 en conversación sin programar en paralelo. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código.
+**Siguiente paso de producto: F3 — Widgets iOS.** F1 y F2 están especificadas; decidir cuándo activar cada una y crear issue(s) de ejecución. Reconciliar F0 y el trabajo actual de Codex antes de iniciar código. Diseñar F3 no autoriza un frente paralelo de implementación.
