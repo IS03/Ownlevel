@@ -23,7 +23,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
 | [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
-| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas, F3 Widgets y F4 Biblioteca. |
+| [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas, F3 Widgets, F4 Biblioteca y F5 Intelligence. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
 
@@ -95,14 +95,15 @@ No iniciar F4 por leer el spec; prioridad explícita de fluidez y viabilidad, pr
 
 ### F5 — OWNLEVEL Intelligence
 
-**Estado:** épica [#690](https://github.com/IS03/Ownlevel/issues/690), [plan maestro](https://app.notion.com/p/425a0fc666a481d4a941cd979b69d645). No duplicar motor ni reabrir inferencia descartada.
+**Estado: especificación de producto aprobada y documentada (03/12/2026); pendiente de autorización de ejecución.** Fuente canónica de producto: [docs/product/specs/intelligence.md](docs/product/specs/intelligence.md). Seguimiento único: [#690](https://github.com/IS03/Ownlevel/issues/690), [plan maestro](https://app.notion.com/p/425a0fc666a481d4a941cd979b69d645) y [auditoría R0 integrada](docs/progress/ownlevel-intelligence-r0.md) mediante #710. No repetir R0 de cero, conciliar revisión y decisiones técnicas pendientes.
 
-- Evolución: conservar gráficos, filtros y comparación, dirección y cobertura.
-- Tendencias: descubrimiento descriptivo dinámico entre entrenamiento, nutrición, cuerpo, sueño, trabajo, métricas propias y suplementos cuando sean elegibles.
-- Pronósticos: investigar por separado un objetivo futuro preciso; evidencia temporal, comparación con basal, calibración y abstención. Los resultados negativos de #367/#441 se conservan como límites, no se sortean usando IA.
-- Avisos: mostrar hallazgos relevantes dentro de la app; notificaciones inteligentes solo después de validación y decisión de infraestructura.
-- Web y Mobile con mismo contrato/semántica, no UI idéntica obligatoria. Revisar junto al Product Owner la dirección de Progreso antes de ampliar su UI.
-- R0 de lectura y diseño puede prepararse sin bloquear otras especificaciones; ejecutar un único incremento activo tras autorización. El valor descriptivo no depende de que el predictor sea viable.
+- Evolución conserva gráficos, filtros y comparaciones. Tendencias sustituye Qué influye/Relaciones al alcanzar paridad, sin nueva tab principal. Hallazgos automáticos conservadores, preguntas prearmadas y constructor, guardadas dinámicas/fijas; 90 días iniciales y recálculo al cambiar fechas. Detectar cambios entre períodos comparables.
+- Reutilizar calendario y motores según R0, métricas dinámicas, denominadores, cobertura, ausencia/cero y evidencia. No duplicar #714/#715/#725 ni reabrir inferencia descartada #367/#441. Si ranking falla, conservar exploración descriptiva.
+- R1–R6: Foundation, relaciones, EXPAND, Mobile, OBSERVE/paridad Web, dominios nuevos. R7a: investigación de frecuencia semanal, gate de temporalidad/potencia/utilidad/calibración, piloto prospectivo opt-in solo con autorización, consentimiento y retención aprobados. R7b únicamente si supera gate. No bloquear descripción por fracaso predictivo.
+- Avisos relevantes internos primero, categorías/límites/deduplicación; notificaciones externas opcionales después de validación y decisión técnica, sin cron/push/costo no autorizado.
+- Mantener presupuesto candidato R0 (0 requests nuevos en arranque, p95 servidor 800 ms frío/200 ms caliente, resumen ≤30 KB), validar costos/latencia y preservar #689. Mobile primero y paridad funcional Web antes de retirar accesos anteriores; mismos resultados por consulta/revisión. No prometer pronósticos ni hallazgos sin evidencia.
+
+F5 no autoriza código, uso de datos privados ni piloto. Mantener #690 como seguimiento único, R0–R7 como secuencia técnica y un solo frente de implementación.
 
 ### Otras líneas conservadas, sin orden aprobado
 
@@ -155,5 +156,6 @@ El PM puede modificar detalles técnicos/UX no fijados, proponer alternativas me
 | 2026-12-03 | F2 Integraciones nativas: superficies, catálogo, ejecución híbrida, fechas, privacidad, personalización, plantillas y origen aprobados; ver spec. | Diseño aprobado; F2.0 pendiente y sin autorización de implementación. |
 | 2026-12-03 | F3 Widgets: diez familias, primera entrega de siete, estilos fijos, personalización, privacidad, interacción híbrida, galería y frescura contextual aprobados; ver spec. | Diseño aprobado; F3.0 pendiente y sin autorización de implementación. |
 | 2026-12-03 | F4 Biblioteca 2.0: catálogo curado de ~150, fuente sujeta a auditoría, ficha, anatomía, vínculos, favoritos, sustitución y offline aprobados; fluidez y viabilidad demostrada como gate. | Diseño aprobado; F4.0 pendiente y sin autorización de implementación. |
+| 2026-12-03 | F5 Intelligence: Tendencias como destino, descubrimiento conservador, preguntas guardadas, recálculo, cambios, investigación predictiva condicionada y avisos relevantes aprobados; R0 integrada. | Diseño aprobado; R1–R7 y piloto sin autorización de ejecución. |
 
-**Siguiente paso de producto: F5 — OWNLEVEL Intelligence.** Revisar la épica #690 y decisiones/documentos vigentes antes de redefinir, conciliar issues de Progreso relacionados (#714, #715, #725 entre otros) sin duplicar motores ni trabajo. F1–F4 están especificadas; decidir activación y crear issue(s) de ejecución. Reconciliar F0 y trabajo local de Codex. Diseñar F5 no autoriza un frente paralelo de implementación.
+**F1–F5: definición de producto consolidada. Siguiente paso operativo:** conciliar F0, trabajo local de Codex, estado real de main/PRs y Diario; revisar #703 contra main preservando AGENTS.md vigente antes de decidir integración documental. Después seleccionar el primer frente autorizado y crear/actualizar únicamente sus issues de ejecución. F1 es el orden inicial propuesto, no autorización automática; dependencias y urgencias pueden justificar reordenar. No iniciar frentes paralelos, no activar pilotos, migraciones o producción por cerrar la definición.
