@@ -2,6 +2,8 @@
 
 **Actualizado: 09/11/2026 (revisión de títulos y formato).** Copiar **un prompt completo** al iniciar cada chat nuevo; no pegar todos en un chat. **Los 4 títulos usan el mismo formato**: `OWNLEVEL | 0N — Área`. El chat 01 ya es Dirección; crear únicamente 02, 03 y 04. Si el título automático no coincide, renombrarlo manualmente. Los estados y SHA aquí son contexto inicial, **no reemplazan una consulta actual**. Mantener las conversaciones dentro del proyecto OWNLEVEL en ChatGPT para tener una organización común. Si el contexto discrepa de GitHub/Notion, reportarlo.
 
+**Retomada vigente (09/12/2026):** antes de usar los prompts históricos de abajo, leer [ROADMAP.md](../../ROADMAP.md) (F0 y especificaciones F1–F5) y [la retomada del manual operativo](ROADMAP-OPERATIVO.md#retomada-vigente--09122026). Mientras #703 siga draft, leer esas versiones en su rama `docs/product-evolution-roadmap`; no suponer que están en main. Los SHA, issues y órdenes de noviembre son antecedentes, no tareas activas. GitHub verificado 09/12: main `11d2da3`, 22 issues abiertos, único PR #703 documental. Siguiente frente propuesto #721; comprobar autorización, estado local y cola F0. No iniciar #402 ni #441 por leer un prompt antiguo.
+
 **Enlaces comunes**:
 - Roadmap maestro: https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634
 - Protocolo operativo: https://github.com/IS03/Ownlevel/blob/main/docs/coordination/ROADMAP-OPERATIVO.md
