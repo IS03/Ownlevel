@@ -15,6 +15,10 @@ Cuando dos documentos contradigan el estado actual, usar este orden:
 
 ## Producto
 
+### [`../ROADMAP.md`](../ROADMAP.md)
+
+Cola F0 vigente, decisiones de producto, evolución F1–F5 y enlaces a especificaciones. Para retomar, revalidar los issues y el estado local; no ejecutar desde cortes históricos. [Manual operativo](./coordination/ROADMAP-OPERATIVO.md) y [prompts de arranque](./coordination/PROMPTS-DE-CHATS.md) complementan el roadmap.
+
 ### [`product/product-overview.md`](./product/product-overview.md)
 
 Define el propósito de OWNLEVEL, áreas funcionales, principios de UX y alcance actual.

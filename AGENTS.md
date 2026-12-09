@@ -208,6 +208,8 @@ Do not invent a Mobile workaround that weakens architecture.
 
 ## Current roadmap
 
+For resuming work, read [ROADMAP.md](ROADMAP.md) — F0 for the current issue queue and checkpoints, F1–F5 for future product evolution and approved specs — and the current checkpoint in [the operating manual](docs/coordination/ROADMAP-OPERATIVO.md). Revalidate GitHub, local work and the authorized issue before starting. Historical milestones and old handoff prompts are not active assignments. The roadmap is not permission to implement future phases or merge/deploy.
+
 M0 Foundation audit: CLOSED
 M1 Foundation/Auth/API: CLOSED
 M2 Native Home: CLOSED
@@ -281,7 +283,7 @@ Split work only for real reasons such as:
 - Prompts de contexto para chats de Dirección, iOS/QA, Producto, Investigación y para retomar #402 con un único agente de código: [docs/coordination/PROMPTS-DE-CHATS.md](docs/coordination/PROMPTS-DE-CHATS.md).
 - Prioridades de producto: roadmap principal de Notion. Estado de implementación: GitHub issues, PRs, commits y código; código local no publicado puede diferir y debe inspeccionarse antes de cambiar de rama.
 - WIP: un solo agente escribiendo código de producto para la tarea activa. QA e investigación pueden correr en paralelo sin editar archivos compartidos ni producción.
-- Para #402 retomar el trabajo local de hallazgos de portada si existe; #448 ya está integrado. #441 sigue DRAFT experimental y no se incorpora como feature sin un gate de validación autorizado.
+- Los checkpoints de #402 y #441 de noviembre son antecedentes históricos; revalidar GitHub antes de retomar cualquier trabajo relacionado. No incorporar resultados experimentales sin un gate autorizado.
 - Diferenciar test automatizado, merge, despliegue Web, build de OWNLEVEL Diario, instalación y QA física. La QA física no bloquea merges por defecto pero nunca se supone realizada.
 - Evitar recargar la documentación entera para cambios triviales: consultar el manual operativo cuando se planifique una nueva iniciativa, se transfiera trabajo o se reconcilien estados.
 
