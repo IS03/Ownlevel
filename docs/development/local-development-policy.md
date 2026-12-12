@@ -4,10 +4,22 @@ Vigente por decisión del Product Owner del 12/12/2026 una vez integrada en main
 
 ## 1. Una copia física y fuentes de verdad
 
-- Directorio principal acordado: `~/Developer/Ownlevel` (una sola copia del repositorio IS03/Ownlevel, fuera de iCloud). No usar Escritorio, Documentos, Descargas, iCloud Drive, carpetas de renovación de firma, ni directorios de agente para duplicar fuentes, dependencias, builds o artefactos. No usar enlaces simbólicos que redirijan la raíz o sus artefactos a estas ubicaciones.
+- Directorio principal acordado: `~/Developer/OWNLEVEL` (una sola copia del repositorio IS03/Ownlevel, fuera de iCloud). No usar Escritorio, Documentos, Descargas, iCloud Drive, carpetas de renovación de firma, ni directorios de agente para duplicar fuentes, dependencias, builds o artefactos. No usar enlaces simbólicos que redirijan la raíz o sus artefactos a estas ubicaciones.
 - Antes de cada tarea en Mac, verificar desde el checkout: `git rev-parse --show-toplevel`, `git remote get-url origin`, `git status -sb`, `git worktree list --porcelain`, `git branch -vv`, `pwd -P`. Confirmar identidad de repo, ruta física bajo el Developer físico del usuario (no solo prefijo textual), rama autorizada y cambios locales/no publicados. Si no coincide, parar sin mover/borrar nada. Los scripts resuelven rutas desde su archivo o raíz Git; nunca incluir un nombre de usuario o ruta absoluta personal versionada.
 - GitHub conserva código, migraciones, lockfiles, parches, configuración no sensible, instrucciones y PRs. Main es lo integrado; una rama publicada no equivale a main, ni main equivale a datos de producción o binario instalado. No asumir que un push conserva cambios no incluidos, archivos ignorados, credenciales, datos locales/privados ni sesión del iPhone. Recuperar estos por medios seguros, no por clones paralelos. Antes de descartar una copia antigua verificar trabajo no publicado y datos no reconstruibles. No usar clones como respaldo.
 - Agentes remotos sin acceso al checkout Mac: usar conectores GitHub/lectura remota; no fingir preflight/QA local. Si una plataforma exige un checkout remoto efímero para ejecutar código, informar alcance y retención, obtener autorización antes de crearlo y no descargar una copia adicional a la Mac. No exponer secretos ni datos reales al entorno remoto.
+
+### Inicio obligatorio de cada conversación o sesión de agente
+
+Recuperar continuidad desde el mismo repositorio GitHub IS03/Ownlevel, sin reiniciar el proyecto ni reabrir decisiones aprobadas. Antes de modificar: comprobar acceso, identidad y estado físico del checkout; consultar GitHub (main/HEAD vigente, PR abiertos y merges recientes, issues abiertos y cerrados relevantes, ramas/commits y decisiones). Si hay acceso local, `git fetch origin` actualiza referencias sin cambiar la rama ni el árbol de trabajo; inspeccionar `git log -1 origin/main`, `git status -sb` y divergencia de la rama, sin pull/switch automático. No asumir que el clon está limpio por el solo hecho de ser nuevo. Si no hay conectividad, acceso a GitHub o Mac, indicar qué quedó sin verificar y no iniciar modificaciones que dependan de ese dato.
+
+Leer AGENTS.md y CLAUDE.md, README, índice docs/README.md, roadmap vigente y pendientes (incluidos PRs documentales si todavía no se integraron), manual operativo y prompts de coordinación; consultar las especificaciones, arquitectura, identidad/diseño, guías técnicas, pruebas, versiones y decisiones que correspondan a la tarea. En un traspaso general recuperar también el contexto de las implementaciones recientes. No repetir auditorías completas por cada corrección pequeña: usar el contexto verificado y releer solo lo cambiado o directamente relevante. Separar decisión aprobada, propuesta, código integrado, despliegue y QA física. Un PR de roadmap no es autorización de ejecución. Si la política todavía está en PR, respetar también AGENTS vigente de main y resolver diferencias sin perder reglas.
+
+### Codex y otras herramientas: asociación persistente
+
+La ubicación autorizada para este proyecto es exactamente `~/Developer/OWNLEVEL`; no trabajar sobre Margen ni Argentina-universo-sur ni cambiar su configuración. Preferir modo Local, abrir/asociar el proyecto existente a esa carpeta (no clonar ni crear un worktree). Si la versión de la app ofrece cambiar carpeta del proyecto, usarla conservando conversaciones; si no, abrir la carpeta local existente, mantener las conversaciones anteriores y verificar el alcance antes de cada tarea. No borrar proyectos/chats ni editar bases internas de la app como atajo. Si se usa CLI, iniciar desde `cd "$HOME/Developer/OWNLEVEL"` y ejecutar `codex` con la instalación existente. Verificar `pwd -P` y Git antes de escribir. No afirmar que se cambió la asociación de la app desde un agente remoto.
+
+AGENTS.md y esta guía son las instrucciones persistentes versionadas para Codex; CLAUDE.md importa AGENTS.md. Si existe un campo de instrucciones por proyecto, agregar solo una referencia a AGENTS.md y esta guía, sin duplicar el texto ni modificar instrucciones globales. No crear .codex/config.toml solo para repetir instrucciones Markdown. Las nuevas sesiones y todos los subagentes deben aplicar el protocolo de inicio y cierre. Una herramienta que no puede utilizar el checkout existente debe informar la limitación antes de crear otro entorno.
 
 ## 2. Ramas, coordinación y exclusión
 
@@ -24,7 +36,7 @@ Mantener temporales de tarea, capturas QA, reportes y logs en `.local/<tarea>/` 
 | npm/Node | Raíz `node_modules/`, y `apps/mobile/node_modules/`: son dos árboles de dependencias legítimos, no workspaces; conservar y reutilizar mientras lockfiles y entorno coincidan. Cache global de npm según `npm config get cache`, reutilizar; no limpiar por rutina. No instalar dependencias nuevas solo para mantenimiento. |
 | Expo | `apps/mobile/.expo/`, `apps/mobile/ios/`, `apps/mobile/android/` generados e ignorados. No confundir con Capacitor legado `ios/` y `mobile/` versionados. No borrar ni regenerar nativo por renovación. Metro: reutilizar proceso de la variante correcta; detener solo procesos propios cuando ya no se necesiten. |
 | Xcode / Diario | `apps/mobile/.expo/ios-daily/native` es workspace generado, no clon; usa el proyecto Expo y Pods existentes. `device` y `simulator` dentro de `.expo/ios-daily/` separan DerivedData por destino, no por rama. `ios:daily` ya pasa `-derivedDataPath`; no duplicarlo con un checkout para firmar. Conservar producto válido más reciente y reutilizar build incremental. |
-| Xcode Dev / CocoaPods | `apps/mobile/ios/Pods` pertenece al proyecto generado; lock canónico en `apps/mobile/native-lock/Podfile.lock`. DerivedData por defecto puede estar en `~/Library/Developer/Xcode/DerivedData`. En Xcode Settings > Locations revisar Derived Data; si una compilación propia admite ruta relativa/controlada, usar una ubicación estable bajo `.local/` o la ruta existente. No cambiar ajuste global sin valorar otras apps. No borrar Pods/DerivedData mientras estén en uso; si se identifica una build obsoleta, revisar antes de eliminar solo ese directorio. CocoaPods y compiladores conservan caches compartidas necesarias. |
+| Xcode Dev / CocoaPods | `apps/mobile/ios/Pods` pertenece al proyecto generado; lock canónico en `apps/mobile/native-lock/Podfile.lock`. DerivedData por defecto puede estar en `~/Library/Developer/Xcode/DerivedData`. En Xcode Settings > Locations revisar Derived Data; si una compilación propia admite ruta relativa/controlada, usar una ubicación estable bajo `.local/` o la ruta existente. No cambiar ajustes globales que afecten a otros proyectos; cualquier excepción requiere autorización específica. No borrar Pods/DerivedData mientras estén en uso; si se identifica una build obsoleta, revisar antes de eliminar solo ese directorio. CocoaPods y compiladores conservan caches compartidas necesarias. |
 | Docker/Supabase local | Docker Desktop conserva imágenes, capas, contenedores y volúmenes en su almacenamiento administrado. Un único stack de pruebas del repo, solo cuando haga falta. No mover su disco, usar prune/reset ni borrar volúmenes sin autorización; revisar primero `docker system df`, `docker ps -a`, `docker volume ls`. Detener solo stack propio cuando ya no se use, sin opciones de borrado. |
 | Next/Vercel | `.next/`, `coverage/`, `out/`, `.vercel/` ya ignorados; reutilizar caches útiles. Vercel remoto genera artefactos fuera de la Mac: no descargar builds ni logs completos si no hacen falta. |
 
@@ -32,18 +44,18 @@ Excepciones necesarias: macOS, Xcode/SDKs y simuladores (Library/CoreSimulator),
 
 ## 4. Reinstalación reproducible desde GitHub (Mac)
 
-No desinstalar Diario, Dev ni Capacitor del iPhone, no tocar Keychain, datos del teléfono, App Groups, credenciales ni producción. Eliminar un checkout no borra la BD remota, pero sí pudo eliminar archivos ignorados o cambios no publicados. Si falta una credencial/dato, recuperar por su fuente segura; no inventarlo.
+Si el repositorio ya fue clonado nuevamente, no repetir clonación: comenzar por el preflight, instalar únicamente dependencias faltantes y recuperar configuración no versionada sin sobrescribir valores existentes. No desinstalar Diario, Dev ni Capacitor del iPhone, no tocar Keychain, datos del teléfono, App Groups, credenciales ni producción. Eliminar un checkout no borra la BD remota, pero sí pudo eliminar archivos ignorados o cambios no publicados. Si falta una credencial/dato, recuperar por su fuente segura; no inventarlo.
 
 ### A. Clonar y verificar una sola vez
 
-En Terminal, autenticado a GitHub con SSH o HTTPS mediante el método de credenciales habitual (nunca token dentro de la URL). Si existe el directorio, no clonar encima: inspeccionarlo primero. Confirmar en Finder/Terminal que Developer no es sincronizado ni un symlink a iCloud.
+Solo para reinstalaciones futuras cuando no exista el checkout. En Terminal, autenticado a GitHub con SSH o HTTPS mediante el método de credenciales habitual (nunca token dentro de la URL). Si existe el directorio, no clonar encima: inspeccionarlo primero. Confirmar en Finder/Terminal que Developer no es sincronizado ni un symlink a iCloud.
 
 ```sh
 mkdir -p "$HOME/Developer"
 cd "$HOME/Developer"
 pwd -P
-git clone https://github.com/IS03/Ownlevel.git Ownlevel
-cd Ownlevel
+git clone https://github.com/IS03/Ownlevel.git OWNLEVEL
+cd OWNLEVEL
 git remote get-url origin
 git status -sb
 git rev-parse HEAD
@@ -130,7 +142,7 @@ Registrar SHA exacto antes de build, variante, resultado de verify, fecha de exp
 
 ## 5. Cierre obligatorio de cada tarea y auditoría segura
 
-Antes de declarar entrega, verificar estado y diffs, preservar cambios de todos los agentes y comprobar SHA/PR publicado si hubo autorización. Eliminar únicamente temporales propios, prescindibles e identificados después de revisar su contenido; no borrar capturas/reportes que deban conservarse. Inventariar ramas/worktrees/builds obsoletos y solicitar aprobación cuando corresponda. Conservar dependencias, caches útiles y última build válida. Reportar residuos, rutas externas inevitables, trabajo no publicado y confirmar si se crearon copias externas (o que no se crearon). Si falta acceso a Mac, declararlo explícitamente. No usar git clean -fdx, reset --hard, rm -rf genérico, docker prune/reset, borrar entornos, credenciales, bases, simuladores, volúmenes o perfiles. No borrar fuera del scope de tarea.
+Antes de declarar entrega, detener los servidores, procesos Metro/Next y contenedores temporales iniciados por la propia tarea si ya no son necesarios; no detener servicios compartidos o usados por otro agente ni eliminar sus datos/volúmenes. Registrar qué se detuvo o conservó y por qué. Verificar estado y diffs, preservar cambios de todos los agentes y comprobar SHA/PR publicado si hubo autorización. Eliminar únicamente temporales propios, prescindibles e identificados después de revisar su contenido; no borrar capturas/reportes que deban conservarse. Inventariar ramas/worktrees/builds obsoletos y solicitar aprobación cuando corresponda. Conservar dependencias, caches útiles y última build válida. Reportar residuos, rutas externas inevitables, trabajo no publicado y confirmar si se crearon copias externas (o que no se crearon). Si falta acceso a Mac, declararlo explícitamente. No usar git clean -fdx, reset --hard, rm -rf genérico, docker prune/reset, borrar entornos, credenciales, bases, simuladores, volúmenes o perfiles. No borrar fuera del scope de tarea.
 
 Auditoría manual de solo lectura desde la raíz:
 ```sh
@@ -145,7 +157,7 @@ npm config get cache
 ```
 Verificar la ruta física con `pwd -P` y `git rev-parse --show-toplevel`, y que no esté en CloudStorage/Mobile Documents ni enlazada a iCloud. El resultado de git clean no es una lista de eliminación: incluye secretos, bases y dependencias. Seleccionar una ruta propia específica, comprobar que no esté en uso ni contenga datos únicos, mostrar vista previa (nombre, tamaño, motivo), y eliminar solo tras la revisión requerida; no automatizar borrados globales. Si el mantenimiento manual resulta repetitivo, proponer un script de auditoría read-only que use estas mismas herramientas y una allowlist explícita para temporales propios, con pruebas antes de habilitar cualquier borrado. No incorporar nuevas dependencias ni un limpiador destructivo en esta política.
 
-Formato de entrega obligatorio: repo/rama/SHA, status y cambios preservados, publicación autorizada sí/no, temporales retirados, artefactos/caches conservados, worktrees/ramas obsoletos detectados, residuos pendientes y motivo, copias externas sí/no/no verificable, pruebas realizadas y límites.
+Formato de entrega obligatorio: repo/rama/SHA, servidores y contenedores propios detenidos/conservados, status y cambios preservados, publicación autorizada sí/no, temporales retirados, artefactos/caches conservados, worktrees/ramas obsoletos detectados, residuos pendientes y motivo, copias externas sí/no/no verificable, pruebas realizadas y límites.
 
 ## 6. Alcance y mantenimiento
 
