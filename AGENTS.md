@@ -192,6 +192,10 @@ scope
 
 The user performs visual/functional QA on Simulator/iPhone.
 
+## Permanent local development and storage policy (Mac)
+
+Mandatory for every agent (Codex, Claude Code, ChatGPT Work, subagents and future tools): read and follow [local development policy](docs/development/local-development-policy.md) before any local task. Use the single existing physical checkout at `~/Developer/Ownlevel`, outside iCloud. Verify repo identity, real path, branch, status and worktrees before acting. No extra clones/worktrees, external project copies or duplicate build environments by default; an additional worktree requires explicit owner authorization. Remote agents must disclose lack of local access and must not create a local duplicate. Delegate with bounded file ownership, coordinate branch/build operations, reuse caches and dependencies, and keep task artifacts in ignored `.local/` or existing generated paths. Preserve unpushed work, credentials, local data and installed apps; no destructive general cleanup. Finish every task with the policy's Git/publication, selective cleanup, residue and external-copy report. Reinstall and renew in the same checkout using the documented lockfiles and native scripts. Historical parallel checkout instructions do not override this policy. Do not alter product, security, approval or release gates.
+
 ## Scope discipline
 
 Do not perform broad repo audits unless explicitly requested.
