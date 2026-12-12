@@ -87,6 +87,10 @@ headers, PWA privada y reglas para extender límites de confianza.
 
 ## Desarrollo
 
+### [`development/local-development-policy.md`](./development/local-development-policy.md)
+
+Política obligatoria de agentes: checkout único, almacenamiento, worktrees, toolchain, reinstalación, firma y cierre seguro. AGENTS.md es la referencia principal.
+
 ### [`development/engineering-guidelines.md`](./development/engineering-guidelines.md)
 
 Convenciones de ingeniería, validación, Next.js, Supabase, responsive y criterios para cambios seguros.
