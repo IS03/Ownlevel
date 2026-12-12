@@ -15,7 +15,7 @@
 
 ---
 
-**Regla vigente para todos los prompts (12/12/2026):** leer [AGENTS.md](../../AGENTS.md) y [política de desarrollo local](../development/local-development-policy.md) antes de actuar. No reutilizar como instrucciones las referencias históricas a checkouts/builds paralelos. Un checkout físico, delegación acotada y cierre obligatorio según esa política.
+**Regla vigente para todos los prompts (12/12/2026):** leer [AGENTS.md](../../AGENTS.md) y [política de desarrollo local](../development/local-development-policy.md) antes de actuar. No reutilizar como instrucciones las referencias históricas a checkouts/builds paralelos. Un checkout físico en ~/Developer/OWNLEVEL, modo Local preferente, delegación acotada y cierre obligatorio según esa política. Cada nueva conversación debe ejecutar el protocolo de recuperación de contexto GitHub de la guía antes de modificar; no iniciar nuevas funcionalidades sin encargo autorizado.
 
 ## PROMPT 1 — Dirección y Roadmap (este chat, o nuevo si hay que reiniciar)
 
