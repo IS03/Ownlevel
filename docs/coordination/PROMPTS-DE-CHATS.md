@@ -15,6 +15,8 @@
 
 ---
 
+**Regla vigente para todos los prompts (12/12/2026):** leer [AGENTS.md](../../AGENTS.md) y [política de desarrollo local](../development/local-development-policy.md) antes de actuar. No reutilizar como instrucciones las referencias históricas a checkouts/builds paralelos. Un checkout físico, delegación acotada y cierre obligatorio según esa política.
+
 ## PROMPT 1 — Dirección y Roadmap (este chat, o nuevo si hay que reiniciar)
 
 **TÍTULO EXACTO DE ESTA CONVERSACIÓN: OWNLEVEL | 01 — Dirección y Roadmap.** Este es el nombre que quiero ver en ChatGPT. Intentá que se utilice como título; si la plataforma no te permite renombrar el chat, indicame que debo cambiarlo manualmente desde la lista de conversaciones. No afirmes que lo renombraste sin comprobarlo.
