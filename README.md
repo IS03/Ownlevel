@@ -77,15 +77,15 @@ public/           assets e identidad visual
 
 ## Desarrollo local
 
-**Una sola copia física:** `~/Developer/Ownlevel`, fuera de iCloud. Consultar primero [AGENTS.md](./AGENTS.md) y la [política permanente de desarrollo local](./docs/development/local-development-policy.md), que contiene la reinstalación completa, toolchain exacto, secretos, servicios, firma de iOS y limpieza.
+**Una sola copia física:** `~/Developer/OWNLEVEL`, fuera de iCloud. Consultar primero [AGENTS.md](./AGENTS.md) y la [política permanente de desarrollo local](./docs/development/local-development-policy.md), que contiene la reinstalación completa, toolchain exacto, secretos, servicios, firma de iOS y limpieza.
 
 En un directorio nuevo (si existe, inspeccionarlo en lugar de clonar otra vez):
 
 ```bash
 mkdir -p "$HOME/Developer"
 cd "$HOME/Developer"
-git clone https://github.com/IS03/Ownlevel.git Ownlevel
-cd Ownlevel
+git clone https://github.com/IS03/Ownlevel.git OWNLEVEL
+cd OWNLEVEL
 npm ci
 npm --prefix apps/mobile ci
 ```
