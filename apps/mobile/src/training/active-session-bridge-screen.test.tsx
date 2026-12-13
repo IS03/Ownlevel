@@ -5,7 +5,9 @@ import { AccessibilityInfo, ActionSheetIOS, Alert, AppState, DeviceEventEmitter,
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { State, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
+import { Stack } from 'expo-router';
 import Animated, { withSpring, withTiming } from 'react-native-reanimated';
+import TrainLayout from '../../app/(tabs)/train/_layout';
 import type { MobileApiClient } from '@/api/client';
 import type { SessionDetailDto } from '@/api/active-session';
 import { AppIcon, GlassSurface, OwnlevelThemeProvider, spacing } from '@/design-system';
@@ -48,7 +50,7 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => {
   const Container = ({ children }: { children?: React.ReactNode }) => children ?? null;
   return { useLocalSearchParams: () => ({}), useRouter: () => mockRouter, useNavigation: () => mockNavigation, useFocusEffect: () => undefined,
-    Stack: { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) } };
+    Stack: Object.assign(Container, { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) }) };
 });
 jest.mock('expo-router/build/react-navigation/core/usePreventRemove', () => ({ usePreventRemove: () => undefined }));
 jest.mock('./routine-exercise-picker-body', () => jest.requireActual('./routine-exercise-picker-body.tsx'));
@@ -923,24 +925,33 @@ describe('native finish screen (M3.4-2)', () => {
     fireEvent.press(view.getByRole('button', { name: 'Descartar entrenamiento' })); expect(alert).toHaveBeenCalled(); expect(api.finish).not.toHaveBeenCalled();
     controller.dispose();
   });
-  it('routes Listo to Training after a confirmed finish', async () => {
+  it('routes Listo once after recovering a finish outside the sheet, with the receipt still on screen', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
-    await completeSet(view, controller); jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: completedDetail(), meta });
+    await completeSet(view, controller);
+    jest.mocked(api.finish).mockResolvedValueOnce({ status: 'unavailable', reason: 'network', meta: { ...meta, outcome: 'unavailable' } });
     await act(async () => { await controller.finish(); for (let i = 0; i < 40; i++) await Promise.resolve(); });
-    let leaveFrame: FrameRequestCallback | undefined;
-    const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => { leaveFrame = callback; return 1; });
+    expect(view.queryByTestId('post-workout-screen')).toBeNull();
+    jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: completedDetail(), meta });
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Comprobar operación' })); for (let i = 0; i < 40; i++) await Promise.resolve(); });
+    expect(jest.mocked(api.finish).mock.calls[1][0]).toEqual(jest.mocked(api.finish).mock.calls[0][0]);
     try {
       fireEvent.press(view.getByRole('button', { name: 'Listo' }));
       fireEvent.press(view.getByRole('button', { name: 'Listo' }));
-      // Keep the receipt on screen and mask the closed session before the stack replacement begins.
       expect(view.getByTestId('post-workout-screen')).toBeTruthy();
-      expect(view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true })).toBeTruthy();
+      const cover = view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true });
+      expect(cover.children).toHaveLength(0);
+      expect(StyleSheet.flatten(cover.props.style).backgroundColor).toBeTruthy();
       expect(mockHeaderOptions.headerShown).toBe(false);
       expect(mockReplace).not.toHaveBeenCalled();
-      act(() => leaveFrame?.(0));
+      const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } };
+      fireEvent(cover, 'layout', layout);
+      fireEvent(cover, 'layout', layout);
       expect(mockReplace).toHaveBeenCalledTimes(1);
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)/train'); expect(mockNavigate).not.toHaveBeenCalled();
-    } finally { frame.mockRestore(); controller.dispose(); }
+      expect(mockReplace).toHaveBeenCalledWith({ pathname: '/(tabs)/train', params: { fromWorkoutReceipt: '1' } });
+      expect(mockNavigate).not.toHaveBeenCalled();
+      expect(view.getByTestId('post-workout-screen')).toBeTruthy();
+      expect(api.finish).toHaveBeenCalledTimes(2);
+    } finally { controller.dispose(); }
   });
   it('keeps the finish-sheet receipt above the outgoing session until Training replaces it', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
@@ -949,18 +960,31 @@ describe('native finish screen (M3.4-2)', () => {
     fireEvent.press(view.getByRole('button', { name: 'Finalizar entrenamiento' }));
     await act(async () => { await controller.finish(); for (let i = 0; i < 40; i++) await Promise.resolve(); });
     expect(view.getByTestId('post-workout-screen')).toBeTruthy();
-    let leaveFrame: FrameRequestCallback | undefined;
-    const frame = jest.spyOn(global, 'requestAnimationFrame').mockImplementation(callback => { leaveFrame = callback; return 1; });
+    const modal = () => view.UNSAFE_getAllByType(Modal).find(node => node.props.presentationStyle === 'overFullScreen')!;
+    expect(modal().props.animationType).toMatch(/^(slide|fade)$/);
     try {
       fireEvent.press(view.getByRole('button', { name: 'Listo' }));
+      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
       expect(view.getByTestId('post-workout-screen')).toBeTruthy();
-      expect(view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true })).toBeTruthy();
+      expect(modal().props).toMatchObject({ visible: true, animationType: 'none' });
+      const cover = view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true });
+      expect(cover.children).toHaveLength(0);
       expect(mockHeaderOptions.headerShown).toBe(false);
       expect(mockReplace).not.toHaveBeenCalled();
-      act(() => leaveFrame?.(0));
-      expect(mockReplace).toHaveBeenCalledWith('/(tabs)/train');
+      const layout = { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 844 } } };
+      fireEvent(cover, 'layout', layout);
+      fireEvent(cover, 'layout', layout);
+      expect(mockReplace).toHaveBeenCalledTimes(1);
+      expect(mockReplace).toHaveBeenCalledWith({ pathname: '/(tabs)/train', params: { fromWorkoutReceipt: '1' } });
+      expect(view.getByTestId('post-workout-screen')).toBeTruthy();
       expect(api.finish).toHaveBeenCalledTimes(1);
-    } finally { frame.mockRestore(); controller.dispose(); }
+    } finally { controller.dispose(); }
+  });
+  it('skips the Training index transition only for a receipt exit', () => {
+    const view = render(<OwnlevelThemeProvider initialMode="light"><TrainLayout /></OwnlevelThemeProvider>);
+    const index = view.UNSAFE_getAllByType(Stack.Screen).find(screen => screen.props.name === 'index')!;
+    expect(index.props.options({ route: { params: { fromWorkoutReceipt: '1' } } })).toMatchObject({ animation: 'none' });
+    expect(index.props.options({ route: {} }).animation).toBeUndefined();
   });
   it('records pain on an iOS-style slider: no default, values including 0, Sin dolor twice returns to unanswered', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
