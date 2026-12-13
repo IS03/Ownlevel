@@ -23,6 +23,16 @@ beforeEach(() => { jest.useFakeTimers(); mockReduced = false; });
 afterEach(() => { jest.useRealTimers(); });
 
 describe('#510 Pasos in «Tu día»', () => {
+  it('keeps metric and context icons clear of the dark raised tile in both themes', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const view = render(<OwnlevelThemeProvider initialMode={mode}><NutritionDayPanel data={steps(0)} onDetail={() => undefined} /></OwnlevelThemeProvider>);
+      for (const icon of ['steps-1', 'flame', 'scale']) {
+        expect(StyleSheet.flatten(view.getByTestId(`nutrition-panel-icon-${icon}`, H).props.style).backgroundColor).toBeUndefined();
+      }
+      expect(view.getByTestId('nutrition-metric-ring-steps-1-track', H)).toBeTruthy();
+      view.unmount();
+    }
+  });
   it('has the same structure with and without a reading: the goal is always its own line, so the icon never moves', () => {
     const empty = render(panel(steps(null))), filled = render(panel(steps(12900)));
     expect(empty.getByText('/ 8.000 pasos')).toBeTruthy(); expect(filled.getByText('/ 8.000 pasos')).toBeTruthy();

@@ -17,7 +17,7 @@ export type PostWorkoutHero =
 export type PostWorkoutRow = { id: string; kind: 'improvement' | 'added'; title: string; detail: string };
 export type PostWorkoutModel = {
   /** The routine's clean name (or «Entrenamiento»); `announcement` keeps the saved confirmation for VoiceOver. */
-  title: string; announcement: string; line: string; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
+  title: string; announcement: string; line: string; compactLine: string; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
 };
 
 const MAX_ROWS = 3;
@@ -49,8 +49,8 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
   const data = summary?.sessionId === finished.sessionId ? summary : undefined;
   const exercises = detail?.session.id === finished.sessionId ? detail.exercises : [];
   const volume = volumeLabel(data?.volumeKg ?? null);
-  const line = [compactWeekdayDate(finished.logDate), sessionDuration(finished.startedAt, finished.endedAt),
-    plural(finished.completedSetCount, 'serie', 'series'), volume].filter(Boolean).join(' · ');
+  const compactLine = [sessionDuration(finished.startedAt, finished.endedAt), plural(finished.completedSetCount, 'serie', 'series')].filter(Boolean).join(' · ');
+  const line = [compactWeekdayDate(finished.logDate), compactLine, volume].filter(Boolean).join(' · ');
 
   const records = data?.highlights.filter(item => item.kind === 'record') ?? [];
   const recordIds = new Set(records.map(item => item.exerciseId));
@@ -80,7 +80,7 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
   const added = (finished.routineAdditions ?? []).filter(item => item.outcome === 'added').map(item => ({
     id: `added-${item.sessionExerciseId}`, kind: 'added' as const, title: `${item.name} se sumó a ${finished.name}`, detail: 'Va a estar en tu próxima sesión' }));
   return {
-    title: finished.routineId ? finished.name : 'Entrenamiento', announcement: finished.routineId ? `${finished.name} guardado` : 'Entrenamiento guardado', line, hero,
+    title: finished.routineId ? finished.name : 'Entrenamiento', announcement: finished.routineId ? `${finished.name} guardado` : 'Entrenamiento guardado', line, compactLine, hero,
     rows: [...improved, ...added].slice(0, MAX_ROWS), feelings: sessionFeelings(finished.metadata), note: finished.metadata.notes?.trim() || null,
   };
 }

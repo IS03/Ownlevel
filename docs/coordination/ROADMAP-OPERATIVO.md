@@ -6,6 +6,8 @@
 >
 > Este archivo complementa [AGENTS.md](../../AGENTS.md), no modifica su arquitectura, convenciones, ni reglas de seguridad.
 
+**Política permanente de entorno local (12/12/2026):** aplicar [AGENTS.md](../../AGENTS.md) y [la guía de desarrollo local](../development/local-development-policy.md). Una sola copia física; no crear worktrees sin autorización, ni ejecutar builds/cambios de rama concurrentes que se interfieran. Los checkouts paralelos descritos abajo son históricos, no autorizaciones vigentes. Cierre y limpieza obligatorios según la guía.
+
 ## 1. Regla de coordinación: una sola fuente por tipo de verdad
 
 - **GitHub `main`**: implementación integrada; **PR**: cambios propuestos; **issue**: alcance y criterios pendientes; **worktree local**: posible trabajo no publicado que NO es visible desde conectores remotos.
@@ -24,6 +26,8 @@ Para retomar, leer primero [AGENTS.md](../../AGENTS.md) y [ROADMAP.md, F0](../..
 - Diario: última Release y vencimiento de firma comunicados el 03/12; las capturas del 09/12 no verifican SHA ni firma. Comprobar firma/entitlements y estado instalado antes de una nueva build, conservar datos e identidad; usar [guía Diario](../mobile/ios-daily-release.md). Verificar Vercel y Supabase solo cuando corresponda; no asumir que el corte previo sigue vigente.
 - QA de retomada: reproducir bloqueos y animaciones en iPhone, verificar cero vs ausencia, cronómetro y recuperación al retirar RIR, Live Activity, permisos/entrega de Avisos y los flujos visuales afectados. Separar prueba automatizada, merge, despliegue, build, instalación y QA física. No cargar registros ficticios en cuenta real ni copiar capturas privadas.
 - Trabajar un frente por vez, con preflight corto, pruebas focalizadas y builds consolidadas. Delegar lectura/revisión a subagentes acotados si conviene; evitar auditorías repetitivas. No cerrar cuestiones pendientes por el mero merge ni iniciar código al actualizar documentos.
+
+**Retomada operativa 13/12/2026:** política local #731 integrada en `bc2034c`; roadmap #703 conciliado para integración. El propietario autorizó integrar ambos y continuar la recuperación del entorno. No se ejecutó trabajo local ni QA física. Preflight de Mac acotado: Xcode 27.2 frente al guard 27.0, entorno no versionado, Supabase local exclusivo y auditoría selectiva de residuos. No repetir auditorías ni reconstrucciones innecesarias. Después de recuperar el entorno, seguir F0 (#721 primero). No confundir autorización de continuidad con prueba de instalación ni modificación de producción; mantener gates de seguridad.
 
 ## 2. Estado verificado al 09/11/2026
 

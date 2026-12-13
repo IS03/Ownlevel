@@ -2,6 +2,8 @@
 
 El proyecto Expo de `apps/mobile/ios` es generado y permanece ignorado. El `ios/` de la raíz es el cliente Capacitor legado; no interviene en este procedimiento.
 
+Antes de reconstruir, aplicar la [política permanente de desarrollo local](../development/local-development-policy.md): mismo checkout físico, sin clon nuevo ni borrado de datos; validar toolchain y recuperar entorno público antes de generar iOS.
+
 ## Reconstrucción controlada
 
 En un clon limpio, con `apps/mobile/ios` ausente:

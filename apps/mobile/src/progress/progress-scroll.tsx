@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type RefreshControlPr
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedStyle, useScrollViewOffset } from 'react-native-reanimated';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppText, GlassSurface, ScrollScreen, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, ScrollScreen, brandTokens, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { CompareHeaderButton, CompareChip, PeriodCaption, PeriodBar, ProgressPeriodBlock, STRIP } from './period-controls';
 import { CompareSheet, CustomRangeSheet } from './period-sheets';
 import { daysBetween, isCurrentProgressRange, progressRange, rangeShortLabel, shortRange } from './progress-range';
@@ -36,7 +36,7 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
 }) {
   const router = useRouter(),reduced=useReduceMotion();
   const { colors } = useOwnlevelTheme();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const { fontScale, width } = useWindowDimensions();
   // Keep the full title at narrow widths too, before accessibility text sizes are reached.
   const compactLarge = compactPeriod && (fontScale > 1.15 || width < 375);
@@ -74,9 +74,10 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
   });
   const rangeStyle = useAnimatedStyle(() => ({ opacity: interpolate(offset.value, [SHRINK * 0.5, SHRINK], [0, 1], Extrapolation.CLAMP) }));
   const barTitle = compactTitle ?? title;
+  const dockFloor = Math.max(bottom, brandTokens.layout.tabBarHeight + brandTokens.layout.tabBarInset) + spacing.sm;
   return <>
     <Stack.Screen options={{ title: barTitle, headerShown: false }} />
-    <ScrollScreen safeAreaEdges={bottomDock ? ['left', 'right'] : undefined} testID={testID} scrollRef={scroll} scrollEdge edgeExtra={barHeight + 8} edgeFade={10} topInset="manual"
+    <ScrollScreen testID={testID} scrollRef={scroll} scrollEdge edgeExtra={barHeight + 8} edgeFade={10} topInset="manual"
       // The spinner shows below the fixed header, not behind it.
       refreshControl={refreshControl ? cloneElement(refreshControl, {
         progressViewOffset: header,
@@ -101,9 +102,9 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
       </View> : <ProgressPeriodBlock {...open} /> : null}
       {children}
       {/* The floating tab bar sits over the end of the page: the last row always scrolls clear of it. */}
-      {bottomDock ? null : <View style={styles.tabRoom} />}
+      <View testID={bottomDock ? 'progress-dock-scroll-room' : undefined} style={bottomDock ? { height: dockFloor + brandTokens.layout.buttonHeight + spacing.lg } : styles.tabRoom} />
     </ScrollScreen>
-    {bottomDock ? <BottomDock>{bottomDock}</BottomDock> : null}
+    {bottomDock ? <BottomDock floor={dockFloor}>{bottomDock}</BottomDock> : null}
     <View pointerEvents="box-none" style={[styles.header, { paddingTop: top }]}>
       <View pointerEvents="box-none" style={[styles.bar, { height: barHeight }]}>
         {root ? null : <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={4} onPress={onBack ?? (() => router.back())} testID="progress-back">
@@ -127,17 +128,15 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
     {comparisonControls && sheet === 'compare' ? <CompareSheet proposal={proposal} onClose={() => { setSheet(null); setProposal(null); }} /> : null}
   </>;
 }
-function BottomDock({ children }: { children: ReactNode }) {
-  const { bottom } = useSafeAreaInsets();
-  const { colors } = useOwnlevelTheme();
-  return <View style={[styles.bottomDock, { backgroundColor: colors.background, paddingBottom: Math.max(bottom, spacing.sm) }]}>{children}</View>;
+function BottomDock({ children, floor }: { children: ReactNode; floor: number }) {
+  return <View pointerEvents="box-none" testID="progress-bottom-dock" style={[styles.bottomDock, { bottom: floor }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
-  bottomDock: { alignItems: 'flex-end', paddingHorizontal: spacing.lg, paddingTop: spacing.xs },
+  bottomDock: { position: 'absolute', left: 0, right: 0, alignItems: 'flex-end', paddingHorizontal: spacing.lg },
+  tabRoom: { height: brandTokens.layout.tabBarHeight + spacing.xs },
   // A long question under the bar keeps its own air instead of touching it.
   multilineTitle: { paddingTop: spacing.md },
-  tabRoom: { height: 72 },
   header: { position: 'absolute', top: 0, left: 0, right: 0 },
   bar: { height: BAR, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
   titleSlot: { flex: 1, height: BAR, justifyContent: 'center' },

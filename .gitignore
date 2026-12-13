@@ -51,3 +51,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local task artifacts, QA captures and temporary reports (never commit)
+/.local/
+
+# Signing material (also protected in apps/mobile)
+*.p8
+*.p12
+*.mobileprovision
+*.jks

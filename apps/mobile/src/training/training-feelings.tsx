@@ -82,7 +82,7 @@ export function TrainingFeelings({ journal, phase, disabled = false, controller 
   const open = pinned || editing;
   const status = sending ? null : phaseStatus(state, phase);
   // While a read is in flight its previous failure stays hidden; it comes back only if this read fails too.
-  const unread = state.readError && !state.busy;
+  const unread = state.readError && !state.readErrorDeferred && !state.busy;
   const readNotice = unread ? state.error ?? UNREAD : null;
   const answered = keys.flatMap(key => { const value = journal.value(key); return value === null ? [] : [`${labelOf(key)} ${FEELING_LABELS[scaleOf(key)][value - 1].toLowerCase()}`]; });
   // #512 (A): the save row sits under the scales and says «Sin guardar» itself, so the status line below does not repeat it.

@@ -13,7 +13,7 @@ export type LiveActivityApi<P = LiveActivityProps> = {
 };
 /** `sessionId`: what the activity belongs to (a session, an unfinished meal); a different one replaces it. */
 type SyncState<P> = { sessionId: string; props: P };
-type Options<P> = { url?: (sessionId: string) => string; stale?: (props: P) => Date | undefined };
+type Options<P> = { url?: (sessionId: string) => string; stale?: (props: P) => Date | undefined; prepare?: (props: P) => Promise<P> };
 
 function staleDate(props: LiveActivityProps) {
   // The system marks the activity stale when the rest ends, even with the app suspended.
@@ -25,7 +25,7 @@ function staleDate(props: LiveActivityProps) {
  * activity this app no longer owns (a crash, another account, a session closed elsewhere) is ended on the next sync.
  */
 export function createLiveActivitySync<P extends object = LiveActivityProps>(resolve: () => LiveActivityApi<P> | null,
-  { url = sessionUrl, stale = staleDate as unknown as (props: P) => Date | undefined }: Options<P> = {}) {
+  { url = sessionUrl, stale = staleDate as unknown as (props: P) => Date | undefined, prepare }: Options<P> = {}) {
   let wantedKey: string | null = null;
   let revision = 0;
   let queue: Promise<void> = Promise.resolve();
@@ -48,9 +48,13 @@ export function createLiveActivitySync<P extends object = LiveActivityProps>(res
         await instance.end('immediate').catch(() => undefined);
       }
       if (!next) { current = null; return; }
+      // The logo is an on-device bundle asset. The extension reads only its own App Group, so finish the copy before
+      // start/update. A newer session or sign-out invalidates this async preparation before it can show stale data.
+      const props = prepare ? await prepare(next.props) : next.props;
+      if (mine !== revision) return;
       if (keep && instances.some(instance => instance.getId() === keep.handle.getId())) {
         if (keep.key !== key) {
-          await keep.handle.update(next.props, stale(next.props)).catch(() => undefined);
+          await keep.handle.update(props, stale(props)).catch(() => undefined);
           keep.key = key;
         }
         return;
@@ -58,7 +62,7 @@ export function createLiveActivitySync<P extends object = LiveActivityProps>(res
       current = null;
       if (mine !== revision) return;
       try {
-        current = { handle: api.start(next.props, url(next.sessionId), stale(next.props)), sessionId: next.sessionId, key };
+        current = { handle: api.start(props, url(next.sessionId), stale(props)), sessionId: next.sessionId, key };
       } catch {
         // iOS starts activities only in the foreground, and the user may have turned them off. Try again next time.
         if (mine === revision) wantedKey = null;
@@ -88,4 +92,11 @@ function nativeLiveActivities(): LiveActivityApi | null {
   return api;
 }
 
-export const syncLiveActivity = createLiveActivitySync(nativeLiveActivities);
+export const syncLiveActivity = createLiveActivitySync(nativeLiveActivities, {
+  prepare: async props => {
+    // Resolve native widget/file modules only for a real iOS activity. Generic sync tests and other platforms stay native-free.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { prepareLiveActivityLogo } = require('./live-activity-logo') as typeof import('./live-activity-logo');
+    return { ...props, logoUri: await prepareLiveActivityLogo() };
+  },
+});

@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { insightsSessionHref } from '@/insights/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, FadeInDown, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { LinkRow, AppIcon, AppText, GlassSurface, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, GlassSurface, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { atmosphere, glowGradient } from '@/design-system/atmosphere';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import { FeelingDots } from './feeling-dots';
@@ -111,6 +111,7 @@ const RULE = 'Cada ejercicio se compara con la última vez que lo hiciste con el
  */
 export function PostWorkoutContent({ finished, detail, readSummary, readWeek, onHome, onViewSession, feelings }: PostWorkoutProps) {
   const reduced = useReduceMotion(), { colors } = useOwnlevelTheme();
+  const { fontScale } = useWindowDimensions();
   const [summary, setSummary] = useState<SessionSummaryDto>();
   const router = useRouter();
   const insights = insightsSessionHref(finished.sessionId, finished.logDate);
@@ -119,6 +120,9 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
   const model = postWorkoutModel(finished, summary, detail);
   const exercises = detail?.session.id === finished.sessionId ? revisitModel(detail, summary).exercises : null;
   const [scrolled, setScrolled] = useState(false);
+  const [compact, setCompact] = useState(false), [barHeight, setBarHeight] = useState(brandTokens.layout.minTouch + brandTokens.space.md);
+  const titleBottom = useRef(0), leaving = useRef(false);
+  const done = useCallback(() => { if (leaving.current) return; leaving.current = true; onHome(); }, [onHome]);
   // The top is owned here, outside the scroll: inside the finish sheet's transparent modal the native measurement can come
   // late, so the device's own inset is the floor (portrait only). Nothing can then sit under the Dynamic Island.
   const insets = useSafeAreaInsets();
@@ -144,13 +148,21 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
   // The device's own safe area, measured natively: the inherited insets include the tab bar, which this full screen covers.
   return <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: colors.background, paddingTop: top }]} testID="post-workout-screen">
     {revealed ? <>
-      <Animated.View entering={enter(0)} style={[styles.bar, scrolled && { borderBottomColor: colors.border }]} testID="post-workout-bar">
-        <DoneButton onPress={onHome} />
+      <Animated.View entering={enter(0)} onLayout={event => setBarHeight(event.nativeEvent.layout.height)} style={[styles.bar, scrolled && { borderBottomColor: colors.border }]} testID="post-workout-bar">
+        {compact ? <Animated.View entering={FadeIn.duration(fast)} exiting={FadeOut.duration(fast)} style={styles.compactTitle} testID="post-workout-compact-title">
+          <AppText variant="headline" numberOfLines={fontScale > 1.3 ? undefined : 1}>{model.title}</AppText>
+          <AppText muted numeric variant="caption" numberOfLines={fontScale > 1.3 ? undefined : 1}>{model.compactLine}</AppText>
+        </Animated.View> : <View style={styles.flex} />}
+        <DoneButton onPress={done} />
       </Animated.View>
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="never"
-        automaticallyAdjustContentInsets={false} scrollEventThrottle={32} onScroll={event => setScrolled(event.nativeEvent.contentOffset.y > 0)}
+        automaticallyAdjustContentInsets={false} scrollEventThrottle={16} onScroll={event => {
+          const y = Math.max(0, event.nativeEvent.contentOffset.y);
+          setScrolled(y > 0);
+          setCompact(titleBottom.current > 0 && y >= titleBottom.current);
+        }}
         contentContainerStyle={styles.content} testID="post-workout-scroll">
-        <Animated.View entering={enter(0)} style={styles.header}>
+        <Animated.View entering={enter(0)} style={styles.header} testID="post-workout-large-header" onLayout={event => { titleBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
           <AppText accessibilityRole="header" variant="largeTitle">{model.title}</AppText>
           <AppText muted numeric variant="subheadline" testID="post-workout-line">{model.line}</AppText>
         </Animated.View>
@@ -203,14 +215,16 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
           }} /> : null}
         </View>
       </ScrollView>
+      <View pointerEvents="none" style={styles.edge}><ScrollEdgeBlur visible={scrolled} height={barHeight + brandTokens.space.md} fade={brandTokens.space.md} testID="post-workout-edge" /></View>
     </> : null}
     {intro ? <FinishWeekIntro week={week} onLeave={reveal} onDone={endIntro} /> : null}
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, italic: { fontStyle: 'italic' }, soft: { fontWeight: '500' }, strong: { fontWeight: '600' }, right: { textAlign: 'right' },
-  bar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: brandTokens.space.md, paddingVertical: brandTokens.space.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.sm, paddingHorizontal: brandTokens.space.md, paddingVertical: brandTokens.space.xs,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent', zIndex: 2 },
+  compactTitle: { flex: 1, minWidth: 0 }, edge: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1 },
   done: { borderRadius: brandTokens.radius.full, minHeight: brandTokens.layout.minTouch, justifyContent: 'center' },
   donePress: { paddingHorizontal: brandTokens.space.md },
   content: { paddingHorizontal: brandTokens.space.md, paddingTop: brandTokens.space.xs, paddingBottom: brandTokens.space.xl, gap: brandTokens.space.xl },

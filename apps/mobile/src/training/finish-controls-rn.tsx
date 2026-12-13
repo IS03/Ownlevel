@@ -44,8 +44,9 @@ export function FinishScaleControl({ field, value, disabled, onChange, label, an
   const pill = useAnimatedStyle(() => ({ width: slot, transform: [{ translateX: (position.get() - 1) * slot }, { scale: 1 + 0.06 * lift.get() }] }));
   return <GestureDetector gesture={pan}><View accessibilityRole="radiogroup" accessibilityLabel={groupLabel ?? label} onLayout={event => setWidth(event.nativeEvent.layout.width)}
     style={[styles.options, { backgroundColor: colors.surfaceRaised }]}>
-    {width > 0 ? <Animated.View pointerEvents="none" style={[styles.pill, pill]}>
-      <GlassSurface interactive visible={shown !== null || held} style={styles.pillGlass} testID={`summary-${field}-pill`} />
+    {shown !== null || held ? <Animated.View pointerEvents="none" testID={`summary-${field}-pill-container`}
+      style={[styles.pill, { backgroundColor: colors.brandSubtle, borderColor: colors.border }, width > 0 ? pill : { width: '20%', left: `${((shown ?? 1) - 1) * 20}%` }]}>
+      <GlassSurface interactive style={styles.pillGlass} testID={`summary-${field}-pill`} />
     </Animated.View> : null}
     {[1, 2, 3, 4, 5].map(option => <Pressable key={option} testID={`summary-${field}-${option}`} accessibilityRole="radio"
       accessibilityLabel={anchors ? `${label}: ${anchors[option - 1]}, ${option} de 5` : `${label} ${option} de 5`}
@@ -96,7 +97,7 @@ export function FinishPainControl({ field, value, disabled, onChange, label }: F
 }
 const styles = StyleSheet.create({
   options: { flexDirection: 'row', borderRadius: brandTokens.radius.full, padding: brandTokens.space.xxs },
-  pill: { position: 'absolute', top: brandTokens.space.xxs, bottom: brandTokens.space.xxs, left: brandTokens.space.xxs, borderRadius: brandTokens.radius.full },
+  pill: { position: 'absolute', top: brandTokens.space.xxs, bottom: brandTokens.space.xxs, left: brandTokens.space.xxs, borderRadius: brandTokens.radius.full, borderWidth: StyleSheet.hairlineWidth },
   pillGlass: { flex: 1, borderRadius: brandTokens.radius.full },
   option: { flex: 1, minHeight: brandTokens.layout.minTouch, borderRadius: brandTokens.radius.full, justifyContent: 'center', alignItems: 'center' },
   slider: { minHeight: 52, justifyContent: 'center' }, track: { height: 4, marginHorizontal: 22, borderRadius: 2 },

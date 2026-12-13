@@ -20,16 +20,19 @@ export function parseJournalFinishInput(value: unknown): JournalFinishInput {
   const input = parseFeelingsInput(feelingsWireInput(raw), 'finish');
   return raw.receiptVersion ? { ...input, receiptVersion: raw.receiptVersion } : input;
 }
-export type FeelingsSnapshot = RecordV1 & { ready: boolean; busy: boolean; readError: boolean; localError: boolean; lockError: boolean; error: string | null };
+export type FeelingsSnapshot = RecordV1 & { ready: boolean; busy: boolean; readError: boolean; readErrorDeferred: boolean; localError: boolean; lockError: boolean; error: string | null };
 const empty = (): RecordV1 => ({ version: 1, server: null, patch: {}, baseRevision: null, pending: null, blocked: false });
 const queues = new WeakMap<FeelingsStorage, Map<string, Promise<unknown>>>();
+const AUTOMATIC_READ_NOTICE_GRACE_MS = 750;
 
 /** One session's journal. Never derive a new write from an uncertain result. */
 export class TrainingFeelingsJournal {
   readonly key: string;
-  private state: FeelingsSnapshot = { ...empty(), ready: false, busy: false, readError: false, localError: false, lockError: false, error: null };
+  private state: FeelingsSnapshot = { ...empty(), ready: false, busy: false, readError: false, readErrorDeferred: false, localError: false, lockError: false, error: null };
   private listeners = new Set<() => void>();
   private disposed = false;
+  private automaticFlight: Promise<FeelingsResponse | null> | null = null;
+  private readNoticeTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(private storage: FeelingsStorage, private port: FeelingsPort, userId: string, private sessionId: string,
     private source: 'web' | 'mobile', private newKey: () => string, private now: () => Date = () => new Date()) {
     this.key = `ownlevel.feelings.v1.${encodeURIComponent(userId)}.${encodeURIComponent(sessionId)}`;
@@ -37,7 +40,8 @@ export class TrainingFeelingsJournal {
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   activate() { this.disposed = false; }
-  dispose() { this.disposed = true; }
+  dispose() { this.disposed = true; this.clearReadNoticeTimer(); }
+  private clearReadNoticeTimer() { if (this.readNoticeTimer) clearTimeout(this.readNoticeTimer); this.readNoticeTimer = null; }
   private publish(update: Partial<FeelingsSnapshot>) {
     this.state = { ...this.state, ...update };
     if (!this.disposed) this.listeners.forEach(fn => fn());
@@ -61,11 +65,11 @@ export class TrainingFeelingsJournal {
     if (finished && finished.sessionId !== this.sessionId) throw Error('Wrong finish snapshot');
     this.publish({ version: 1, patch, pending, server, blocked: value.blocked, baseRevision: value.baseRevision, finished, ready: true });
   }
-  private run<T>(action: () => Promise<T>, keepLocalEdit = false): Promise<T | null> {
+  private run<T>(action: () => Promise<T>, keepLocalEdit = false, clearError = true): Promise<T | null> {
     const queue = queues.get(this.storage) ?? new Map(); queues.set(this.storage, queue);
     const task = (queue.get(this.key) ?? Promise.resolve()).catch(() => undefined).then(async () => {
       if (this.disposed && !keepLocalEdit) return null;
-      this.publish({ busy: true, error: null });
+      this.publish({ busy: true, ...(clearError ? { error: null } : {}) });
       let entered = false;
       const actionWithStorage = async () => {
         entered = true;
@@ -91,17 +95,31 @@ export class TrainingFeelingsJournal {
     void task.then(cleanup, cleanup);
     return task;
   }
-  private async readServer() {
+  private async readServer(automatic = false) {
     let result: FeelingsResult;
     try { result = await this.port.read(); } catch { result = { status: 'unavailable' }; }
     if (result.status !== 'ok' || !('data' in result)) {
-      this.publish({ readError: true, error: 'No pudimos leer las sensaciones. Lo que aparece pendiente sigue en este dispositivo.' }); return null;
+      const defer = automatic && !!this.state.server && !this.state.pending && !this.state.blocked && !this.state.localError;
+      this.publish({ readError: true, readErrorDeferred: defer,
+        error: this.state.pending || this.state.blocked ? this.state.error : 'No pudimos leer las sensaciones. Lo que aparece pendiente sigue en este dispositivo.' });
+      if (defer) this.readNoticeTimer = setTimeout(() => { this.readNoticeTimer = null; if (!this.disposed && this.state.readError) this.publish({ readErrorDeferred: false }); }, AUTOMATIC_READ_NOTICE_GRACE_MS);
+      return null;
     }
     const server = parseFeelingsResponse(result.data);
     if (server.sessionId !== this.sessionId) throw Error('Wrong response session');
-    await this.persist({ server }); this.publish({ readError: false }); return server;
+    await this.persist({ server }); this.publish({ readError: false, readErrorDeferred: false,
+      error: this.state.pending || this.state.blocked ? this.state.error : null }); return server;
   }
-  refresh = () => this.run(() => this.readServer());
+  refresh = () => { this.clearReadNoticeTimer(); return this.run(() => this.readServer()); };
+  /** Foreground/focus revalidation is quiet briefly only when this session already has confirmed answers. */
+  refreshAutomatic = () => {
+    if (this.automaticFlight) return this.automaticFlight;
+    this.clearReadNoticeTimer();
+    const flight = this.run(() => this.readServer(true), false, false);
+    this.automaticFlight = flight;
+    void flight.finally(() => { if (this.automaticFlight === flight) this.automaticFlight = null; });
+    return flight;
+  };
   change = (key: FeelingKey, value: number | null) => {
     const time = this.now().toISOString();
     return this.run(async () => {

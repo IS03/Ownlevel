@@ -131,6 +131,21 @@ const toggle = (view: ReturnType<typeof show>) => view.getByTestId('feelings-pre
 describe('start capture with the shared scale control (#462)', () => {
   beforeEach(() => { mockTrigger.mockReset(); jest.mocked(withTiming).mockClear(); });
   afterEach(() => { jest.restoreAllMocks(); });
+  it('keeps separate visible capsules for Energía and Fatiga before and after layout, and none for an unanswered scale', async () => {
+    const { journal } = journalWith({ energyPre: fact('energyPre', 2), fatiguePre: fact('fatiguePre', 2) }); await journal.refresh();
+    const view = show(journal, 'pre'); fireEvent.press(toggle(view));
+    for (const field of ['energyPre', 'fatiguePre']) {
+      const capsule = view.getByTestId(`summary-${field}-pill-container`, { includeHiddenElements: true });
+      expect(StyleSheet.flatten(capsule.props.style)).toMatchObject({ width: '20%', borderWidth: StyleSheet.hairlineWidth });
+      expect(view.getByTestId(`summary-${field}-pill`, { includeHiddenElements: true })).toBeTruthy();
+      fireEvent(view.getByLabelText(`${field === 'energyPre' ? 'Energía' : 'Fatiga'}, al empezar, opcional`), 'layout',
+        { nativeEvent: { layout: { x: 0, y: 0, width: 308, height: 52 } } });
+    }
+    expect(StyleSheet.flatten(view.getByTestId('summary-energyPre-pill-container', { includeHiddenElements: true }).props.style).width).toBeGreaterThan(0);
+    await act(async () => { await journal.change('energyPre', null); });
+    expect(view.queryByTestId('summary-energyPre-pill-container', { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId('summary-fatiguePre-pill-container', { includeHiddenElements: true })).toBeTruthy();
+  });
   it('selects, clears and answers partially or fully on the shared control, announcing feeling, word, score and selection', async () => {
     const { journal, writes } = journalWith(); await journal.refresh();
     const view = show(journal, 'pre');
@@ -202,6 +217,26 @@ describe('start capture with the shared scale control (#462)', () => {
     expect(view.getByRole('button', { name: 'Volver a leer sensaciones' })).toBeEnabled();
     fail = false; await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Volver a leer sensaciones' })); await settle(); });
     expect(view.queryByText(/No pudimos leer las sensaciones/)).toBeNull(); expect(view.queryByRole('button', { name: 'Volver a leer sensaciones' })).toBeNull();
+  });
+  it('does not flash an automatic read error with confirmed answers, but offers reread if it persists', async () => {
+    let fail = false;
+    const stored = new Map<string, string>();
+    const journal = new TrainingFeelingsJournal({ getItem: async k => stored.get(k) ?? null, setItem: async (k, v) => { stored.set(k, v); } }, {
+      read: async () => fail ? { status: 'unavailable' } : { status: 'ok', data: serverWith({ energyPre: fact('energyPre', 4) }) },
+      write: async () => ({ status: 'unavailable' }),
+    }, 'owner', sid, 'mobile', () => 'synthetic:auto');
+    await journal.refresh();
+    const view = show(journal, 'pre');
+    jest.useFakeTimers();
+    try {
+      fail = true; await act(async () => { await journal.refreshAutomatic(); });
+      expect(view.getByText('Energía alta')).toBeTruthy();
+      expect(view.queryByText(/No pudimos leer las sensaciones/)).toBeNull();
+      expect(view.queryByRole('button', { name: 'Volver a leer sensaciones' })).toBeNull();
+      await act(async () => { jest.advanceTimersByTime(750); });
+      expect(view.getByText(/No pudimos leer las sensaciones/)).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Volver a leer sensaciones' })).toBeEnabled();
+    } finally { view.unmount(); journal.dispose(); jest.useRealTimers(); }
   });
   it('re-reads quietly on return after a failed read: no check line, notice or disabled reread while it is in flight (QA)', async () => {
     let next: 'ok' | 'fail' | 'hold' = 'ok'; let release: (() => void) | null = null;

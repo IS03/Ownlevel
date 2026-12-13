@@ -41,6 +41,8 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 **Corte actualizado 09/12/2026:** main `11d2da369b53552dce5cce03e1950dcf841b6f8c`; 22 issues abiertos (20 ejecutables, 2 seguimiento: #718/#690), único PR abierto documental #703 en draft, sin PRs de código abiertos. Los reportes físicos recientes no confirman SHA instalado; la última instalación informada el 03/12 y la firma de ese reporte son antecedentes, no prueba de vigencia actual. No se inspeccionó trabajo local ni se repitió QA. Se incorporan #727–#730 sin reabrir #695 ni repetir #704. Los cuerpos/comentarios de issues conservan criterios detallados; revalidar antes de ejecutar.
 
+**Retomada operativa 13/12/2026:** política local #731 integrada en `bc2034c`; roadmap #703 conciliado para integración. El propietario autorizó integrar ambos y continuar la recuperación del entorno. No se ejecutó trabajo local ni QA física. Preflight de Mac acotado: Xcode 27.2 frente al guard 27.0, entorno no versionado, Supabase local exclusivo y auditoría selectiva de residuos. No repetir auditorías ni reconstrucciones innecesarias. Después de recuperar el entorno, seguir F0 (#721 primero). No confundir autorización de continuidad con prueba de instalación ni modificación de producción; mantener gates de seguridad.
+
 | Orden | Issue | Alcance / gate |
 | --- | --- | --- |
 | 1 | [#721](https://github.com/IS03/Ownlevel/issues/721) | Bloqueo en Todo lo registrado ese día; cierre visible fijo, safe area, navegación tras dismiss y retorno. Solo corrección funcional, antes de #722. |

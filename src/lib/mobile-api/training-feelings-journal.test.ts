@@ -26,6 +26,43 @@ function setup() {
   return { journal, values, storage, port, receipts, getServer: () => server, setServer: (s: FeelingsResponse) => { server = s; }, later: () => { clock = new Date('2026-11-05T11:05:00Z'); } };
 }
 describe('feelings journal ADOPT recovery', () => {
+  it('coalesces automatic reads and briefly defers only a failed read with confirmed session data', async () => {
+    const f = setup(), j = f.journal(); await j.refresh();
+    vi.useFakeTimers();
+    try {
+      let release!: (result: FeelingsResult) => void;
+      vi.mocked(f.port.read).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+      const first = j.refreshAutomatic(), joined = j.refreshAutomatic();
+      expect(joined).toBe(first);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(f.port.read).toHaveBeenCalledTimes(2); // initial plus one foreground read
+      release({ status: 'unavailable' }); await first;
+      expect(j.getSnapshot()).toMatchObject({ readError: true, readErrorDeferred: true, busy: false });
+      await vi.advanceTimersByTimeAsync(500);
+      vi.mocked(f.port.read).mockResolvedValueOnce({ status: 'ok', data: f.getServer() });
+      await j.refreshAutomatic(); // recovery before the notice becomes visible
+      await vi.advanceTimersByTimeAsync(300);
+      expect(j.getSnapshot()).toMatchObject({ readError: false, readErrorDeferred: false, error: null });
+      vi.mocked(f.port.read).mockResolvedValueOnce({ status: 'unavailable' });
+      await j.refreshAutomatic();
+      await vi.advanceTimersByTimeAsync(750);
+      expect(j.getSnapshot()).toMatchObject({ readError: true, readErrorDeferred: false });
+    } finally { j.dispose(); vi.useRealTimers(); }
+  });
+  it('shows a failed first automatic read immediately and cancels a deferred notice on disposal', async () => {
+    const f = setup(), j = f.journal(); vi.mocked(f.port.read).mockResolvedValueOnce({ status: 'unavailable' });
+    await j.refreshAutomatic();
+    expect(j.getSnapshot()).toMatchObject({ server: null, readError: true, readErrorDeferred: false });
+    await j.refresh();
+    vi.useFakeTimers();
+    try {
+      vi.mocked(f.port.read).mockResolvedValueOnce({ status: 'unavailable' });
+      await j.refreshAutomatic();
+      expect(j.getSnapshot().readErrorDeferred).toBe(true);
+      j.dispose(); await vi.advanceTimersByTimeAsync(1000);
+      expect(j.getSnapshot().readErrorDeferred).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
   it.each(['missing', 'rejected', 'throws'] as const)('contains a %s Web lock failure, retains exact intent and recovers exclusively', async failure => {
     const f = setup(), j = f.journal(); await j.refresh(); await j.change('energyPost', 4);
     vi.mocked(f.port.write).mockResolvedValueOnce({ status: 'unavailable' }); await j.save();

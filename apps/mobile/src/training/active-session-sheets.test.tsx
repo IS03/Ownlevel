@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { QuickSessionHistoryDto } from '@/api/active-session';
-import { brandTokens, OwnlevelThemeProvider } from '@/design-system';
+import { brandTokens, lightColors, OwnlevelThemeProvider, spacing } from '@/design-system';
 import { SessionExercisePicker, SessionQuickHistory } from './active-session-sheets';
 import { EXERCISE_ID, SECOND_ID, testExercise, testPayload } from './active-session-test-fixtures';
 const mockResource = jest.fn();
@@ -26,6 +26,16 @@ function historical(index: number, routineId: string | null = 'push'): QuickSess
 }
 function wrapper(children: React.ReactNode) { return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } }}><OwnlevelThemeProvider initialMode="light">{children}</OwnlevelThemeProvider></SafeAreaProvider>; }
 describe('session quick history', () => {
+  it('uses a light local card treatment and leaves safe scroll room below the final session', () => {
+    const session = historical(0);
+    const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }}
+      onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
+    const card = StyleSheet.flatten(view.getByTestId(`quick-history-session-${session.sessionId}`).props.style);
+    expect(card).toMatchObject({ backgroundColor: lightColors.field, borderColor: lightColors.fieldBorder, borderWidth: StyleSheet.hairlineWidth });
+    const content = StyleSheet.flatten(view.getByTestId('quick-history-scroll').props.contentContainerStyle);
+    expect(content.paddingBottom).toBeGreaterThanOrEqual(83 + spacing.lg);
+    expect(view.getByRole('button', { name: 'Usar' })).toBeTruthy();
+  });
   it('starts in the current routine, filters locally, keeps six neutral sessions and copies only on Use', () => {
     const sessions = Array.from({ length: 7 }, (_, i) => historical(i, i === 0 ? 'pull' : 'push')), use = jest.fn();
     const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} routineId="push" routineName="PUSH" history={{ status: 'ok', data: { [EXERCISE_ID]: sessions } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={use} />));

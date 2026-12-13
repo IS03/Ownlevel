@@ -2,7 +2,9 @@
 
 **Actualizado: 09/11/2026 (revisión de títulos y formato).** Copiar **un prompt completo** al iniciar cada chat nuevo; no pegar todos en un chat. **Los 4 títulos usan el mismo formato**: `OWNLEVEL | 0N — Área`. El chat 01 ya es Dirección; crear únicamente 02, 03 y 04. Si el título automático no coincide, renombrarlo manualmente. Los estados y SHA aquí son contexto inicial, **no reemplazan una consulta actual**. Mantener las conversaciones dentro del proyecto OWNLEVEL en ChatGPT para tener una organización común. Si el contexto discrepa de GitHub/Notion, reportarlo.
 
-**Retomada vigente (09/12/2026):** antes de usar los prompts históricos de abajo, leer [ROADMAP.md](../../ROADMAP.md) (F0 y especificaciones F1–F5) y [la retomada del manual operativo](ROADMAP-OPERATIVO.md#retomada-vigente--09122026). Mientras #703 siga draft, leer esas versiones en su rama `docs/product-evolution-roadmap`; no suponer que están en main. Los SHA, issues y órdenes de noviembre son antecedentes, no tareas activas. GitHub verificado 09/12: main `11d2da3`, 22 issues abiertos, único PR #703 documental. Siguiente frente propuesto #721; comprobar autorización, estado local y cola F0. No iniciar #402 ni #441 por leer un prompt antiguo.
+**Retomada vigente (09/12/2026):** antes de usar los prompts históricos de abajo, leer [ROADMAP.md](../../ROADMAP.md) (F0 y especificaciones F1–F5) y [la retomada del manual operativo](ROADMAP-OPERATIVO.md#retomada-vigente--09122026). Los SHA, issues y órdenes de noviembre son antecedentes, no tareas activas. Corte histórico de GitHub 09/12: main `11d2da3`, 22 issues abiertos, único PR #703 documental. Siguiente frente propuesto #721; comprobar autorización, estado local y cola F0. No iniciar #402 ni #441 por leer un prompt antiguo.
+
+**Retomada operativa 13/12/2026:** política local #731 integrada en `bc2034c`; roadmap #703 conciliado para integración. El propietario autorizó integrar ambos y continuar la recuperación del entorno. No se ejecutó trabajo local ni QA física. Preflight de Mac acotado: Xcode 27.2 frente al guard 27.0, entorno no versionado, Supabase local exclusivo y auditoría selectiva de residuos. No repetir auditorías ni reconstrucciones innecesarias. Después de recuperar el entorno, seguir F0 (#721 primero). No confundir autorización de continuidad con prueba de instalación ni modificación de producción; mantener gates de seguridad.
 
 **Enlaces comunes**:
 - Roadmap maestro: https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634
@@ -16,6 +18,8 @@
 - Inferencia experimental PR #441: https://github.com/IS03/Ownlevel/pull/441
 
 ---
+
+**Regla vigente para todos los prompts (12/12/2026):** leer [AGENTS.md](../../AGENTS.md) y [política de desarrollo local](../development/local-development-policy.md) antes de actuar. No reutilizar como instrucciones las referencias históricas a checkouts/builds paralelos. Un checkout físico en ~/Developer/OWNLEVEL, modo Local preferente, delegación acotada y cierre obligatorio según esa política. Mantener un entorno Supabase local exclusivo de OWNLEVEL y preservar organización de agentes/modelos aprobada. No usar datos, dependencias o credenciales de otros proyectos. La recuperación del entorno y auditoría de residuos no autorizan actualizaciones físicas ni cambios de producción. Cada nueva conversación debe ejecutar el protocolo de recuperación de contexto GitHub de la guía antes de modificar; no iniciar nuevas funcionalidades sin encargo autorizado.
 
 ## PROMPT 1 — Dirección y Roadmap (este chat, o nuevo si hay que reiniciar)
 

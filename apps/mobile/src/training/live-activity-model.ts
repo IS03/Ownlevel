@@ -6,9 +6,11 @@ import type { SessionPresence } from './session-presence-store';
  * dark palette on its own dark tint: the Dynamic Island is black, and expo-widgets 57 reports the color scheme of the
  * widget configuration (not the Lock Screen's), so a light/dark choice there painted light text colors on a dark banner.
  */
-export type LiveActivityColors = { background: string; text: string; muted: string; accent: string };
+export type LiveActivityColors = { background: string; text: string; muted: string; track?: string; accent: string };
 /** What the lock screen and the Dynamic Island show. Times are epoch ms: props travel as JSON. */
 export type LiveActivityProps = {
+  /** Bundled isotipo copied into the widget App Group; absent when unavailable. */
+  logoUri?: string | null;
   sessionName: string;
   /** When the session started (epoch ms), for the elapsed time; null when no read confirmed it. */
   startedAt: number | null;
@@ -29,7 +31,8 @@ export type LiveActivityState = { sessionId: string; props: LiveActivityProps };
 /** When the current rest began, so the bar keeps its length when the rest is lengthened or shortened. */
 export type RestAnchor = { key: string; startedAt: number } | null;
 
-const colors: LiveActivityColors = { background: palette.dark.bg, text: palette.dark.text, muted: palette.dark.textMuted, accent: palette.dark.accent };
+const colors: LiveActivityColors = { background: palette.dark.bg, text: palette.dark.text, muted: palette.dark.textMuted,
+  track: palette.dark.elevated, accent: palette.dark.accent };
 
 /** Button targets: what a tap on the Lock Screen or the Dynamic Island asks the app to do. */
 export const REST_ADD = 'rest:add15', REST_SKIP = 'rest:skip', STOPWATCH_STOP = 'timer:stop';

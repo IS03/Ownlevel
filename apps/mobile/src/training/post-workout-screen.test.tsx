@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionSetDto } from '@/api/active-session';
@@ -44,6 +44,7 @@ describe('SF2/SF3 · just finished', () => {
     const model = postWorkoutModel(finished(), summary(), detail());
     // #636: the page shows the clean name; the saved confirmation is for VoiceOver.
     expect(model.title).toBe('PUSH'); expect(model.announcement).toBe('PUSH guardado');
+    expect(model.compactLine).toBe('1 h 04 min · 24 series');
     expect(postWorkoutModel({ ...finished(), routineId: null })).toMatchObject({ title: 'Entrenamiento', announcement: 'Entrenamiento guardado' });
     expect(model.line).toBe('Mié 30 sept · 1 h 04 min · 24 series · 9.887 kg');
     expect(model.hero).toEqual({ kind: 'record', title: '¡Récord hoy!', name: 'PRESS INCLINADO', mark: '20 kg × 7', before: 'Antes: 17,5 kg × 8.', more: null,
@@ -156,6 +157,20 @@ describe('the receipt screen', () => {
     fireEvent.press(view.getByRole('button', { name: 'Ver sesión' })); expect(session).toHaveBeenCalledTimes(1);
     expect(view.getByTestId('post-workout-links')).toBeTruthy();
     announce.mockRestore();
+  });
+  it('shows the compact confirmed title only after the large heading leaves view, then hides it on return', () => {
+    const view = wrap();
+    const heading = view.getByTestId('post-workout-large-header');
+    fireEvent(heading, 'layout', { nativeEvent: { layout: { x: 0, y: 8, width: 358, height: 64 } } });
+    const scroll = view.getByTestId('post-workout-scroll');
+    fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 40 } } });
+    expect(view.queryByTestId('post-workout-compact-title')).toBeNull();
+    fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 80 } } });
+    const compact = view.getByTestId('post-workout-compact-title');
+    expect(within(compact).getByText('PUSH')).toBeTruthy();
+    expect(within(compact).getByText('1 h 04 min · 24 series')).toBeTruthy();
+    fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 0 } } });
+    expect(view.queryByTestId('post-workout-compact-title')).toBeNull();
   });
   it('#636: the record reads on the theme band, the trophy and mark in the accent and «Antes» secondary', async () => {
     const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });

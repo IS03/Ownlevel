@@ -41,7 +41,7 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
   }
   const bumped = useAnimatedStyle(() => ({ transform: [{ scale: bump.value }] }));
   const content = <>
-    <Animated.View style={[styles.icon, { backgroundColor: colors.surfaceRaised }, bumped]}>
+    <Animated.View testID={`nutrition-panel-icon-${metric?.id ?? icon}`} style={[styles.icon, bumped]}>
       {metric ? <View style={StyleSheet.absoluteFill}><NutritionCalorieRing size={36} reading={{ value: shown, target: metric.target, partial: false }} track={colors.border} quietUnknown testID={`nutrition-metric-ring-${metric.id}`} /></View> : null}
       <AppIcon name={icon} color={colors.textMuted} size={17} />
     </Animated.View>
