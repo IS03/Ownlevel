@@ -18,6 +18,8 @@ npm run ios:prepare-locked
 
 El lock versionado es una captura del proyecto regenerado en esta base. El lock anterior del clon tenía un checksum de `ExpoModulesCore` distinto; una regeneración limpia lo actualizó y dos instalaciones posteriores, incluida una nueva regeneración con `--deployment`, conservaron el nuevo checksum. Al cambiar Expo, módulos nativos o herramientas, regenerar y revisar el diff del lock como parte de un PR propio. La versión exacta de Xcode/CocoaPods es una base comprobada, no una promesa de compatibilidad con otras versiones.
 
+El snapshot de Xcode 27.2 se generó en el checkout local definido por la política. Alinea `ExpoAsset` con la versión ya resuelta por npm. CocoaPods calcula los checksums de `ExpoModulesCore` y `ExpoWidgets` a partir de podspecs JSON generados que incluyen rutas absolutas del checkout. Si cambia la ubicación, esos dos checksums pueden variar aunque las versiones coincidan. El modo `--deployment` seguirá rechazando cualquier diferencia del lock.
+
 La compilación y la firma siguen siendo comprobaciones separadas. Usar el workspace generado (`apps/mobile/ios/OWNLEVELDev.xcworkspace`) para compilar; `pod install` por sí solo no demuestra que Swift/Objective-C enlacen ni que un iPhone acepte la firma. No lanzar una segunda compilación si otra está en curso.
 
 ## Parches y navegación
