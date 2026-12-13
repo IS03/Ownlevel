@@ -4,7 +4,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { MobileApiClient } from '@/api/client';
-import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
+import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
+import { clearConfirmedReads, confirmedReads } from '@/api/confirmed-read-cache';
+import { nutritionDayRead } from '@/nutrition/day-resource';
 import { nutritionFixture } from '@/nutrition/day-fixture.test-helper';
 import { definition as mockDefinition } from '@/metrics/definitions-fixture.test-helper';
 import {
@@ -14,15 +16,18 @@ import {
 const mockRead = jest.fn<MobileApiClient['read']>(),
   mockRequest = jest.fn<MobileApiClient['request']>();
 const mockClient = { read: mockRead, request: mockRequest };
+const mockOtherClient = { read: jest.fn<MobileApiClient['read']>(), request: mockRequest };
 const mockMemory = new Map<string, string>();
-jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
+let mockUserId = 'owner';
+let mockDate = '2026-10-02';
+jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockUserId === 'owner' ? mockClient : mockOtherClient }) }));
 jest.mock('expo-symbols',()=>({SymbolView:()=>null}));
 jest.mock('@/auth', () => ({
-  useMobileAuth: () => ({ session: { user: { id: 'owner' } } }),
+  useMobileAuth: () => ({ session: { user: { id: mockUserId } } }),
 }));
 jest.mock('@/nutrition/day-format', () => ({
   ...jest.requireActual<object>('@/nutrition/day-format'),
-  nutritionToday: () => '2026-10-02',
+  nutritionToday: () => mockDate,
 }));
 jest.mock('@/metrics/presentation-provider', () => ({
   useMetricPresentations: () => [
@@ -70,7 +75,12 @@ const tap = (): QuickMetricTap => ({
 });
 const id = '41100000-0000-4000-8000-000000000003';
 beforeEach(() => {
+  clearConfirmedReads(mockClient as MobileApiClient);
+  clearConfirmedReads(mockOtherClient as MobileApiClient);
   jest.clearAllMocks();
+  jest.useRealTimers();
+  mockUserId = 'owner';
+  mockDate = '2026-10-02';
   mockMemory.clear();
   day = nutritionFixture();
   metric().value = 1.5;
@@ -98,7 +108,161 @@ beforeEach(() => {
     } as never;
   });
 });
+async function mountMetricEntry() {
+  let model!: ReturnType<typeof useHomeMetricEntry>;
+  function Harness() {
+    model = useHomeMetricEntry(() => {});
+    return <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 44, bottom: 83, left: 0, right: 0 } }}>
+      <OwnlevelThemeProvider initialMode="light">{model.element}</OwnlevelThemeProvider>
+    </SafeAreaProvider>;
+  }
+  const view = render(<Harness />);
+  await waitFor(() => expect(model.locked).toBe(false));
+  return { ...view, current: () => model, rerenderHome: () => view.rerender(<Harness />) };
+}
+
 describe('Home quick entry orchestration', () => {
+  it('keeps the cold editor pending through 1,499 ms and opens at 1,500 ms', async () => {
+    const view = await mountMetricEntry();
+    expect(mockRead).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    mockRead.mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve({ status: 'ok', data: JSON.parse(JSON.stringify(day)), meta }), 1500)) as never);
+    const started = jest.now();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(jest.now() - started).toBe(0);
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    await act(async () => { await jest.advanceTimersByTimeAsync(1499); });
+    expect(jest.now() - started).toBe(1499);
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+    await act(async () => { await jest.advanceTimersByTimeAsync(1); });
+    expect(jest.now() - started).toBe(1500);
+    expect(view.getByTestId('nutrition-metric-sheet')).toBeTruthy();
+    expect(view.getByLabelText('Valor de Agua')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    jest.useRealTimers();
+  });
+  it('uses a hot full-day confirmation to open immediately without a dedicated read', async () => {
+    const cache = confirmedReads(mockClient as MobileApiClient), resource = nutritionDayRead(mockClient as MobileApiClient, day.date);
+    await act(async () => { await cache.ensure(resource, 'initial'); });
+    mockRead.mockClear();
+    const view = await mountMetricEntry();
+    expect(mockRead).not.toHaveBeenCalled();
+    jest.useFakeTimers();
+    const started = jest.now();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(jest.now() - started).toBe(0);
+    expect(view.getByTestId('nutrition-metric-sheet')).toBeTruthy();
+    expect(view.getByLabelText('Valor de Agua')).toBeTruthy();
+    expect(mockRead).not.toHaveBeenCalled();
+    jest.useRealTimers();
+  });
+  it('joins an existing day refresh instead of issuing a second read', async () => {
+    let release!: (value: unknown) => void;
+    mockRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }) as never);
+    const cache = confirmedReads(mockClient as MobileApiClient), resource = nutritionDayRead(mockClient as MobileApiClient, day.date);
+    void cache.ensure(resource, 'initial');
+    await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1));
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    await act(async () => { release({ status: 'ok', data: JSON.parse(JSON.stringify(day)), meta }); });
+    expect(view.getByTestId('nutrition-metric-sheet')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+  });
+  it('does not create a draft when the metric type or unit changed', async () => {
+    const changed = JSON.parse(JSON.stringify(day)) as MobileNutritionDayResponse;
+    if (changed.activity.status !== 'ok') throw new Error('fixture');
+    changed.activity.data.metrics[0].unit = 'ml';
+    mockRead.mockImplementationOnce(async () => ({ status: 'ok', data: changed, meta }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    expect(await view.findByText(/Esta métrica cambió/)).toBeTruthy();
+    expect(view.queryByLabelText('Valor de Agua')).toBeNull();
+    expect(view.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
+  it('offers a retry after the shared day confirmation fails', async () => {
+    mockRead.mockImplementationOnce(async () => ({ status: 'unavailable', reason: 'network', meta: { ...meta, outcome: 'unavailable' } }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(await view.findByRole('button', { name: 'Reintentar' })).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); });
+    expect(view.getByLabelText('Valor de Agua')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(2);
+  });
+  it('abandons a pending open when dismissal starts, even if the day read then resolves', async () => {
+    let release!: (value: unknown) => void;
+    mockRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    const sheet = view.UNSAFE_root.findAll(node => node.props.testID === 'nutrition-metric-editor')[0];
+    expect(sheet).toBeTruthy();
+    act(() => { sheet!.props.beforeDismiss(() => {}); });
+    await act(async () => { release({ status: 'ok', data: JSON.parse(JSON.stringify(day)), meta }); });
+    expect(view.queryByLabelText('Valor de Agua')).toBeNull();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+  });
+  it('does not present a pending editor after the signed-in account changes', async () => {
+    let release!: (value: unknown) => void;
+    mockRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    mockUserId = 'another-owner';
+    view.rerenderHome();
+    await act(async () => { release({ status: 'ok', data: JSON.parse(JSON.stringify(day)), meta }); });
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+    expect(view.queryByLabelText('Valor de Agua')).toBeNull();
+    expect(view.queryByTestId('nutrition-metric-preparing')).toBeNull();
+    expect(mockOtherClient.read).not.toHaveBeenCalled();
+  });
+  it('discards the response after midnight and rejects taps from the previous day', async () => {
+    let release!: (value: unknown) => void;
+    mockRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    mockDate = '2026-10-03';
+    await act(async () => { release({ status: 'ok', data: structuredClone(day), meta }); });
+    expect(view.queryByTestId('nutrition-metric-editor')).toBeNull();
+    expect(view.current().locked).toBe(false);
+
+    await act(async () => { await view.current().open(metric(), day.date); });
+    expect(view.current().error).toBe('Cambió el día. Volvé a tocar la métrica.');
+    expect(view.queryByTestId('nutrition-metric-editor')).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+  });
+  it('refreshes a confirmed day whose metric data cannot authorize an edit', async () => {
+    const cache = confirmedReads(mockClient as MobileApiClient);
+    const resource = nutritionDayRead(mockClient as MobileApiClient, day.date);
+    const incomplete = structuredClone(day);
+    if (incomplete.activity.status !== 'ok') throw new Error('fixture');
+    incomplete.activity.data.metrics = [];
+    mockRead.mockResolvedValueOnce({ status: 'ok', data: incomplete, meta } as never);
+    await cache.ensure(resource, 'initial');
+    mockRead.mockClear();
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    expect(view.getByTestId('nutrition-metric-preparing')).toBeTruthy();
+    expect(await view.findByLabelText('Valor de Agua')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+  });
+  it('switches to the latest metric tapped while the shared day read is pending', async () => {
+    let release!: (value: unknown) => void;
+    const secondId = '41100000-0000-4000-8000-000000000004';
+    const secondMetric: NutritionDayMetric = { ...metric(), id: secondId, label: 'Pasos', unit: 'pasos', valueType: 'integer', systemKey: 'steps' };
+    if (day.activity.status !== 'ok') throw new Error('fixture');
+    day.activity.data.metrics.push(secondMetric);
+    mockRead.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }) as never);
+    const view = await mountMetricEntry();
+    act(() => { void view.current().open(metric(), day.date); });
+    act(() => { void view.current().open(secondMetric, day.date); });
+    expect(view.getByText('Pasos')).toBeTruthy();
+    await act(async () => { release({ status: 'ok', data: JSON.parse(JSON.stringify(day)), meta }); });
+    expect(view.getByLabelText('Valor de Pasos')).toBeTruthy();
+    expect(view.queryByLabelText('Valor de Agua')).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+  });
   it('shows recovery only after confirmed readback fails, never while it is still pending', async()=>{
     let model!:ReturnType<typeof useHomeMetricEntry>;
     function Harness(){model=useHomeMetricEntry(()=>{});return <SafeAreaProvider initialMetrics={{frame:{x:0,y:0,width:390,height:844},insets:{top:44,bottom:83,left:0,right:0}}}><OwnlevelThemeProvider initialMode="light">{model.element}</OwnlevelThemeProvider></SafeAreaProvider>;}
@@ -108,7 +272,7 @@ describe('Home quick entry orchestration', () => {
     mockRequest.mockImplementationOnce(async options=>{const result=await original(options);afterWrite=true;return result;});
     mockRead.mockImplementation(async()=>afterWrite?new Promise(done=>held.push(done)) as never:({status:'ok',data:JSON.parse(JSON.stringify(day)),meta}) as never);
     let flight!:Promise<void>;
-    await act(async()=>{flight=model.open(id,tap());});await waitFor(()=>expect(held.length).toBeGreaterThan(0));
+    await act(async()=>{flight=model.open(metric(), day.date, tap());});await waitFor(()=>expect(held.length).toBeGreaterThan(0));
     expect(view.queryByLabelText('Comprobar cambio de métrica')).toBeNull();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
     await act(async()=>{for(const release of held)release({status:'unavailable',reason:'network',meta:{...meta,outcome:'unavailable'}});await flight;});
@@ -120,7 +284,7 @@ describe('Home quick entry orchestration', () => {
     let model!:ReturnType<typeof useHomeMetricEntry>;
     function Harness(){model=useHomeMetricEntry(()=>{});return <SafeAreaProvider initialMetrics={{frame:{x:0,y:0,width:390,height:844},insets:{top:44,bottom:83,left:0,right:0}}}><OwnlevelThemeProvider initialMode="light">{model.element}</OwnlevelThemeProvider></SafeAreaProvider>;}
     const view=render(<Harness/>);await waitFor(()=>expect(model.locked).toBe(false));
-    await act(async()=>{await model.open(id,tap());});
+    await act(async()=>{await model.open(metric(), day.date, tap());});
     const notice=await view.findByTestId('nutrition-metric-notice');
     expect(StyleSheet.flatten(notice.props.style).position).toBeUndefined();
     expect(view.getByRole('button',{name:'Deshacer cambio de métrica'})).toBeTruthy();
@@ -134,8 +298,8 @@ describe('Home quick entry orchestration', () => {
     const visible = tap();
     await act(async () => {
       await Promise.all([
-        hook.result.current.open(id, visible),
-        hook.result.current.open(id, visible),
+        hook.result.current.open(metric(), day.date, visible),
+        hook.result.current.open(metric(), day.date, visible),
       ]);
     });
     expect(mockRequest).toHaveBeenCalledTimes(1);
@@ -149,20 +313,22 @@ describe('Home quick entry orchestration', () => {
     });
   });
   it('a server conflict rereads without another increment; a stale visible timestamp also never writes', async () => {
+    const cache = confirmedReads(mockClient as MobileApiClient), resource = nutritionDayRead(mockClient as MobileApiClient, day.date);
+    await act(async () => { await cache.ensure(resource, 'initial'); });
     const hook = renderHook(() => useHomeMetricEntry(jest.fn()));
     await waitFor(() => expect(hook.result.current.locked).toBe(false));
-    const visible = tap();
+    const visibleMetric = { ...metric() }, visible = tap();
     metric().value = 2;
     metric().updatedAt = '2026-10-02T12:00:00.000001Z';
     await act(async () => {
-      await hook.result.current.open(id, visible);
+      await hook.result.current.open(visibleMetric, day.date, visible);
     });
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(metric().value).toBe(2);
     expect(hook.result.current.error).toBeNull();
     const stale = { ...tap(), updatedAt: '2026-10-02T12:00:00.000002Z' };
     await act(async () => {
-      await hook.result.current.open(id, stale);
+      await hook.result.current.open(visibleMetric, day.date, stale);
     });
     expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(metric().value).toBe(2);

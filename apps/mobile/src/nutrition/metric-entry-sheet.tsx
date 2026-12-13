@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppSheet, AppText, Button, GlassSurface, useAppSheetDismiss, pressedStyle, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, GlassSurface, useAppSheetDismiss, pressedStyle, useOwnlevelTheme, useReduceMotion, brandTokens, type AppIconName } from '@/design-system';
+import type { NutritionDayMetric } from '@/api/nutrition-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
@@ -26,33 +27,120 @@ function KeyboardMetricSheet(props: ComponentProps<typeof AppSheet>) {
   const insets = useSafeAreaInsets();
   return <AppSheet {...props} nativeKeyboard keyboardInset={Math.max(insets.bottom, 16) - 8} />;
 }
-export function MetricEntrySheet({ id, controller, state, onClose }: { id: string; controller: DayWriteController; state: DayWriteState; onClose: () => void }) {
+type MetricPreparation = {
+  date: string;
+  metric: Pick<NutritionDayMetric, 'label' | 'valueType' | 'unit' | 'systemKey'> & { icon?: AppIconName };
+  error?: string;
+  onRetry?: () => void;
+  onDismissStart: () => void;
+};
+
+export function MetricEntrySheet({ id, controller, state, onClose, preparation, reserveBody = false }: {
+  id: string; controller: DayWriteController; state: DayWriteState; onClose: () => void;
+  preparation?: MetricPreparation; reserveBody?: boolean;
+}) {
   const draft = state.draft;
-  const metric = draft ? findDayMetric(draft.baseline, id) : undefined;
-  const {colors}=useOwnlevelTheme();
+  const metric = preparation?.metric ?? (draft?.kind === 'metrics' ? findDayMetric(draft.baseline, id) : undefined);
+  const date = preparation?.date ?? draft?.baseline.date;
+  const { colors } = useOwnlevelTheme();
   const input = useRef<TextInput>(null);
-  const running=state.phase==='pending'||state.phase==='confirmed'&&!state.message;
-  if (draft?.kind !== 'metrics' || !metric) return null;
+  if (!date || !metric) return null;
+  const duration = metric.valueType === 'duration';
+  const running = !preparation && (state.phase === 'pending' || (state.phase === 'confirmed' && !state.message));
   const props = { dismissKeyboardOnClose: true, locked: running, onClose, closeLabel: 'Cerrar carga de métrica', style: { backgroundColor: colors.background, maxHeight: '90%' as const } };
-  const form = <MetricForm id={id} controller={controller} state={state} input={input} />;
-  return Platform.OS === 'ios' && metric.valueType !== 'duration'
-    ? <KeyboardMetricSheet key={`${draft.baseline.date}:${id}`} {...props}>{form}</KeyboardMetricSheet>
-    : <AppSheet key={`${draft.baseline.date}:${id}`} {...props}>{form}</AppSheet>;
+  const beforeDismiss = preparation ? (proceed: () => void) => {
+    preparation.onDismissStart();
+    proceed();
+  } : undefined;
+  const content = preparation
+    ? <PreparingMetricForm preparation={preparation} />
+    : <MetricForm id={id} controller={controller} state={state} input={input} reserveBody={reserveBody} />;
+  const key = `${date}:${id}`;
+  if (reserveBody) {
+    return <ReservedMetricSheet key={key} {...props} duration={duration} input={input} beforeDismiss={beforeDismiss}
+      canFocus={!preparation && !state.intent && ['idle', 'conflict'].includes(state.phase)}>{content}</ReservedMetricSheet>;
+  }
+  const Sheet = Platform.OS === 'ios' && !duration && !preparation ? KeyboardMetricSheet : AppSheet;
+  return <Sheet key={key} {...props} beforeDismiss={beforeDismiss}>{content}</Sheet>;
 }
-function MetricForm({ id, controller, state, input }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null> }) {
+
+/** UIKit's keyboard sheet waits for an input to open. Inicio presents the same AppSheet before the field exists. */
+function ReservedMetricSheet({ duration, canFocus, input, beforeDismiss, style, ...props }: ComponentProps<typeof AppSheet> & {
+  duration: boolean; canFocus: boolean; input: RefObject<TextInput | null>;
+}) {
+  const { height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { layout, space, typeScale } = brandTokens;
+  const [shown, setShown] = useState(false);
+  const [keyboardOverlap, setKeyboardOverlap] = useState(0);
+  const focused = useRef(false);
+  const leaving = useRef(false);
+  const followsKeyboard = Platform.OS === 'ios' && !duration;
+  useEffect(() => {
+    if (!followsKeyboard) return;
+    const change = Keyboard.addListener('keyboardWillChangeFrame', event => {
+      // Clear the margin on keyboard dismissal so the sheet can finish its exit below the window.
+      Keyboard.scheduleLayoutAnimation(event);
+      setKeyboardOverlap(Math.max(0, height - event.endCoordinates.screenY));
+    });
+    return () => change.remove();
+  }, [followsKeyboard, height]);
+  useEffect(() => {
+    if (duration || !shown || !canFocus || focused.current || leaving.current || !input.current) return;
+    focused.current = true;
+    input.current.focus();
+  }, [canFocus, duration, input, shown]);
+  // Reserve space for the title, mode and preview even before the read. Extra rows scroll inside the same sheet.
+  const fieldHeight = duration ? layout.rowHeight * 5 : typeScale.heroNumber.lineHeight;
+  const preferredHeight = fieldHeight + (layout.minTouch + typeScale.footnote.lineHeight) * Math.max(1, fontScale)
+    + layout.rowHeight + space.xxxl + space.xxl + space.xl;
+  const maxHeight = Math.max(0, Math.min(height * 0.9, height - insets.top - keyboardOverlap));
+  return <AppSheet {...props} testID="nutrition-metric-editor" onShow={() => setShown(true)} beforeDismiss={proceed => {
+    if (leaving.current) return;
+    leaving.current = true;
+    if (beforeDismiss) beforeDismiss(proceed);
+    else proceed();
+  }} style={[style, { height: Math.min(preferredHeight, maxHeight), maxHeight, marginBottom: keyboardOverlap }]} />;
+}
+
+function PreparingMetricForm({ preparation }: { preparation: MetricPreparation }) {
+  const dismiss = useAppSheetDismiss();
+  const { colors } = useOwnlevelTheme();
+  const { metric, error, onRetry } = preparation;
+  return <ScrollView style={styles.reservedBody} contentContainerStyle={[styles.content, styles.preparingContent]} showsVerticalScrollIndicator={false}>
+    <View style={styles.header}>
+      <SheetControl label={`Cerrar ${metric.label} sin guardar`} icon="close" disabled={false} onPress={() => dismiss()} />
+      <View style={[styles.title, styles.preparingTitle]}>
+        {metric.icon ? <AppIcon name={metric.icon} color={colors.textMuted} /> : null}
+        <AppText accessibilityRole="header" variant="headline" style={styles.center}>{metric.label}</AppText>
+      </View>
+      <View style={styles.control} />
+    </View>
+    {error ? <View style={[styles.status, styles.preparingStatus]}>
+      <AppText accessibilityRole="alert" style={styles.center}>{error}</AppText>
+      {onRetry ? <Button label="Reintentar" variant="quiet" onPress={onRetry} /> : null}
+    </View> : <View testID="nutrition-metric-preparing" style={[styles.status, styles.preparingStatus]}>
+      <ActivityIndicator color={colors.textMuted} />
+      <AppText accessibilityLiveRegion="polite" muted variant="footnote" style={styles.center}>Cargando el valor del día…</AppText>
+    </View>}
+  </ScrollView>;
+}
+
+function MetricForm({ id, controller, state, input, reserveBody }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null>; reserveBody: boolean }) {
   const draft = state.draft!, data = draft.baseline, metric = findDayMetric(data, id)!;
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(),dismiss=useAppSheetDismiss();
   const onClose=()=>dismiss();
   const [action, setAction] = useState<MetricEntryAction>(metric.value === null ? 'replace' : 'add');
   const mode = action === 'add' ? 'add' : 'replace';
   const duration = metric.valueType === 'duration';
+  const { fontScale } = useWindowDimensions();
   // A typed number starts empty with a grey "0" behind it: typing 500 gives 500, never 0500.
   // Durations keep their wheels at 0 h 0 min when there is something to add to.
   const [raw, setRaw] = useState<MetricInput>(() => metricRaw(duration && metric.value !== null ? 0 : null, duration));
   // The duration sheet covers the tab bar, so only the window's home indicator is below it (#400, as #358): inside a
   // tab the screen's own inset also counts the tab bar (83 instead of 34 pt). The app is portrait-only. The keyboard
   // sheet keeps its own inset pairing with the native keyboard motion.
-  const restInset = Math.max(duration ? initialWindowMetrics?.insets.bottom ?? insets.bottom : insets.bottom, 16);
+  const restInset = Math.max(duration || reserveBody ? initialWindowMetrics?.insets.bottom ?? insets.bottom : insets.bottom, 16);
   // Sent, or confirmed while the day is re-read: still saving for the user (no recovery choice flashing by).
   const running = state.phase === 'pending' || (state.phase === 'confirmed' && !state.message);
   const locked = !!state.intent || !['idle', 'conflict'].includes(state.phase);
@@ -95,8 +183,8 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
   } else if (blank && action !== 'clear') {
     preview = mode === 'add' ? 'Escribí cuánto sumar' : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor';
   }
-  return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height">
-      <View style={{paddingBottom:restInset}} testID="nutrition-metric-sheet">
+  return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={reserveBody && styles.reservedBody}>
+      <View style={[{ paddingBottom: restInset }, reserveBody && styles.reservedBody]} testID="nutrition-metric-sheet">
         {/* "always": a tap on the native Sumar/Reemplazar control must not drop the keyboard. */}
         <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={styles.content}>
           <View style={styles.header}>
@@ -110,7 +198,7 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
             <ExerciseSegmented accessibilityLabel="Cómo cargar la métrica" value={mode} options={[{ value: 'add', label: `Sumar a ${relative}` }, { value: 'replace', label: 'Reemplazar' }]} onChange={changeMode} />
           </View> : null}
           {metric.valueType === 'duration' ? <MetricDuration value={raw} disabled={locked} onChange={next => apply(next, mode)} />
-            : <View style={styles.numberRow}><TextInput ref={input} accessibilityLabel={`Valor de ${metric.label}`} autoFocus={Platform.OS !== 'ios'} editable={!locked} keyboardType={metric.valueType === 'decimal' ? 'decimal-pad' : 'number-pad'}
+            : <View style={[styles.numberRow, reserveBody && fontScale > 1.3 && styles.largeNumberRow]}><TextInput ref={input} accessibilityLabel={`Valor de ${metric.label}`} autoFocus={!reserveBody && Platform.OS !== 'ios'} editable={!locked} keyboardType={metric.valueType === 'decimal' ? 'decimal-pad' : 'number-pad'}
               value={raw.value} placeholder={mode === 'replace' && metric.value !== null ? metricRaw(metric.value, false).value : '0'} placeholderTextColor={colors.textMuted} onChangeText={value => apply({ ...raw, value }, mode)}
               style={[styles.number, { color: colors.text }]} /><AppText muted variant="title2">{metric.unit}</AppText></View>}
           <AppText accessibilityLiveRegion="polite" muted numeric variant="footnote" style={styles.center} testID="nutrition-metric-preview">
@@ -142,4 +230,9 @@ const styles = StyleSheet.create({
   title: { flex: 1, gap: 4, alignSelf: 'flex-start', marginTop: -6 }, center: { textAlign: 'center' }, control: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   numberRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingTop: 8 },
   number: { fontSize: brandTokens.typeScale.heroNumber.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center', minWidth: 32, minHeight: 64, padding: 0 }, status: { gap: 12 },
+  reservedBody: { flex: 1 },
+  preparingContent: { flexGrow: 1 },
+  preparingStatus: { flexGrow: 1, justifyContent: 'center' },
+  preparingTitle: { alignSelf: 'center', alignItems: 'center', marginTop: 0 },
+  largeNumberRow: { flexDirection: 'column', alignItems: 'center' },
 });

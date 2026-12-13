@@ -74,12 +74,16 @@ export class ConfirmedReadCache {
     this.trim(scopedKey);
     return entry;
   }
+  freshConfirmation<T>(entry: RetainedRead<T>) {
+    if (this.retired || entry.invalidated) return undefined;
+    const state = entry.resource.getSnapshot();
+    if (state.status === 'ready' && this.now() - state.current.confirmedAt < READ_REUSE_MS) return state.current;
+  }
   ensure<T>(entry: RetainedRead<T>, trigger: ResourceRefreshTrigger, background = false): Promise<void> {
     if (this.retired) return Promise.resolve();
-    const state = entry.resource.getSnapshot();
-    const age = state.status === 'ready' ? Math.max(0, this.now() - state.current.confirmedAt) : Infinity;
-    if (trigger === 'initial' && !entry.invalidated && age < READ_REUSE_MS) {
-      this.measure({ event: 'reuse', family: entry.family, trigger, ageMs: age }); return Promise.resolve();
+    const fresh = trigger === 'initial' ? this.freshConfirmation(entry) : undefined;
+    if (fresh) {
+      this.measure({ event: 'reuse', family: entry.family, trigger, ageMs: Math.max(0, this.now() - fresh.confirmedAt) }); return Promise.resolve();
     }
     if (!background) this.prioritize(entry);
     this.measure({ event: entry.resource.isRefreshing() ? 'join' : 'network', family: entry.family, trigger });

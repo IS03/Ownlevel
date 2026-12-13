@@ -17,12 +17,17 @@ export function useNutritionDayResource(client: MobileApiClient | null, date: st
   return { date, state, refresh, reload };
 }
 
+export function nutritionDayRead(client: MobileApiClient, date: string, scope = nutritionToday()) {
+  return confirmedReads(client).get('nutrition-day', scopedReadKey(date, scope),
+    (signal, background) => fetchMobileNutritionDay(client, date, signal, background));
+}
+
 /** Full day responses only. Home's summary/report cannot seed this controller. */
 export function prefetchNutritionDays(client: MobileApiClient | null, dates: readonly (string | undefined)[], today = nutritionToday()) {
   if (!client) return () => {};
   const cache = confirmedReads(client), scope = nutritionToday(), limit = today < scope ? today : scope;
   const entries = [...new Set(dates)].filter((date): date is string => !!date && isNutritionDate(date) && date <= limit).slice(0, 2)
-    .map(date => cache.get('nutrition-day', scopedReadKey(date, scope), (signal, background) => fetchMobileNutritionDay(client, date, signal, background)));
+    .map(date => nutritionDayRead(client, date, scope));
   return cache.prefetch(entries);
 }
 
@@ -48,7 +53,7 @@ export function prefetchNutritionWeek(client: MobileApiClient, date: string, tod
     const result = await fetchMobileNutritionWeek(client, dates, signal);
     if (!signal.aborted && result.status === 'ok' && scope === nutritionToday()) {
       for (const day of result.data) {
-        const target = cache.get('nutrition-day', scopedReadKey(day.date, scope), (readSignal, background) => fetchMobileNutritionDay(client, day.date, readSignal, background));
+        const target = nutritionDayRead(client, day.date, scope);
         if (cache.seedNutritionDay(target, { ...result, data: day }, revision)) notifyTodayNutrition(day);
       }
     }

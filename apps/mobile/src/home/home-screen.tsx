@@ -123,7 +123,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
     onOpenSession: (id: string) => { haptics.selection(); router.push(`/(tabs)/train/session/${id}`); },
     onRegister: (target: HomeRegisterTarget) => {
       if(target.kind!=='metric'||!target.quick)haptics.selection();
-      if (target.kind === 'metric') void openMetric(target.metricId,target.quick);
+      if (target.kind === 'metric') void openMetric(target.metric, target.date, target.quick);
       else router.push('/settings/metrics');
     },
   }), [client, configuration, day.today, day.weekStart, router, openMetric]);

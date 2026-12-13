@@ -28,7 +28,7 @@ import { homeMetricIcon } from './home-metric-icons';
 import { HomeSection, useHomeGutter } from './home-ui';
 
 /** Only daily metrics: weight and body measurements live in Progreso (Cuerpo). */
-export type HomeRegisterTarget = { kind: 'metric'; metricId: string; quick?:QuickMetricTap } | { kind: 'more' };
+export type HomeRegisterTarget = { kind: 'metric'; metric: NutritionDayMetric; date: string; quick?:QuickMetricTap } | { kind: 'more' };
 
 /** All active metrics, in the user's own order. The viewport, not the data, is limited. */
 export function registerMetrics(day: HistoryDay | undefined): NutritionDayMetric[] {
@@ -88,8 +88,8 @@ function MetricCircle({metric,definition,confirmed,date,onRegister,pending,disab
  const quick=confirmed&&definition?.quickValue!=null;
  return <RegisterCircle {...circle} detail={!confirmed?'—':shown===null?'Cargar':metricValue(metric,shown)} done={confirmed&&metric.value!==null} icon={homeMetricIcon(metric.systemKey,definition?.icon)} label={metric.label} testID={'home-register-metric-'+metric.id} pending={pending} disabled={disabled} quick={quick}
   ring={<NutritionCalorieRing size={48} reading={{value:shown,target:metric.target,partial:false}} testID={'home-register-ring-'+metric.id}/>}
-  onPress={()=>onRegister({kind:'metric',metricId:metric.id,...(quick?{quick:{portion:definition!.quickValue!,value:metric.value,updatedAt:metric.updatedAt,definitionUpdatedAt:metric.definitionUpdatedAt,date}}:{})})}
-  onLongPress={()=>onRegister({kind:'metric',metricId:metric.id})}/>;
+  onPress={()=>onRegister({kind:'metric',metric,date,...(quick?{quick:{portion:definition!.quickValue!,value:metric.value,updatedAt:metric.updatedAt,definitionUpdatedAt:metric.definitionUpdatedAt,date}}:{})})}
+  onLongPress={()=>onRegister({kind:'metric',metric,date})}/>;
 }
 /** Whether the register circles are Liquid Glass here (iOS 26 with transparency allowed): Inicio and the editor's preview agree. */
 export function useRegisterGlass() {
