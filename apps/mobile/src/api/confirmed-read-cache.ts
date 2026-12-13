@@ -130,7 +130,7 @@ export class ConfirmedReadCache {
     const entry = value as RetainedRead<unknown>;
     this.queued = this.queued.filter(job => job.entry !== entry);
     if (this.warming?.entry === entry) this.warming.promoted = true;
-    else this.warming?.entry.resource.cancelRefresh();
+    else if (this.warming && !this.warming.promoted) this.warming.entry.resource.cancelRefresh();
   }
   private track<T>(value: RetainedRead<T>, pending: Promise<void>) {
     const entry = value as RetainedRead<unknown>;

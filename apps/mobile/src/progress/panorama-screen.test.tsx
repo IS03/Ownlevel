@@ -149,6 +149,50 @@ it('warms the panel and its saved views serially and mounts the same four cached
     expect(read).toHaveBeenCalledTimes(4);
     stop();
 });
+it('keeps the warm summary when Progreso starts its other visible reads and releases a late Mis vistas at 1.5 s', async () => {
+    jest.useFakeTimers();
+    const start = Date.parse(`${PANORAMA_TODAY}T12:00:00Z`);
+    jest.setSystemTime(start);
+    const advance = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms); });
+    const regular = read.getMockImplementation()!;
+    const starts: number[] = [];
+    read.mockImplementation(options => {
+        starts.push(Date.now() - start);
+        const views = options.path.startsWith('/api/mobile/v1/progress/views');
+        return new Promise(resolve => setTimeout(() => {
+            if (!views) { void regular(options).then(resolve); return; }
+            const items = Array.from({ length: 6 }, (_, index) => ({
+                id: `4357c187-6641-4343-bcae-ea685e3554b${index}`,
+                name: `Vista ${index + 1}`, position: index + 1, version: 1,
+                definition: { measure: 'training.sets', breakdown: null, days: null, series: false },
+                result: { status: 'unavailable', reason: 'invalid_definition' },
+            }));
+            resolve({ status: 'ok', data: options.parse({ today: PANORAMA_TODAY, period: mockData.period, listVersion: 1, views: items }), meta } as never);
+        }, views ? 3000 : 500));
+    });
+    const stop = prefetchPanorama(mockClient, PANORAMA_TODAY);
+    try {
+        await advance(250);
+        expect(starts).toEqual([0]);
+        const warmed = read.mock.calls[0]![0];
+        expect(warmed.background).toBe(true);
+        const view = render(wrap());
+        stop();
+        expect(starts).toEqual([0, 250, 250, 250]);
+        expect(warmed.signal?.aborted).toBe(false);
+
+        await advance(1499);
+        expect(view.getByTestId('panorama-skeleton')).toBeTruthy();
+        await advance(1);
+        expect(view.getByTestId('progress-panorama')).toBeTruthy();
+        expect(view.getByTestId('my-views-skeleton')).toBeTruthy();
+        expect(view.queryByTestId('my-views-empty')).toBeNull();
+        await advance(1500);
+        expect(view.getAllByTestId(/^my-view-cell-/)).toHaveLength(6);
+        expect(read).toHaveBeenCalledTimes(4);
+        view.unmount();
+    } finally { stop(); jest.useRealTimers(); }
+});
 it('inspects a graph locally and opens the corresponding configured detail only on the explicit action', async () => {
     const view = render(wrap());
     await view.findByTestId('progress-panorama');
