@@ -312,12 +312,30 @@ describe('individual metric sheet and existing writer', () => {
     expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: null }] });
     expect(await view.findByText('Agua: Sin dato · deshecho')).toBeTruthy();
   });
-  it.each([null, 0, 0.5])('never offers to clear the value %s from the shared metric sheet', async value => {
+  it.each([null, 0, 0.5])('does not offer removal in the initial entry mode for %s', async value => {
     const { f, view } = await open(setup(value));
     expect(view.queryByText(/Quitar el valor/)).toBeNull();
     expect(view.queryByRole('button', { name: /Quitar el valor/ })).toBeNull();
     expect(view.getByLabelText('Guardar Agua').props.accessibilityState.disabled).toBe(true);
     expect(f.mutate).not.toHaveBeenCalled();
+  });
+  it.each([0, 0.5])('removes an explicit value %s only when requested and undoes it as the same number', async value => {
+    const { f, view } = await open(setup(value));
+    fireEvent.press(view.getByText('Reemplazar'));
+    expect(view.getByLabelText('Guardar Agua').props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(view.getByRole('button', { name: /^Quitar el valor/ }));
+    expect(view.getByText('Quedaría sin registro')).toBeTruthy();
+    expect(f.mutate).not.toHaveBeenCalled();
+    await save(view);
+    const removal = f.mutate.mock.calls[0][0];
+    expect(removal).toMatchObject({ changes: [{ value: null, expectedUpdatedAt: `${date}T12:00:00.000001Z` }] });
+    expect(recordedMetric(f).value).toBeNull();
+    expect(await view.findByText('Agua: Sin dato')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
+    const undo = f.mutate.mock.calls[1][0];
+    expect(undo).toMatchObject({ changes: [{ value, expectedUpdatedAt: null }] });
+    expect(undo.idempotencyKey).not.toBe(removal.idempotencyKey);
+    expect(recordedMetric(f).value).toBe(value);
   });
   it('still allows manual replacement with zero and undo restores the exact previous value', async () => {
     const { f, view } = await open(setup(0.5));
@@ -358,13 +376,46 @@ describe('individual metric sheet and existing writer', () => {
     expect(view.getByText('Quedaría en 1 h 30 min')).toBeTruthy(); await save(view, 'Sueño');
     expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 90 }] });
   });
-  it('keeps ambiguous writes locked and explicitly recovers the same key and payload', async () => {
+  it.each([null, 90])('requires explicit zero for duration starting at %s and restores the previous reading on undo', async before => {
+    const { f, view } = await open(setup(before, 'duration'));
+    if (before !== null) fireEvent.press(view.getByText('Reemplazar'));
+    else {
+      expect(view.getByLabelText('Horas').props.value).toBe('');
+      expect(view.getByLabelText('Minutos').props.value).toBe('');
+    }
+    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState.disabled).toBe(true);
+    fireEvent.press(view.getByRole('button', { name: 'Registrar 0 min' }));
+    expect(view.getByText('Quedaría en 0 h 0 min')).toBeTruthy();
+    expect(f.mutate).not.toHaveBeenCalled();
+    await save(view, 'Sueño');
+    expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 0 }] });
+    expect(await view.findByText('Sueño: 0 h 0 min')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
+    expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: before, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
+  });
+  it('sums a positive value over recorded zero and restores zero rather than missing on undo', async () => {
+    const { f, view } = await open(setup(0, 'integer'));
+    fireEvent.changeText(view.getByLabelText('Valor de Pasos'), '0');
+    expect(view.getByLabelText('Guardar Pasos').props.accessibilityState.disabled).toBe(true);
+    fireEvent.changeText(view.getByLabelText('Valor de Pasos'), '10');
+    await save(view, 'Pasos');
+    expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 10, expectedUpdatedAt: `${date}T12:00:00.000001Z` }] });
+    await view.findByText('Pasos: 10 pasos');
+    await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
+    expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: 0, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
+    expect(await view.findByText('Pasos: 0 pasos · deshecho')).toBeTruthy();
+  });
+  it('keeps an ambiguous zero write locked and explicitly recovers the same key and payload', async () => {
     const f = setup(); f.mutate.mockResolvedValueOnce(failure);
-    const { view } = await open(f); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0,25'); await save(view);
+    const { view } = await open(f);
+    fireEvent.press(view.getByText('Reemplazar'));
+    fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0');
+    await save(view);
     expect(await view.findByText('Comprobar cambio')).toBeTruthy();
     expect(view.getByLabelText('Guardar Agua').props.accessibilityState.disabled).toBe(true);
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
     await act(async () => { fireEvent.press(view.getByText('Comprobar cambio')); });
+    expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 0 }] });
     expect(f.mutate.mock.calls[1][0]).toEqual(f.mutate.mock.calls[0][0]); await view.findByTestId('nutrition-metric-notice');
   });
   it('confirmed saves with failed rereads offer read recovery, never another write or early undo', async () => {
@@ -381,6 +432,21 @@ describe('individual metric sheet and existing writer', () => {
     await act(async () => { fireEvent.press(view.getByText('Revisar lo que escribí')); });
     expect(f.mutate).toHaveBeenCalledTimes(1); expect(view.getByText('Quedaría en 2,25 L')).toBeTruthy();
     await save(view); expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: 2.25, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
+  });
+  it.each([null, 0])('keeps a staged %s assignment through conflict review with a fresh CAS version', async value => {
+    const f = setup(); f.mutate.mockImplementationOnce(async () => { f.apply(2); return conflict; });
+    const { view } = await open(f);
+    fireEvent.press(view.getByText('Reemplazar'));
+    if (value === null) fireEvent.press(view.getByRole('button', { name: /^Quitar el valor/ }));
+    else fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0');
+    await save(view);
+    expect(await view.findByText('Ahora: 2 L')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByText('Revisar lo que escribí')); });
+    expect(f.mutate).toHaveBeenCalledTimes(1);
+    await save(view);
+    const [attempt, reviewed] = f.mutate.mock.calls.map(([intent]) => intent);
+    expect(reviewed).toMatchObject({ changes: [{ value, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
+    expect(reviewed.idempotencyKey).not.toBe(attempt.idempotencyKey);
   });
   it('undo conflicts preserve a later server value and expose the existing conflict editor', async () => {
     const { f, view } = await open(); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0,25'); await save(view);

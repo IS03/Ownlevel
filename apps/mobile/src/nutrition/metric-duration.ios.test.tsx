@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { MetricDuration, durationHours } from './metric-duration.ios';
+import { metricRaw } from './metric-entry-model';
 jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn() }));
 jest.mock('expo', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -12,6 +13,17 @@ jest.mock('expo', () => {
   } };
 });
 describe('native metric duration wheels', () => {
+  it('shows the zero wheel positions without creating a reading from an empty input', () => {
+    const onChange = jest.fn(), value = metricRaw(null, true);
+    const view = render(<OwnlevelThemeProvider initialMode="light"><MetricDuration value={value} disabled={false} onChange={onChange} /></OwnlevelThemeProvider>);
+    const [hours, minutes] = view.getAllByTestId('native-PickerView');
+    expect(hours.props.selection).toBe(0);
+    expect(minutes.props.selection).toBe(0);
+    fireEvent(minutes, 'selectionChange', { nativeEvent: { selection: 0 } });
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent(minutes, 'selectionChange', { nativeEvent: { selection: 10 } });
+    expect(onChange).toHaveBeenLastCalledWith({ ...value, minutes: '10' });
+  });
   it.each([false, true])('preserves exact hours/minutes and reports whole-minute wheel changes (dark=%s)', dark => {
     const onChange = jest.fn(), value = { value: '14405', hours: '240', minutes: '5' };
     const view = render(<OwnlevelThemeProvider initialMode={dark ? 'dark' : 'light'}><MetricDuration value={value} disabled={false} onChange={onChange} /></OwnlevelThemeProvider>);

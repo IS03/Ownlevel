@@ -71,8 +71,9 @@ describe('#510 Pasos in «Tu día»', () => {
     expect(view.getByTestId('nutrition-metric-ring-steps-1-base', H)).toBeTruthy();
   });
   it('a confirmed zero is a drawn state of its own (full track, no arc), different from no reading; no goal draws no arc', () => {
-    const zero = render(panel(steps(0)));
+    const zero = render(panel(steps(0), () => undefined));
     expect(zero.getByText('0 pasos')).toBeTruthy(); expect(zero.getByTestId('nutrition-metric-ring-steps-1-track', H)).toBeTruthy(); expect(zero.queryByTestId('nutrition-metric-ring-steps-1-base', H)).toBeNull();
+    expect(zero.getByRole('button', { name: 'Pasos: 0 pasos / 8.000 pasos. Editar esta métrica' })).toBeTruthy();
     const noGoal = render(panel(steps(5000, null)));
     expect(noGoal.queryByTestId('nutrition-metric-ring-steps-1-base', H)).toBeNull(); expect(noGoal.queryByText(/^\//)).toBeNull();
   });
