@@ -2,6 +2,8 @@
 
 Objetivo: usar **OWNLEVEL Diario** con JavaScript embebido, Supabase Auth y Mobile API reales, sin depender de Metro. Es una instalación personal con firma de desarrollo gratuita; «Release» describe la compilación, no una distribución App Store/TestFlight.
 
+Para reinstalar desde GitHub o renovar firma, seguir primero la [política permanente de desarrollo local](../development/local-development-policy.md). El workspace Diario generado dentro de `.expo/ios-daily/` es una excepción técnica prevista, no otro checkout. Desde #634, la Live Activity tiene extensión y App Group propios por variante; comprobar sus identidades y firma también. Los diagnósticos fechados abajo son antecedentes y no describen necesariamente la configuración actual.
+
 ## Diagnóstico inicial (20/10/2026)
 
 | Elemento | Resultado |

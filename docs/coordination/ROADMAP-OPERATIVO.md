@@ -6,6 +6,8 @@
 >
 > Este archivo complementa [AGENTS.md](../../AGENTS.md), no modifica su arquitectura, convenciones, ni reglas de seguridad.
 
+**Política permanente de entorno local (12/12/2026):** aplicar [AGENTS.md](../../AGENTS.md) y [la guía de desarrollo local](../development/local-development-policy.md). Una sola copia física; no crear worktrees sin autorización, ni ejecutar builds/cambios de rama concurrentes que se interfieran. Los checkouts paralelos descritos abajo son históricos, no autorizaciones vigentes. Cierre y limpieza obligatorios según la guía.
+
 ## 1. Regla de coordinación: una sola fuente por tipo de verdad
 
 - **GitHub `main`**: implementación integrada; **PR**: cambios propuestos; **issue**: alcance y criterios pendientes; **worktree local**: posible trabajo no publicado que NO es visible desde conectores remotos.

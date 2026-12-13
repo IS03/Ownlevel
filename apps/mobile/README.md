@@ -2,6 +2,8 @@
 
 Cliente definitivo React Native + Expo. Este proyecto tiene `package.json`, lock y dependencias propios; no es un npm workspace y no comparte React con la Web.
 
+Leer [AGENTS.md](../../AGENTS.md) y la [política permanente de desarrollo local](../../docs/development/local-development-policy.md) antes de instalar dependencias, generar iOS, compilar o renovar la firma. Reutilizar el checkout físico único y los entornos existentes.
+
 ## Configuración local
 
 Copiar `.env.example` a `.env.local` y completar solamente la configuración pública del proyecto `gym`:

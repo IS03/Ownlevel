@@ -77,26 +77,20 @@ public/           assets e identidad visual
 
 ## Desarrollo local
 
-**Requisitos:** Node.js 20+ y un proyecto Supabase con Auth habilitado.
+**Una sola copia física:** `~/Developer/OWNLEVEL`, fuera de iCloud. Consultar primero [AGENTS.md](./AGENTS.md) y la [política permanente de desarrollo local](./docs/development/local-development-policy.md), que contiene la reinstalación completa, toolchain exacto, secretos, servicios, firma de iOS y limpieza.
+
+En un directorio nuevo (si existe, inspeccionarlo en lugar de clonar otra vez):
 
 ```bash
-git clone https://github.com/IS03/gym.git
-cd gym
-npm install
-cp .env.example .env.local
-npm run dev
+mkdir -p "$HOME/Developer"
+cd "$HOME/Developer"
+git clone https://github.com/IS03/Ownlevel.git OWNLEVEL
+cd OWNLEVEL
+npm ci
+npm --prefix apps/mobile ci
 ```
 
-La aplicación queda disponible en `http://localhost:3000`.
-
-Variables públicas mínimas:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-```
-
-La `service_role` nunca debe exponerse en frontend.
+Recuperar la configuración de `.env.local` y `apps/mobile/.env.local` según los templates y la guía, sin exponer secretos. Web: `npm run dev` (http://localhost:3000). El cliente Expo definitivo vive en `apps/mobile/` y tiene lockfile independiente. Para generar iOS y renovar OWNLEVEL Diario usar [la guía de reinstalación](./docs/development/local-development-policy.md) y [ios-daily-release.md](./docs/mobile/ios-daily-release.md); no crear otro clon ni desinstalar la app.
 
 ### Scripts
 
