@@ -25,6 +25,7 @@ const day = { date: '2026-10-08', metrics: { status: 'ok', data: { metrics: Arra
   id: `m${index}`, label: `Métrica ${index}`, systemKey: null, unit: null, valueType: 'decimal', target: null,
   value: index === 0 ? 0 : null, isActive: true, updatedAt: null,
 })) } } } as HistoryDay;
+const metricAt = (index: number) => day.metrics.status === 'ok' ? day.metrics.data.metrics[index] : undefined;
 
 async function metrics() {
   const onRegister = jest.fn();
@@ -42,8 +43,8 @@ describe('Home metric controls', () => {
     // A quick-entry metric says so before the first tap; the others carry no "+".
     expect(view.getByTestId('home-register-metric-m0-quick')).toBeTruthy();
     expect(view.queryAllByTestId(/^home-register-metric-(?!m0).*-quick$/)).toHaveLength(0);
-    fireEvent.press(circle);expect(onRegister).toHaveBeenLastCalledWith({kind:'metric',metricId:'m0',quick:{value:0,updatedAt:null,definitionUpdatedAt:undefined,portion:0.25,date:day.date}});
-    fireEvent(circle,'longPress');expect(onRegister).toHaveBeenLastCalledWith({kind:'metric',metricId:'m0'});
+    fireEvent.press(circle);expect(onRegister).toHaveBeenLastCalledWith({kind:'metric',metric:metricAt(0),date:day.date,quick:{value:0,updatedAt:null,definitionUpdatedAt:undefined,portion:0.25,date:day.date}});
+    fireEvent(circle,'longPress');expect(onRegister).toHaveBeenLastCalledWith({kind:'metric',metric:metricAt(0),date:day.date});
     view.rerender(<OwnlevelThemeProvider initialMode="dark"><HomeRegister {...props} metricBusyId="m0" metricsLocked/></OwnlevelThemeProvider>);
     expect(view.getByTestId('home-register-metric-m0')).toBeDisabled();expect(view.getByTestId('home-register-metric-m0').props.accessibilityState.busy).toBe(true);
     fireEvent.press(view.getByTestId('home-register-metric-m0'));expect(onRegister).toHaveBeenCalledTimes(2);
@@ -56,7 +57,7 @@ describe('Home metric controls', () => {
     expect(view.getAllByTestId(/home-register-metric-m\d$/)).toHaveLength(6);
     expect(view.getByRole('button', { name: 'Métrica 0, 0' }).props.accessibilityState).toMatchObject({ checked: true });
     fireEvent.press(view.getByTestId('home-register-metric-m5'));
-    expect(view.onRegister).toHaveBeenCalledWith({ kind: 'metric', metricId: 'm5' });
+    expect(view.onRegister).toHaveBeenCalledWith({ kind: 'metric', metric: metricAt(5), date: day.date });
     fireEvent.press(view.getByTestId('home-register-more'));
     expect(view.onRegister).toHaveBeenCalledWith({ kind: 'more' });
     expect(view.getByTestId('home-register-scroll').props.horizontal).toBe(true);
@@ -103,7 +104,7 @@ describe('Home metric controls', () => {
     const view = await metrics();
     expect(view.getByTestId('home-register-metric-m0-glass').props.isInteractive).toBe(false);
     fireEvent.press(view.getByTestId('home-register-metric-m0'));
-    expect(view.onRegister).toHaveBeenCalledWith({ kind: 'metric', metricId: 'm0' });
+    expect(view.onRegister).toHaveBeenCalledWith({ kind: 'metric', metric: metricAt(0), date: day.date });
   });
 
   it('unsupported systems and Android never mount native glass', async () => {

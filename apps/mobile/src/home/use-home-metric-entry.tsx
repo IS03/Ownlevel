@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMobileApi } from '@/api';
-import {
-  fetchMobileNutritionDay,
-  type MobileNutritionDayResponse,
-} from '@/api/nutrition-day';
+import { confirmedReads } from '@/api/confirmed-read-cache';
+import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import { useMobileAuth } from '@/auth';
 import { nutritionToday } from '@/nutrition/day-format';
+import { nutritionDayRead } from '@/nutrition/day-resource';
+import type { DayWriteController } from '@/nutrition/day-write-controller';
 import { MetricEntrySheet } from '@/nutrition/metric-entry-sheet';
 import {
   canEditDayMetric,
@@ -21,6 +20,7 @@ import { triggerMetricHaptic } from '@/platform/haptics';
 import { NutritionToast } from '@/nutrition/nutrition-toast';
 import { NoticeOutlet } from '@/design-system';
 import { subscribeMetricDefinitionsChanged } from '@/metrics/presentation-resource';
+import { homeMetricIcon } from './home-metric-icons';
 export type QuickMetricTap = {
   value: number | null;
   updatedAt: string | null;
@@ -29,59 +29,18 @@ export type QuickMetricTap = {
   date: string;
 };
 
-/**
- * Quick load from Home: the same sheet, write controller (CAS, intent recovery) and "Guardado · Deshacer"
- * notice as Nutrición › Tu día. Today's day is read ahead (on focus and after each save) so the sheet opens
- * at once; a stale read is safe because the save is checked against the server's version (CAS).
- */
-type DayRead = { date: string; at: number; data: MobileNutritionDayResponse };
-const FRESH_MS = 5 * 60_000;
+type Opening = { date: string; metric: NutritionDayMetric; controller: DayWriteController };
+
 export function useHomeMetricEntry(onSaved: () => void) {
   const definitions = useMetricPresentations();
   const { client } = useMobileApi();
   const { session } = useMobileAuth();
-  // A stable callback: a new one would rebuild the write controller (and drop the open sheet).
+  // Keep the controller and any open draft when the Home refresh callback changes.
   const saved = useRef(onSaved);
   useEffect(() => {
     saved.current = onSaved;
   }, [onSaved]);
-  const ahead = useRef<{
-    read: DayRead | null;
-    pending: Promise<DayRead | null> | null;
-  }>({ read: null, pending: null });
-  const readDay = useCallback((): Promise<DayRead | null> => {
-    if (!client) return Promise.resolve(null);
-    if (ahead.current.pending) return ahead.current.pending;
-    const date = nutritionToday();
-    const pending = fetchMobileNutritionDay(client, date).then((result) => {
-      const read =
-        result.status === 'ok'
-          ? { date, at: Date.now(), data: result.data }
-          : null;
-      if (ahead.current.pending === pending)
-        ahead.current = { read: read ?? ahead.current.read, pending: null };
-      return read;
-    });
-    ahead.current.pending = pending;
-    return pending;
-  }, [client]);
-  useEffect(() => {
-    ahead.current = { read: null, pending: null };
-  }, [client]);
-  useFocusEffect(
-    useCallback(() => {
-      void readDay();
-    }, [readDay]),
-  );
-  const readAhead = useRef(readDay);
-  useEffect(() => {
-    readAhead.current = readDay;
-  }, [readDay]);
-  const invalidate = useCallback(() => {
-    ahead.current = { read: null, pending: null };
-    void readAhead.current();
-    saved.current();
-  }, []);
+  const invalidate = useCallback(() => saved.current(), []);
   const writes = useDayWriteController(
     client,
     session?.user.id ?? 'anonymous',
@@ -97,106 +56,162 @@ export function useHomeMetricEntry(onSaved: () => void) {
   }, [client, session?.user.id, invalidate]);
   const [today, setToday] = useState(() => nutritionToday());
   const entry = useMetricEntry(writes?.controller, today);
-  const [loading, setLoading] = useState<string | null>(null);
+  const opening = useRef<Opening | null>(null);
+  const [preparing, setPreparing] = useState<{ opening: Opening; error?: string; changed?: boolean } | null>(null);
+  const quickFlight = useRef<Opening | null>(null);
+  const [quickPending, setQuickPending] = useState<Opening | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [quickNotice, setQuickNotice] = useState<string | null>(null);
   const screenReader = useScreenReader();
+  const controller = writes?.controller;
+  useLayoutEffect(() => () => {
+    opening.current = null;
+    quickFlight.current = null;
+  }, [controller]);
   useEffect(() => {
     if (quickNotice) {
       const t = setTimeout(() => setQuickNotice(null), screenReader ? NOTICE_SCREEN_READER_MS : METRIC_NOTICE_MS);
       return () => clearTimeout(t);
     }
   }, [quickNotice, screenReader]);
-  const busyRef = useRef(false);
-  const open = useCallback(
-    async (metricId: string, quick?: QuickMetricTap) => {
-      const current = writes?.controller.getSnapshot();
-      if (
-        !client ||
-        busyRef.current ||
-        !current ||
-        current.phase !== 'idle' ||
-        current.intent ||
-        current.draft
-      )
+
+  const prepare = (request: Opening, retry = false) => {
+    if (!client || opening.current !== request) return;
+    const { date, metric: shown } = request;
+    const cache = confirmedReads(client);
+    const day = nutritionDayRead(client, date);
+    const cached = cache.freshConfirmation(day)?.data;
+    const cachedMetric = cached && findDayMetric(cached, shown.id);
+    const eligible = cached && cached.date === date && cachedMetric && canEditDayMetric(cached, cachedMetric) &&
+      cachedMetric.valueType === shown.valueType && cachedMetric.unit === shown.unit && cachedMetric.value === shown.value &&
+      sameMetricTimestamp(shown.updatedAt, cachedMetric.updatedAt) && sameMetricTimestamp(shown.definitionUpdatedAt, cachedMetric.definitionUpdatedAt);
+    const finish = (data: MobileNutritionDayResponse | undefined) => {
+      if (opening.current !== request) return;
+      if (date !== nutritionToday()) {
+        opening.current = null;
+        setPreparing(null);
         return;
-      busyRef.current = true;
-      setLoading(metricId);
-      try {
-        const date = nutritionToday();
-        setToday(date);
-        setError(null);
-        setQuickNotice(null);
-        const cached = ahead.current.read;
-        let read =
-          cached && cached.date === date && Date.now() - cached.at < FRESH_MS
-            ? cached
-            : null;
-        if (!read) {
-          const fresh = await readDay();
-          read = fresh?.date === date ? fresh : null;
-        }
-        const metric = read ? findDayMetric(read.data, metricId) : undefined;
-        if (!read || !metric) {
-          setError('No pudimos abrir esta métrica. Probá de nuevo.');
-          return;
-        }
-        if (!canEditDayMetric(read.data, metric)) {
-          setError('Este día no se puede editar desde acá.');
-          return;
-        }
-        if (quick) {
-          const sameTime = sameMetricTimestamp;
-          const definition = definitions.find((d) => d.id === metricId);
-          if (
-            quick.date !== date ||
-            quick.value !== metric.value ||
-            !sameTime(quick.updatedAt, metric.updatedAt) ||
-            (quick.definitionUpdatedAt &&
-              !sameTime(
-                quick.definitionUpdatedAt,
-                metric.definitionUpdatedAt,
-              )) ||
-            definition?.quickValue !== quick.portion ||
-            definition.valueType !== metric.valueType ||
-            definition.unit !== metric.unit
-          ) {
-            setQuickNotice(
-              'El valor cambió en otro lado. Actualizamos lo que llevás hoy; volvé a tocar para sumar.',
-            );
-            invalidate();
-            return;
-          }
-          triggerMetricHaptic();
-          const accepted = await entry.quick(read.data, metric, quick.portion);
-          if (!accepted)
-            setQuickNotice(
-              'No pudimos sumar esa porción. Mantené apretado para cargar otro valor.',
-            );
-          if (writes?.controller.getSnapshot().phase === 'conflict') {
-            writes.controller.close();
-            invalidate();
-            setQuickNotice(
-              'El valor cambió en otro lado. Actualizamos lo que llevás hoy; no volvimos a sumar.',
-            );
-          }
-        } else entry.open(read.data, metric);
-      } finally {
-        busyRef.current = false;
-        setLoading(null);
       }
-    },
-    [client, writes, definitions, entry, readDay, invalidate],
-  );
+      const metric = data && findDayMetric(data, shown.id);
+      let problem: string | undefined;
+      if (!data || data.date !== date || data.activity.status !== 'ok') problem = 'No pudimos confirmar el valor. Probá de nuevo.';
+      else if (!metric || metric.valueType !== shown.valueType || metric.unit !== shown.unit) {
+        setPreparing({ opening: request, error: 'Esta métrica cambió. Cerrá la carga y volvé a abrirla desde Inicio.', changed: true });
+        invalidate();
+        return;
+      } else if (!canEditDayMetric(data, metric)) problem = 'Este día no se puede editar desde acá.';
+      else {
+        entry.open(data, metric);
+        if (request.controller.getSnapshot().draft?.baseline === data) {
+          opening.current = null;
+          setPreparing(null);
+          return;
+        }
+        problem = 'No pudimos abrir esta métrica. Probá de nuevo.';
+      }
+      setPreparing({ opening: request, error: problem });
+    };
+    if (eligible && !retry) {
+      finish(cached);
+      return;
+    }
+    setPreparing({ opening: request });
+    void cache.ensure(day, retry || cached ? 'manual' : 'initial')
+      .then(() => finish(cache.freshConfirmation(day)?.data));
+  };
+
+  const open = async (shown: NutritionDayMetric, date: string, quick?: QuickMetricTap) => {
+    const state = controller?.getSnapshot();
+    if (!client || !controller || quickFlight.current || state?.phase !== 'idle' || state.intent || state.draft) return;
+    if (date !== nutritionToday()) {
+      setError('Cambió el día. Volvé a tocar la métrica.');
+      invalidate();
+      return;
+    }
+    const request = { date, metric: shown, controller };
+    if (quick && opening.current?.date === date) return;
+    setToday(date);
+    setError(null);
+    setQuickNotice(null);
+    if (!quick) {
+      opening.current = request;
+      prepare(request);
+      return;
+    }
+
+    quickFlight.current = request;
+    setQuickPending(request);
+    try {
+      const cache = confirmedReads(client);
+      const day = nutritionDayRead(client, date);
+      const cached = cache.freshConfirmation(day)?.data;
+      const cachedMetric = cached && findDayMetric(cached, shown.id);
+      if (!cached || !cachedMetric || !canEditDayMetric(cached, cachedMetric) || day.resource.isRefreshing()) await cache.ensure(day, 'manual');
+      if (quickFlight.current !== request || date !== nutritionToday()) return;
+      const data = cache.freshConfirmation(day)?.data;
+      const metric = data && findDayMetric(data, shown.id);
+      if (!data || data.date !== date || !metric) {
+        setError('No pudimos abrir esta métrica. Probá de nuevo.');
+        return;
+      }
+      if (!canEditDayMetric(data, metric)) {
+        setError('Este día no se puede editar desde acá.');
+        return;
+      }
+      const definition = definitions.find(d => d.id === shown.id);
+      if (
+        quick.date !== date ||
+        quick.value !== metric.value ||
+        !sameMetricTimestamp(quick.updatedAt, metric.updatedAt) ||
+        (quick.definitionUpdatedAt && !sameMetricTimestamp(quick.definitionUpdatedAt, metric.definitionUpdatedAt)) ||
+        definition?.quickValue !== quick.portion ||
+        definition.valueType !== metric.valueType ||
+        definition.unit !== metric.unit
+      ) {
+        setQuickNotice('El valor cambió en otro lado. Actualizamos lo que llevás hoy; volvé a tocar para sumar.');
+        if (data === cached) void cache.ensure(day, 'manual');
+        invalidate();
+        return;
+      }
+      triggerMetricHaptic();
+      const accepted = await entry.quick(data, metric, quick.portion);
+      if (quickFlight.current !== request) return;
+      if (!accepted) setQuickNotice('No pudimos sumar esa porción. Mantené apretado para cargar otro valor.');
+      if (controller.getSnapshot().phase === 'conflict') {
+        controller.close();
+        invalidate();
+        setQuickNotice('El valor cambió en otro lado. Actualizamos lo que llevás hoy; no volvimos a sumar.');
+      }
+    } finally {
+      if (quickFlight.current === request) {
+        quickFlight.current = null;
+        setQuickPending(null);
+      }
+    }
+  };
   const state = writes?.state;
+  const waiting = preparing && preparing.opening.controller === controller && preparing.opening.date === nutritionToday() ? preparing : null;
+  const selection = waiting?.opening;
+  const activeId = entry.entry && state?.draft ? entry.entry.id : selection?.metric.id;
   const element = (
     <>
-      {writes && entry.entry && state?.draft ? (
+      {writes && activeId ? (
         <MetricEntrySheet
-          id={entry.entry.id}
+          key={entry.entry?.date ?? selection?.date}
+          id={activeId}
           controller={writes.controller}
           state={writes.state}
-          onClose={entry.close}
+          reserveBody
+          preparation={waiting && selection ? {
+            date: selection.date,
+            metric: { ...selection.metric, icon: homeMetricIcon(selection.metric.systemKey, definitions.find(d => d.id === activeId)?.icon) },
+            error: waiting.error,
+            onRetry: waiting.changed ? undefined : () => prepare(selection, true),
+            onDismissStart: () => {
+              if (opening.current === selection) opening.current = null;
+            },
+          } : undefined}
+          onClose={selection ? () => setPreparing(current => current?.opening === selection ? null : current) : entry.close}
         />
       ) : null}
       <NoticeOutlet placement="tab">
@@ -253,7 +268,7 @@ export function useHomeMetricEntry(onSaved: () => void) {
   const clearError = useCallback(() => setError(null), []);
   const intent = state?.intent?.intent;
   const pendingId =
-    loading ??
+    (quickPending && quickPending.controller === controller ? quickPending.metric.id : null) ??
     (intent?.operation === 'metrics' && intent.changes.length === 1
       ? intent.changes[0].metricId
       : null);
@@ -262,7 +277,8 @@ export function useHomeMetricEntry(onSaved: () => void) {
     loading: pendingId,
     locked:
       !writes ||
-      !!loading ||
+      !!pendingId ||
+      !!waiting ||
       (!!state && (state.phase !== 'idle' || !!state.draft || !!state.intent)),
     definitions,
     error,
