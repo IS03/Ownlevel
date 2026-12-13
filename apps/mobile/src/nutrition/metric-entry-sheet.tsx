@@ -7,7 +7,7 @@ import { triggerHaptic } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
 import { metricValue } from './day-details';
-import { findDayMetric, metricEntryCandidate, metricRaw, type MetricEntryMode } from './metric-entry-model';
+import { findDayMetric, metricEntryCandidate, metricRaw, type MetricEntryAction, type MetricEntryMode } from './metric-entry-model';
 import type { MetricInput } from './day-write-model';
 import { MetricDuration } from './metric-duration';
 
@@ -43,7 +43,8 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
   const draft = state.draft!, data = draft.baseline, metric = findDayMetric(data, id)!;
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(),dismiss=useAppSheetDismiss();
   const onClose=()=>dismiss();
-  const [mode, setMode] = useState<MetricEntryMode>(metric.value === null ? 'replace' : 'add');
+  const [action, setAction] = useState<MetricEntryAction>(metric.value === null ? 'replace' : 'add');
+  const mode = action === 'add' ? 'add' : 'replace';
   const duration = metric.valueType === 'duration';
   // A typed number starts empty with a grey "0" behind it: typing 500 gives 500, never 0500.
   // Durations keep their wheels at 0 h 0 min when there is something to add to.
@@ -55,15 +56,14 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
   // Sent, or confirmed while the day is re-read: still saving for the user (no recovery choice flashing by).
   const running = state.phase === 'pending' || (state.phase === 'confirmed' && !state.message);
   const locked = !!state.intent || !['idle', 'conflict'].includes(state.phase);
-  const candidate = metricEntryCandidate(data, id, mode, raw);
-  const invalid = !candidate || !!candidate.error;
+  const candidate = metricEntryCandidate(data, id, action, raw);
   const dayLabel = new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', weekday: 'long', day: 'numeric' }).format(new Date(`${data.date}T12:00:00Z`))
     .replace(/,/gu, '').replace(/^./u, c => c.toLocaleUpperCase('es-AR'));
   const relative = data.date === data.today ? 'hoy' : 'este día';
   const subtitle = `${dayLabel} · ${metric.value === null ? `sin dato ${relative}` : `llevás ${metricValue(metric, metric.value)}${metric.target === null ? '' : ` de ${metricValue(metric, metric.target)}`}`}`;
   useEffect(() => { if (state.phase === 'uncertain' || state.phase === 'blocked') triggerHaptic('systemError'); }, [state.phase]);
-  const apply = (next: MetricInput, nextMode: MetricEntryMode, baseline = data) => {
-    const nextCandidate = metricEntryCandidate(baseline, id, nextMode, next);
+  const apply = (next: MetricInput, nextAction: MetricEntryAction, baseline = data) => {
+    const nextCandidate = metricEntryCandidate(baseline, id, nextAction, next);
     const current = findDayMetric(baseline, id);
     // An invalid entry never changes the canonical draft to null or zero.
     const value = nextCandidate?.value;
@@ -71,11 +71,11 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
       const canonical = metricRaw(value, current.valueType === 'duration');
       for (const field of ['value', 'hours', 'minutes'] as const) controller.changeMetric(id, field, canonical[field]);
     }
+    setAction(nextAction);
     setRaw(next);
   };
   const changeMode = (next: MetricEntryMode) => {
     if (locked) return;
-    setMode(next);
     // Replace starts empty too (the current value stays visible as the grey placeholder); the keyboard stays up.
     apply(metricRaw(duration ? next === 'replace' ? metric.value : 0 : null, duration), next);
     if (!duration) input.current?.focus();
@@ -84,10 +84,17 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
     controller.reviewWithServerVersion();
     const next = controller.getSnapshot();
     if (next.phase !== 'idle' || !next.draft) return;
-    apply(raw, mode, next.draft.baseline);
+    apply(raw, action, next.draft.baseline);
   };
   const truth = state.truth ? findDayMetric(state.truth, id) : undefined;
-  const saveDisabled = locked || state.phase !== 'idle' || invalid || !candidate?.valid;
+  const saveDisabled = locked || state.phase !== 'idle' || !candidate?.valid;
+  const blank = duration ? !raw.hours.trim() && !raw.minutes.trim() : !raw.value.trim();
+  let preview = 'Ingresá un valor válido';
+  if (candidate && !candidate.error) {
+    preview = candidate.value === null ? 'Quedaría sin registro' : `Quedaría en ${metricValue(metric, candidate.value)}`;
+  } else if (blank && action !== 'clear') {
+    preview = mode === 'add' ? 'Escribí cuánto sumar' : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor';
+  }
   return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height">
       <View style={{paddingBottom:restInset}} testID="nutrition-metric-sheet">
         {/* "always": a tap on the native Sumar/Reemplazar control must not drop the keyboard. */}
@@ -107,9 +114,12 @@ function MetricForm({ id, controller, state, input }: { id: string; controller: 
               value={raw.value} placeholder={mode === 'replace' && metric.value !== null ? metricRaw(metric.value, false).value : '0'} placeholderTextColor={colors.textMuted} onChangeText={value => apply({ ...raw, value }, mode)}
               style={[styles.number, { color: colors.text }]} /><AppText muted variant="title2">{metric.unit}</AppText></View>}
           <AppText accessibilityLiveRegion="polite" muted numeric variant="footnote" style={styles.center} testID="nutrition-metric-preview">
-            {!duration && raw.value.trim() === '' ? mode === 'add' ? 'Escribí cuánto sumar' : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor'
-              : invalid ? 'Ingresá un valor válido' : `Quedaría en ${metricValue(metric, candidate!.value)}`}
+            {preview}
           </AppText>
+          {duration && mode === 'replace' && candidate?.value !== 0 ? <Button label="Registrar 0 min" variant="quiet" numeric disabled={locked}
+            onPress={() => apply(metricRaw(0, true), 'replace')} /> : null}
+          {mode === 'replace' && metric.isActive && metric.value !== null && action !== 'clear' ? <Button label="Quitar el valor" variant="destructive" disabled={locked}
+            onPress={() => apply(metricRaw(null, duration), 'clear')} /> : null}
           {state.errors[id] || state.errors.form ? <AppText accessibilityRole="alert">{state.errors[id] ?? state.errors.form}</AppText> : null}
           {state.message ? <AppText accessibilityLiveRegion="polite">{state.phase==='uncertain'?'Tu cambio sigue acá. Comprobá si se guardó.':state.phase==='confirmed'?'Se guardó. Falta actualizar el día.':state.phase==='blocked'?'No pudimos recuperar el cambio en este teléfono.':state.phase==='conflict'?'El valor cambió en otro lado. Lo que escribiste sigue acá.':state.truth?'Revisá el valor antes de guardar.':state.message}</AppText> : null}
           {state.phase === 'conflict' ? <View style={styles.status}>

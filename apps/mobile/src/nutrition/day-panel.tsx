@@ -81,7 +81,7 @@ export function NutritionDayPanel({ data, onDetail, onMetric }: {
         : metrics.length === 0 ? <AppText muted variant="footnote">No hay métricas disponibles para esta fecha.</AppText>
         : <View style={[styles.metrics, { borderTopColor: colors.border }]}>
           {metrics.map(m => <PanelCell key={m.id} title={`${m.label}${m.isActive ? '' : ' · archivada'}`} value={metricValue(m, m.value)}
-            target={m.target !== null ? `/ ${metricValue(m, m.target)}` : undefined} icon={homeMetricIcon(m.systemKey,definitions.find(d=>d.id===m.id)?.icon)} actionLabel="Cargar esta métrica" onPress={onMetric && canEditDayMetric(data, m) ? () => onMetric(data, m) : undefined} metric={m} />)}
+            target={m.target !== null ? `/ ${metricValue(m, m.target)}` : undefined} icon={homeMetricIcon(m.systemKey,definitions.find(d=>d.id===m.id)?.icon)} actionLabel={m.value === null ? 'Cargar esta métrica' : 'Editar esta métrica'} onPress={onMetric && canEditDayMetric(data, m) ? () => onMetric(data, m) : undefined} metric={m} />)}
         </View>}
     </GlassSurface>
   </View>;

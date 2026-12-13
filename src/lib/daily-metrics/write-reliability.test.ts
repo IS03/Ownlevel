@@ -32,7 +32,7 @@ function metricsQuery(data: unknown[]) {
 describe("atomic daily metric writes", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("sends the full autosave as one transactional RPC including removals", async () => {
+  it.each([0, 9000])("sends %s and removals as distinct values in one transactional autosave", async value => {
     const definitions = metricsQuery([
       { id: "00000000-0000-4000-8000-000000000001", value_type: "integer", is_active: true },
       { id: "00000000-0000-4000-8000-000000000002", value_type: "decimal", is_active: true },
@@ -46,7 +46,7 @@ describe("atomic daily metric writes", () => {
     await saveDailyMetricValues({
       date: "2026-09-14",
       values: {
-        "00000000-0000-4000-8000-000000000001": "9000",
+        "00000000-0000-4000-8000-000000000001": String(value),
         "00000000-0000-4000-8000-000000000002": "",
       },
     });
@@ -55,7 +55,7 @@ describe("atomic daily metric writes", () => {
     expect(rpc).toHaveBeenCalledWith("save_daily_metric_values", {
       p_metric_date: "2026-09-14",
       p_values: {
-        "00000000-0000-4000-8000-000000000001": 9000,
+        "00000000-0000-4000-8000-000000000001": value,
         "00000000-0000-4000-8000-000000000002": null,
       },
       p_historical: false,
@@ -64,7 +64,7 @@ describe("atomic daily metric writes", () => {
 
   it("keeps the RPC invoker-scoped, owned and transactional", () => {
     const migration = readFileSync(
-      "supabase/migrations/20260914120000_r3_atomic_daily_metric_values.sql",
+      "supabase/migrations/20260914104157_r3_atomic_daily_metric_values.sql",
       "utf8",
     );
     expect(migration).toContain("security invoker");

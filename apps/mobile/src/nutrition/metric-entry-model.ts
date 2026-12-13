@@ -4,6 +4,7 @@ import { buildDayWriteIntent, canWriteDay, dayWriteDraft, metricInputValue, type
 import {isMetricQuickValue,isMetricTarget} from '@/api/metric-definitions';
 
 export type MetricEntryMode = 'add' | 'replace';
+export type MetricEntryAction = MetricEntryMode | 'clear';
 /** Compare equivalent timezone encodings without dropping Postgres' microseconds. */
 export function sameMetricTimestamp(a:string|null|undefined,b:string|null|undefined):boolean {
   if(a===b)return true;if(!a||!b)return false;
@@ -17,8 +18,8 @@ export function quickMetricValue(metric:NutritionDayMetric,portion:number):numbe
 }
 export const metricRaw = (value: number | null, duration: boolean): MetricInput => ({
   value: value === null ? '' : String(value).replace('.', ','),
-  hours: duration && value !== null ? String(Math.floor(value / 60)) : '0',
-  minutes: duration && value !== null ? String(value % 60) : '0',
+  hours: duration && value !== null ? String(Math.floor(value / 60)) : '',
+  minutes: duration && value !== null ? String(value % 60) : '',
 });
 export function findDayMetric(data: MobileNutritionDayResponse, id: string) {
   return data.activity.status === 'ok' ? data.activity.data.metrics.find(m => m.id === id) : undefined;
@@ -32,10 +33,12 @@ export function metricEntryValue(metric: NutritionDayMetric, mode: MetricEntryMo
   if (input === null || input === undefined || (mode === 'add' && metric.value === null)) return undefined;
   return mode === 'add' ? (Math.round(metric.value! * 10000) + Math.round(input * 10000)) / 10000 : input;
 }
-export function metricEntryCandidate(data: MobileNutritionDayResponse, id: string, mode: MetricEntryMode, raw: MetricInput) {
+export function metricEntryCandidate(data: MobileNutritionDayResponse, id: string, action: MetricEntryAction, raw: MetricInput) {
   const metric = findDayMetric(data, id);
   if (!metric || !canEditDayMetric(data, metric)) return undefined;
-  const value = metricEntryValue(metric, mode, raw);
+  // Clearing an archived value would leave no editable row for Deshacer.
+  if (action === 'clear' && !metric.isActive) return undefined;
+  const value = action === 'clear' ? null : metricEntryValue(metric, action, raw);
   if (value === undefined) return undefined;
   const draft = dayWriteDraft('metrics', data);
   draft.metrics[id] = metricRaw(value, metric.valueType === 'duration');
