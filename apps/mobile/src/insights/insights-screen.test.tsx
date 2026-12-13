@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Modal } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
@@ -244,6 +245,7 @@ describe('entrada desde el final de una sesión', () => {
     expect(insightsReturnHref(evidence.params)).toEqual({ pathname: '/(tabs)/train/insights', params: { session: SESSION, date: dateAt(1), fromSession: '1', revision: 'r2' } });
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     fireEvent.press(view.getByRole('button', { name: /^Ver horarios y comidas registradas del/ }));
+    fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
     const temporal = mockPush.mock.calls.at(-1)![0] as { pathname: string; params: Record<string, string> };
     expect(temporal.pathname).toBe('/(tabs)/train/insights/temporal');
     expect(insightsOriginOf(temporal.params)).toMatchObject({ session: SESSION, date: dateAt(1), fromSession: '1', revision: 'r2' });
@@ -317,7 +319,9 @@ describe('enlace a las tendencias de una métrica', () => {
     const view = await open(<InsightsScreen />);
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     fireEvent.press(view.getByRole('button', { name: /^Sueño: .*Ver tendencias$/ }));
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/trends/metrics', params: { metric: METRIC, from: '2026-01-01', to: '2026-01-31', insightsReturn: '1', insightsFamily: 'metric', insightsRelations: '1', insightsDate: dateAt(2) } });
+    expect(mockPush).not.toHaveBeenCalled();
+    fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/trends/metrics', params: { metric: METRIC, from: '2026-01-01', to: '2026-01-31', insightsReturn: '1', insightsFamily: 'metric', insightsRelations: '1', insightsDate: dateAt(2), insightsDayContextFrom: 'train' } });
   });
   it('comes back to that day open, in the same view, filter and relations', () => {
     const href = metricTrendHref(METRIC, dateAt(2), { view: 'exercises', family: 'metric', relations: '1', date: dateAt(2) });
