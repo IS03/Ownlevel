@@ -1,7 +1,9 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Dimensions, Modal, StyleSheet } from 'react-native';
+import { withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { OwnlevelThemeProvider, spacing } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 import { parsePerformanceInsights, type DayFact } from '@/api/performance-insights';
@@ -9,14 +11,21 @@ import { createInsightsSnapshot, insightsDaysPage, insightsSummary } from '../..
 import { parseSessionFeelings } from '../../../../src/lib/progress/insights-engine/source-adapter';
 import type { InsightsSource } from '../../../../src/lib/progress/insights-engine/types';
 import { InsightsScreen } from './insights-screen';
+import { ReturnToInsights } from './return-to-insights';
 import { daySessions, nutritionRows, sessionRows, sessionTime } from './insights-model';
 import { bodyWeightHref, dayWeightHref, insightsReturnHref, insightsSessionHref, nutritionDayHref } from './navigation';
 
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
-const mockPush = jest.fn(), mockSetParams = jest.fn(), mockNavigate = jest.fn();
+const mockPush = jest.fn(), mockSetParams = jest.fn(), mockNavigate = jest.fn(), mockGoBack = jest.fn();
 let mockParams: Record<string, string> = {};
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, setParams: mockSetParams, navigate: mockNavigate, back: jest.fn() }), useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams }));
+let mockSegments: string[] = [];
+let mockStack: { type: string; index: number; routes: { name: string }[] } = { type: 'stack', index: 0, routes: [] };
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush, setParams: mockSetParams, navigate: mockNavigate, back: jest.fn() }),
+  useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, useSegments: () => mockSegments,
+  useNavigation: () => ({ getState: () => mockStack, goBack: mockGoBack }),
+}));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 type ReadOptions = Parameters<MobileApiClient['read']>[0];
 const mockRead = jest.fn<(options: ReadOptions) => Promise<unknown>>();
@@ -54,11 +63,17 @@ const serve = (input: InsightsSource, revision = 'r1') => {
 };
 const day = (date: string) => (insightsSummary(createInsightsSnapshot(source(), { today: '2027-01-01', permutations: 19, method: 2 })).facts.days as DayFact[]).find(row => row.date === date)!;
 const flush = () => act(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
+const insets = { top: 59, left: 8, right: 12, bottom: 34 };
 const open = async () => {
-  const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light"><InsightsScreen /></OwnlevelThemeProvider></SafeAreaProvider>);
+  const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets }}><OwnlevelThemeProvider initialMode="light"><InsightsScreen /></OwnlevelThemeProvider></SafeAreaProvider>);
   await flush(); return view;
 };
-beforeEach(() => { mockParams = {}; mockPush.mockClear(); mockSetParams.mockClear(); mockRead.mockReset(); clearConfirmedReads(mockClient); });
+const didDismiss = (view: Awaited<ReturnType<typeof open>>) => fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
+beforeEach(() => {
+  mockParams = {}; mockSegments = []; mockStack = { type: 'stack', index: 0, routes: [] };
+  mockPush.mockClear(); mockSetParams.mockClear(); mockNavigate.mockClear(); mockGoBack.mockClear(); mockRead.mockReset();
+  clearConfirmedReads(mockClient);
+});
 
 describe('#367 contexto diario: el motor y el contrato', () => {
   it('says which answers exist but cannot be read, without changing what is excluded', () => {
@@ -149,6 +164,33 @@ describe('#367 contexto diario: pantalla', () => {
     fireEvent.press(top.getByRole("button", { name: /^Abrir sesión Piernas/ }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: EVENING } });
   });
+  it('keeps the close control outside the scroll and inside the safe area on repeated opens (#721)', async () => {
+    mockRead.mockImplementation(serve(source()));
+    const view = await open();
+    const toggle = view.getByTestId('insights-context-toggle');
+    const reads = mockRead.mock.calls.length;
+    for (const y of [0, 900]) {
+      fireEvent.press(toggle);
+      const sheet = view.getByTestId('insights-context-sheet');
+      expect(StyleSheet.flatten(sheet.props.style)).toMatchObject({
+        maxHeight: Dimensions.get('window').height - insets.top - spacing.md,
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      });
+      const scroll = view.getByTestId('insights-context-scroll');
+      expect(within(scroll).queryByRole('button', { name: 'Cerrar Todo lo registrado' })).toBeNull();
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y } } });
+      const header = within(view.getByTestId('insights-context-header'));
+      expect(header.getByRole('header', { name: 'Todo lo registrado' })).toBeTruthy();
+      fireEvent.press(header.getByRole('button', { name: 'Cerrar Todo lo registrado' }));
+      didDismiss(view);
+      expect(view.queryByTestId('insights-context-sheet')).toBeNull();
+      expect(toggle.props.accessibilityState.expanded).toBe(false);
+    }
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockRead).toHaveBeenCalledTimes(reads);
+  });
   it('focuses the completed session, keeps the day accessible and returns from Nutrition with its revision', async () => {
     mockParams = insightsSessionHref(EVENING, D1)!.params;
     mockRead.mockImplementation(serve(source()));
@@ -159,13 +201,46 @@ describe('#367 contexto diario: pantalla', () => {
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     expect(focus.getByText('baja → sin registrar')).toBeTruthy();
     expect(focus.queryByText('alta → sin registrar')).toBeNull();
+    jest.mocked(withTiming).mockClear();
     fireEvent.press(focus.getByRole('button', { name: /^Ver horarios y comidas registradas/ }));
+    fireEvent.press(focus.getByRole('button', { name: /^Ver Nutrición/ }));
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(view.UNSAFE_getByType(Modal).props.visible).toBe(true);
+    const finishAnimation = jest.mocked(withTiming).mock.calls.at(-1)?.[2];
+    expect(finishAnimation).toEqual(expect.any(Function));
+    act(() => finishAnimation?.(true));
+    expect(view.UNSAFE_getByType(Modal).props.visible).toBe(false);
+    expect(mockPush).not.toHaveBeenCalled();
+    didDismiss(view);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('insights-session')).toBeTruthy();
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/insights/temporal', params: { session: EVENING, date: D1, fromSession: '1', revision: 'r1' } });
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     fireEvent.press(focus.getByRole('button', { name: /^Ver Nutrición/ }));
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    didDismiss(view);
     const href = mockPush.mock.calls.at(-1)![0] as ReturnType<typeof nutritionDayHref>;
-    expect(href).toEqual({ pathname: '/(tabs)/nutrition', params: { date: D1, insightsReturn: '1', insightsDate: D1, insightsSession: EVENING, insightsFromSession: '1', insightsRevision: 'r1' } });
+    expect(href).toEqual({ pathname: '/(tabs)/nutrition', params: { date: D1, insightsReturn: '1', insightsDate: D1, insightsSession: EVENING, insightsFromSession: '1', insightsRevision: 'r1', insightsDayContextFrom: 'train' } });
     expect(insightsReturnHref(href.params)).toEqual({ pathname: '/(tabs)/train/insights', params: { date: D1, session: EVENING, fromSession: '1', revision: 'r1' } });
+  });
+  it('preserves the selected routine and session on the cross-tab return from Nutrition (#721)', async () => {
+    mockParams = { ...insightsSessionHref(EVENING, D1)!.params, routine: 'r1' };
+    mockRead.mockImplementation(serve(source()));
+    const view = await open();
+    fireEvent.press(view.getByTestId('insights-context-toggle'));
+    fireEvent.press(view.getByRole('button', { name: /^Ver Nutrición/ }));
+    didDismiss(view);
+    const href = mockPush.mock.calls.at(-1)![0] as ReturnType<typeof nutritionDayHref>;
+    view.unmount();
+
+    mockParams = href.params;
+    const link = render(<OwnlevelThemeProvider initialMode="light"><ReturnToInsights /></OwnlevelThemeProvider>);
+    fireEvent.press(link.getByRole('button', { name: 'Volver a Comparaciones' }));
+    expect(mockNavigate).toHaveBeenCalledWith({
+      pathname: '/(tabs)/train/insights',
+      params: { date: D1, session: EVENING, fromSession: '1', revision: 'r1', routine: 'r1' },
+    });
+    expect(mockGoBack).not.toHaveBeenCalled();
   });
   it('a newer read replaces the day instead of mixing sessions of two reads', async () => {
     mockParams = { session: EVENING, date: D1 };
@@ -192,11 +267,13 @@ describe('#367 contexto diario: pantalla', () => {
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     const focus = within(view.getByTestId('insights-hero-context'));
     fireEvent.press(focus.getByRole('button', { name: /^Ver Nutrición/ }));
+    didDismiss(view);
     const href = mockPush.mock.calls.at(-1)![0] as ReturnType<typeof nutritionDayHref>;
     expect(insightsReturnHref(href.params)).toMatchObject({ pathname: '/(tabs)/train/insights', params: { date: D1, before: '2026-03-04', explore: '1', asOf: '2026-04-01', week: D0 } });
     // Leaving closes the sheet; it opens again from its row.
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     fireEvent.press(focus.getByRole('button', { name: /Ver horarios y comidas/ }));
+    didDismiss(view);
     expect(mockPush.mock.calls.at(-1)![0]).toMatchObject({ pathname: '/(tabs)/train/insights/temporal', params: { date: D1, before: '2026-03-04', explore: '1', asOf: '2026-04-01', week: D0, revision: 'r1' } });
     fireEvent.press(view.getByRole('button', { name: 'Volver a la semana' }));
     expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/insights/weeks', params: { asOf: '2026-04-01', week: D0, revision: 'older' } });
@@ -210,9 +287,44 @@ describe('#367 peso del día hacia Cuerpo', () => {
     const view = await open();
     fireEvent.press(view.getByTestId('insights-context-toggle'));
     fireEvent.press(within(view.getByTestId('insights-session')).getByRole('button', { name: /^Peso corporal, ese día: Sin registrar\. Ver en Cuerpo$/ }));
+    expect(mockPush).not.toHaveBeenCalled();
+    didDismiss(view);
     const href = mockPush.mock.calls.at(-1)![0] as ReturnType<typeof dayWeightHref>;
-    expect(href).toEqual({ pathname: '/(tabs)/progress/trends/body', params: { metric: 'body.weight', from: '2026-03-01', to: '2026-03-31', insightsReturn: '1', insightsDate: D1, insightsSession: EVENING } });
+    expect(href).toEqual({ pathname: '/(tabs)/progress/trends/body', params: { metric: 'body.weight', from: '2026-03-01', to: '2026-03-31', insightsReturn: '1', insightsDate: D1, insightsSession: EVENING, insightsDayContextFrom: 'train' } });
     expect(insightsReturnHref(href.params)).toEqual({ pathname: '/(tabs)/train/insights', params: { date: D1, session: EVENING } });
+    view.unmount();
+
+    mockSegments = ['(tabs)', 'progress', 'trends', 'body'];
+    mockParams = href.params;
+    const link = render(<OwnlevelThemeProvider initialMode="light"><ReturnToInsights /></OwnlevelThemeProvider>);
+    fireEvent.press(link.getByRole('button', { name: 'Volver a Comparaciones' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/train/insights', params: { date: D1, session: EVENING } });
+  });
+  it('returns to the original Comparaciones instance when Cuerpo is pushed inside Progreso (#721)', async () => {
+    mockSegments = ['(tabs)', 'progress', 'insights'];
+    mockParams = { ...insightsSessionHref(EVENING, D1)!.params, fromProgress: '1' };
+    mockRead.mockImplementation(serve(source()));
+    const view = await open();
+    fireEvent.press(view.getByTestId('insights-context-toggle'));
+    fireEvent.press(view.getByRole('button', { name: /^Peso corporal, ese día:.*Ver en Cuerpo$/ }));
+    didDismiss(view);
+    const href = mockPush.mock.calls.at(-1)![0] as ReturnType<typeof dayWeightHref>;
+    expect(href.params).toMatchObject({ insightsDayContextFrom: 'progress', insightsSession: EVENING });
+    view.unmount();
+
+    mockSegments = ['(tabs)', 'progress', 'trends', 'body'];
+    mockParams = href.params;
+    mockStack = { type: 'stack', index: 1, routes: [{ name: 'insights/index' }, { name: 'trends/body' }] };
+    const link = render(<OwnlevelThemeProvider initialMode="light"><ReturnToInsights /></OwnlevelThemeProvider>);
+    const back = link.getByRole('button', { name: 'Volver a Comparaciones' });
+    fireEvent.press(back);
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    mockStack = { type: 'stack', index: 0, routes: [{ name: 'trends/body' }] };
+    fireEvent.press(back);
+    expect(mockGoBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/(tabs)/progress/insights' }));
   });
   it('a relation opens the span of its days, its newest year at most, and comes back to the relation', () => {
     const relation = 'partial:body:weight_kg:same_day';

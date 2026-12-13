@@ -3,11 +3,12 @@ import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsDays, fetchInsightsRelations, fetchInsightsSummaryBefore, fetchSessionTemporal, type DayFact, type InsightsSummary, type PartialDayFact, type PartialRelationSummary, type RelationSummary, type SessionFact } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, InlineUnavailable, SheetHeader, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import type { AppIconName } from '@/design-system/icon-names';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -24,7 +25,7 @@ import { ownSessionOf, useOwnPerformance } from './own-parts';
 import { exerciseLine, ownSpoken } from './own-model';
 import { usePeriodReturn } from './use-period-return';
 import { withProgressOrigin,progressOriginParams,dayWeightHref, explorationHref, insightsEvidenceHref, insightsOriginOf, metricTrendHref, nutritionDayHref, validSession, type InsightsOrigin } from './navigation';
-import { useInsightsRouter } from './insights-router';
+import { useInProgressStack, useInsightsRouter } from './insights-router';
 
 type View_ = 'days' | 'exercises' | 'relation' | 'order';
 const VIEWS = [{ value: 'days', label: 'Sesiones' }, { value: 'exercises', label: 'Ejercicios' }, { value: 'relation', label: 'Llegada' }, { value: 'order', label: 'Orden' }] as const;
@@ -190,41 +191,68 @@ function LaneResult({ lane, counts, hero }: { lane: Lane; counts: Counts; hero: 
   </View>;
 }
 
+type ContextFoldProps = {
+  day: DayLanes;
+  sessions: readonly SessionFact[];
+  model: InsightsSummary;
+  router: ReturnType<typeof useRouter>;
+  origin: InsightsOrigin;
+  sessionId?: string;
+  actions: DayActions;
+};
+
 /**
  * #518 · Feelings, meals and metrics, folded under the result. Opening it is local state: it asks for nothing. Per session,
  * only meals with a checkable time before it started; the whole day once, said to be the day's.
  */
-function ContextFold({ day, sessions, model, router, origin, sessionId, actions }: { day: DayLanes; sessions: readonly SessionFact[]; model: InsightsSummary; router: ReturnType<typeof useRouter>; origin: InsightsOrigin; sessionId?: string } & { actions: DayActions }) {
+function ContextFold(props: ContextFoldProps) {
   const { colors } = useOwnlevelTheme();
   const [open, setOpen] = useState(false);
-  const clock = feelingClockNote(sessions);
-  // Días más claros · One row; everything recorded opens in a sheet, so the screen keeps one reading.
-  const go = (run: () => void) => { setOpen(false); run(); };
-  const goActions: DayActions = { onMetric: (id, date) => go(() => actions.onMetric(id, date)), onNutrition: date => go(() => actions.onNutrition(date)), onBody: date => go(() => actions.onBody(date)) };
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   return <View testID="insights-context">
     <IconRow icon="note" accent label="Todo lo registrado ese día" detail="Sensaciones, comidas, métricas y peso" spoken="Todo lo registrado ese día: sensaciones, comidas, métricas y peso"
       testID="insights-context-toggle" expanded={open} onPress={() => setOpen(true)} />
-    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar" testID="insights-context-sheet" style={{ backgroundColor: colors.background }}>
-      <ScrollView contentContainerStyle={styles.sheet}>
-        <View style={styles.detail} testID="insights-context-open">
-          <Heading level={2}>Todo lo registrado</Heading>
-          {sessions.map(session => { const note = preStartNote(session); return <View key={session.sessionId} testID={`insights-before-${session.sessionId}`}>
-            {sessions.length > 1 ? <AppText variant="headline" style={styles.section}>{sessionName(session)} · {sessionTime(session)}</AppText> : null}
-            <Section title="Sensaciones" />
-            <ContextList rows={feelingRows(session)} />
-            <Section title="Antes de esta sesión · comidas con hora en las 3 h previas" />
-            <ContextList rows={preStartRows(session)} />
-            {note ? <AppText muted variant="footnote" style={styles.note} testID="insights-window-undetermined">{note}</AppText> : null}
-          </View>; })}
-          {clock ? <AppText muted variant="caption">{clock}</AppText> : null}
-          <InsightRow label="Ver horarios y comidas registradas" detail="Inicio, final y registros previos y posteriores de ese día. No explican el resultado."
-            spoken={`Ver horarios y comidas registradas del ${dayLabel(day.date)}, incluidas las otras sesiones de ese día`}
-            onPress={() => go(() => router.push({ pathname: '/(tabs)/train/insights/temporal', params: { ...origin, date: day.date, ...(sessionId ? { session: sessionId } : {}), revision: model.sourceRevision } }))} />
-          <DayShared day={day} metrics={model.metrics} {...goActions} />
-        </View>
-      </ScrollView>
+    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar desde el fondo" testID="insights-context-sheet" style={{
+      backgroundColor: colors.background,
+      maxHeight: Math.max(0, height - insets.top - spacing.md),
+      paddingBottom: insets.bottom,
+      paddingLeft: insets.left,
+      paddingRight: insets.right,
+    }}>
+      <ContextSheetContent {...props} />
     </AppSheet> : null}
   </View>;
+}
+
+function ContextSheetContent({ day, sessions, model, router, origin, sessionId, actions }: ContextFoldProps) {
+  const dismiss = useAppSheetDismiss();
+  const clock = feelingClockNote(sessions);
+  return <>
+    <View testID="insights-context-header">
+      <SheetHeader title="Todo lo registrado" onClose={() => dismiss()} />
+    </View>
+    <ScrollView testID="insights-context-scroll" style={styles.contextScroll} contentContainerStyle={[styles.sheet, styles.contextContent]} contentInsetAdjustmentBehavior="never">
+      <View style={styles.detail} testID="insights-context-open">
+        {sessions.map(session => { const note = preStartNote(session); return <View key={session.sessionId} testID={`insights-before-${session.sessionId}`}>
+          {sessions.length > 1 ? <AppText variant="headline" style={styles.section}>{sessionName(session)} · {sessionTime(session)}</AppText> : null}
+          <Section title="Sensaciones" />
+          <ContextList rows={feelingRows(session)} />
+          <Section title="Antes de esta sesión · comidas con hora en las 3 h previas" />
+          <ContextList rows={preStartRows(session)} />
+          {note ? <AppText muted variant="footnote" style={styles.note} testID="insights-window-undetermined">{note}</AppText> : null}
+        </View>; })}
+        {clock ? <AppText muted variant="caption">{clock}</AppText> : null}
+        <InsightRow label="Ver horarios y comidas registradas" detail="Inicio, final y registros previos y posteriores de ese día. No explican el resultado."
+          spoken={`Ver horarios y comidas registradas del ${dayLabel(day.date)}, incluidas las otras sesiones de ese día`}
+          onPress={() => dismiss(() => router.push({ pathname: '/(tabs)/train/insights/temporal', params: { ...origin, date: day.date, ...(sessionId ? { session: sessionId } : {}), revision: model.sourceRevision } }))} />
+        <DayShared day={day} metrics={model.metrics}
+          onMetric={(id, date) => dismiss(() => actions.onMetric(id, date))}
+          onNutrition={date => dismiss(() => actions.onNutrition(date))}
+          onBody={date => dismiss(() => actions.onBody(date))} />
+      </View>
+    </ScrollView>
+  </>;
 }
 
 /** Días más claros · A row with its icon and one line: the same shape for every way out of the screen. */
@@ -462,6 +490,7 @@ export function InsightsScreen() {
   const { client } = useMobileApi();
   const { colors } = useOwnlevelTheme();
   const router = useInsightsRouter();
+  const inProgressStack = useInProgressStack();
   const params = useLocalSearchParams();
   const view: View_ = (params.view === 'exercises' || params.view === 'relation' || params.view === 'order') && !validSession(params.session) ? params.view : 'days';
   const family = (FAMILY_OPTIONS.find(option => option.value === params.family)?.value ?? 'all') as FamilyFilter;
@@ -517,10 +546,6 @@ export function InsightsScreen() {
   const focus = onPage ?? (focusId && shownFocusPage ? focusOf(shownFocusPage.days, focusId) : null);
   const focusLoading = !!focusId && !focus && (!readSettled || (needsDay && !shownFocusPage));
   const focusFailed = !!focusId && !focus && needsDay && shownFocusPage?.phase === 'failed';
-  const openMetric = (metricId: string, date: string) => { haptics.selection(); router.push(metricTrendHref(metricId, date, { ...origin, date, ...(origin.fromSession && data ? { revision: data.sourceRevision } : {}) })); };
-  const openNutrition = (date: string) => { haptics.selection(); router.push(nutritionDayHref(date, { ...origin, date, ...(origin.fromSession && data ? { revision: data.sourceRevision } : {}) })); };
-  const openBody = (date: string) => { haptics.selection(); router.push(dayWeightHref(date, { ...origin, date, ...(origin.fromSession && data ? { revision: data.sourceRevision } : {}) })); };
-  const actions: DayActions = { onMetric: openMetric, onNutrition: openNutrition, onBody: openBody };
   // Another session of the same day: its own reading on top of this one, so Back comes here.
   const openOther = (sessionId: string) => { haptics.selection(); if (focus) router.push({ pathname: '/(tabs)/train/insights', params: { ...progressOriginParams(params), session: sessionId, date: focus.day.date } }); };
   const setView = (value: View_) => { haptics.selection(); router.setParams({ view: value, session: undefined, date: undefined }); };
@@ -546,6 +571,28 @@ export function InsightsScreen() {
   // #533 · Routine filter of Días: a client-side cut of the days already read, never another request.
   const routineOptions = routinesOf(days);
   const routine = typeof params.routine === 'string' && routineOptions.some(option => option.value === params.routine) ? params.routine : 'all';
+  const dayContextReturn = {
+    insightsDayContextFrom: inProgressStack ? 'progress' : 'train',
+    ...(routine === 'all' ? {} : { insightsDayContextRoutine: routine }),
+  };
+  const dayOrigin = (date: string) => ({ ...origin, date, ...(origin.fromSession ? { revision: data.sourceRevision } : {}) });
+  const actions: DayActions = {
+    onMetric: (metricId, date) => {
+      haptics.selection();
+      const href = metricTrendHref(metricId, date, dayOrigin(date));
+      router.push({ ...href, params: { ...href.params, ...dayContextReturn } });
+    },
+    onNutrition: date => {
+      haptics.selection();
+      const href = nutritionDayHref(date, dayOrigin(date));
+      router.push({ ...href, params: { ...href.params, ...dayContextReturn } });
+    },
+    onBody: date => {
+      haptics.selection();
+      const href = dayWeightHref(date, dayOrigin(date));
+      router.push({ ...href, params: { ...href.params, ...dayContextReturn } });
+    },
+  };
   const shownDays = routine === 'all' ? days : days.filter(day => day.strict.sessions.some(session => session.routineId === routine));
   const strip: StripSession[] = shownDays.flatMap(day => day.strict.sessions.filter(session => routine === 'all' || session.routineId === routine).map(session => ({
     sessionId: session.sessionId, date: day.date, label: sessionName(session), routine: session.routineName ?? sessionName(session),
@@ -627,6 +674,8 @@ const styles = StyleSheet.create({
   ownName: { fontWeight: '600' },
   rule: { height: StyleSheet.hairlineWidth },
   sheet: { gap: spacing.lg, padding: brandTokens.layout.screenPadding, paddingBottom: spacing.xxl },
+  contextScroll: { flexShrink: 1 },
+  contextContent: { paddingTop: 0 },
   scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingBottom: 120, width: '100%' },
   block: { gap: spacing.sm },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
