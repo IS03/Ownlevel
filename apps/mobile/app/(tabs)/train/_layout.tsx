@@ -6,7 +6,10 @@ export default function TrainLayout() {
   const screenOptions = useStackScreenOptions();
   return (
     <Stack screenOptions={screenOptions}>
-      <Stack.Screen name="index" options={{ headerShown: false }} />
+      <Stack.Screen name="index" options={({ route }) => ({
+        headerShown: false,
+        animation: route.params && 'fromWorkoutReceipt' in route.params && route.params.fromWorkoutReceipt === '1' ? 'none' : undefined,
+      })} />
       <Stack.Screen name="routines" options={{ title: 'Rutinas' }} />
       <Stack.Screen name="routines/archived" options={{ title: 'Archivadas' }} />
       <Stack.Screen

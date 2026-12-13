@@ -48,9 +48,9 @@ function SummaryField({ field, label, value, editable, onChange }: {
   </View>;
 }
 /** F1→F3→F4 in one modal: the confirmed receipt fades in over the grown champagne circle, so the session never flashes between them. */
-export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary, readWeek, onDone, onViewSession }: {
+export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary, readWeek, onDone, onViewSession, leavingReceipt = false }: {
   controller: ActiveSessionController; onClose: () => void; onDiscard?: () => void;
-  readSummary?: SessionSummaryLoader; readWeek?: FinishWeekLoader; onDone: () => void; onViewSession: () => void;
+  readSummary?: SessionSummaryLoader; readWeek?: FinishWeekLoader; onDone: () => void; onViewSession: () => void; leavingReceipt?: boolean;
 }) {
   const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion(), window = useWindowDimensions();
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
@@ -71,14 +71,18 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   const sheetAnimation = useAnimatedStyle(() => ({ opacity: 1 - reveal.value, transform: [{ translateY: reduceMotion ? 0 : reveal.value * window.height }] }));
   // No haptic here: each control ticks once for the change it accepted (finish-controls), and the save keeps FinishSaveAnimation's.
   const change = (update: Partial<SessionSummaryDraft>) => { if (editable) controller.updateSummary(value => ({ ...value, ...update })); };
-  const close = () => { if (receipt) onViewSession(); else if (!running && !confirmed) onClose(); };
+  const close = () => {
+    if (leavingReceipt) return;
+    if (receipt) onViewSession(); else if (!running && !confirmed) onClose();
+  };
   const status = finishIntent?.phase === 'uncertain' ? 'No pudimos confirmar si el entrenamiento se guardó. Comprobalo antes de seguir: no se va a guardar dos veces.'
     : finishIntent?.phase === 'blocked' ? state.notice ?? 'La finalización necesita revisión.' : !running ? state.notice : null;
   const detail = state.detail;
   const volume = finishPreviewVolume(controller);
   const title = detail?.session.routineId ? `Terminar ${detail.session.name}` : 'Terminar entrenamiento';
   const subtitle = detail ? `${compactWeekdayDate(detail.session.logDate)} · ${formatTimeRange(detail.session.startedAt, detail.session.startedAt).split('–')[0]}` : '';
-  return <Modal visible transparent presentationStyle="overFullScreen" animationType={reduceMotion ? 'fade' : 'slide'} onRequestClose={close}>
+  const animationType = leavingReceipt ? 'none' : reduceMotion ? 'fade' : 'slide';
+  return <Modal visible transparent presentationStyle="overFullScreen" animationType={animationType} onRequestClose={close}>
     <GestureHandlerRootView style={[styles.root, { backgroundColor: `${brandTokens.palette.dark.bg}66` }]}>
       <Animated.View style={[styles.sheet, { backgroundColor: colors.background, maxHeight: window.height * 0.94 }, sheetAnimation]}>
         <SafeAreaView edges={['bottom']} style={styles.safe} testID="finish-session-sheet">
@@ -130,7 +134,7 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
       </Animated.View>
       <FinishSaveAnimation running={running} confirmed={confirmed} origin={origin} reveal={reveal} onReady={showReceipt} />
       {receipt && state.finished ? <Animated.View entering={FadeIn.duration(reduceMotion ? brandTokens.motion.duration.fast : brandTokens.motion.duration.base)} style={StyleSheet.absoluteFill}>
-        <PostWorkoutContent finished={state.finished} feelings={controller.feelings?.getSnapshot().server?.values} detail={state.detail ?? undefined} readSummary={readSummary} readWeek={readWeek} onHome={onDone} onViewSession={onViewSession} />
+        <PostWorkoutContent finished={state.finished} feelings={controller.feelings?.getSnapshot().server?.values} detail={state.detail ?? undefined} readSummary={readSummary} readWeek={readWeek} onHome={onDone} onViewSession={close} />
       </Animated.View> : null}
       {/* Confirming a changed note ticks once, as it did; confirming it unchanged is not a change. */}
       {noteOpen ? <FinishNoteSheet value={summary.notes ?? ''} onClose={() => setNoteOpen(false)} onSave={notes => { if (editable && notes !== (summary.notes ?? '')) triggerHaptic('stepperChange'); change({ notes }); }} /> : null}

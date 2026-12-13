@@ -8,7 +8,7 @@ import { usePreventRemove } from 'expo-router/build/react-navigation/core/usePre
 import type { MobileApiClient } from '@/api/client';
 import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summary';
 import { prefetchFinishWeek } from './finish-week';
-import type { QuickSessionHistoryDto, SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
+import type { QuickSessionHistoryDto, SessionDetailDto } from '@/api/active-session';
 import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, SkeletonBlock, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { triggerHaptic } from '@/platform/haptics';
@@ -29,7 +29,6 @@ import { ExerciseEditorModal } from './exercise-editor-modal';
 import { useActiveSession } from './use-active-session';
 import { NativeReorderItem, NativeReorderList, SessionDragScrollContext, closeSwipeOnScroll } from './session-native-interactions';
 import { FinishSessionSheet } from './finish-session-sheet';
-import { postWorkoutModel } from './post-workout-model';
 import { TrainingFeelings } from './training-feelings';
 import { ExerciseVariantRow, useExerciseConfigurations } from './exercise-variant';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
@@ -61,15 +60,11 @@ function SessionProgressHeader({ controller, color, active }: { controller: Acti
   </View>;
 }
 
-function ReceiptExitCover({ finished, top }: { finished: SessionFinishedDto; top: number }) {
+function ReceiptExitCover({ onLayout }: { onLayout: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const model = postWorkoutModel(finished);
-  return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[StyleSheet.absoluteFill, styles.receiptExit, { backgroundColor: colors.background, paddingTop: top + brandTokens.layout.minTouch + brandTokens.space.xl }]}
-    testID="post-workout-exit-cover">
-    <AppText variant="largeTitle">{model.title}</AppText>
-    <AppText muted numeric variant="subheadline">{model.line}</AppText>
-  </View>;
+  return <View collapsable={false} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    onLayout={onLayout} style={[StyleSheet.absoluteFill, styles.receiptExit, { backgroundColor: colors.background }]}
+    testID="post-workout-exit-cover" />;
 }
 
 export function ActiveSessionScreen({ client, userId, sessionId }: { client: MobileApiClient; userId: string; sessionId: string }) {
@@ -126,6 +121,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   const [finishOpen, setFinishOpen] = useState(false);
   const [finishTransitionDone, setFinishTransitionDone] = useState(false);
   const [leavingReceipt, setLeavingReceipt] = useState(false);
+  const receiptExitDispatched = useRef(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [restOverlayHeight, setRestOverlayHeight] = useState(0);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
@@ -148,13 +144,13 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   const sessionExerciseIds = detail?.exercises.map(exercise => exercise.id).join(',') ?? '';
   useEffect(() => { if (sessionExerciseIds) void configurations?.refresh(); }, [configurations, sessionExerciseIds]);
   const returnToTraining = useCallback(() => { actions.cancelWindow(); router.replace('/(tabs)/train'); }, [actions, router]);
-  // Commit an opaque receipt-coloured outgoing screen before replacing the route. The native finish modal can otherwise
-  // dismiss ahead of the stack transition and expose the already-closed session for a frame.
-  useEffect(() => {
-    if (!leavingReceipt) return;
-    const frame = requestAnimationFrame(returnToTraining);
-    return () => cancelAnimationFrame(frame);
-  }, [leavingReceipt, returnToTraining]);
+  // Keep the receipt above an opaque cover. Replace as soon as the cover has a layout, without animating it into view.
+  const replaceAfterReceiptCoverLayout = useCallback(() => {
+    if (receiptExitDispatched.current) return;
+    receiptExitDispatched.current = true;
+    actions.cancelWindow();
+    router.replace({ pathname: '/(tabs)/train', params: { fromWorkoutReceipt: '1' } });
+  }, [actions, router]);
   // Cancelling is not an achievement: no success haptic.
   useEffect(() => { if (state.status === 'cancelled') returnToTraining(); }, [returnToTraining, state.status]);
   // Reset the Train stack (the closed session must not stay mounted behind the tab), then go Home.
@@ -269,7 +265,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     // After the sheet's own receipt ("Ver sesión"), the read-only view must not present it a second time.
     return <View style={styles.screen}><CompletedSessionScreen api={closedApi} sessionId={detail.session.id} initialDetail={detail} finished={finishTransitionDone ? null : state.finished} configurations={configurations}
       onHome={returnHome} onTraining={state.finished ? () => setLeavingReceipt(true) : returnToTraining} />
-      {leavingReceipt && state.finished ? <ReceiptExitCover finished={state.finished} top={insets.top} /> : null}
+      {leavingReceipt ? <ReceiptExitCover onLayout={replaceAfterReceiptCoverLayout} /> : null}
     </View>;
   }
   const active = detail.session.status === 'in_progress';
@@ -329,9 +325,9 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     {actionState.notice ? <ExerciseNotice bottomOffset={Math.max(insets.bottom, restOverlayHeight) - insets.bottom} message={actionState.notice.message} disabled={locked || actionState.working} undo={actionState.notice.undo ? () => void actions.undo() : undefined}
       pending={actionState.notice.tone === 'pending'} onDismiss={actionState.notice.tone === 'confirmed' && !actionState.working ? () => actions.dismissNotice() : undefined} /> : null}
     <SessionRestClock controller={controller} exerciseId={expanded ?? detail.exercises[0]?.id} hidden={keyboard || !active || locked || finishOpen} onHeightChange={setRestOverlayHeight} />
-    {leavingReceipt && state.finished ? <ReceiptExitCover finished={state.finished} top={insets.top} /> : null}
+    {leavingReceipt ? <ReceiptExitCover onLayout={replaceAfterReceiptCoverLayout} /> : null}
     {finishOpen && !finishTransitionDone ? <FinishSessionSheet controller={controller} onClose={() => setFinishOpen(false)} onDiscard={requestCancel}
-      readSummary={closedApi.summary} readWeek={readWeek} onDone={() => setLeavingReceipt(true)} onViewSession={() => setFinishTransitionDone(true)} /> : null}
+      readSummary={closedApi.summary} readWeek={readWeek} leavingReceipt={leavingReceipt} onDone={() => setLeavingReceipt(true)} onViewSession={() => setFinishTransitionDone(true)} /> : null}
     <SessionExercisePicker visible={pickerOpen} client={client} existingIds={existingIds} onClose={() => setPickerOpen(false)} onDismiss={creatorDismissed} onCreate={openCreator}
       onAdd={exercise => actions.add({ operation: 'add_existing', exerciseId: exercise.id, idempotencyKey: sessionIntentKey() }, exercise.name)} />
     {creatorOpen ? <ExerciseEditorModal initialName={createName} purpose="session" target={{ mode: 'create' }} routines={[]} pending={Boolean(state.intent) || state.refreshing} createIdempotencyKey={sessionIntentKey}
@@ -347,6 +343,6 @@ export function ActiveSessionView({ controller, state, client, configurations, u
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  receiptExit: { zIndex: 10, paddingHorizontal: spacing.md, gap: brandTokens.space.xxs },
+  receiptExit: { zIndex: 10 },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });
