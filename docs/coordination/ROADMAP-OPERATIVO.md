@@ -16,6 +16,19 @@
 - **El chat**: intercambio temporal; no único depósito de estados ni acuerdos.
 - **No automatizar cierres**: "programado" ≠ "PR creado" ≠ "mergeado" ≠ "Web READY" ≠ "binario iOS instalado" ≠ "probado físicamente".
 
+## Retomada vigente — 09/12/2026
+
+Para retomar, leer primero [AGENTS.md](../../AGENTS.md) y [ROADMAP.md, F0](../../ROADMAP.md#f0--estabilización-y-diario), no ejecutar desde los checkpoints históricos de noviembre que siguen abajo. La cola única se mantiene en ROADMAP.md; no copiar aquí una segunda cola.
+
+- GitHub verificado: main `11d2da369b53552dce5cce03e1950dcf841b6f8c`, 22 issues abiertos (20 ejecutables y 2 de seguimiento), único PR documental [#703](https://github.com/IS03/Ownlevel/pull/703), draft. Revalidar los estados y trabajo local antes de actuar.
+- Siguiente frente propuesto: #721 (bloqueo de salida), luego #730 (destello residual al finalizar), según nueva evidencia y autorización de Dirección/PO. No repetir #704; #729 retira RIR de la interfaz conservando historial y cronómetro; #728 pule catálogo actual sin anticipar Biblioteca 2.0; #727 limita el degradado al indicador nutricional aprobado.
+- Las especificaciones F1–F5 quedan preservadas en docs/product/specs; no empezar fases nuevas por leer este documento. #718 y #690 son seguimientos, no frentes de código.
+- Diario: última Release y vencimiento de firma comunicados el 03/12; las capturas del 09/12 no verifican SHA ni firma. Comprobar firma/entitlements y estado instalado antes de una nueva build, conservar datos e identidad; usar [guía Diario](../mobile/ios-daily-release.md). Verificar Vercel y Supabase solo cuando corresponda; no asumir que el corte previo sigue vigente.
+- QA de retomada: reproducir bloqueos y animaciones en iPhone, verificar cero vs ausencia, cronómetro y recuperación al retirar RIR, Live Activity, permisos/entrega de Avisos y los flujos visuales afectados. Separar prueba automatizada, merge, despliegue, build, instalación y QA física. No cargar registros ficticios en cuenta real ni copiar capturas privadas.
+- Trabajar un frente por vez, con preflight corto, pruebas focalizadas y builds consolidadas. Delegar lectura/revisión a subagentes acotados si conviene; evitar auditorías repetitivas. No cerrar cuestiones pendientes por el mero merge ni iniciar código al actualizar documentos.
+
+**Retomada operativa 13/12/2026:** política local #731 integrada en `bc2034c`; roadmap #703 conciliado para integración. El propietario autorizó integrar ambos y continuar la recuperación del entorno. No se ejecutó trabajo local ni QA física. Preflight de Mac acotado: Xcode 27.2 frente al guard 27.0, entorno no versionado, Supabase local exclusivo y auditoría selectiva de residuos. No repetir auditorías ni reconstrucciones innecesarias. Después de recuperar el entorno, seguir F0 (#721 primero). No confundir autorización de continuidad con prueba de instalación ni modificación de producción; mantener gates de seguridad.
+
 ## 2. Estado verificado al 09/11/2026
 
 - `main`: `0b4a256ccec0d3b05484f9b63854ac86d9778dbb`.
