@@ -125,6 +125,10 @@ No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear iss
 
 No iniciar F4 por leer el spec; prioridad explícita de fluidez y viabilidad, preservar un solo frente de código. Crear issues de ejecución solo al autorizar.
 
+### Investigación anticipada F1–F4 — 13/12/2026
+
+Se recibieron dos informes de Duet de solo lectura. Los hallazgos, propuestas de implementación, restricciones, decisiones pendientes y gates de validación están incorporados a §13 de los specs canónicos: [F1 Suplementos](docs/product/specs/supplements.md#13-investigación-anticipada-duet--13122026-insumos-f10), [F2 Integraciones](docs/product/specs/ios-integrations.md#13-investigación-anticipada-duet--13122026-insumos-f20), [F3 Widgets](docs/product/specs/ios-widgets.md#13-investigación-anticipada-duet--13122026-insumos-f30) y [F4 Biblioteca](docs/product/specs/exercise-library.md#13-investigación-anticipada-duet--13122026-insumos-f40). No son contratos aprobados ni demostración de runtime; no duplicar la investigación al activar los preflights. Xcode 27.2 ya resuelto (#732). F4: repo público confirmado, proveedor/recursos/distribución/anatomía sujetos a decisión y licencia; conservar media híbrida aprobada hasta cambio explícito. F5 investigación pendiente; no repetir R0. Mantener F0 y un único frente de código; crear issues ejecutables al autorizar cada fase, no por registrar hallazgos.
+
 ### F5 — OWNLEVEL Intelligence
 
 **Estado: especificación de producto aprobada y documentada (03/12/2026); pendiente de autorización de ejecución.** Fuente canónica de producto: [docs/product/specs/intelligence.md](docs/product/specs/intelligence.md). Seguimiento único: [#690](https://github.com/IS03/Ownlevel/issues/690), [plan maestro](https://app.notion.com/p/425a0fc666a481d4a941cd979b69d645) y [auditoría R0 integrada](docs/progress/ownlevel-intelligence-r0.md) mediante #710. No repetir R0 de cero, conciliar revisión y decisiones técnicas pendientes.
