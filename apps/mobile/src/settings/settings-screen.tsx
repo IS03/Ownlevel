@@ -13,14 +13,8 @@ import { AccountAvatar } from './account-avatar';
 import { CountingNumber, EditorialRow, EditorialScreen, Reveal } from './editorial';
 import { stageNames } from './settings-model';
 import { useSettingsOverview } from './use-settings-overview';
-import { remindersPaused, useNoticePreferences, type NoticePreferences } from '@/notices/notice-preferences';
-
-/** «Avisos» at a glance: the live activities on, and reminders paused when they are. */
-export function noticesSummary(preferences: NoticePreferences, now = Date.now()) {
-  const live = [preferences.workoutActivity && 'entreno', preferences.mealActivity && 'comida sin terminar'].filter(Boolean) as string[];
-  const first = live.length ? `En vivo: ${live.join(' y ')}` : 'Sin actividades en vivo';
-  return remindersPaused(preferences, now) ? `${first} · recordatorios pausados` : first;
-}
+import { useNoticePreferences } from '@/notices/notice-preferences';
+import { noticesSummary } from './notices-model';
 
 export function appVersionLabel() {
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version;
@@ -167,7 +161,7 @@ export function SettingsScreen() {
             large
             title="Avisos"
             onPress={() => router.push('/settings/notices')}
-          >{noticesSummary(notices.preferences)}</EditorialRow>,
+          >{notices.ready ? noticesSummary(notices.preferences) : session ? 'Cargando preferencias' : 'Preferencias no disponibles'}</EditorialRow>,
           <EditorialRow
             key="account"
             large

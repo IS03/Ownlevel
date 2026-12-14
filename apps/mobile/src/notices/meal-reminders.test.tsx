@@ -14,7 +14,6 @@ const mockRest = jest.fn(async (_request?: boolean) => 'enabled' as const);
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/training/session-rest-alert', () => ({ restAlertStatus: (request?: boolean) => mockRest(request) }));
-jest.mock('@/training/session-rest-alert-option', () => ({ RestAlertOption: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 afterEach(() => { resetNoticePreferencesForTests(); mockRest.mockClear(); });
 
@@ -68,6 +67,7 @@ describe('Ajustes → Avisos · Comidas (#639)', () => {
     const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <OwnlevelThemeProvider initialMode="light"><NoticesSettingsScreen now={() => NOW} /></OwnlevelThemeProvider></SafeAreaProvider>);
     await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Comidas y día' }));
     for (const name of ['Desayuno', 'Almuerzo', 'Merienda', 'Cena']) expect(view.getByLabelText(name).props.value).toBe(false);
     await act(async () => { fireEvent(view.getByLabelText('Almuerzo'), 'valueChange', true); });
     expect(mockRest).toHaveBeenCalledWith(true);
