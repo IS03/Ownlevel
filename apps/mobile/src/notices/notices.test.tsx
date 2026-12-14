@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { AppState } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -6,23 +7,31 @@ import { liveActivityState } from '@/training/live-activity-model';
 import { mealActivityState } from '@/nutrition/meal-activity-model';
 import { mealDraft } from '@/nutrition/meal-form-model';
 import { NoticesSettingsScreen } from '@/settings/notices-screen';
-import { noticesSummary } from '@/settings/settings-screen';
+import { noticesSummary } from '@/settings/notices-model';
 import { defaultNoticePreferences, noticePreferences, NoticePreferencesStore, parseNoticePreferences, remindersPaused, resetNoticePreferencesForTests } from './notice-preferences';
 import { applyReminders, createReminderSync, planReminders, REMINDER_LIMIT, type PlannedReminder, type ReminderCategory, type ReminderNotifications } from './reminder-engine';
 import { NoticesLifetime } from './notices-lifetime';
 
 let mockOwner: string | null = 'owner';
 const mockPush = jest.fn();
+const mockGetPermissions = jest.fn(async () => ({ granted: false, canAskAgain: true }));
+const mockRequestPermissions = jest.fn(async () => ({ granted: false, canAskAgain: true }));
 let mockRespond: ((response: unknown) => void) | null = null;
+const foregroundListeners: ((state: 'active' | 'background') => void)[] = [];
+jest.spyOn(AppState, 'addEventListener').mockImplementation(((type: string, listener: (state: 'active' | 'background') => void) => {
+  if (type === 'change') foregroundListeners.push(listener);
+  return { remove: jest.fn() };
+}) as typeof AppState.addEventListener);
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: mockOwner ? { user: { id: mockOwner } } : null }) }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-notifications', () => ({
   addNotificationResponseReceivedListener: (listener: (response: unknown) => void) => { mockRespond = listener; return { remove: () => { mockRespond = null; } }; },
-  getPermissionsAsync: async () => ({ granted: false, canAskAgain: true }),
+  getPermissionsAsync: () => mockGetPermissions(),
+  requestPermissionsAsync: () => mockRequestPermissions(),
 }));
-afterEach(() => { resetNoticePreferencesForTests(); mockOwner = 'owner'; mockPush.mockClear(); });
+afterEach(() => { resetNoticePreferencesForTests(); mockOwner = 'owner'; mockPush.mockClear(); mockGetPermissions.mockClear(); mockRequestPermissions.mockClear(); foregroundListeners.length = 0; });
 
 const memory = () => { const map = new Map<string, string>(); return { map, port: { getItem: async (k: string) => map.get(k) ?? null, setItem: async (k: string, v: string) => { map.set(k, v); } } }; };
 const NOW = Date.parse('2026-11-25T15:00:00Z');
@@ -125,12 +134,13 @@ describe('Ajustes → Avisos (#639)', () => {
   const screen = (categories: ReminderCategory[] = []) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
     <OwnlevelThemeProvider initialMode="light"><NoticesSettingsScreen categories={categories} now={() => NOW} /></OwnlevelThemeProvider></SafeAreaProvider>);
   it('turns each activity and the names on the Lock Screen on and off for this account', async () => {
-    const view = screen(); await act(async () => {});
+    const view = screen([]); await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'En vivo y privacidad' }));
     fireEvent(view.getByLabelText('Entrenamiento en curso'), 'valueChange', false);
     fireEvent(view.getByLabelText('Nombres en el bloqueo'), 'valueChange', false);
     expect(noticePreferences('owner').getSnapshot().preferences).toMatchObject({ workoutActivity: false, mealActivity: true, lockDetail: false });
-    expect(view.queryByTestId('notices-reminders')).toBeNull();
-    expect(noticesSummary(noticePreferences('owner').getSnapshot().preferences, NOW)).toBe('En vivo: comida sin terminar');
+    expect(view.queryByRole('button', { name: 'Comidas y día' })).toBeNull();
+    expect(noticesSummary(noticePreferences('owner').getSnapshot().preferences, NOW)).toBe('0 recordatorios habilitados');
   });
   it('with reminders: pause for a day, a week or without date, and turn it back on', async () => {
     const view = screen([category([])]); await act(async () => {});
@@ -139,6 +149,85 @@ describe('Ajustes → Avisos (#639)', () => {
     expect(noticesSummary(noticePreferences('owner').getSnapshot().preferences, NOW)).toContain('recordatorios pausados');
     fireEvent(view.getByLabelText('Pausar recordatorios'), 'valueChange', false);
     expect(noticePreferences('owner').getSnapshot().preferences.pausedUntil).toBeNull();
+  });
+
+  it('starts with all sections closed and keeps only one section open', async () => {
+    const view = screen([category([])]); await act(async () => {});
+    const live = view.getByRole('button', { name: 'En vivo y privacidad' });
+    const meals = view.getByRole('button', { name: 'Comidas y día' });
+    const training = view.getByRole('button', { name: 'Entrenamiento' });
+    expect(live.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(meals.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(training.props.accessibilityState).toMatchObject({ expanded: false });
+    expect(view.queryByLabelText('Entrenamiento en curso')).toBeNull();
+
+    fireEvent.press(meals);
+    expect(meals.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(view.getByTestId('reminder-close-day')).toBeTruthy();
+    fireEvent.press(training);
+    expect(training.props.accessibilityState).toMatchObject({ expanded: true });
+    expect(view.queryByTestId('reminder-close-day')).toBeNull();
+    expect(view.getByText('Durante el entreno')).toBeTruthy();
+    fireEvent.press(training);
+    expect(training.props.accessibilityState).toMatchObject({ expanded: false });
+  });
+
+  it('reads notification permission without requesting it on open, group expansion or foreground', async () => {
+    const view = screen([category([])]);
+    await waitFor(() => expect(view.getByText('Notificaciones sin permiso')).toBeTruthy());
+    expect(mockGetPermissions).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByRole('button', { name: 'En vivo y privacidad' }));
+    expect(view.getByLabelText('Entrenamiento en curso')).toBeTruthy();
+    await act(async () => { foregroundListeners.forEach(listener => listener('active')); });
+    await waitFor(() => expect(mockGetPermissions).toHaveBeenCalledTimes(2));
+    expect(mockRequestPermissions).not.toHaveBeenCalled();
+  });
+
+  it('shows reminder counts and pause only after stored preferences hydrate', async () => {
+    let resolveRead: ((value: string | null) => void) | undefined;
+    const store = noticePreferences('owner', {
+      getItem: () => new Promise(resolve => { resolveRead = resolve; }),
+      setItem: async () => undefined,
+    });
+    const view = screen([category([])]);
+    expect(view.getAllByText('Cargando preferencias').length).toBeGreaterThan(0);
+    expect(view.queryByLabelText('Pausar recordatorios')).toBeNull();
+
+    await act(async () => {
+      resolveRead?.(JSON.stringify({
+        pausedUntil: 'manual',
+        reminders: { 'close-day': { enabled: true, hour: 21, minute: 0 } },
+      }));
+    });
+    await waitFor(() => expect(view.getAllByText('1 recordatorio habilitado').length).toBeGreaterThan(0));
+    expect(view.getByLabelText('Pausar recordatorios').props.value).toBe(true);
+    expect(noticesSummary(store.getSnapshot().preferences, NOW)).toBe('1 recordatorio habilitado · recordatorios pausados');
+    expect(store.getSnapshot().preferences.pausedUntil).toBe('manual');
+  });
+
+  it('distinguishes unread measurements, confirmed absence and an enabled reminder without selected days', async () => {
+    const store = noticePreferences('owner');
+    await store.setReminder('body.measures', { enabled: true, hour: 9, minute: 0, days: [0], afterDays: 28 });
+    const view = screen([category([])]);
+    await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Peso y medidas' }));
+    const waiting = 'Empieza cuando abras Cuerpo en Progreso y la app vea tus últimas medidas.';
+    expect(view.getByText(waiting)).toBeTruthy();
+    await act(async () => { await store.setFacts({ lastMeasurementOn: null }); });
+    expect(view.queryByText(waiting)).toBeNull();
+    await act(async () => {
+      await store.setReminder('body.measures', { enabled: true, hour: 9, minute: 0, days: [], afterDays: 28 });
+    });
+    expect(view.getByText('Elegí al menos un día.')).toBeTruthy();
+    expect(view.queryByText(waiting)).toBeNull();
+  });
+
+  it('does not show a notification count when preferences are unavailable', async () => {
+    mockOwner = null;
+    const view = screen([category([])]);
+    await act(async () => {});
+    expect(view.getAllByText('Preferencias no disponibles').length).toBeGreaterThan(0);
+    expect(view.queryByText('0 recordatorios habilitados')).toBeNull();
   });
 });
 

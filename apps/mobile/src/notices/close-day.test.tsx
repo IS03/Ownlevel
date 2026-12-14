@@ -17,7 +17,6 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-notifications', () => ({ addNotificationResponseReceivedListener: () => ({ remove: () => undefined }) }));
 jest.mock('@/training/session-rest-alert', () => ({ restAlertStatus: (request?: boolean) => mockRest(request) }));
-jest.mock('@/training/session-rest-alert-option', () => ({ RestAlertOption: () => null }));
 jest.mock('@/home/home-day', () => ({ homeDay: () => ({ today: '2026-11-25', weekStart: '2026-11-24' }) }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 afterEach(() => { resetNoticePreferencesForTests(); mockRest.mockClear(); });
@@ -83,6 +82,7 @@ describe('Ajustes → Avisos · Cerrar el día (#639)', () => {
     const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <OwnlevelThemeProvider initialMode="light"><NoticesSettingsScreen now={() => NOW} /></OwnlevelThemeProvider></SafeAreaProvider>);
     await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Comidas y día' }));
     expect(view.getByLabelText('Cerrar el día').props.value).toBe(false); expect(view.queryByTestId('close-day-time')).toBeNull();
     await act(async () => { fireEvent(view.getByLabelText('Cerrar el día'), 'valueChange', true); });
     expect(mockRest).toHaveBeenCalledWith(true);

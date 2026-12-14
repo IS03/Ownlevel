@@ -12,7 +12,6 @@ import { TRAINING_DAYS, TRAINING_RETURN, trainingRemindersCategory, trainingStat
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/training/session-rest-alert', () => ({ restAlertStatus: async () => 'enabled' }));
-jest.mock('@/training/session-rest-alert-option', () => ({ RestAlertOption: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 afterEach(() => { resetNoticePreferencesForTests(); });
 
@@ -71,6 +70,7 @@ describe('Ajustes → Avisos · Entreno (#639)', () => {
     const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
       <OwnlevelThemeProvider initialMode="light"><NoticesSettingsScreen now={() => NOW} /></OwnlevelThemeProvider></SafeAreaProvider>);
     await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Entrenamiento' }));
     await act(async () => { fireEvent(view.getByLabelText('Días de entreno'), 'valueChange', true); });
     fireEvent.press(view.getByLabelText('martes'));
     expect(noticePreferences('owner').getSnapshot().preferences.reminders[TRAINING_DAYS]).toEqual({ enabled: true, hour: 18, minute: 0, days: [1, 2, 3, 5] });
