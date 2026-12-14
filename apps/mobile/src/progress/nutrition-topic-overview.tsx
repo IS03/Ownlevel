@@ -8,6 +8,8 @@ import { ChartReadout, type ChartReading } from './chart-reading';
 import { buildNutritionHistoryGroups, defaultNutritionGrouping, summarizeNutritionRows } from './nutrition-history-model';
 import type { NutritionMacro } from './nutrition-topic-history';
 import { nutritionDifference as signed, nutritionValue as value } from './nutrition-values';
+import { daysBetween } from './progress-range';
+import { nutritionRangeLabel, nutritionSideLabel, NutritionTopicComparison } from './nutrition-topic-comparison';
 
 type Section = 'protein' | 'targets' | 'balance' | 'macros';
 const count = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
@@ -45,15 +47,15 @@ function Distribution({ label, parts, denominator }: { label: string; parts: rea
   </View>;
 }
 
-export function NutritionTopicOverview({ section, report, macro, macroControl }: {
-  section: Section; report: NutritionReport; macro: NutritionMacro; macroControl?: ReactNode;
+export function NutritionTopicOverview({ section, report, reference, macro, macroControl }: {
+  section: Section; report: NutritionReport; reference?: NutritionReport; macro: NutritionMacro; macroControl?: ReactNode;
 }) {
   const s = report.summary, m = s.metrics;
   const measure = (label: string, stat: ReportStatistic, unit: 'g' | 'kcal', difference = false) => ({
     label, amount: difference ? signed(stat.value) : value(stat.value, unit), detail: daysUsed(stat),
   });
   return <>
-    <View style={styles.section} testID={`nutrition-${section}-summary`}>
+    {reference ? <NutritionTopicComparison section={section} report={report} reference={reference} /> : <View style={styles.section} testID={`nutrition-${section}-summary`}>
       <Heading level={2}>Resumen del período</Heading>
       {section === 'protein' ? <>
         <Figures items={[
@@ -89,31 +91,26 @@ export function NutritionTopicOverview({ section, report, macro, macroControl }:
         <AppText muted variant="footnote">Promedio por día con dato. Cada nutriente usa sus propios registros.</AppText>
       </>}
       {report.range.end === report.today ? <AppText muted variant="footnote">El resumen y la evolución no cuentan el día de hoy.</AppText> : null}
-    </View>
+    </View>}
     {macroControl}
-    <TopicEvolution key={section === 'macros' ? macro : section} section={section} report={report} macro={macro} />
+    <TopicEvolution key={section === 'macros' ? macro : section} section={section} report={report} reference={reference} macro={macro} />
   </>;
 }
 
-function TopicEvolution({ section, report, macro }: { section: Section; report: NutritionReport; macro: NutritionMacro }) {
-  const [selected, setSelected] = useState<string | null>(null);
+function topicSeries(report: NutritionReport, section: Section, metric: ReportMetric) {
   const grouping = defaultNutritionGrouping(report.range.days);
-  const buckets = useMemo(() => grouping === 'day' ? [...report.days].reverse().map(day => ({
+  const buckets = grouping === 'day' ? [...report.days].reverse().map(day => ({
     start: day.date, end: day.date, summary: summarizeNutritionRows([day]), openDay: day.isToday,
   })) : buildNutritionHistoryGroups(report.days, grouping).reverse().map(group => ({
     ...group, openDay: group.rows.length === 1 && group.rows[0]!.isToday,
-  })), [report.days, grouping]);
-  const metric: ReportMetric = section === 'macros' ? macro : section === 'targets' ? 'targetDeviation' : section;
-  const unit = section === 'targets' || section === 'balance' ? 'kcal' : 'g';
-  const title = section === 'targets' ? 'Diferencia con el objetivo' : section === 'balance' ? 'Balance diario estimado'
-    : section === 'macros' ? MACROS[macro] : 'Proteína registrada';
-  const sign = section === 'targets' || section === 'balance';
+  }));
+  const signedMetric = section === 'targets' || section === 'balance';
   const data = buckets.map(bucket => {
     const stat = bucket.summary.metrics[metric];
     const goal = section === 'protein' ? bucket.summary.metrics.targetProtein : null;
     const reading: ChartReading = {
-      title: bucket.start === bucket.end ? date(bucket.start) : `${date(bucket.start)} – ${date(bucket.end)}`,
-      value: stat.value === null ? 'Sin dato' : sign ? signed(stat.value) : value(stat.value, unit),
+      title: bucket.start === bucket.end ? date(bucket.start) : nutritionRangeLabel(bucket),
+      value: stat.value === null ? 'Sin dato' : signedMetric ? signed(stat.value) : value(stat.value, 'g'),
       detail: bucket.openDay ? 'Hoy en curso · fuera de los agregados'
         : `${daysUsed(stat)}${bucket.end === report.today ? ' · sin contar hoy' : ''}`,
       note: goal?.denominator ? `Objetivo histórico: ${value(goal.value, 'g')} · ${count(goal.denominator)} comparables`
@@ -126,18 +123,84 @@ function TopicEvolution({ section, report, macro }: { section: Section; report: 
     };
     return { point, reading };
   });
-  const inspected = data.find(item => item.point.key === selected)?.reading;
+  return { range: report.range, grouping, data };
+}
+
+type TopicSeries = ReturnType<typeof topicSeries>;
+const groupingLabel = { day: 'por día', week: 'promedio diario por semana', month: 'promedio diario por mes' } as const;
+const hasPoints = (series: TopicSeries) => series.data.some(({ point }) => point.value !== null || point.companion?.value != null);
+
+/** Only pair calendar buckets if their relative positions and widths actually match. */
+function canPair(a: TopicSeries, b: TopicSeries) {
+  return a.range.days === b.range.days && a.grouping === b.grouping && a.data.length === b.data.length &&
+    a.data.every(({ point }, index) => {
+      const other = b.data[index]!.point;
+      return daysBetween(a.range.start, point.start) === daysBetween(b.range.start, other.start) &&
+        daysBetween(point.start, point.end) === daysBetween(other.start, other.end);
+    });
+}
+
+function TopicChartPanel({ series, title, chartID, unit, bounds, color }: {
+  series: TopicSeries; title: string; chartID: string; unit: 'g' | 'kcal'; bounds?: { low: number; high: number }; color?: string;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const inspected = series.data.find(item => item.point.key === selected)?.reading;
   const fallback: ChartReading = { title, value: 'Recorré el gráfico', detail: 'Tocá un tramo para ver el valor y su cobertura.', placeholder: true };
+  if (!hasPoints(series)) return <AppText muted>Sin datos para graficar en este período.</AppText>;
+  return <>
+    <ChartReadout testID={chartID === 'nutrition-topic-chart' ? 'nutrition-topic-readout' : `${chartID}-readout`} reading={inspected ?? fallback}
+      candidates={series.data.map(item => item.reading)} onClear={inspected ? () => setSelected(null) : undefined} />
+    <FittedChart testID={chartID} label={title} mode="bars" points={series.data.map(item => item.point)} color={color}
+      range={series.range} selectedKey={selected} onSelect={key => setSelected(current => current === key ? null : key)}
+      unit={unit} bounds={bounds} showScale={!bounds} animateBars={false} />
+  </>;
+}
+
+function TopicEvolution({ section, report, reference, macro }: {
+  section: Section; report: NutritionReport; reference?: NutritionReport; macro: NutritionMacro;
+}) {
+  const { colors } = useOwnlevelTheme();
+  const metric: ReportMetric = section === 'macros' ? macro : section === 'targets' ? 'targetDeviation' : section;
+  const unit = section === 'targets' || section === 'balance' ? 'kcal' : 'g';
+  const title = section === 'targets' ? 'Diferencia con el objetivo' : section === 'balance' ? 'Balance diario estimado'
+    : section === 'macros' ? MACROS[macro] : 'Proteína registrada';
+  const a = useMemo(() => topicSeries(report, section, metric), [report, section, metric]);
+  const b = useMemo(() => reference ? topicSeries(reference, section, metric) : null, [reference, section, metric]);
+  const paired: TopicSeries | null = b && canPair(a, b) ? { ...a, data: a.data.map(({ point, reading }, index) => {
+    const other = b.data[index]!;
+    return {
+      point: { ...point, companion: other.point, text: `A: ${point.text}. B: ${other.point.text}` },
+      reading: {
+        title: `Tramo ${index + 1} de ${a.data.length}`,
+        value: `A · ${reading.value}   B · ${other.reading.value}`,
+        detail: `A · ${reading.title}: ${reading.detail}. B · ${other.reading.title}: ${other.reading.detail}.`,
+        note: [reading.note ? `A · ${reading.note}` : null, other.reading.note ? `B · ${other.reading.note}` : null].filter(Boolean).join(' · '),
+      },
+    };
+  }) } : null;
+  const values = b ? [a, b].flatMap(series => series.data.flatMap(({ point }) => [point.value, point.target]
+    .filter((v): v is number => v != null))) : [];
+  const bounds = b ? { low: Math.min(0, ...values), high: Math.max(1, ...values) } : undefined;
+  const axisValue = (number: number) => unit === 'kcal' ? signed(number) : value(number, unit);
   return <View style={styles.section} testID={`nutrition-${section}-evolution`}>
     <Heading level={2}>Evolución</Heading>
-    <AppText muted variant="subheadline">{title} · {grouping === 'day' ? 'por día' : grouping === 'week' ? 'promedio diario por semana' : 'promedio diario por mes'}</AppText>
-    {data.some(item => item.point.value !== null) ? <>
-      <ChartReadout testID="nutrition-topic-readout" reading={inspected ?? fallback}
-        candidates={data.map(item => item.reading)} onClear={inspected ? () => setSelected(null) : undefined} />
-      <FittedChart testID="nutrition-topic-chart" label={title} mode="bars" points={data.map(item => item.point)}
-        range={report.range} selectedKey={selected} onSelect={key => setSelected(current => current === key ? null : key)}
-        unit={unit} animateBars={false} />
-    </> : <AppText muted>Sin datos para graficar en este período.</AppText>}
+    <AppText muted variant="subheadline">{title}{b ? '' : ` · ${groupingLabel[a.grouping]}`}</AppText>
+    {b && bounds ? <>
+      {values.length > 0 ? <AppText numeric muted variant="footnote">Escala común · {axisValue(bounds.low)} – {axisValue(bounds.high)}</AppText> : null}
+      {paired ? <>
+        <AppText muted variant="footnote">Tramos por posición dentro de cada período · {groupingLabel[a.grouping]}</AppText>
+        <AppText numeric variant="footnote" style={{ color: colors.primary }}>{nutritionSideLabel.A} · {nutritionRangeLabel(a.range)}</AppText>
+        <AppText numeric muted variant="footnote">{nutritionSideLabel.B} · {nutritionRangeLabel(b.range)}</AppText>
+        <TopicChartPanel key={`${b.range.start}|${b.range.end}`} series={paired} unit={unit} title={`${title}, A y B por posición`}
+          bounds={bounds} chartID="nutrition-topic-chart-paired" />
+      </> : <>
+        <AppText numeric variant="footnote">{nutritionSideLabel.A} · {nutritionRangeLabel(a.range)} · {groupingLabel[a.grouping]}</AppText>
+        <TopicChartPanel series={a} unit={unit} title={`A · ${title}`} bounds={bounds} chartID="nutrition-topic-chart" />
+        <AppText numeric muted variant="footnote">{nutritionSideLabel.B} · {nutritionRangeLabel(b.range)} · {groupingLabel[b.grouping]}</AppText>
+        <TopicChartPanel key={`${b.range.start}|${b.range.end}`} series={b} unit={unit} title={`B · ${title}`}
+          bounds={bounds} color={colors.textMuted} chartID="nutrition-topic-chart-reference" />
+      </>}
+    </> : <TopicChartPanel series={a} unit={unit} title={title} chartID="nutrition-topic-chart" />}
   </View>;
 }
 

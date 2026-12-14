@@ -212,8 +212,76 @@ describe('Progress Nutrition', () => {
     mockReport.mockImplementation(async (_c, q) => { const r = report(q); r.range.notice = 'El período se ajustó a las fechas disponibles.'; return ok(r); });
     const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
     expect(view.getByText('El período se ajustó a las fechas disponibles.')).toBeTruthy();
-    expect(view.getByText('Período elegido')).toBeTruthy();
-    expect(mockReport).toHaveBeenCalledTimes(1);
+    expect(view.getByText('A · 01/10/2026 – 04/10/2026')).toBeTruthy();
+    expect(view.getByText('B · 01/09/2026 – 04/09/2026')).toBeTruthy();
+    expect(mockReport).toHaveBeenCalledTimes(2);
+  });
+  it('reuses the confirmed B report in a topic, keeps A selected by default and switches sides without another read', async () => {
+    const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    expect(mockReport).toHaveBeenCalledTimes(2);
+    const reads = mockReport.mock.calls.length;
+    mockParams = { section: 'protein' };
+    view.rerender(tree(<NutritionTrendsScreen />, comparing)); await flush();
+
+    expect(view.getByTestId('nutrition-topic-comparison')).toBeTruthy();
+    const side = (name: string) => view.getByRole('radio', { name });
+    expect(side('A · Período elegido').props.accessibilityState).toMatchObject({ checked: true });
+    expect(side('B · Referencia').props.accessibilityState).toMatchObject({ checked: false });
+    expect(view.getByTestId('nutrition-topic-chart-paired')).toBeTruthy();
+    fireEvent.press(side('B · Referencia'));
+    expect(side('B · Referencia').props.accessibilityState).toMatchObject({ checked: true });
+    expect(view.getByTestId('nutrition-topic-chart-paired')).toBeTruthy();
+    expect(mockReport).toHaveBeenCalledTimes(reads);
+  });
+  it('keeps A visible in a topic when B fails, then retries B without rereading A', async () => {
+    mockReport.mockImplementation(async (_c, q) => q.from?.startsWith('2026-09') ? failure : ok(report(q)));
+    mockParams = { section: 'protein' };
+    const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    expect(view.getByTestId('nutrition-protein-summary')).toBeTruthy();
+    expect(view.getByText('No pudimos cargar el período de comparación')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-topic-chart-paired')).toBeNull();
+    mockReport.mockImplementation(async (_c, q) => ok(report(q)));
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar comparación' })); await flush();
+    expect(view.getByTestId('nutrition-topic-comparison')).toBeTruthy();
+    expect(mockReport).toHaveBeenCalledTimes(3);
+  });
+  it('uses paired evolution for equal seven-day ranges and separate common-scale charts for a shorter B', async () => {
+    const sevenDays: ProgressRangeState = {
+      ...comparing, unit: 'custom', custom: { start: '2026-09-28', end: TODAY },
+    };
+    mockParams = { section: 'macros' };
+    const paired = wrap(<NutritionTrendsScreen />, sevenDays); await flush();
+    expect(paired.getByTestId('nutrition-topic-chart-paired')).toBeTruthy();
+    expect(paired.queryByTestId('nutrition-topic-chart-reference')).toBeNull();
+    paired.unmount(); clearConfirmedReads(mockClient as never);
+
+    const shortB: ProgressRangeState = {
+      ...sevenDays, compare: { kind: 'custom', range: { start: '2026-10-01', end: '2026-10-03' } },
+    };
+    const separate = wrap(<NutritionTrendsScreen />, shortB); await flush();
+    expect(separate.getByTestId('nutrition-topic-chart-reference')).toBeTruthy();
+    expect(separate.queryByTestId('nutrition-topic-chart-paired')).toBeNull();
+    expect(separate.getByText(/Escala común/)).toBeTruthy();
+  });
+  it('keeps topic history grouping and filter when switching A/B and opens the actual B date', async () => {
+    mockParams = { section: 'protein' };
+    const state: ProgressRangeState = {
+      unit: 'custom', anchor: TODAY, custom: { start: '2026-09-08', end: '2026-09-14' },
+      compare: { kind: 'custom', range: { start: '2026-09-01', end: '2026-09-07' } },
+    };
+    const view = wrap(<NutritionTrendsScreen />, state); await flush();
+    const group = (label: string) => view.getByRole('radio', { name: label });
+    fireEvent.press(group('Semana'));
+    fireEvent.press(group('Con dato'));
+    expect(group('Semana').props.accessibilityState).toMatchObject({ checked: true });
+    expect(group('Con dato').props.accessibilityState).toMatchObject({ checked: true });
+
+    fireEvent.press(view.getByRole('radio', { name: 'B · Referencia' }));
+    expect(group('Semana').props.accessibilityState).toMatchObject({ checked: true });
+    expect(group('Con dato').props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(view.getByTestId('nutrition-history-week-2026-09-01'));
+    fireEvent.press(view.getByTestId('nutrition-history-day-2026-09-01'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/nutrition', params: { date: '2026-09-01', fromProgressNutrition: '1', fromProgressNutritionSection: 'protein' } });
   });
   it('groups, filters and switches the macro locally while keeping the requested range', async () => {
     mockParams = { section: 'macros' };
@@ -232,10 +300,10 @@ describe('Progress Nutrition', () => {
     fireEvent.press(view.getByRole('radio', { name: 'Carbos' }));
     expect(view.getByTestId('nutrition-history-month-2026-10-01')).toBeTruthy();
     fireEvent.press(view.getByRole('radio', { name: 'Sin dato' }));
-    expect(view.getByTestId('nutrition-topic-chart-plot').props.accessibilityLabel).toMatch(/^Carbohidratos/);
+    expect(view.getByTestId('nutrition-topic-chart-plot').props.accessibilityLabel).toMatch(/^A · Carbohidratos/);
     expect(view.getByTestId('nutrition-history-today')).toBeTruthy();
     expect(view.getByText('No hay días con este filtro.')).toBeTruthy();
-    expect(mockReport).toHaveBeenCalledTimes(1);
+    expect(mockReport).toHaveBeenCalledTimes(2);
     expect(mockTiming).not.toHaveBeenCalled();
   });
   it('opens the comparison from Explore without reading another report until it is applied', async () => {

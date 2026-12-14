@@ -7,6 +7,7 @@ import type { NutritionReport } from '@/api/nutrition-report';
 import { NutritionTopics, NutritionTopicContent } from './nutrition-panorama';
 import { nutritionChartDayHref, ReturnToNutritionChart } from './nutrition-chart-navigation';
 import { nutritionSection } from './nutrition-sections';
+import { nutritionDailyDifference } from './nutrition-topic-comparison';
 const mockPush = jest.fn(), mockNavigate = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: mockNavigate }), useLocalSearchParams: () => mockParams }));
@@ -24,6 +25,48 @@ function customReport(from: string, to: string, today = to): NutritionReport {
 }
 
 describe('Nutrition panorama and topic histories', () => {
+  it('calculates signed differences from the original daily averages and keeps absence distinct', () => {
+    expect(nutritionDailyDifference(156.85, 156.43, 'g')).toBe('+0,42 g por día');
+    expect(nutritionDailyDifference(99.997, 100, 'kcal')).toBe('−< 0,01 kcal por día');
+    expect(nutritionDailyDifference(0, 0, 'kcal')).toBe('0 kcal por día');
+    expect(nutritionDailyDifference(0, null, 'g')).toBeNull();
+  });
+
+  it('shows both exact dates in a pair and draws a recorded zero without filling the other side', () => {
+    const a = customReport('2026-10-02', '2026-10-04');
+    const b = customReport('2026-09-29', '2026-10-01', a.today);
+    a.days[2] = { ...a.days[2]!, nutrients: { ...a.days[2]!.nutrients, protein: { value: 0, knownMeals: 1, missingMeals: 0, status: 'complete' } } };
+    b.days[2] = { ...b.days[2]!, nutrients: { ...b.days[2]!.nutrients, protein: { value: null, knownMeals: 0, missingMeals: 1, status: 'unknown' } } };
+    const view = wrap(<NutritionTopicContent section="protein" report={a} reference={b} onDate={jest.fn()} />);
+    const mark = (key: string) => view.queryByTestId(`nutrition-topic-chart-paired-bar-ink-${key}`, { includeHiddenElements: true });
+    expect(mark('2026-10-02')).toBeTruthy();
+    expect(mark('2026-10-02-B')).toBeNull();
+    expect(mark('2026-10-04')).toBeNull();
+    expect(mark('2026-10-04-B')).toBeTruthy();
+    fireEvent(view.getByTestId('nutrition-topic-chart-paired-plot'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(view.getByTestId('nutrition-topic-chart-paired-readout').props.accessibilityLabel).toMatch(/A · 0 g.*B · Sin dato.*02\/10\/2026.*29\/09\/2026/);
+  });
+
+  it('shares the scale without pairing weekly cuts that cover different positions', () => {
+    const a = customReport('2026-09-05', '2026-10-04');
+    const b = customReport('2026-08-03', '2026-09-01', a.today);
+    const view = wrap(<NutritionTopicContent section="targets" report={a} reference={b} onDate={jest.fn()} />);
+    expect(view.getByTestId('nutrition-topic-chart')).toBeTruthy();
+    expect(view.getByTestId('nutrition-topic-chart-reference')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-topic-chart-paired')).toBeNull();
+    expect(view.getByText(/Escala común/)).toBeTruthy();
+  });
+
+  it('warns on historical goal changes and uses stored comparable deviations and independent sample counts', () => {
+    const a = customReport('2026-10-02', '2026-10-04');
+    const b = customReport('2026-09-29', '2026-10-01', a.today);
+    a.summary.metrics.targetDeviation = { value: 0, denominator: 2, partialDays: 1 };
+    b.summary.metrics.targetDeviation = { value: -0.42, denominator: 1, partialDays: 0 };
+    b.days[0] = { ...b.days[0]!, targetCalories: 220 };
+    const view = wrap(<NutritionTopicContent section="targets" report={a} reference={b} onDate={jest.fn()} />);
+    expect(view.getByTestId('nutrition-comparison-goals-changed')).toBeTruthy();
+    expect(view.getByLabelText(/^Desviación frente al objetivo.*A: 0 kcal por día · 2 días con dato · 1 día con suma parcial.*B: −0,42 kcal por día · 1 día con dato.*Diferencia A menos B: \+0,42 kcal por día$/)).toBeTruthy();
+  });
   it.each(['light', 'dark'] as const)('shows four editorial topics and keeps their destinations in %s', mode => {
     const compare = jest.fn();
     const view = wrap(<NutritionTopics report={reportFixture()} timing={null} onCompare={compare} />, mode);

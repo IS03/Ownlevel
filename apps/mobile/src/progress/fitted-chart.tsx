@@ -8,7 +8,8 @@ import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { haptics } from '@/platform/haptics';
 import { addDays, daysBetween, shortRange, type DateRange } from './progress-range';
 
-export type FittedPoint = DateRange & {key: string; value: number | null; text: string; target?: number | null; partial?: boolean; soft?: boolean; kind?: string};
+type BarValue = { value: number | null; target?: number | null; partial?: boolean; soft?: boolean };
+export type FittedPoint = DateRange & BarValue & { key: string; text: string; kind?: string; companion?: BarValue };
 /** One full-period plot. Touch chooses the closest real date; VoiceOver steps through the same observations. */
 export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, animateBars = true, maxBarWidth = spacing.xl, selectedDate, alignExtrema = false }: {
   points: FittedPoint[]; range: DateRange; mode: 'bars' | 'dots'; selectedKey: string | null; onSelect: (key: string) => void;
@@ -25,7 +26,9 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const paintExtrema = showExtrema && roomForExtrema;
   const rightPad = (showExtrema || alignExtrema) && roomForExtrema ? Math.max(padX, spacing.xxxl + spacing.lg) : padX;
   const widthForDates = Math.max(0, width - padX - rightPad), daySpan = daysBetween(range.start, range.end) - 1;
-  const values = [...(currentTarget == null ? [] : [currentTarget]), ...points.flatMap(p => [p.value,p.target].filter((v): v is number => v !== null && v !== undefined))];
+  const paired = mode === 'bars' && points.some(point => point.companion !== undefined);
+  const values = [...(currentTarget == null ? [] : [currentTarget]), ...points.flatMap(p =>
+    [p.value, p.target, p.companion?.value, p.companion?.target].filter((v): v is number => v !== null && v !== undefined))];
   const low = bounds?.low ?? (mode === 'bars' ? Math.min(0,...values) : Math.min(...values));
   const high = bounds?.high ?? Math.max(mode === 'bars' ? 1 : -Infinity,...values);
   const x = (start: string, end = start) => daySpan === 0 ? (width - rightPad + padX) / 2
@@ -67,6 +70,16 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const dated = (d: string) => shortRange({start:d,end:d},range.end);
   const ticks = fontScale > 1.3 ? [range.start,range.end] : [range.start, new Date((Date.parse(range.start)+Date.parse(range.end))/2).toISOString().slice(0,10),range.end];
   const barWidth = Math.max(1, Math.min(maxBarWidth, (width-padX-rightPad)/Math.max(1,points.length)*0.65));
+  const inkWidth = paired ? Math.max(1, barWidth / 2 - 1) : barWidth;
+  const renderBar = (bar: BarValue, key: string, companion = false) => {
+    const v = bar.value;
+    if (v === null) return null;
+    return <ChartBar testID={`${testID}-bar-ink-${key}${companion ? '-B' : ''}`} animate={animateBars} zeroColor={colors.textMuted}
+      height={v === 0 ? 1 : Math.max(2, Math.abs(y(v) - baseline))} zero={v === 0} negative={v < 0}
+      soft={!!(bar.partial || bar.soft)} color={companion ? colors.textMuted : ink}
+      style={{ position: 'absolute', width: inkWidth, ...(paired ? companion ? { right: 0 } : { left: 0 } : {}),
+        ...(v < 0 ? { top: baseline } : { bottom: height - baseline }) }} />;
+  };
   const number = (v: number) => unit==='kcal'||unit==='g'?nutritionValue(v,unit):formatValue(v,unit??null,valueType);
   const hasScale = values.length > 0 && Number.isFinite(low) && Number.isFinite(high);
   return <View testID={testID} style={styles.wrap} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
@@ -83,9 +96,12 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
       <Svg width="100%" height={height} pointerEvents="none" accessibilityElementsHidden>
         {currentTarget != null ? <Line testID={`${testID}-target`} x1={0} x2={width} y1={y(currentTarget)} y2={y(currentTarget)} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 3" /> : null}
         {points.map(p=>bands.some(b=>p.start>=b.start&&p.start<=b.end)?<Rect testID={`${testID}-stage-${p.key}`} key={`stage-${p.key}`} x={Math.max(0,x(p.start,p.end)-Math.max(barWidth,width/Math.max(1,points.length))/2)} width={Math.max(barWidth,width/Math.max(1,points.length))} y={0} height={height} fill={colors.border} opacity={0.5} />:null)}
-        {points.map(p=>p.target!==null&&p.target!==undefined?<Line key={`target-point-${p.key}`} testID={`${testID}-target-point-${p.key}`} x1={x(p.start,p.end)-barWidth/2} x2={x(p.start,p.end)+barWidth/2} y1={y(p.target)} y2={y(p.target)} stroke={colors.textMuted} strokeWidth={1} />:null)}
-        {points.map((p,i) => p.target !== null && p.target !== undefined && i>0 && points[i-1].target !== null && points[i-1].target !== undefined
-          ? <Line testID={`${testID}-target-${p.key}`} key={`target-${p.key}`} x1={x(points[i-1].start,points[i-1].end)} y1={y(points[i-1].target!)} x2={x(p.start,p.end)} y2={y(p.target)} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 3" /> : null)}
+        {points.map(p=>p.target!==null&&p.target!==undefined?<Line key={`target-point-${p.key}`} testID={`${testID}-target-point-${p.key}`} x1={x(p.start,p.end)-barWidth/2} x2={x(p.start,p.end)-barWidth/2+inkWidth} y1={y(p.target)} y2={y(p.target)} stroke={colors.textMuted} strokeWidth={1} />:null)}
+        {paired ? points.map(p => p.companion?.target == null ? null : <Line key={`target-B-${p.key}`}
+          x1={x(p.start,p.end)+barWidth/2-inkWidth} x2={x(p.start,p.end)+barWidth/2}
+          y1={y(p.companion.target)} y2={y(p.companion.target)} stroke={colors.textMuted} strokeWidth={1} />) : null}
+        {!paired ? points.map((p,i) => p.target !== null && p.target !== undefined && i>0 && points[i-1].target !== null && points[i-1].target !== undefined
+          ? <Line testID={`${testID}-target-${p.key}`} key={`target-${p.key}`} x1={x(points[i-1].start,points[i-1].end)} y1={y(points[i-1].target!)} x2={x(p.start,p.end)} y2={y(p.target)} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 3" /> : null) : null}
         {mode === 'bars' && baseline >= 0 && baseline <= height
           ? <Line testID={`${testID}-baseline`} x1={0} x2={width} y1={baseline} y2={baseline} stroke={colors.border} strokeWidth={StyleSheet.hairlineWidth} />
           : null}
@@ -94,17 +110,12 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
       {points.map(p => <View key={p.key} accessible={false} pointerEvents="none" testID={`${testID}-${p.key}-${p.kind ?? (p.value===null?'gap':mode==='bars'?'bar':'mark')}`} accessibilityLabel={p.text} accessibilityState={{selected:p.key===selectedKey}}
         style={[styles.mark,{borderRadius:radius.inner,left:x(p.start,p.end)-barWidth/2,width:barWidth,bottom:0, backgroundColor:'transparent'}]}>
         {!linked ? <ChartSelectionRule selected={p.key === selectedKey} /> : null}
-        {p.value === null ? null : mode === 'dots'
-          ? p.key === lastKey
+        {mode === 'bars' ? <>{renderBar(p, p.key)}{p.companion ? renderBar(p.companion, p.key, true) : null}</>
+          : p.value === null ? null : p.key === lastKey
             ? <View testID={`${testID}-last`} style={[styles.halo, { top: y(p.value) - spacing.lg / 2, backgroundColor: colors.brandSubtle }]}>
               <View style={[styles.dot, { width: spacing.sm, height: spacing.sm, backgroundColor: ink }]} />
             </View>
-            : <View style={[styles.dot, { position: 'absolute', top: y(p.value) - spacing.xs / 2, backgroundColor: ink }]} />
-          : <ChartBar testID={`${testID}-bar-ink-${p.key}`} animate={animateBars} zeroColor={colors.textMuted}
-            height={p.value === 0 ? 1 : Math.max(2, Math.abs(y(p.value) - baseline))}
-            zero={p.value === 0} negative={p.value < 0} soft={!!(p.partial || p.soft)} color={ink}
-            style={{ position: 'absolute', width: barWidth, ...(p.value < 0 ? { top: baseline } : { bottom: height - baseline }) }} />}
-
+            : <View style={[styles.dot, { position: 'absolute', top: y(p.value) - spacing.xs / 2, backgroundColor: ink }]} />}
       </View>)}
       {selectedDate ? <View testID={`${testID}-cursor`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.cursor, { left: x(selectedDate), backgroundColor: colors.textMuted }]} /> : null}
@@ -114,9 +125,12 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
         {number(value)}
       </AppText>) : null}
     </Pressable>
-    <View style={styles.axis}>{[...new Set(ticks)].map(d => <AppText key={d} muted numeric variant="caption" style={styles.tick}>{dated(d)}</AppText>)}</View>
+    <View style={styles.axis}>{paired
+      ? ['Inicio', 'Fin'].map(tick => <AppText key={tick} muted variant="caption">{tick}</AppText>)
+      : [...new Set(ticks)].map(d => <AppText key={d} muted numeric variant="caption" style={styles.tick}>{dated(d)}</AppText>)}</View>
     {bands.length ? <View testID={`${testID}-stage-names`} style={styles.names} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{bands.map((b,i)=><AppText key={i} testID={`${testID}-stage-name-${b.start}`} muted variant="caption">{b.label}</AppText>)}</View> : null}
-    {points.some(p=>p.target!==null&&p.target!==undefined) ? <AppText muted variant="caption">Línea punteada · objetivo histórico</AppText> : null}
+    {points.some(p => p.target != null || p.companion?.target != null)
+      ? <AppText muted variant="caption">{paired ? 'Marca horizontal' : 'Línea punteada'} · objetivo histórico</AppText> : null}
   </View>;
 }
 const styles = StyleSheet.create({
