@@ -9,7 +9,6 @@ import { fetchInsightsPeriodFeelings, validPeriodAnchor } from '@/api/performanc
 import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { FeelingOutcomeSections } from './feeling-outcome-sections';
-import { FactRow } from './insights-screen';
 import { InsightRow } from './insight-row';
 import { periodSummaryHref,insightsOriginOf,withProgressOrigin } from './navigation';
 import { usePeriodReturn } from './use-period-return';
@@ -29,12 +28,9 @@ export function PeriodFeelingsScreen() {
   if (!data || data.integrity !== 'valid') return scroll(<UnavailableState title="No pudimos leer las sensaciones" description="Tus respuestas siguen guardadas." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   return scroll(<>
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura completa." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
-    <View style={styles.block}><Heading level={2}>Energía y fatiga del período</Heading><AppText numeric testID="period-detail-range">{exactPeriodRange(data.period)}</AppText>
-      <AppText muted>Cada respuesta por su lado, según cómo empezaste.</AppText></View>
+    <View style={styles.block}><Heading level={2}>Energía y fatiga del período</Heading><AppText numeric testID="period-detail-range">{exactPeriodRange(data.period)}</AppText></View>
     {typeof params.revision === 'string' && params.revision !== data.sourceRevision ? <AppText muted testID="period-detail-revised">Los registros cambiaron desde el resumen. Esta lectura está actualizada; al volver se actualiza el resumen.</AppText> : null}
-    <View>{data.outcomes.map(o => <FactRow key={o.kind} label={o.kind === 'energy' ? 'Cobertura de energía' : 'Cobertura de fatiga'} value={`${o.capture.atFinish} de ${o.sessions.completed} sesiones con respuesta al terminar`} />)}</View>
     <FeelingOutcomeSections outcomes={data.outcomes} prefix="period-detail" />
-    <AppText muted variant="footnote">Descripción de las respuestas registradas en estas fechas.</AppText>
     <InsightRow label="Cómo terminaste · todo el historial" spoken="Cómo terminaste, en todo tu historial" onPress={() => router.push(withProgressOrigin('/(tabs)/train/insights/feelings',params))} />
     <LinkRow kind="back" label="Volver al resumen" onPress={() => router.navigate(periodSummaryHref(asOf,insightsOriginOf(params)))} />
   </>);
