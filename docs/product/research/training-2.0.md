@@ -1,6 +1,6 @@
 # Entrenamiento 2.0 — investigación de producto Duet
 
-Fecha: 14/12/2026. Base revisada: `b1e20b061fb7d87ef73ae8c45f8c99f7b0301b80`. Estado: **investigación y recomendaciones de Dirección; pendiente de aprobación del PO, sin prioridad de implementación ni fase asignada**.
+Fecha: 14/12/2026. Base revisada: `b1e20b061fb7d87ef73ae8c45f8c99f7b0301b80`. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad de implementación, fase asignada ni autorización de código**.
 
 ## 1. Fuente y alcance
 
@@ -37,7 +37,7 @@ No recomendados en este informe: porcentaje de recuperación muscular (no calibr
 ## 3. Revisión focalizada de Dirección
 
 - #537 está cerrado; su cuerpo describe una idea histórica de patrones de series comparables. No reabrirlo; verificar implementación vigente y reutilizarla. ActiveExerciseCard recibe señales filtradas de #537, recordatorio de próxima sesión y acceso a historial; no asumir equivalencia semántica entre ellos.
-- En `apps/mobile/src/training/active-session-controller.ts`, al completar una serie se usa el valor actual no vacío y, si falta, el target correspondiente (líneas 506–509 en base revisada). Por tanto, oportunidad 2 **no es una capacidad de escritura nueva**: es visibilidad y UX de un flujo existente. `active-session-model.ts` conserva targetReps, targetWeightKg, targetRir separados de actualReps/actualWeightKg. No precargar valores reales desde historial sin acción explícita, no sustituir ausencia por cero. Confirmar origen de objetivos del servidor al iniciar: inspección no completada; un fetch de training-contract.ts devolvió 404 (ruta no verificada). No afirmar que los objetivos siempre existen.
+- En `apps/mobile/src/training/active-session-controller.ts`, `completeShownSet` (acción de Live Activity/pantalla bloqueada) usa el valor actual no vacío y, si falta, el target correspondiente (líneas 506–509 en base revisada). La acción normal de la sesión tiene otro punto de entrada; verificar reutilización de la misma semántica sin alterar sus guardas. Por tanto, oportunidad 2 **no es una capacidad de escritura nueva**: es visibilidad y UX de un flujo existente. `active-session-model.ts` conserva targetReps, targetWeightKg, targetRir separados de actualReps/actualWeightKg. No precargar valores reales desde historial sin acción explícita, no sustituir ausencia por cero. Confirmar origen de objetivos del servidor al iniciar: inspección no completada; un fetch de training-contract.ts devolvió 404 (ruta no verificada). No afirmar que los objetivos siempre existen.
 - #729 integrado: conservar históricos y contratos RIR, no recrear controles ni inferir esfuerzo ausente. #367 inferencial cerrado NOT_PLANNED: mover acceso a variante es UX, no reapertura de investigación. Variante, implemento, modalidad, unidad, identidad y contexto deben conservarse para comparabilidad.
 - Toda escritura reutiliza controlador, validación, idempotencia, reconciliación de borradores, guardas de sesión, errores/reintento, descanso, cronómetro y Live Activity. Los valores sugeridos no se cuentan como realizados. No aceptar valor incompatible ni cambios silenciosos de rutina. No tapar acción de completar cuando hay datos explícitos; mostrar exactamente lo que se confirmará y distinguir de guardado confirmado.
 - No asumir que #639 almacena un mapa completo/vigente de estímulos en todas las vistas. Verificar cobertura y fuente antes de derivar; no pedir N+1. Si solo se conoce última serie registrada, usar esa etiqueta, no inferir recuperación.
@@ -45,9 +45,9 @@ No recomendados en este informe: porcentaje de recuperación muscular (no calibr
 - Cinco bocetos: Para hoy/registro rápido (p5), preparación opcional (p6), volumen/último registro por grupo (p7), rangos/doble progresión (p8), Tu semana (p9). Identidad editorial, ambos temas, accesibilidad, sin nuevas tarjetas pesadas. No introducir porcentajes de recuperación ni colores de juicio.
 - Simplificaciones del informe: unificar bloques, mantener retiro de RIR, mover Variante con acceso claro, revisar plegado de sensaciones sin reabrir #716/#722, estudiar cardio por ejercicio sin quitar datos de cinta históricos, rotación, molestias opcionales sin borrar datos. Las siete simplificaciones no quedan aprobadas automáticamente.
 
-## 4. Siete decisiones pendientes — recomendación de Dirección
+## 4. Siete decisiones aprobadas por el Product Owner — 14/12/2026
 
-| ID | Decisión | Recomendación |
+| ID | Decisión | Aprobación |
 |---|---|---|
 | D1 | Unificar Para hoy | Sí, distinguir objetivo, historial y sugerencia y conservar accesos. |
 | D2 | Registro de un toque | Sí, mostrar valores exactos a confirmar, reutilizar fallback y guardado existentes. Sin aceptación automática de subida. |
@@ -57,8 +57,10 @@ No recomendados en este informe: porcentaje de recuperación muscular (no calibr
 | D6 | Meta semanal | Sí, opcional, sin rachas ni juicio; unidad y límites pendientes. |
 | D7 | Variante al menú | Sí, mantener variante usada visible y cambio accesible; no perder contexto/historial. |
 
+El PO aprueba las siete decisiones D1–D7 y las correcciones de Dirección de §3 como evolución futura. Esta aprobación no autoriza implementar las 19 oportunidades, abrir issues ejecutables, iniciar migraciones o modificar el orden F0–F5. Conservar valores previstos separados de realizados, confirmación explícita, objetivos opcionales y compatibilidad histórica. Las restantes ideas, los detalles de contratos y la secuencia de entrega requieren validación al activar su frente.
+
 ## 5. Secuencia candidata, no aprobada
 
-Primero P1.1 (1+2+7 visualización preparada sin contrato de rango todavía), luego evaluar P1.2 (3–6, separables); P2 rangos/paso (7+12), volumen/semana/meta (8+9+11), récord provisional (10), P3 aparte. El número 7 se ejecutaría únicamente en P2, después del preflight de contrato; preparar espacio visual no autoriza cambiar persistencia. Decidir secuencia al terminar F0 y conciliar F1–F5; no desplazar fases aprobadas por este informe.
+Primero P1.1 (1+2, presentación preparada para rangos sin ampliar contrato todavía), luego evaluar P1.2 (3–6, separables); P2 rangos/paso (7+12), volumen/semana/meta (8+9+11), récord provisional (10), P3 aparte. El número 7 se ejecutaría únicamente en P2, después del preflight de contrato; preparar espacio visual no autoriza cambiar persistencia. Decidir secuencia al terminar F0 y conciliar F1–F5; no desplazar fases aprobadas por este informe.
 
 Preflight cuando se autorice: mapear fuente/contrato/lecturas, fixtures de valores reales vs objetivos, unidad y modalidad, registros históricos y reanudación, cambios concurrentes y guardado; medir interacciones y lecturas con escenario sintético. Pruebas focalizadas, typecheck, lint. QA física diferida por decisión del PO; no certificar runtime ni entrega. Sin código, migraciones, datos reales, producción, build, clones o nuevas dependencias en esta investigación.

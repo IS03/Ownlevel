@@ -145,7 +145,7 @@ Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/inte
 
 ### Banco de investigación de producto — sin prioridad ni implementación aprobadas
 
-- [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones pendientes y revisión focalizada de Dirección (registro de un toque parcialmente existente). No modifica F0–F5; evaluar después de aprobar decisiones, sin nuevos issues ejecutables por ahora.
+- [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección (registro de un toque parcialmente existente en Live Activity). Evolución futura sin prioridad ni ejecución asignadas; no modifica F0–F5 ni abre issues ejecutables.
 
 ### Otras líneas conservadas, sin orden aprobado
 
