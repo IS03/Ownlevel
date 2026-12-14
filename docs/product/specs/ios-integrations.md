@@ -1,5 +1,16 @@
 # OWNLEVEL — F2 · Integraciones nativas de iOS
 
+## Decisiones vigentes del Product Owner — 14/12/2026
+
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **N1:** Mantener Expo 57 y evaluar Swift propio mediante preflight reproducible. No autoriza SDK upgrade, nuevas dependencias, firma o instalación.
+- **N2:** Navegación y formularios precompletados primero para Siri, Atajos y avisos; escritura directa solo cuando se demuestren fiabilidad, autorización, validación, recuperación e idempotencia.
+
+F2.0 sigue siendo preflight: comprobar Swift/SDK 57, rutas, firma y lifecycle cuando se autorice; App Intents y escritura background no certificados. N2 también orienta la futura respuesta a avisos del laboratorio, no amplía #723 ni adelanta su ejecución.
+
+Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
+
 **Revisión 1 · 2026-12-03 · Especificación de producto aprobada.** Pendiente de autorización de ejecución y prueba de viabilidad F2.0. No demuestra que App Intents funcione en la build actual. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [F1 Suplementos](supplements.md) · [Diario](../../mobile/ios-daily-release.md).
 
 ## 1. Objetivo y decisiones

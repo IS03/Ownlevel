@@ -1,5 +1,21 @@
 # OWNLEVEL — F5 · Intelligence
 
+## Decisiones vigentes del Product Owner — 14/12/2026
+
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **I1:** Unificar sobre el núcleo de asociaciones existente si supera calibración; reutilizar lectores, no tercer motor. Preservar motor/contratos de Web existente y evitar regresiones; no retirar rutas Web por esta decisión.
+- **I2:** 90 días iniciales; 180 y 365 opcionales si cobertura, método, presupuesto y validación lo permiten. Rango efectivo visible, abstención cuando corresponda.
+- **I3:** Comparar políticas de falsos destacados del 1 % y 5 % mediante calibración reservada antes de elegir. Ninguna tasa queda aprobada como threshold definitivo; controlar familia y miradas repetidas.
+- **I4:** Definir magnitud útil específica por variable/familia y validarla; no convertir ejemplos del informe en umbrales aprobados.
+- **I5:** Delegar ceros, día de semana, faltantes y seguimiento al protocolo técnico con pruebas, reglas predefinidas, elegibilidad y cobertura; no inventar ceros ni seleccionar ventanas a posteriori.
+- **I6:** Mostrar número de preguntas exploradas de forma privada si resulta útil; sin telemetría externa ni inferir evidencia por cantidad de consultas.
+- **I7:** Estudio técnico primero; piloto prospectivo voluntario y autorizado por separado solo si supera requisitos. No predicciones publicadas sin temporalidad, potencia, calibración, utilidad y comparación con basal.
+
+Correspondencia con §13: I1–I4 resuelven dirección de los puntos 1–4; I5 delega 5–6 al protocolo; I6 resuelve 7; I7 resuelve 8. Punto 9 (#367 preregistradas fuera de F5 salvo autorización independiente) permanece vigente. R0 integrado #710: no repetir auditoría. R5 pasa a OBSERVE de iOS/contratos compartidos y regresión Web existente; no paridad de interfaz ni retiro de Relaciones en Web. No sustituir #715/#725 por F5 ni bajar gates. Mantener reserva/calibración y decisiones científicas exactas pendientes.
+
+Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
+
 **Revisión 1 · 03/12/2026 · Diseño de producto aprobado.** No autoriza implementación, experimentos con registros personales, piloto, publicación de pronósticos ni cambios de infraestructura. Continuación de la [épica #690](https://github.com/IS03/Ownlevel/issues/690), [plan maestro Notion](https://app.notion.com/p/425a0fc666a481d4a941cd979b69d645) y [R0 integrado](../../progress/ownlevel-intelligence-r0.md) ([PR #710](https://github.com/IS03/Ownlevel/pull/710)). [Roadmap](../../../ROADMAP.md) · [AGENTS](../../../AGENTS.md).
 
 ## 1. Decisiones aprobadas y objetivo
@@ -15,7 +31,7 @@
 | Pronósticos | Investigar frecuencia de entrenamiento primero; publicar solo si supera gate científico. |
 | Piloto | Si temporalidad histórica insuficiente, permitir diseñar piloto prospectivo opt-in con consentimiento explícito y autorización posterior. |
 | Avisos | Primero internos, externos opcionales después; solo novedades relevantes, categorías y límites configurables. |
-| Plataformas | Mobile primero; paridad funcional Web antes de retirar accesos/capacidades anteriores. |
+| Plataformas | iOS como único frente de adopción; preservar accesos y comportamiento de Web existente. |
 
 Nombre interno OWNLEVEL Intelligence; visible «Tendencias». Cuatro experiencias: Evolución (hechos y cambios), Tendencias (patrones históricos y exploración), Pronósticos (estimación futura validada), Avisos (novedades relevantes). No equiparar sus resultados. Útil con poco historial, sin IA obligatoria ni conclusiones forzadas. No convertir correlación en causalidad, diagnóstico, prescripción ni certeza futura.
 
@@ -34,11 +50,11 @@ Main verificado en diseño `11d2da369b53552dce5cce03e1950dcf841b6f8c`. R0 (audit
 - [#725](https://github.com/IS03/Ownlevel/issues/725) amplía catálogo prearmado y respuestas descriptivas de Qué influye. Coordinar I1/I2 con R1–R4, reutilizar lo implementado; si requiere motor nuevo, derivar a #690. No ejecutar dos soluciones. Otros issues de Progreso/Cuerpo/Avisos conservan alcance (#712 cero explícito, #723 ajustes de avisos, etc.). No cerrarlos por aprobar F5.
 - #367 cerró inferencia adicional not_planned, #441 descartado sin merge. [Resultado negativo](../../progress/367-441-resultado-negativo.md), [reserva](../../progress/367-preguntas-reserva-resultados.md) y [elegibilidad](../../progress/367-elegibilidad-fuentes.md) son restricciones vigentes: reserva de 44.000 historiales, fallo S2 por registro selectivo y baja potencia/utilidad para objetivo anterior. No reabrir ni usar LLM para saltarlos. Nuevo objetivo necesita evaluación independiente.
 
-F5 comprende producto Web + Mobile, no un chatbot general, asistente nutricional, red neuronal, API externa, sistema de recomendaciones causales, ni nueva fuente de verdad. IA/LLM futuro solo con decisión separada, privacidad, costo y resultados estructurados verificables; no calcula ni inventa números. MVP TypeScript/SQL y estadística clásica. F1 Suplementos y F4 catálogo podrán aportar datos compatibles en R6, nunca dependencia obligatoria de R1–R5.
+F5 comprende evolución iOS y compatibilidad del dominio compartido, no un chatbot general, asistente nutricional, red neuronal, API externa, sistema de recomendaciones causales, ni nueva fuente de verdad. IA/LLM futuro solo con decisión separada, privacidad, costo y resultados estructurados verificables; no calcula ni inventa números. MVP TypeScript/SQL y estadística clásica. F1 Suplementos y F4 catálogo podrán aportar datos compatibles en R6, nunca dependencia obligatoria de R1–R5.
 
 ## 3. UX y navegación
 
-Progreso mantiene Evolución, comparaciones, Explorar período, Cuerpo y destinos por dominio. Tendencias ocupa el lugar reconocible de Qué influye en Mobile y Relaciones en Web al demostrar paridad. Durante adopción controlada, permitir entrada de prueba y mantener rutas/contratos históricos, deep links, rangos, acceso a Comparaciones y retorno a origen. No agregar dos destinos permanentes equivalentes. Pronósticos únicamente aparece si un objetivo validado se publica; no crear tab predictiva vacía ni estimación ficticia.
+Progreso mantiene Evolución, comparaciones, Explorar período, Cuerpo y destinos por dominio. Tendencias ocupa el lugar reconocible de Qué influye en iOS al demostrar paridad funcional con los flujos iOS existentes; Relaciones en Web se conserva sin cambios. Durante adopción controlada, permitir entrada de prueba y mantener rutas/contratos históricos, deep links, rangos, acceso a Comparaciones y retorno a origen. No agregar dos destinos permanentes equivalentes. Pronósticos únicamente aparece si un objetivo validado se publica; no crear tab predictiva vacía ni estimación ficticia.
 
 Propuesta de organización interna (PM puede ajustar sin perder funciones):
 
@@ -143,7 +159,7 @@ Presupuesto R0 candidato: 0 requests adicionales arranque/portada; 1 GET summary
 | R2 | Relaciones descriptivas, ranking conservador y cambios de períodos; validar ranking o conservar exploración. |
 | R3 | EXPAND de contrato/lectores/caché/evidencia, seguridad y presupuesto; clientes previos compatibles. |
 | R4 | ADOPT Mobile: Tendencias, resumen, preguntas, manual y detalle; guardadas según contrato validado. |
-| R5 | OBSERVE y Web, paridad funcional (incluidas guardadas), costos, accesibilidad y equivalencia; CONTRACT explícito solo entonces. |
+| R5 | OBSERVE iOS y contratos compartidos, costos, accesibilidad y regresión de Web existente; CONTRACT explícito solo si no rompe clientes existentes. |
 | R6 | Extender familias de cuerpo/sensaciones/rendimiento/suplementos cuando elegibles, no imponer dependencias futuras. |
 | R7a | Investigación de frecuencia semanal, protocolo y temporalidad; piloto opt-in solo autorizado; gate científico. |
 | R7b | Producto pronóstico únicamente para objetivo validado; incertidumbre, abstención y vigencia. |
@@ -153,7 +169,7 @@ No crear otra numeración de motores ni épica duplicada. PM puede agrupar/divid
 
 ## 12. Aceptación, decisiones pendientes y trazabilidad
 
-- [ ] Navegación Tendencias sin tab principal, preserva Evolución/A-B/Explorar y rutas anteriores; Mobile primero, Web paridad antes de retiro, misma consulta/revisión/semántica.
+- [ ] Navegación Tendencias sin tab principal, preserva Evolución/A-B/Explorar y rutas anteriores; Adopción iOS, conservar rutas Web existentes y compatibilidad de consulta/revisión/semántica.
 - [ ] 90 días default, fechas recalculan; rango efectivo, retorno, respuestas obsoletas y límites explícitos; sin recalcular global al arrancar.
 - [ ] Preguntas listas, constructor libre compatible/inversión y métricas por UUID; guardadas dinámicas/fijas editables, no alertas implícitas ni conclusiones congeladas.
 - [ ] Ceros verificados de frecuencia, cero explícito métrica, ausencia/partial/error/open/no aplicable separados; semanas completas, múltiples sesiones, zona, unidad/archivo, nutrición registrada y no imputación.
@@ -208,11 +224,11 @@ Fixtures de R0: días sin sesiones en tramo elegible vs hueco ambiguo, varias se
 | R2 | Generalización del núcleo candidato, cambios descriptivos y calibración reservada del ranking; fallback si falla. |
 | R3 | EXPAND summary/explore/evidence con revisión, política, familia, estado, cobertura, denominadores, temporalidad, exclusiones/cursor; reutilizar caché existente tras verificarla; staging/aislamiento/clientes previos. |
 | R4 | ADOPT Mobile, estados dignos sin hallazgos, evidencia/constructor/guardadas según contrato, sin texto causal. |
-| R5 | Web/paridad, OBSERVE latencia/abstención/falsos destacados en calibración, equivalencia determinista. No telemetría privada ni CONTRACT anticipado. |
+| R5 | OBSERVE iOS, regresión de Web existente, latencia/abstención/falsos destacados en calibración, equivalencia determinista. No telemetría privada ni CONTRACT anticipado. |
 | R6 | Sensaciones con receivedAt elegible, peso sin ventanas solapadas como muestras independientes, comparador de rendimiento canónico, suplementos F1 solo tomas confirmadas (no pauta, ausencia no es omisión), calibrar familias nuevas. |
 | R7a/b | Escritorio/protocolo congelado/potencia; piloto autorizado si viable; producto solo con gate científico superado. |
 
-### Decisiones pendientes del PO/PM
+### Decisiones históricas de investigación (I1–I7 confirmadas; protocolo técnico pendiente)
 
 1. Motor único: A generalizar associations (preferencia preliminar), B endurecer relationships, C políticas distintas (incompatible con paridad aprobada).
 2. Ventana: A 90 días con abstención (vigente), B mínimo 180 elegibles para destacados, C hasta 365 con rango visible; B/C requieren evidencia, presupuesto y aprobación.

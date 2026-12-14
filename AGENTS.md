@@ -1,5 +1,9 @@
 # OWNLEVEL — Agent Instructions
 
+## Current product scope and decision authority — 2026-12-14
+
+The owner confirmed 20 planning/product decisions in [the decision record](docs/product/decisions-2026-12-14.md). iOS is the sole evolution target. Keep existing Web UI/features unchanged and preserve shared contracts and regression compatibility; no Web 2.0, parity campaign, watchOS app, or Apple Watch features. HealthKit on iPhone remains in scope when explicitly activated. Continue F0 then F1 → F2 → F3 → F4 → F5; first subsequent research-bank evolution is Training 2.0 + training places, not yet execution-authorized. Duet research remains read-only and independent. Earlier conflicting Web adoption instructions are historical. These choices do not authorize code, migrations, builds, installation, production, pilots or new native dependencies. Maintain deferred physical QA and truthful evidence; native feasibility and scientific/legal gates remain mandatory for claims/activation. Use current ROADMAP and phase specs; preserve previously approved decisions not changed by this record.
+
 ## Product
 OWNLEVEL is a personal training/nutrition product.
 

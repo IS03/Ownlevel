@@ -1,5 +1,9 @@
 # Entrenamiento 2.0 — investigación de producto Duet
 
+## Prioridad futura ratificada — R2, 14/12/2026
+
+Entrenamiento 2.0 + Lugares de entrenamiento (laboratorio idea 7) será la primera evolución del banco **después de F1–F5**. Coordinar preflight de identidad de equipo, unidad, comparabilidad, objetivos y snapshots; mantener las siete decisiones aprobadas y todas sus restricciones. La secuencia interna y alcance de ejecución se decidirán al activar; no asigna F6 ni abre issues, código o migraciones ahora. Apple Watch y Web fuera de evolución. [Registro de decisiones](../decisions-2026-12-14.md).
+
 Fecha: 14/12/2026. Base revisada: `b1e20b061fb7d87ef73ae8c45f8c99f7b0301b80`. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad de implementación, fase asignada ni autorización de código**.
 
 ## 1. Fuente y alcance

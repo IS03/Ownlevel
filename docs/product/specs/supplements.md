@@ -1,5 +1,17 @@
 # OWNLEVEL — F1 · Suplementos
 
+## Decisiones vigentes del Product Owner — 14/12/2026
+
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **S1:** Suplementos aparece en Inicio al crear el primer suplemento; apartado accesible desde Nutrición para configurarlo.
+- **S2:** Contexto confirmado de entrenamiento/descanso y selector manual cuando falte; ausencia de sesión no equivale a descanso.
+- **S3:** Archivar por defecto; permitir eliminación definitiva segura, separada y confirmada. Preservar comidas independientes y datos ajenos, validar vínculos e historial. Si no se puede garantizar, detener eliminación definitiva y presentar limitación.
+
+S1–S3 confirman explícitamente las tres elecciones que §1 daba por aceptadas de forma general. F1.2 adopción iOS, no nueva UI Web. F1.0 conserva decisiones técnicas de precisión, slots, grupos, contexto y atomicidad nutricional; no habilitar eliminación definitiva si no se puede proteger historial y vínculos. No ejecutar borrados reales.
+
+Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
+
 **Revisión 1 · 2026-12-03 · Especificación de producto aprobada en conversación.**
 Estado: diseñada y documentada, pendiente de autorización de implementación y preflight técnico. No es un contrato SQL definitivo. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [Notion — idea original](https://app.notion.com/p/3fca0fc666a4815b8a9adae107ff9028).
 
@@ -7,7 +19,7 @@ Estado: diseñada y documentada, pendiente de autorización de implementación y
 
 Registrar los suplementos personales con la mínima fricción, administrar pautas y conservar un historial fiable, consultable desde Nutrición y Progreso. No es una herramienta de prescripción, tratamiento ni recomendaciones de dosis. Todas las cantidades y nombres de los ejemplos de este documento son ficticios e ilustrativos.
 
-Mobile/iOS es la experiencia prioritaria; Web debe compartir datos, capacidades y significado, sin copiar mecánicamente las pantallas iOS. No agregar una pestaña principal. No convertir el módulo en una segunda biblioteca de alimentos ni en un contador de hábitos genérico.
+Mobile/iOS es el único frente de evolución; Web conserva sus capacidades y contratos existentes sin nueva adopción. No agregar una pestaña principal. No convertir el módulo en una segunda biblioteca de alimentos ni en un contador de hábitos genérico.
 
 ### Decisiones de producto
 
@@ -28,7 +40,7 @@ Mobile/iOS es la experiencia prioritaria; Web debe compartir datos, capacidades 
 | Contexto | Información confirmada de Entrenar + selector manual cuando haga falta. |
 | Administración | Archivo por defecto, restauración y eliminación definitiva separada y confirmada. |
 
-Las primeras decisiones fueron seleccionadas explícitamente por el Product Owner en los pasos de diseño. Las tres últimas (activación, selector manual, eliminación) corresponden a las opciones recomendadas del último bloque, interpretadas como aceptadas por su aprobación general del diseño el 03/12. No hubo una selección individual de esas tres opciones; el PM debe señalar una discrepancia material antes de implementar, en particular verificar alcance y consecuencias de eliminación definitiva. No ejecutar ninguna eliminación de datos reales como parte de pruebas.
+Las primeras decisiones fueron seleccionadas explícitamente por el Product Owner en los pasos de diseño. Las tres últimas (activación, selector manual, eliminación), inicialmente aceptadas de forma general el 03/12, quedaron ratificadas individualmente el 14/12/2026 (S1–S3). El PM debe verificar alcance y consecuencias de eliminación definitiva. No ejecutar ninguna eliminación de datos reales como parte de pruebas.
 
 ## 2. Navegación y flujos
 
@@ -222,11 +234,11 @@ Un frente de implementación coordinado cuando el PO lo autorice. El orden es or
 | --- | --- |
 | F1.0 | Preflight técnico, diseño de contratos y flujo de Nutrición, prototipo/bocetos ajustados a componentes reales y plan de pruebas. Resolver dudas materiales antes de escribir producto. |
 | F1.1 | Base funcional y seguridad: modelo de definición/pautas/eventos/contexto, operaciones, lecturas, pruebas SQL/API, EXPAND compatible. |
-| F1.2 | ADOPT Web/Mobile: Inicio B, apartado Nutrición, hoja rápida, administración, estados, retroactivo, grupos, cambios de pauta, archivo/restauración y vínculo nutricional. El vínculo puede dividirse por frontera transaccional real sin quitarlo del alcance F1. |
+| F1.2 | ADOPT iOS: Inicio B, apartado Nutrición, hoja rápida, administración, estados, retroactivo, grupos, cambios de pauta, archivo/restauración y vínculo nutricional. El vínculo puede dividirse por frontera transaccional real sin quitarlo del alcance F1. |
 | F1.3 | Historial y Explorar: datos individuales, calendario, cantidades y cobertura, período/A-B, integración con contrato existente, pruebas y rendimiento. |
 | Posterior (F1.4+) | Recordatorios configurables y stock/reposición; acceso antes/después de Entrenar; acciones nativas/Atajos y widgets (F2/F3); uso analítico en Intelligence (F5). |
 
-No incluir intervalos personalizados, automatizaciones de consumo, avisos inteligentes, recomendaciones de dosis, inventario, rediseño integral de Progreso ni nuevas tabs principales en F1. No afirmar paridad antes de comprobarla. Si el PM necesita una entrega intermedia Mobile-first por dependencia real, dejar Web pendiente explícitamente y planificar su adopción.
+No incluir intervalos personalizados, automatizaciones de consumo, avisos inteligentes, recomendaciones de dosis, inventario, rediseño integral de Progreso ni nuevas tabs principales en F1. Preservar compatibilidad de Web existente; no programar su adopción de Suplementos.
 
 El PM usa modelo principal de capacidad suficiente y puede delegar investigación de contrato/RLS, UI con archivos disjuntos, tests y QA a modelos más pequeños/eficientes cuando estén disponibles. Consolidar y revisar, no repetir lectura masiva ni abrir un PR por microtarea. No tocar worktrees ajenos. Leer [ROADMAP.md](../../../ROADMAP.md) y AGENTS.md para límites de autonomía. No hay issue de implementación creado ni código autorizado por este documento; crear issue(s) con referencias al spec cuando el PO active F1.
 

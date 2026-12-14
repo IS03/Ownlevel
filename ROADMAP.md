@@ -87,7 +87,7 @@ Salida de F0: comprobar integridad y bloqueos corregidos/contendidos, medir resi
 - Unidades estándar/custom y equivalencias opcionales; cambios de pauta con fecha efectiva y preservación de historia. Contexto confirmado + selector manual cuando haga falta.
 - Vínculo nutricional opcional con tres modos y sin duplicar macros; recuperación/idempotencia y ownership de efectos.
 - Historial individual y Explorar con A/B, cobertura y significado de datos. UI nativa, editorial, ligera en claro; Glass solo en controles, movimiento/hápticos accesibles.
-- F1.0 preflight y contrato; F1.1 base funcional; F1.2 experiencia y adopción Web/Mobile; F1.3 Progreso. El PM puede reorganizar incrementos sin perder alcance ni invariantes. Recordatorios, stock, accesos directos en Entrenar, widgets/Atajos e Intelligence quedan para etapas posteriores.
+- F1.0 preflight y contrato; F1.1 base funcional; F1.2 experiencia y adopción iOS; F1.3 Progreso. El PM puede reorganizar incrementos sin perder alcance ni invariantes. Recordatorios, stock, accesos directos en Entrenar, widgets/Atajos e Intelligence quedan para etapas posteriores.
 
 No iniciar F1 por leer este documento. Resolver dependencias y decisiones materiales del spec, preservar trabajo local, recibir autorización del PO y crear issue(s) con enlace a la especificación.
 
@@ -125,7 +125,7 @@ No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear iss
 - Consulta contextual y sustituciones en sesión activa, opción sesión sola o también rutina, preservar series realizadas, no copiar cargas entre implementos. Verificar contrato y recuperación antes de habilitar sustituciones.
 - Índice textual local, media híbrida bajo demanda con caché, offline con texto y recursos cacheados. Reutilizar virtualización, caché, SVG, historial y contratos existentes; sin API externa por búsqueda, ni motor de estadísticas nuevo.
 - F4.0 obligatorio: auditar RepDB primero y alternativas, verificar licencia/atribución/procedencia, galería y archivos, muestra de 10, prototipo aislado, compatibilidad de identidad/sesión y medición Release. No importar 150 ni aprobar proveedor sin evidencia. Objetivos propuestos: búsqueda ≤100 ms, caché ≤300 ms, desplazamiento fluido 60 FPS o mejor y miniaturas ≤30 KB cuando viable; no son resultados medidos.
-- F4.1 catálogo/índice; F4.2 biblioteca/vínculos; F4.3 ficha/media/anatomía; F4.4 rendimiento; F4.5 sustituciones; F4.6 optimización y paridad Web. Secuencia ajustable por PM. Si falla licencia o viabilidad, alternativa/fallback seguro, elevar cambios materiales.
+- F4.1 catálogo/índice; F4.2 biblioteca/vínculos; F4.3 ficha/media/anatomía; F4.4 rendimiento; F4.5 sustituciones; F4.6 optimización iOS y compatibilidad Web existente. Secuencia ajustable por PM. Si falla licencia o viabilidad, alternativa/fallback seguro, elevar cambios materiales.
 
 No iniciar F4 por leer el spec; prioridad explícita de fluidez y viabilidad, preservar un solo frente de código. Crear issues de ejecución solo al autorizar.
 
@@ -139,9 +139,9 @@ Se recibieron dos informes de Duet de solo lectura. Los hallazgos, propuestas de
 
 - Evolución conserva gráficos, filtros y comparaciones. Tendencias sustituye Qué influye/Relaciones al alcanzar paridad, sin nueva tab principal. Hallazgos automáticos conservadores, preguntas prearmadas y constructor, guardadas dinámicas/fijas; 90 días iniciales y recálculo al cambiar fechas. Detectar cambios entre períodos comparables.
 - Reutilizar calendario y motores según R0, métricas dinámicas, denominadores, cobertura, ausencia/cero y evidencia. No duplicar #714/#715/#725 ni reabrir inferencia descartada #367/#441. Si ranking falla, conservar exploración descriptiva.
-- R1–R6: Foundation, relaciones, EXPAND, Mobile, OBSERVE/paridad Web, dominios nuevos. R7a: investigación de frecuencia semanal, gate de temporalidad/potencia/utilidad/calibración, piloto prospectivo opt-in solo con autorización, consentimiento y retención aprobados. R7b únicamente si supera gate. No bloquear descripción por fracaso predictivo.
+- R1–R6: Foundation, relaciones, EXPAND, Mobile, OBSERVE iOS/compatibilidad Web existente, dominios nuevos. R7a: investigación de frecuencia semanal, gate de temporalidad/potencia/utilidad/calibración, piloto prospectivo opt-in solo con autorización, consentimiento y retención aprobados. R7b únicamente si supera gate. No bloquear descripción por fracaso predictivo.
 - Avisos relevantes internos primero, categorías/límites/deduplicación; notificaciones externas opcionales después de validación y decisión técnica, sin cron/push/costo no autorizado.
-- Mantener presupuesto candidato R0 (0 requests nuevos en arranque, p95 servidor 800 ms frío/200 ms caliente, resumen ≤30 KB), validar costos/latencia y preservar #689. Mobile primero y paridad funcional Web antes de retirar accesos anteriores; mismos resultados por consulta/revisión. No prometer pronósticos ni hallazgos sin evidencia.
+- Mantener presupuesto candidato R0 (0 requests nuevos en arranque, p95 servidor 800 ms frío/200 ms caliente, resumen ≤30 KB), validar costos/latencia y preservar #689. Adopción iOS, preservar accesos Web existentes y compatibilidad de contratos; no campaña de paridad Web. No prometer pronósticos ni hallazgos sin evidencia.
 
 Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/intelligence.md#13-investigación-anticipada-duet--13122026-insumos-r1r7): candidato de núcleo único, temporalidad, potencia, calibración, límites y nueve decisiones pendientes. No cambia ventanas ni gates aprobados. F5 no autoriza código, uso de datos privados ni piloto. Mantener #690 como seguimiento único, R0–R7 como secuencia técnica y un solo frente de implementación.
 
@@ -151,9 +151,19 @@ La evolución visual y funcional de OWNLEVEL se limita a la aplicación iOS. La 
 
 **Apple Watch fuera del alcance:** decisión expresa del propietario. No investigar ni desarrollar una aplicación watchOS, complicaciones, acciones desde la muñeca, companion app, targets o integraciones específicas de Apple Watch. No asignar tokens de Duet a esta línea. Esto no cancela Apple Salud/HealthKit en iPhone (investigación ya aprobada), F2 Atajos/Siri/Spotlight, F3 widgets iOS ni Live Activities existentes. La procedencia de muestras de Salud puede incluir dispositivos autorizados sin implicar desarrollar para el reloj. No modificar código, entitlements o dependencias por esta decisión.
 
-### Banco de investigación de producto — sin prioridad ni implementación aprobadas
+### 20 decisiones del propietario — 14/12/2026 (vigentes)
 
-- [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección (registro de un toque parcialmente existente en Live Activity). Evolución futura sin prioridad ni ejecución asignadas; no modifica F0–F5 ni abre issues ejecutables.
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **R1:** F1 → F2 → F3 → F4 → F5; después de completar F0 y autorizar cada fase.
+- **R2:** Primera evolución del banco después de F1–F5: Entrenamiento 2.0 + Lugares de entrenamiento. Preparar alcance y dependencias antes de abrir issues; no equivale a ejecutar las 19 ideas ni el laboratorio completo.
+- **R3:** Continuar investigaciones pendientes exclusivamente iOS con Duet, en paralelo al único frente de código.
+
+Las 17/20 implementaciones F0 permanecen integradas; #761 (Avisos) abierto en borrador al corte `818c2a1`. Restan #723 → #715 → #725. No cambiar frente activo. Las 17 decisiones restantes (S1–S3, N1–N3, B1–B4, I1–I7) están en el [registro íntegro](docs/product/decisions-2026-12-14.md) y las especificaciones de cada fase. F1–F5 se mantienen, con preflight y autorización al activar. No se asigna una nueva fase ejecutable al banco.
+
+### Banco de investigación de producto — primera evolución elegida, sin ejecución autorizada
+
+- [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección (registro de un toque parcialmente existente en Live Activity). Primera evolución del banco junto con Lugares de entrenamiento (R2), después de F1–F5; sin ejecución asignada ni issues ejecutables.
 
 - [Nutrición 2.0 — Duet, 14/12/2026](docs/product/research/nutrition-2.0.md): 22 oportunidades, cinco bocetos, seis simplificaciones y siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección. Evolución futura sin prioridad ni ejecución asignadas; experimentos solo documentados; F0–F5 intactos.
 
@@ -163,7 +173,7 @@ La evolución visual y funcional de OWNLEVEL se limita a la aplicación iOS. La 
 
 - [Diseño 2.0 — Duet, 14/12/2026](docs/product/research/design-2.0.md): 22 oportunidades (12 de sistema y 10 locales), ocho bocetos, nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección y tres tandas candidatas. Reutilizar componentes y tokens existentes; experimentos nativos condicionados, zoom diferido. Evolución futura sin prioridad ni ejecución asignadas; F0–F5 intactos.
 
-- [Laboratorio de funcionalidades iOS — Duet, 14/12/2026](docs/product/research/ios-feature-lab.md): 30 oportunidades, cinco bocetos y once decisiones resueltas por Dirección por delegación expresa del propietario. Cinco líneas seleccionadas: avisos interactivos, lugares, fotos privadas, etiquetas y exportación. Las 30 quedan en investigación futura, sin fase/ejecución asignada; F0–F5 intactos.
+- [Laboratorio de funcionalidades iOS — Duet, 14/12/2026](docs/product/research/ios-feature-lab.md): 30 oportunidades, cinco bocetos y once decisiones resueltas por Dirección por delegación expresa del propietario. Cinco líneas seleccionadas: avisos interactivos, lugares, fotos privadas, etiquetas y exportación. Las 30 quedan en investigación futura; idea 7 se vincula al primer bloque Entrenamiento 2.0 por R2, sin ejecución asignada; F0–F5 intactos.
 
 ### Cola de investigación Duet — exclusivamente iOS (14/12/2026)
 
