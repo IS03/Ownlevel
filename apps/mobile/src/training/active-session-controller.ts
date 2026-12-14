@@ -71,6 +71,7 @@ type Entry = {
   timer: ReturnType<typeof setTimeout> | null;
   flight: Promise<void> | null;
   paused: boolean;
+  pendingSetCompletions: Set<string>;
 };
 const recoveryPhases = new Set<ExercisePhase>(['conflict', 'stale', 'unconfirmed', 'retryable', 'closed', 'removed']);
 const unavailable = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } } as const;
@@ -103,6 +104,7 @@ export class ActiveSessionController {
   private orderNeedsCheck = false;
   private readonly localRemovals = new Set<string>();
   private readonly reportedRemovals = new Set<string>();
+  private confirmedSetRevision = 0;
 
   /** Plain server read for the closed-session view (no draft/intent side effects). */
   readonly readDetail = () => this.api.detail();
@@ -117,6 +119,8 @@ export class ActiveSessionController {
   readDismissedHistory = () => this.repository.readDismissedHistory();
   dismissHistory = (exerciseId: string) => this.repository.dismissHistory(exerciseId);
   getExercise = (id: string) => this.entries.get(id)?.snapshot ?? null;
+  getConfirmedExercisePayload = (id: string) => this.entries.get(id)?.base;
+  getConfirmedSetRevision = () => this.confirmedSetRevision;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   subscribeProgress = (listener: () => void) => { this.progressListeners.add(listener); return () => { this.progressListeners.delete(listener); }; };
   subscribeTimer = (listener: () => void) => { this.timerListeners.add(listener); return () => { this.timerListeners.delete(listener); }; };
@@ -199,6 +203,9 @@ export class ActiveSessionController {
     const entry = this.entries.get(id); if (!entry || !this.canEdit(id)) return;
     entry.revision++; entry.writeId = this.generateKey();
     const draft = updater(entry.snapshot.draft);
+    for (const setId of entry.pendingSetCompletions) {
+      if (!draft.sets.some(set => set.localId === setId && set.isCompleted)) entry.pendingSetCompletions.delete(setId);
+    }
     this.publish(entry, { draft });
     const watch = this.stopwatch;
     if (watch?.exerciseId === id) {
@@ -238,17 +245,25 @@ export class ActiveSessionController {
   }
   private async drain(entry: Entry) {
     while (this.canWrite(entry) && entry.snapshot.dirty) {
+      const draft = entry.snapshot.draft;
       let payload: SessionExercisePayloadDto;
-      try { payload = exercisePayload(entry.snapshot.draft); }
+      try { payload = exercisePayload(draft); }
       catch (error) { this.publish(entry, { phase: 'validation', error: error instanceof Error ? error.message : 'Revisá las series.' }); return; }
       const revision = entry.revision;
       entry.attempt = { payload, revision };
       await this.persist(entry); if (!this.canWrite(entry)) return;
       this.publish(entry, { phase: 'saving', error: null });
+      const completions = draft.sets.filter(set => set.isCompleted && entry.pendingSetCompletions.delete(set.localId));
       const result = await this.safe(() => this.api.save(entry.snapshot.exercise.id, entry.version, payload));
       if (this.disposed) return; // Leave the journal for a new mount to reconcile.
-      if (result.status === 'ok') await this.confirm(entry, payload, result.data.updatedAt);
-      else if (result.status === 'conflict' && (result.code === 'SESSION_CLOSED' || result.code === 'SESSION_EXERCISE_REMOVED')) {
+      if (result.status === 'ok') {
+        // Only an acknowledged write of a local completion can cue the Live Activity. Reads and retries still update the count.
+        if (completions.some(({ localId }) => entry.snapshot.draft.sets.some(set => set.localId === localId && set.isCompleted))
+          && payload.sets.filter(set => set.isCompleted).length > entry.base.sets.filter(set => set.isCompleted).length) {
+          this.confirmedSetRevision++;
+        }
+        await this.confirm(entry, payload, result.data.updatedAt);
+      } else if (result.status === 'conflict' && (result.code === 'SESSION_CLOSED' || result.code === 'SESSION_EXERCISE_REMOVED')) {
         this.terminal(entry, result.code === 'SESSION_CLOSED' ? 'closed' : 'removed'); return;
       } else if (result.status === 'validation') {
         entry.attempt = null; this.publish(entry, { phase: 'validation', error: result.message }); return;
@@ -380,7 +395,8 @@ export class ActiveSessionController {
       let entry = this.entries.get(exercise.id);
       if (!entry) {
         entry = { snapshot: { exercise, draft: exerciseDraft(exercise.payload), phase: 'idle', error: null, dirty: false, stale: false, storageReady: false },
-          base: exercise.payload, version: exercise.updatedAt, revision: 0, writeId: this.generateKey(), stale: null, attempt: null, timer: null, flight: null, paused: false };
+          base: exercise.payload, version: exercise.updatedAt, revision: 0, writeId: this.generateKey(), stale: null, attempt: null, timer: null, flight: null,
+          paused: false, pendingSetCompletions: new Set() };
         this.entries.set(exercise.id, entry);
       }
       if (!entry.snapshot.storageReady) {
@@ -468,6 +484,7 @@ export class ActiveSessionController {
     const set = entry.snapshot.draft.sets[position];
     if (!set) return false;
     const completed = !set.isCompleted;
+    if (completed) entry.pendingSetCompletions.add(setId);
     this.change(id, draft => ({ ...draft, sets: draft.sets.map(row => row.localId === setId ? { ...row, isCompleted: completed } : row) }), true);
     if (completed && this.automaticRest) {
       if (entry.snapshot.draft.sets.some(row => !row.isCompleted)) this.startRest(id, undefined, { localId: setId, position });
