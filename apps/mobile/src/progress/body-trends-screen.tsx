@@ -24,7 +24,7 @@ import { useProgressRouteRange } from './use-progress-route-range';
 import { WeeklyWeights } from './weekly-weights';
 import { BodyTimelineContext } from './body-context';
 import { formatBodyDate } from '@/body/body-model';
-import { isBodyChartMetric } from './body-chart-navigation';
+import { bodyObservationHref, isBodyChartMetric } from './body-chart-navigation';
 import { figuresFitInRow, useMeasuredWidth } from './figure-layout';
 import { MIN_WEEKLY_WEIGH_INS } from '../../../../src/lib/progress/body-evolution/weekly';
 import { SHORT_BODY_INTERVAL_DAYS } from './body-context-model';
@@ -169,6 +169,7 @@ function BodyMethod({ weight }: { weight: boolean }) {
 function Content({ data, selected, body, editable, selectedDate, onSelect, portada }: { data: ProgressBody; selected: string | null; body: Body | null;
   editable: boolean; selectedDate: string | null; onSelect: (date: string | null) => void; portada: { point: PortadaPoint; matched: boolean } | null }) {
   const { colors } = useOwnlevelTheme();
+  const router = useRouter();
   const [reading, setReading] = useState<'records' | 'weeks'>('records');
   const key = selected ?? 'body.weight';
   const weight = key === 'body.weight';
@@ -187,7 +188,10 @@ function Content({ data, selected, body, editable, selectedDate, onSelect, porta
       {!showRecords ? <WeeklyWeights observations={metric.observations} period={data.period} today={data.today} compactMethod /> : null}
     </> : <AppText muted>{selected ? 'Esta medida no está disponible en esta lectura.' : 'No hay pesos válidos registrados con fecha en esta lectura.'}</AppText>}
     {showRecords && body?.state.read.overview ? <View style={styles.section} testID="body-trend-records">
-      {weight ? <WeightRecords state={body.state} controller={body.controller} editable={editable} /> : field
+      {weight ? <WeightRecords state={body.state} controller={body.controller} editable={editable} onOpenOriginal={date => {
+        const href = bodyObservationHref(date, 'body.weight');
+        if (href) router.push(href);
+      }} /> : field
         ? <MeasurementRecords state={body.state} controller={body.controller} editable={editable} field={field} /> : null}
     </View> : null}
   </>;
@@ -260,7 +264,7 @@ function BodyTrends() {
     if (params.fromBodyMeasures === '1' && router.canGoBack()) router.back();
     else router.replace({ pathname: BODY_ROUTE, params: { section: 'measures' } });
   } : undefined;
-  return <><ProgressScroll periodPickerTestID="body-period-picker" compactPeriod title={title} testID="body-trends-screen" onBack={backToMeasures}
+  return <><ProgressScroll periodPickerTestID="body-period-picker" compactPeriod title={title} testID="body-trends-screen" onBack={backToMeasures} comparisonControls={!journal}
     bottomDock={body && !journal ? <Pressable accessibilityRole="button" accessibilityLabel={measure ? 'Registrar medidas' : 'Registrar peso'}
       testID="body-add-menu" disabled={!editable} onPress={register}
       style={({ pressed }) => [pressedStyle(pressed, reduced), !editable && styles.addDisabled]}>

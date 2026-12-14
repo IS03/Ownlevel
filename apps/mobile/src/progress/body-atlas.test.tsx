@@ -58,19 +58,39 @@ describe('Body atlas data truth', () => {
     expect(long.getByText('90 cm → 90 cm')).toBeTruthy();
     expect(long.getByText('28 días entre registros.')).toBeTruthy();
   });
-  it('groups the cuaderno by exact date and keeps access to excluded originals', () => {
-    const view = wrap(<BodyJournal data={data} />);
-    fireEvent.press(view.getByRole('button', { name: 'Ver original del 8 nov 2026' }));
-    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/body', params: { date: '2026-11-08', bodyChartReturn: '1', bodyChartMetric: '' } });
+  it.each(['light', 'dark'] as const)('groups exact dates and opens their originals in %s mode', mode => {
+    const chest = metric('body.chest', 'Pecho', [obs('2026-11-08', 95), obs('2026-11-18', 96)]);
+    const hip = metric('body.hip', 'Cadera', [obs('2026-11-18', 91), obs('2026-11-07', 0), obs('2026-11-19', 92)]);
+    const view = wrap(<BodyJournal data={{ ...data, metrics: [waist, weight, chest, hip] }} />, mode);
+    expect(view.getAllByTestId(/^body-journal-day-/).map(row => row.props.testID)).toEqual([
+      'body-journal-day-2026-11-18', 'body-journal-day-2026-11-08', 'body-journal-day-2026-11-01',
+    ]);
+    expect(view.getByRole('button', { name: '18 nov 2026, Peso 71,8 kg, Pecho · 96 cm, Cadera · 91 cm' })).toBeTruthy();
+    expect(view.getByRole('button', { name: '1 nov 2026, Peso 72 kg' })).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: '8 nov 2026, Cintura · 80 cm, Pecho · 95 cm' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/body', params: { date: '2026-11-08', bodyChartReturn: '1', bodyChartMetric: '', bodyChartSection: 'journal' } });
     expect(view.getByText(/1 medición sospechosa no cuenta/)).toBeTruthy();
     expect(view.getByRole('button', { name: 'Ver historial y registros originales' })).toBeTruthy();
   });
+  it('keeps access to originals in a journal without valid records', () => {
+    const view = wrap(<BodyJournal data={{ ...data, metrics: [] }} />);
+    expect(view.getByText('No hay registros válidos en este período.')).toBeTruthy();
+    expect(view.queryAllByTestId(/^body-journal-day-/)).toHaveLength(0);
+    fireEvent.press(view.getByRole('button', { name: 'Ver historial y registros originales' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/progress/body');
+  });
   it('keeps a long cuaderno bounded and reveals older days on demand', () => {
-    const points = Array.from({ length: 30 }, (_, i) => obs(`2026-11-${String(i + 1).padStart(2, '0')}`, 72));
+    const points = [
+      ...Array.from({ length: 12 }, (_, i) => obs(`2026-10-${i + 20}`, 72)),
+      ...Array.from({ length: 18 }, (_, i) => obs(`2026-11-${String(i + 1).padStart(2, '0')}`, 72)),
+    ];
     const view = wrap(<BodyJournal data={{ ...data, metrics: [metric('body.weight', 'Peso', points)] }} />);
-    expect(view.queryByText('1 nov 2026')).toBeNull();
+    expect(view.queryByText('20 oct 2026')).toBeNull();
+    expect(view.getAllByTestId(/^body-journal-day-/)).toHaveLength(20);
     fireEvent.press(view.getByRole('button', { name: 'Ver más días del período' }));
-    expect(view.getByText('1 nov 2026')).toBeTruthy();
+    expect(view.getByText('20 oct 2026')).toBeTruthy();
+    expect(view.getAllByTestId(/^body-journal-day-/)).toHaveLength(30);
+    expect(view.queryByRole('button', { name: 'Ver más días del período' })).toBeNull();
   });
   it('stacks zone cards for Dynamic Type', () => {
     const initial = Dimensions.get('window');
