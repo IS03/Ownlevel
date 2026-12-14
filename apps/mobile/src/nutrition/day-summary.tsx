@@ -56,7 +56,7 @@ export function NutritionDaySummary({ data }: { data: MobileNutritionDayResponse
     accessibilityLabel={`${status}. Calorías: ${readingLabel(raw.calories, 'kcal', remaining)}. Objetivo: ${raw.calories.target === null ? 'sin objetivo' : number(raw.calories.target)} kcal. Proteína: ${readingLabel(raw.protein, 'g', remaining)}. Objetivo: ${raw.protein.target === null ? 'sin objetivo' : number(raw.protein.target)} g. Carbos: ${n ? nutrientAmount(n.summary.carbsG, n.summary.entryCount, 'g') : 'Sin dato'}. Grasas: ${n ? nutrientAmount(n.summary.fatG, n.summary.entryCount, 'g') : 'Sin dato'}.`}
     accessibilityHint={canToggle ? `Tocá para ver lo que ${remaining ? 'llevás' : 'te falta'}. Los valores negativos indican cuánto superaste el objetivo.` : undefined}
     onPress={() => setRemaining(v => !v)} style={[styles.summary, stacked && styles.stacked]} testID="nutrition-summary">
-    <NutritionRings readings={readings} />
+    <NutritionRings gradient={data.date === data.today} readings={readings} />
     <View style={[styles.legend, stacked && styles.stackedLegend]}>
       <AppText muted variant="caption" testID="nutrition-summary-mode">{status}</AppText>
       <SummaryValue label="Calorías" reading={readings.calories} unit="kcal" progress={progress} remaining={remaining} reduced={reduced}

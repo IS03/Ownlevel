@@ -3,6 +3,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { Animated, StyleSheet, Text } from 'react-native';
 
 import { OwnlevelThemeProvider } from '@/design-system';
+import { HomeBar } from './home-ui';
+import { nutritionIndicatorStops } from '@/nutrition/indicator-gradient';
 import { NutritionSwitchText, nutritionReelSlots } from './home-nutrition-switch';
 
 let mockFontScale = 1;
@@ -102,4 +104,22 @@ describe('Nutrition value transition', () => {
     expect(StyleSheet.flatten(view.getByTestId('value-remaining').props.style)).toMatchObject({ opacity: 0.5, transform: [{ translateX: 4 }] });
     expect(StyleSheet.flatten(view.getByTestId('value-remaining').props.style).width).toBeUndefined();
   });
+});
+
+it.each(['light', 'dark'] as const)('keeps the gradient inside the existing progress width in %s', mode => {
+  const tones = nutritionIndicatorStops(mode === 'dark');
+  expect(tones.calories).not.toEqual(tones.protein);
+  const gradient = `linear-gradient(to right, ${tones.calories.join(', ')})`;
+  const bar = (fraction: number, decorated: boolean) => <OwnlevelThemeProvider initialMode={mode}>
+    <HomeBar color={tones.calories[1]} fraction={fraction} gradient={decorated ? gradient : undefined} height={8} testID="bar" />
+  </OwnlevelThemeProvider>;
+  const view = render(bar(0.25, true));
+  expect(StyleSheet.flatten(view.getByTestId('bar-fill').props.style)).toMatchObject({ width: '25%', experimental_backgroundImage: gradient });
+  expect(StyleSheet.flatten(view.getByTestId('bar').props.style).experimental_backgroundImage).toBeUndefined();
+  view.rerender(bar(2, true));
+  expect(StyleSheet.flatten(view.getByTestId('bar-fill').props.style).width).toBe('100%');
+  view.rerender(bar(0, true));
+  expect(view.queryByTestId('bar-fill')).toBeNull();
+  view.rerender(bar(1, false));
+  expect(StyleSheet.flatten(view.getByTestId('bar-fill').props.style).experimental_backgroundImage).toBeUndefined();
 });
