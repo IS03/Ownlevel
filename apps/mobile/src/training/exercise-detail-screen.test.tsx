@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { OwnlevelThemeProvider } from '@/design-system';
 import { ExerciseDetailScreen } from './exercise-detail-screen';
 const mockLibrary = jest.fn(), mockLast = jest.fn(), mockPush = jest.fn(), mockRefresh = jest.fn();
+const mockHeaderOptions = jest.fn();
 const mockFetchExercises = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 /** One account's client, stable across renders (the retained reading is scoped by client). */
 const mockClient = { request: jest.fn() };
@@ -29,18 +30,54 @@ jest.mock('@/api', () => ({ useApiResource: () => ({ state: mockLast(), refresh:
 jest.mock('expo-router', () => {
   const Container = ({ children }: { children: React.ReactNode }) => children;
   return { useRouter: () => ({ push: mockPush }), useLocalSearchParams: () => ({ id: 'exercise' }), useFocusEffect: (effect: () => (() => void) | void) => mockUseFocusEffect(effect),
-    Stack: { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) } };
+    Stack: { Screen: ({ options }: { options: unknown }) => { mockHeaderOptions(options); return null; }, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) } };
 });
 const exercise = { id: 'exercise', name: 'Press', muscleGroup: 'pecho', implement: 'Máquina', weightMode: 'Peso total', routineIds: ['routine'], isActive: true, notes: 'Agarre cómodo' };
 beforeEach(() => {
+  mockHeaderOptions.mockClear();
   mockLibrary.mockReturnValue({ exercises: [exercise], catalog: {}, routines: [{ id: 'routine', name: 'PUSH', color: 'blue' }], state: { status: 'ready' }, client: {}, refresh: mockRefresh, busy: { current: false }, pending: false, notice: null });
   mockLast.mockReturnValue({ status: 'ready', current: { data: { latest: null, sets: [] } } }); mockPush.mockReset();
 });
-function setup() { return render(<OwnlevelThemeProvider initialMode="light"><ExerciseDetailScreen /></OwnlevelThemeProvider>); }
+function setup(mode: 'light' | 'dark' = 'light') { return render(<OwnlevelThemeProvider initialMode={mode}><ExerciseDetailScreen /></OwnlevelThemeProvider>); }
+it('keeps a single multiline name and shows the compact title only past the measured title', () => {
+  const name = 'Press inclinado con agarre neutro y pausa en la posición inferior';
+  mockLibrary.mockReturnValue({ ...mockLibrary() as object, exercises: [{ ...exercise, name, muscleGroupLabel: 'Pectoral clavicular' }] });
+  const view = setup('dark');
+  const title = view.getByRole('header', { name });
+  expect(view.getAllByText(name)).toHaveLength(1);
+  expect(title.props.numberOfLines).toBeUndefined();
+  expect(view.getByText('Pecho · Pectoral clavicular · Máquina · Peso total')).toBeTruthy();
+  expect(mockHeaderOptions.mock.lastCall?.[0]).toMatchObject({ title: '', headerLargeTitleEnabled: false });
+
+  fireEvent(title, 'layout', { nativeEvent: { layout: { x: 0, y: 16, width: 300, height: 100 } } });
+  const scrollTo = (y: number) => fireEvent.scroll(view.getByTestId('exercise-detail'), {
+    nativeEvent: { contentOffset: { x: 0, y }, contentInset: { top: 36 } },
+  });
+  scrollTo(79);
+  expect(mockHeaderOptions.mock.lastCall?.[0]).toMatchObject({ title: '' });
+  scrollTo(80);
+  expect(mockHeaderOptions.mock.lastCall?.[0]).toMatchObject({ title: name });
+  scrollTo(-36);
+  expect(mockHeaderOptions.mock.lastCall?.[0]).toMatchObject({ title: '' });
+});
 it('shows true history empty and routes to routine/history without inventing position or set counts', () => {
   const view = setup(); expect(view.getByText('Todavía no lo hiciste.')).toBeTruthy(); expect(view.queryByText(/Ejercicio 4/)).toBeNull(); expect(view.getByText('Agarre cómodo')).toBeTruthy();
+  expect(view.getByText('Pecho · Máquina · Peso total')).toBeTruthy();
   fireEvent.press(view.getByRole('button', { name: 'PUSH' })); expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/routines/[id]', params: { id: 'routine' } });
   fireEvent.press(view.getByRole('button', { name: 'Ver historial completo' })); expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/train/history/exercise/exercise');
+});
+it('uses the last session’s recorded units and keeps missing values distinct from zero', () => {
+  mockLast.mockReturnValue({ status: 'ready', current: { data: {
+    latest: { logDate: '2026-10-13', routineName: 'PULL' }, weightMode: 'Lingotes (no kg)',
+    sets: [
+      { setNumber: 1, setKind: 'warmup', actualWeightKg: 0, actualReps: 10 },
+      { setNumber: 2, actualWeightKg: null, actualReps: null },
+    ],
+  } } });
+  const view = setup();
+  expect(view.getByText(/ · PULL$/)).toBeTruthy();
+  expect(view.getByLabelText('Calentamiento · Serie 1: 0 placas × 10')).toBeTruthy();
+  expect(view.getByLabelText('Serie 2: Sin valor registrado')).toBeTruthy();
 });
 it('never renders history empty on an unavailable read', () => {
   mockLast.mockReturnValue({ status: 'unavailable' }); const view = setup(); expect(view.getByText('No pudimos cargar la última vez.')).toBeTruthy(); expect(view.queryByText('Todavía no lo hiciste.')).toBeNull();
