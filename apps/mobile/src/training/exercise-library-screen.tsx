@@ -17,15 +17,16 @@ import { useExerciseLibrary } from './use-exercise-library';
 import { trainingRoutineColor } from './routine-colors';
 type RowActions = Record<'open' | 'edit' | 'add' | 'status', (exercise: MobileTrainingExercise) => void>;
 /** Memoized with stable actions: screen state (sheets, search) never re-renders the native row menus. */
-const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, actions, first, last }: {
-  exercise: MobileTrainingExercise; routines: MobileTrainingExerciseRoutine[]; disabled: boolean; actions: RowActions; first: boolean; last: boolean;
+const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, actions, first }: {
+  exercise: MobileTrainingExercise; routines: MobileTrainingExerciseRoutine[]; disabled: boolean; actions: RowActions; first: boolean;
 }) {
   const onOpen = () => actions.open(exercise), onEdit = () => actions.edit(exercise), onAdd = () => actions.add(exercise), onStatus = () => actions.status(exercise);
   const { colors, isDark } = useOwnlevelTheme(), [width, setWidth] = useState(0);
   const assigned = exercise.routineIds.map(id => routines.find(routine => routine.id === id)).filter((routine): routine is MobileTrainingExerciseRoutine => Boolean(routine));
-  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[styles.rowClip, { marginHorizontal: spacing.lg, backgroundColor: colors.surface, borderTopLeftRadius: first ? radius.card : 0, borderTopRightRadius: first ? radius.card : 0, borderBottomLeftRadius: last ? radius.card : 0, borderBottomRightRadius: last ? radius.card : 0 }]}>
-    <Swipeable enabled={!disabled} overshootRight={false} animationOptions={{ ...brandTokens.motion.spring, reduceMotion: ReduceMotion.System }} childrenContainerStyle={{ backgroundColor: colors.surface }}
-      renderRightActions={() => <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.isActive ? 'Archivar' : 'Restaurar'} ${exercise.name}`} disabled={disabled} onPress={onStatus} style={[styles.swipe, { backgroundColor: colors.surfaceRaised }]}>
+  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.rowClip}>
+    <Swipeable enabled={!disabled} overshootRight={false} animationOptions={{ ...brandTokens.motion.spring, reduceMotion: ReduceMotion.System }} childrenContainerStyle={{ backgroundColor: colors.background }}
+      renderRightActions={() => <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.isActive ? 'Archivar' : 'Restaurar'} ${exercise.name}`} disabled={disabled} onPress={onStatus} style={[styles.swipe, { backgroundColor: colors.background }]}>
+        <View pointerEvents="none" style={[styles.rowFeedback, { backgroundColor: colors.text }]} />
         <AppIcon name="archive" color={colors.text} size={20} /><AppText variant="footnote">{exercise.isActive ? 'Archivar' : 'Restaurar'}</AppText></Pressable>}>
       <TrainingContextMenu name={exercise.name} width={width} disabled={disabled} onOpen={onOpen} actions={[
         ...(exercise.isActive ? [{ label: 'Agregar a una rutina', symbol: 'plus' as const, onPress: onAdd }] : []), { label: 'Editar', symbol: 'pencil', onPress: onEdit },
@@ -33,12 +34,15 @@ const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, ac
         <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${exercise.name}`} disabled={disabled} onPress={onOpen} testID={`exercise-row-${exercise.id}`}
           accessibilityActions={[{ name: 'edit', label: 'Editar' }, { name: 'status', label: exercise.isActive ? 'Archivar' : 'Restaurar' }, ...(exercise.isActive ? [{ name: 'add', label: 'Agregar a una rutina' }] : [])]}
           onAccessibilityAction={event => { if (disabled) return; if (event.nativeEvent.actionName === 'edit') onEdit(); else if (event.nativeEvent.actionName === 'status') onStatus(); else if (event.nativeEvent.actionName === 'add' && exercise.isActive) onAdd(); }}
-          style={({ pressed }) => [styles.row, { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border, borderTopWidth: first ? 0 : StyleSheet.hairlineWidth }]}>
-          <View style={{ flex: 1, gap: spacing.xs }}><AppText variant="headline" testID="exercise-name">{exercise.name}</AppText>{exerciseSummary(exercise) ? <AppText muted variant="footnote">{exerciseSummary(exercise)}</AppText> : null}</View>
-          {assigned.length ? <View accessible accessibilityLabel={`En ${assigned.map(routine => routine.name).join(' y ')}`} style={styles.dots}>
-            {assigned.slice(0, 3).map(routine => <View key={routine.id} style={[styles.dot, { backgroundColor: routine.color ? trainingRoutineColor(routine.color, isDark) : colors.textMuted }]} />)}
-            {assigned.length > 3 ? <AppText numeric muted variant="caption">+{assigned.length - 3}</AppText> : null}</View> : null}
-          <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
+          style={[styles.row, !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+          {({ pressed }) => <>
+            {pressed ? <View pointerEvents="none" style={[styles.rowFeedback, { backgroundColor: colors.text }]} /> : null}
+            <View style={{ flex: 1, gap: spacing.xs }}><AppText variant="headline" testID="exercise-name">{exercise.name}</AppText>{exerciseSummary(exercise) ? <AppText muted variant="footnote">{exerciseSummary(exercise)}</AppText> : null}</View>
+            {assigned.length ? <View accessible accessibilityLabel={`En ${assigned.map(routine => routine.name).join(' y ')}`} style={styles.dots}>
+              {assigned.slice(0, 3).map(routine => <View key={routine.id} style={[styles.dot, { backgroundColor: routine.color ? trainingRoutineColor(routine.color, isDark) : colors.textMuted }]} />)}
+              {assigned.length > 3 ? <AppText numeric muted variant="caption">+{assigned.length - 3}</AppText> : null}</View> : null}
+            <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
+          </>}
         </Pressable>
       </TrainingContextMenu>
     </Swipeable>
@@ -85,7 +89,7 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     </View>}
     ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <View testID="exercise-library-loading"><SkeletonBlock height={100} /></View> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
     renderSectionHeader={({ section }) => <View style={[styles.section, { backgroundColor: colors.background }]}><AppText variant="headline">{section.label}</AppText><AppText numeric muted variant="footnote">{section.data.length}</AppText></View>}
-    renderItem={({ item, index, section }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} last={index === section.data.length - 1} actions={actions} />} />
+    renderItem={({ item, index }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} actions={actions} />} />
     <ExerciseFilterModal open={filtersOpen} filters={filters} exercises={library.exercises} query={query} onClose={() => setFiltersOpen(false)} onApply={next => { setFiltersOpen(false); applyFilters(() => next); }} />
     {library.denied ? null : <ExerciseEditorModal open={editorOpen} target={editor} pending={library.pending} createIdempotencyKey={createIdempotencyKey} onClose={() => setEditorOpen(false)} onSave={async (mutation, _ids, key) => {
       const error = await library.save(editor.mode === 'edit' ? editor.exercise : undefined, mutation, key); if (!error) setEditorOpen(false); return error;
@@ -94,4 +98,4 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     {library.notice ? <ExerciseNotice {...library.notice} disabled={library.pending} undo={library.notice.undo ? () => void library.status(library.notice!.undo!.exercise, library.notice!.undo!.active) : undefined} /> : null}
   </>;
 }
-const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', padding: spacing.md, gap: spacing.sm }, rowClip: { overflow: 'hidden' }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });
+const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm }, rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' }, rowFeedback: { ...StyleSheet.absoluteFill, opacity: 0.06 }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });

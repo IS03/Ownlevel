@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useApiResource } from '@/api';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, InlineUnavailable, ListGroup, ListRow, SkeletonBlock, Surface, UnavailableState, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppText, Heading, InlineUnavailable, ListRow, Separator, SkeletonBlock, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -21,6 +21,20 @@ export function ExerciseDetailScreen() {
   // a copy of the protected exercise); they never reopen when access comes back. A network failure keeps them.
   if (library.denied && (editing || adding)) { setEditing(null); setAdding(false); }
   const exercise = library.denied ? undefined : library.exercises.find(item => item.id === id);
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 360;
+  const [compactTitleFor, setCompactTitleFor] = useState<string | null>(null);
+  const measuredTitle = useRef<{ key: string; bottom: number } | null>(null);
+  const scrollTop = useRef(0);
+  const titleKey = exercise ? `${exercise.id}:${exercise.name}` : null;
+  // Native large titles can truncate and their collapse depends on the native toolbar. Keep the bar compact
+  // and populate it only after the measured, multiline title has fully passed the top of the viewport.
+  const updateCompactTitle = () => {
+    const measured = measuredTitle.current;
+    setCompactTitleFor(measured && measured.key === titleKey && scrollTop.current >= measured.bottom ? titleKey : null);
+  };
+  const metadata = exercise ? [exercise.muscleGroup ? muscleGroupLabel(exercise.muscleGroup) : null,
+    exercise.muscleGroupLabel?.trim(), exercise.implement, exercise.weightMode].filter(Boolean).join(' · ') : '';
   const loadLast = useCallback((signal: AbortSignal) => library.client && id ? fetchLastExercise(library.client, id, signal) : Promise.resolve(exerciseUnavailable), [library.client, id]);
   const last = useApiResource(loadLast), { refresh } = library;
   // Focus, foreground and the 30 s reuse belong to the retained library reading (useExerciseLibrary).
@@ -30,37 +44,73 @@ export function ExerciseDetailScreen() {
     <Stack.Toolbar.MenuAction icon="pencil" onPress={() => setEditing(exercise)}>Editar</Stack.Toolbar.MenuAction>
     <Stack.Toolbar.MenuAction icon="archivebox" onPress={() => void library.status(exercise)}>{exercise.isActive ? 'Archivar' : 'Restaurar'}</Stack.Toolbar.MenuAction>
   </Stack.Toolbar.Menu></Stack.Toolbar> : null;
-  return <><Stack.Screen options={{ title: exercise?.name ?? 'Ejercicio', headerLargeTitleEnabled: Platform.OS === 'ios', headerLargeTitleStyle: { color: colors.text }, headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.background }, headerLargeStyle: { backgroundColor: 'transparent' },
+  return <><Stack.Screen options={{ title: exercise ? compactTitleFor === titleKey ? exercise.name : '' : 'Ejercicio',
+    headerLargeTitleEnabled: false, headerStyle: { backgroundColor: colors.background },
     headerRight: Platform.OS !== 'ios' && exercise ? () => <TrainingContextMenu width={44} name={exercise.name} onOpen={() => undefined} disabled={locked} openOnTap actions={[
       { label: 'Editar', symbol: 'pencil', onPress: () => setEditing(exercise) }, { label: exercise.isActive ? 'Archivar' : 'Restaurar', symbol: 'archivebox', onPress: () => void library.status(exercise) }]}>
       <RoutineSheetButton label="Opciones del ejercicio" icon="more" disabled={locked} onPress={() => undefined} />
     </TrainingContextMenu> : undefined }} />
     {Platform.OS === 'ios' ? menu : null}
     <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic" testID="exercise-detail" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content}
+      scrollEventThrottle={16} onScroll={({ nativeEvent }) => {
+        scrollTop.current = nativeEvent.contentOffset.y + (nativeEvent.contentInset?.top ?? 0);
+        updateCompactTitle();
+      }}
       refreshControl={<PullRefreshControl tintColor={colors.primary} onRefresh={() => locked ? undefined : Promise.all([refresh(), last.refresh()])} />}>
       {!exercise ? !library.current && library.state.status === 'loading' ? <SkeletonBlock height={200} /> : !library.catalog ? <InlineUnavailable message="No pudimos cargar el ejercicio." actionLabel="Reintentar" onAction={() => void refresh()} /> : <UnavailableState title="No encontramos el ejercicio" description="Ya no está disponible en tu biblioteca." /> : <>
-        {Platform.OS !== 'ios' || exercise.name.length > 24 ? <AppText variant={Platform.OS === 'ios' ? 'title2' : 'largeTitle'} testID="exercise-full-name">{exercise.name}</AppText> : null}
+        <AppText key={titleKey} accessibilityRole="header" variant="largeTitle" testID="exercise-full-name" onLayout={({ nativeEvent: { layout } }) => {
+          if (titleKey === null) return;
+          measuredTitle.current = { key: titleKey, bottom: layout.y + layout.height };
+          updateCompactTitle();
+        }}>{exercise.name}</AppText>
+        {metadata ? <AppText muted variant="subheadline" testID="exercise-metadata">{metadata}</AppText> : null}
         {library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
-        <View style={styles.chips}>{[exercise.muscleGroup ? muscleGroupLabel(exercise.muscleGroup) : null, exercise.implement, exercise.weightMode].filter(Boolean).map((label, index) => <View key={index} style={[styles.chip, { backgroundColor: colors.surfaceRaised }]}><AppText variant="footnote">{label}</AppText></View>)}</View>
         {!exercise.isActive ? <AppText muted variant="footnote">Ejercicio archivado. Restauralo desde ••• para volver a agregarlo. Tus rutinas y tu historial se conservan.</AppText> : null}
-        <AppText variant="title2">En tus rutinas activas</AppText><ListGroup bordered={false}>
-          {exercise.routineIds.map(routineId => { const routine = library.routines.find(item => item.id === routineId); return <View key={routineId} style={styles.routineRow}>
-            {routine?.color ? <View style={[styles.strip, { backgroundColor: trainingRoutineColor(routine.color, isDark) }]} /> : null}
-            <View style={{ flex: 1 }}><ListRow title={routine?.name ?? 'Rutina'} onPress={() => router.push({ pathname: '/(tabs)/train/routines/[id]', params: { id: routineId } })} /></View>
-          </View>; })}
-          {!exercise.routineIds.length ? <AppText muted variant="footnote" style={{ paddingVertical: spacing.md }}>No está en tus rutinas activas.</AppText> : null}
-          {exercise.isActive ? <ListRow title="Agregar a una rutina" icon="plus" disabled={locked} onPress={() => setAdding(true)} /> : null}
-        </ListGroup>
-        <AppText variant="title2">Última vez</AppText><Surface>
+        <View style={styles.section} testID="exercise-detail-routines">
+          <Heading level={2}>En tus rutinas activas</Heading>
+          <View>
+            {exercise.routineIds.map((routineId, index) => {
+              const routine = library.routines.find(item => item.id === routineId);
+              return <View key={routineId}>
+                {index > 0 ? <Separator /> : null}
+                <View style={styles.routineRow}>
+                  {routine?.color ? <View style={[styles.dot, { backgroundColor: trainingRoutineColor(routine.color, isDark) }]} /> : null}
+                  <View style={styles.flex}><ListRow title={routine?.name ?? 'Rutina'} onPress={() => router.push({ pathname: '/(tabs)/train/routines/[id]', params: { id: routineId } })} /></View>
+                </View>
+              </View>;
+            })}
+            {!exercise.routineIds.length ? <AppText muted variant="footnote">No está en tus rutinas activas.</AppText> : null}
+            {exercise.isActive ? <>
+              {exercise.routineIds.length > 0 ? <Separator /> : null}
+              <ListRow title="Agregar a una rutina" icon="plus" disabled={locked} onPress={() => setAdding(true)} />
+            </> : null}
+          </View>
+        </View>
+        <View style={styles.section} testID="exercise-detail-last">
+          <Heading level={2}>Última vez</Heading>
           {!lastRead && last.state.status === 'loading' ? <SkeletonBlock height={80} /> : !lastRead ? <InlineUnavailable message="No pudimos cargar la última vez." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : <>
             {last.state.status !== 'ready' ? <InlineUnavailable message="Mostramos la última lectura confirmada del historial." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : null}
-            {!lastRead.data.latest ? <AppText muted>Todavía no lo hiciste.</AppText> : <><AppText muted numeric variant="subheadline">{dayHeading(lastRead.data.latest.logDate)} · {lastRead.data.latest.routineName}</AppText>
-              <View style={styles.chips}>{lastRead.data.sets.map(set => <View key={set.setNumber} style={[styles.chip, { backgroundColor: colors.surfaceRaised }]}><AppText numeric variant="headline">{exerciseSetLabel(set, lastRead.data.weightMode)}</AppText></View>)}</View>
-              {!lastRead.data.sets.length ? <AppText muted variant="footnote">Sin series registradas en esa sesión.</AppText> : null}</>}
+            {!lastRead.data.latest ? <AppText muted>Todavía no lo hiciste.</AppText> : <>
+              <AppText muted numeric variant="subheadline">{dayHeading(lastRead.data.latest.logDate)} · {lastRead.data.latest.routineName}</AppText>
+              {lastRead.data.sets.length ? <View>
+                {lastRead.data.sets.map((set, index) => {
+                  const label = set.setKind === 'warmup' ? `Calentamiento · Serie ${set.setNumber}` : `Serie ${set.setNumber}`;
+                  const value = exerciseSetLabel(set, lastRead.data.weightMode);
+                  return <View key={set.setNumber}>
+                    {index > 0 ? <Separator /> : null}
+                    <View accessible accessibilityLabel={`${label}: ${value === '—' ? 'Sin valor registrado' : value}`} style={[styles.setRow, stacked && styles.setStacked]}>
+                      <AppText muted numeric variant="subheadline">{label}</AppText>
+                      <AppText numeric variant="headline">{value}</AppText>
+                    </View>
+                  </View>;
+                })}
+                <Separator />
+              </View> : <AppText muted variant="footnote">Sin series registradas en esa sesión.</AppText>}
+            </>}
           </>}
           <ListRow title="Ver historial completo" onPress={() => router.push(`/(tabs)/train/history/exercise/${id}`)} />
-        </Surface>
-        {exercise.notes ? <><AppText variant="title2">Notas</AppText><Surface><AppText>{exercise.notes}</AppText></Surface></> : null}
+        </View>
+        {exercise.notes ? <View style={styles.section}><Heading level={2}>Notas</Heading><AppText>{exercise.notes}</AppText></View> : null}
       </>}
     </ScrollView>
     {exercise && !library.denied ? <ExerciseEditorModal open={Boolean(editing)} target={{ mode: 'edit', exercise: editing ?? exercise }} createIdempotencyKey={() => ''} pending={library.pending} onClose={() => setEditing(null)} onSave={async mutation => { const error = await library.save(editing ?? exercise, mutation); if (!error) setEditing(null); return error; }} /> : null}
@@ -68,4 +118,12 @@ export function ExerciseDetailScreen() {
     {library.notice ? <ExerciseNotice {...library.notice} disabled={library.pending} undo={library.notice.undo ? () => void library.status(library.notice!.undo!.exercise, library.notice!.undo!.active) : undefined} /> : null}
   </>;
 }
-const styles = StyleSheet.create({ content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxxl }, chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }, chip: { borderRadius: radius.chip, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs }, routineRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }, strip: { width: 4, height: 44, borderRadius: radius.full } });
+const styles = StyleSheet.create({
+  content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxxl },
+  section: { gap: spacing.sm, marginTop: spacing.lg },
+  routineRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
+  dot: { width: spacing.sm, height: spacing.sm, borderRadius: radius.full },
+  flex: { flex: 1 },
+  setRow: { minHeight: brandTokens.layout.rowHeight, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs, paddingVertical: spacing.xs },
+  setStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+});

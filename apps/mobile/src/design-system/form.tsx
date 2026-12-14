@@ -22,6 +22,8 @@ type TextFieldProps = Omit<TextInputProps, 'editable' | 'style'> & {
   numeric?: boolean;
   /** Search box behavior (search return key, no autocorrect, clear button). */
   search?: boolean;
+  /** A free-text input integrated into a row can use the row's own surface. */
+  variant?: 'field' | 'inline';
   style?: ViewStyle;
   inputStyle?: TextStyle;
   inputRef?: Ref<TextInput>;
@@ -33,7 +35,7 @@ type TextFieldProps = Omit<TextInputProps, 'editable' | 'style'> & {
  */
 export function TextField({
   accessibilityLabel, disabled = false, error, hideLabel = false, hint, inputRef, inputStyle, label, multiline, numeric = false,
-  search = false, style, unit, ...props
+  search = false, style, unit, variant = 'field', ...props
 }: TextFieldProps) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
@@ -60,11 +62,8 @@ export function TextField({
           styles.input,
           multiline && styles.multiline,
           numeric && styles.numeric,
-          {
-            ...fieldSurface,
-            borderColor: error ? colors.danger : colors.fieldBorder,
-            color: colors.text,
-          },
+          variant === 'inline' ? styles.inline : fieldSurface,
+          { borderColor: error ? colors.danger : colors.fieldBorder, color: colors.text },
           disabled && styles.disabled,
           inputStyle,
         ]}
@@ -85,6 +84,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
   },
+  inline: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0 },
   multiline: { minHeight: layout.inputHeight * 2, textAlignVertical: 'top' },
   numeric: { fontVariant: ['tabular-nums'] },
   disabled: { opacity: 0.6 },

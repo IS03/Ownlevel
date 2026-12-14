@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import type { MobileTrainingExercise, MobileTrainingExerciseMutation, MobileTrainingExerciseRoutine, MobileTrainingMuscleGroup } from '@/api/exercises';
-import { AppText, ListGroup, TextField, spacing } from '@/design-system';
+import { AppText, Separator, TextField, spacing } from '@/design-system';
 import { RoutineFormSheet } from './routine-form-sheet';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { ExerciseChoiceMenu } from './exercise-choice-menu';
@@ -26,7 +26,8 @@ function ExerciseEditorForm({ createIdempotencyKey, onClose, onSave, pending, ta
   const [initial] = useState(() => original ? exerciseFormFromDto(original) : { ...emptyExerciseForm(), name: initialName });
   const [values, setValues] = useState(initial), [error, setError] = useState<string | null>(null);
   const key = useRef<string | undefined>(undefined), sending = useRef(false);
-  const { height } = useWindowDimensions();
+  const { fontScale, height, width } = useWindowDimensions();
+  const stackMuscle = fontScale > 1.3 || width < 360;
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const change = (field: keyof typeof values, value: string | null) => { setValues(previous => ({ ...previous, [field]: value })); key.current = undefined; setError(null); };
@@ -48,17 +49,34 @@ function ExerciseEditorForm({ createIdempotencyKey, onClose, onSave, pending, ta
     </View>
     <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" style={{ maxHeight: height * 0.62 }} contentContainerStyle={styles.content}>
       <TextField label="Nombre del ejercicio" hideLabel placeholder="Nombre del ejercicio" autoFocus={!original} value={values.name} disabled={pending} maxLength={120} onChangeText={value => change('name', value)} />
-      <ListGroup bordered={false} compact><ExerciseChoiceMenu title="Grupo muscular" value={values.muscleGroup ?? ''} disabled={pending} onChange={value => change('muscleGroup', value as MobileTrainingMuscleGroup || null)}
-        options={[{ value: '', label: 'Sin grupo' }, ...MUSCLE_GROUP_OPTIONS]} />
-        <View style={styles.muscle}><AppText variant="body">Músculo</AppText><TextField label="Músculo específico" hideLabel placeholder="Opcional" value={values.muscleGroupLabel} disabled={pending} maxLength={120} style={{ flex: 1 }} inputStyle={styles.inline} onChangeText={value => change('muscleGroupLabel', value)} /></View>
+      <View testID="exercise-editor-details">
+        <ExerciseChoiceMenu title="Grupo muscular" value={values.muscleGroup ?? ''} disabled={pending} onChange={value => change('muscleGroup', value as MobileTrainingMuscleGroup || null)}
+          options={[{ value: '', label: 'Sin grupo' }, ...MUSCLE_GROUP_OPTIONS]} />
+        <Separator />
+        <View style={stackMuscle ? styles.muscleStack : styles.muscle} testID="exercise-editor-muscle-row">
+          <AppText variant="body">Músculo</AppText>
+          <TextField label="Músculo específico" hideLabel variant="inline" placeholder="Opcional" value={values.muscleGroupLabel}
+            disabled={pending} maxLength={120} style={stackMuscle ? undefined : styles.muscleField}
+            inputStyle={stackMuscle ? undefined : styles.trailingText} onChangeText={value => change('muscleGroupLabel', value)} />
+        </View>
+        <Separator />
         <ExerciseChoiceMenu title="Implemento" value={values.implement} options={choices(EXERCISE_IMPLEMENT_OPTIONS, values.implement)} disabled={pending} onChange={value => change('implement', value)} />
+        <Separator />
         <ExerciseChoiceMenu title="Peso que anotás" value={values.weightMode} options={choices(EXERCISE_WEIGHT_MODE_OPTIONS, values.weightMode)} disabled={pending} onChange={value => change('weightMode', value)} />
-      </ListGroup>
+      </View>
       {weightModeHint(values.weightMode) ? <AppText muted variant="footnote">{weightModeHint(values.weightMode)}</AppText> : null}
       <TextField label="Notas" hideLabel placeholder="Notas: técnica, agarre o posición" multiline maxLength={1000} value={values.notes} disabled={pending} onChangeText={value => change('notes', value)} />
       {error ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
     </ScrollView>
   </View>;
 }
-const styles = StyleSheet.create({ sheet: { paddingBottom: spacing.lg }, header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }, title: { flex: 1, textAlign: 'center' }, content: { paddingHorizontal: spacing.lg, gap: spacing.md }, muscle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
-  inline: { backgroundColor: 'transparent', borderWidth: 0, paddingHorizontal: 0, textAlign: 'right' } });
+const styles = StyleSheet.create({
+  sheet: { paddingBottom: spacing.lg },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
+  title: { flex: 1, textAlign: 'center' },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  muscle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  muscleStack: { flexDirection: 'column', paddingTop: spacing.sm },
+  muscleField: { flex: 1 },
+  trailingText: { textAlign: 'right' },
+});
