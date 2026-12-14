@@ -1,15 +1,18 @@
-import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS } from '@/api/body';
 import type { ProgressBody, ProgressBodyMetric } from '@/api/progress';
 import { LinkRow, AppIcon, AppSheet, AppText, Button, Heading, brandTokens, radius, sizes, spacing, useOwnlevelTheme, useAppSheetDismiss } from '@/design-system';
 import { formatBodyDate } from '@/body/body-model';
+import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { bodyObservationHref } from './body-chart-navigation';
 import { arrowDelta, formatValue } from './progress-format';
-import { bodyInterval, defaultBodyPair, equivalentPerWeek, measuresComparable } from './body-context-model';
+import { bodyInterval, bodyValid, defaultBodyPair, equivalentPerWeek, measuresComparable, observationDates } from './body-context-model';
 import { BodyIntervalContext, WeeklyWeightReference } from './body-context';
 import { shortRange } from './progress-range';
+import { RangeCalendar } from './range-calendar';
 
 export const BODY_CHOICES = [
   { key: 'body.weight', label: 'Peso' },
@@ -24,7 +27,7 @@ const ZONES = [
   { label: 'Muslos', keys: ['body.thigh_right', 'body.thigh_left'] },
   { label: 'Pantorrillas', keys: ['body.calf_right', 'body.calf_left'] },
 ];
-export const bodyDates = (metrics: readonly ProgressBodyMetric[]) => [...new Set(metrics.flatMap(m => m.observations.filter(o => Number.isFinite(o.value) && o.value > 0).map(o => o.date)))].sort();
+export const bodyDates = observationDates;
 /** Exact-date lookup only: never carry an earlier observation into an unrecorded day. */
 export function bodyDatePair(metric: ProgressBodyMetric, a: string, b: string) {
   const find = (date: string) => metric.observations.find(o => o.date === date && Number.isFinite(o.value) && o.value > 0) ?? null;
@@ -94,32 +97,79 @@ function SheetChoice({ label, selected, onChoose }: { label: string; selected?: 
   </Pressable>;
 }
 
-function DateChoice({ dates, label, value, today, onChange }: { dates: string[]; label: string; value: string; today?: string; onChange: (date: string) => void }) {
+type DateChoiceProps = {
+  dates: string[]; eligibleDates: string[]; label: 'Desde' | 'Hasta'; value: string; today?: string;
+  weight: ProgressBodyMetric | undefined; onChange: (date: string) => void;
+};
+
+function DateChoice(props: DateChoiceProps) {
+  const { eligibleDates, label, value, today } = props;
   const [open, setOpen] = useState(false);
   const { colors } = useOwnlevelTheme();
   const dateLabel = (date: string) => today ? shortRange({ start: date, end: date }, today) : formatBodyDate(date);
   return <View>
-    <LinkRow label={label} value={value ? dateLabel(value) : 'Sin registros'} numeric onPress={() => setOpen(true)} disabled={!dates.length} />
-    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel={`Cerrar ${label.toLowerCase()}`} style={{ backgroundColor: colors.background, maxHeight: '85%' }}>
-      <FlatList data={[...dates].reverse()} keyExtractor={date => date} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}
-        ListHeaderComponent={<Heading level={2}>{label}</Heading>}
-        renderItem={({ item: date }) => <SheetChoice label={dateLabel(date)} selected={date === value} onChoose={() => onChange(date)} />}
-        ListFooterComponent={<SheetChoice label="Cerrar" />} />
+    <LinkRow label={label} value={value ? dateLabel(value) : 'Sin registros'} numeric onPress={() => setOpen(true)} disabled={!eligibleDates.length} />
+    {open ? <AppSheet testID={`body-date-${label.toLowerCase()}`} onClose={() => setOpen(false)} closeLabel={`Descartar fecha ${label.toLowerCase()}`}
+      style={{ backgroundColor: colors.background, maxHeight: '90%' }}>
+      <DateChoiceCalendar {...props} />
     </AppSheet> : null}
   </View>;
 }
 
+function DateChoiceCalendar({ dates, eligibleDates, label, value, today, weight, onChange }: DateChoiceProps) {
+  const dismiss = useAppSheetDismiss();
+  const insets = useContext(SafeAreaInsetsContext);
+  // The modal covers the tab bar. Prefer the window inset to the tab's content inset.
+  const bottom = initialWindowMetrics?.insets.bottom ?? insets?.bottom ?? 0;
+  const [draft, setDraft] = useState(value);
+  const [month, setMonth] = useState(() => `${value.slice(0, 7)}-01`);
+  const months = [...new Set(dates.map(date => `${date.slice(0, 7)}-01`))];
+  const shownMonth = months.includes(month) ? month : months.at(-1);
+  const eligible = new Set(eligibleDates);
+  const valid = eligible.has(draft);
+  const observation = valid ? weight?.observations.find(point => point.date === draft && bodyValid(point.value)) : undefined;
+  return <>
+    <View style={styles.dateHeader}>
+      <RoutineSheetButton label={`Cerrar ${label} sin cambiar`} icon="close" onPress={() => dismiss()} />
+      <AppText variant="headline" accessibilityRole="header" style={styles.dateTitle}>{label}</AppText>
+      <RoutineSheetButton label={`Confirmar fecha ${label.toLowerCase()}`} icon="check" accent disabled={!valid}
+        onPress={() => { if (valid) dismiss(draft === value ? undefined : () => onChange(draft)); }} />
+    </View>
+    <ScrollView testID="body-date-scroll" style={styles.dateScroll} showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={[styles.dateContent, { paddingBottom: Math.max(bottom, spacing.md) + spacing.sm }]}>
+      <AppText numeric variant="subheadline" accessibilityLiveRegion="polite" style={styles.dateSummary}>
+        {valid ? formatBodyDate(draft) : 'Elegí una fecha con registro elegible'}
+        {observation && weight ? ` · ${formatValue(observation.value, weight.unit)}` : ''}
+      </AppText>
+      {shownMonth ? <RangeCalendar month={shownMonth} onMonth={setMonth} max={today} onDay={setDraft} fixedWeeks
+        marks={valid ? [{ range: { start: draft, end: null }, tone: 'a' }] : []}
+        records={{ dates: new Set(dates), eligible, months }} /> : null}
+      <AppText muted variant="caption">Punto lleno para fechas elegibles. Contorno para registros que no podés elegir.</AppText>
+    </ScrollView>
+  </>;
+}
+
 /** Comparison reads the same confirmed period, with no request or fabricated cross-date snapshot. */
-export function BodyRecordComparison({ metrics, today }: { metrics: ProgressBodyMetric[]; today?: string }) {
-  const dates = bodyDates(metrics);
+export function BodyRecordComparison({ metrics, today, weightMetric }: { metrics: ProgressBodyMetric[]; today?: string; weightMetric?: ProgressBodyMetric }) {
+  const dates = bodyDates(metrics).filter(date => !today || date <= today);
   const weight = metrics.length === 1 && metrics[0].key === 'body.weight';
   const [open, setOpen] = useState(false);
   const [pair, setPair] = useState<{ a: string; b: string } | null>(null);
   const [missingOpen, setMissingOpen] = useState(false);
   const chosen = pair && pair.a < pair.b && dates.includes(pair.a) && dates.includes(pair.b) ? pair : null;
-  const initial = defaultBodyPair(metrics);
+  const defaults = defaultBodyPair(metrics);
+  const initial = defaults && dates.includes(defaults.a) && dates.includes(defaults.b) ? defaults : null;
   const a = chosen?.a ?? initial?.a ?? dates[0] ?? '';
   const b = chosen?.b ?? initial?.b ?? dates.at(-1) ?? '';
+  const selection = useRef({ a, b, dates });
+  useLayoutEffect(() => { selection.current = { a, b, dates }; }, [a, b, dates]);
+  const commitDate = (side: 'a' | 'b', date: string) => {
+    const current = selection.current;
+    if (!current.dates.includes(date)) return;
+    if (side === 'a' && date < current.b) setPair({ a: date, b: current.b });
+    if (side === 'b' && date > current.a) setPair({ a: current.a, b: date });
+  };
+  const weighIns = weightMetric ?? metrics.find(metric => metric.key === 'body.weight');
   const interval = bodyInterval(a, b);
   const expanded = open && dates.length > 1;
   const rows = metrics.map(metric => ({ metric, ...bodyDatePair(metric, a, b) }));
@@ -130,8 +180,8 @@ export function BodyRecordComparison({ metrics, today }: { metrics: ProgressBody
     {dates.length < 2 ? <AppText muted variant="footnote">Necesitás registros en dos fechas distintas para comparar.</AppText> : null}
     {expanded ? <>
       <View>
-        <DateChoice dates={dates.filter(d => d < b)} label="Desde" value={a} today={today} onChange={date => setPair({ a: date, b })} />
-        <DateChoice dates={dates.filter(d => d > a)} label="Hasta" value={b} today={today} onChange={date => setPair({ a, b: date })} />
+        <DateChoice dates={dates} eligibleDates={dates.filter(d => d < b)} label="Desde" value={a} today={today} weight={weighIns} onChange={date => commitDate('a', date)} />
+        <DateChoice dates={dates} eligibleDates={dates.filter(d => d > a)} label="Hasta" value={b} today={today} weight={weighIns} onChange={date => commitDate('b', date)} />
       </View>
       {!weight ? <AppText muted numeric variant="caption">{comparable.length} {comparable.length === 1 ? 'medida con dato' : 'medidas con dato'} en ambas fechas.</AppText> : null}
       {interval && !weight ? <AppText muted numeric variant="footnote">{interval.elapsed} {interval.elapsed === 1 ? 'día' : 'días'} entre registros{interval.short ? '. Es poco tiempo: muestra la diferencia entre dos días, no una tendencia' : ''}.</AppText> : null}
@@ -193,6 +243,11 @@ const styles = StyleSheet.create({
   zoneHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   zoneMetric: { minHeight: sizes.touchTarget, gap: spacing.xs, paddingVertical: spacing.xs },
   sheet: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
+  dateHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+  dateTitle: { flex: 1, textAlign: 'center' },
+  dateScroll: { flexShrink: 1 },
+  dateContent: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  dateSummary: { textAlign: 'center' },
   pickerRow: { minHeight: sizes.touchTarget, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   datePair: { flexDirection: 'row', gap: spacing.md }, stacked: { flexDirection: 'column' }, grow: { flex: 1 },
   comparisonRow: { gap: spacing.xs, paddingVertical: spacing.sm },

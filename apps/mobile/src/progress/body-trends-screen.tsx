@@ -298,7 +298,8 @@ function BodyTrends() {
         {journal ? <BodyJournal key={`${owner}|${readKey}`} data={data} /> : <>
           {tab === 'measures' && !detail ? <>
             <BodyZones data={data} onRegister={body ? register : undefined} disabled={!editable} />
-            <BodyRecordComparison key={`${owner}|${readKey}|measures`} metrics={data.metrics.filter(m => m.key !== 'body.weight')} today={data.today} />
+            <BodyRecordComparison key={`${owner}|${readKey}|measures`} metrics={data.metrics.filter(m => m.key !== 'body.weight')} today={data.today}
+              weightMetric={data.metrics.find(m => m.key === 'body.weight')} />
           </> : <Content key={`${owner}|${scope}`} data={data} selected={selected} body={body} editable={editable} selectedDate={selectedDate} onSelect={onSelect} portada={portadaPoint ? { point: portadaPoint, matched: !!match } : null} />}
           {!detail ? <LinkRow label="Tu cuaderno" onPress={() => router.push({ pathname: BODY_ROUTE, params: { section: 'journal' } })} /> : null}
           <BodyMethod key={scope} weight={!measure} />

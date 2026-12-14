@@ -1,13 +1,15 @@
-import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileApi } from '@/api';
 import { fetchNutritionReport } from '@/api/nutrition-report';
 import { fetchProgressBody, fetchProgressExplore, fetchProgressMetrics, fetchProgressTraining, type ProgressBodyMetric } from '@/api/progress';
-import { LinkRow, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing } from '@/design-system';
+import { useCachedRead } from '@/api/use-cached-read';
+import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, SkeletonBlock, appIconSize, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { triggerHaptic } from '@/platform/haptics';
 import { fetchNutritionStages } from '@/api/nutrition-stages';
 import { bodyWeekRange, bodyWeekReference, intervalStages } from './body-context-model';
-import { OptionSheet } from './explore-sheets';
 import { nutritionValue } from './nutrition-values';
 import { FittedChart } from './fitted-chart';
 import { formatBodyDate } from '@/body/body-model';
@@ -24,10 +26,21 @@ const NUTRIENTS = [
   { key: 'nutrition.carbs', field: 'carbs', label: 'Carbohidratos', unit: 'g' },
   { key: 'nutrition.fat', field: 'fat', label: 'Grasas', unit: 'g' },
 ] as const;
-const CHOICES = [...NUTRIENTS.map(n => ({ key: n.key, label: n.label, detail: 'Alimentación registrada' })),
-  { key: 'training.sets', label: 'Series', detail: 'Entrenamiento registrado' },
-  { key: 'training.sessions', label: 'Sesiones', detail: 'Entrenamiento registrado' },
+type ContextChoice = { key: string; label: string; detail?: string | null };
+const INTERVAL_CHOICES: ContextChoice[] = [
+  { key: 'nutrition.kcal', label: 'Alimentación', detail: 'Calorías, proteína, carbohidratos y grasas' },
+  { key: 'training.sets', label: 'Entrenamiento', detail: 'Sesiones, series, duración y grupos musculares' },
+];
+const TRAINING_CHOICES: ContextChoice[] = [
+  { key: 'training.sets', label: 'Series' },
+  { key: 'training.sessions', label: 'Sesiones' },
   { key: 'training.minutes', label: 'Duración', detail: 'Incluye descansos' }];
+const CONTEXT_GROUPS = [
+  { title: 'Alimentación', choices: NUTRIENTS.map(n => ({ key: n.key, label: n.label, detail: n.unit })) },
+  { title: 'Entrenamiento', choices: TRAINING_CHOICES },
+];
+const metricChoiceId = (key: string) => key.startsWith('metric.') ? key.slice(7) : null;
+const choiceLabel = ({ key, label, detail }: ContextChoice) => metricChoiceId(key) && detail ? `${label} · ${detail}` : label;
 const queryFor = (range: DateRange) => ({ period: 'custom' as const, from: range.start, to: range.end });
 const rangeKey = (range: DateRange) => `${range.start}|${range.end}`;
 const amount = (value: number | null, unit: 'kcal' | 'g') => value === null ? 'Sin dato' : nutritionValue(value, unit);
@@ -46,16 +59,91 @@ function ReadNotice({ loading, unavailable, retained, retry }: { loading: boolea
   if (!unavailable) return null;
   return <InlineUnavailable message={retained ? 'No se pudo actualizar. Mostramos la última lectura confirmada.' : 'No pudimos consultar este contexto. No significa que no haya registros.'} actionLabel="Reintentar" onAction={retry} />;
 }
-function ContextPicker({ range, selected, onPick, onClose, interval = false }: { range: DateRange; selected: string; onPick: (key: string) => void; onClose: () => void; interval?: boolean }) {
+function ContextPicker({ range, selected, onPick, onClose, interval = false }: { range: DateRange; selected: ContextChoice; onPick: (choice: ContextChoice) => void; onClose: () => void; interval?: boolean }) {
+  const { colors } = useOwnlevelTheme();
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  // This modal sits above the tab navigator, so its scroll ends at the window's own safe area.
+  const bottomInset = initialWindowMetrics?.insets.bottom ?? insets.bottom;
+  return <AppSheet onClose={onClose} closeLabel="Cerrar desde el fondo" testID="body-context-picker" style={{
+    backgroundColor: colors.background,
+    maxHeight: Math.max(0, height - insets.top - brandTokens.layout.screenPadding),
+    paddingLeft: insets.left,
+    paddingRight: insets.right,
+  }}>
+    <ContextPickerContent range={range} selected={selected} onPick={onPick} interval={interval} bottomInset={bottomInset} />
+  </AppSheet>;
+}
+
+function ContextPickerContent({ range, selected, onPick, interval, bottomInset }: { range: DateRange; selected: ContextChoice; onPick: (choice: ContextChoice) => void; interval: boolean; bottomInset: number }) {
+  const dismiss = useAppSheetDismiss();
+  const { colors } = useOwnlevelTheme();
+  const reduced = useReduceMotion();
   const { client } = useMobileApi();
   const { start, end } = range;
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressMetrics(c, queryFor({ start, end }), null, signal), [start, end]);
-  const { state, data, refresh } = useProgressResource(client, `body-context-choices|${rangeKey(range)}`, load);
-  return <OptionSheet title="Qué querés mirar junto al cuerpo" selected={selected} onPick={onPick} onClose={onClose}
-    options={[...(interval ? [{ key: 'nutrition.kcal', label: 'Alimentación', detail: 'Calorías, proteína, carbohidratos y grasas' }, { key: 'training.sets', label: 'Entrenamiento', detail: 'Sesiones, series, duración y grupos musculares' }] : CHOICES), ...(data?.definitions ?? []).map(d => ({ key: `metric.${d.id}`, label: d.name, detail: `Tu métrica${d.unit && d.unit !== d.name.toLowerCase() ? ` · ${d.unit}` : ''}${d.isActive ? '' : ' · archivada'}` }))]}>
-    <ReadNotice loading={state.status === 'loading'} unavailable={state.status !== 'ready' && state.status !== 'loading'} retained={!!data} retry={() => void refresh()} />
-    {data && !data.definitions.length ? <AppText muted variant="footnote">No hay métricas personales disponibles.</AppText> : null}
-  </OptionSheet>;
+  const { state, data, refresh, snapshot } = useCachedRead(client, 'progress-extra', `body-context-choices|${rangeKey(range)}`, load);
+  const activeMetrics = (data?.definitions ?? []).filter(d => d.isActive).map(d => ({ key: `metric.${d.id}`, label: d.name, detail: d.unit }));
+  const canPickMetrics = state.status === 'ready' && !state.refreshing;
+  const selectedId = metricChoiceId(selected.key);
+  const selectedDefinition = selectedId ? data?.definitions.find(d => d.id === selectedId) : undefined;
+  const archived = selectedDefinition?.isActive === false;
+  const missing = !!selectedId && canPickMetrics && !!data && !selectedDefinition;
+  const groups: { title: string | null; choices: ContextChoice[]; notice?: ReactNode }[] = [
+    ...(interval ? [{ title: null, choices: INTERVAL_CHOICES }] : CONTEXT_GROUPS),
+    { title: 'Métricas activas', choices: activeMetrics, notice: <>
+      <ReadNotice loading={state.status === 'loading'} unavailable={state.status !== 'ready' && state.status !== 'loading'} retained={!!data} retry={() => void refresh()} />
+      {state.status === 'ready' && state.refreshing ? <AppText muted variant="footnote">Actualizando tus métricas…</AppText> : null}
+      {canPickMetrics && !activeMetrics.length ? <AppText muted variant="footnote">No tenés métricas activas.</AppText> : null}
+    </> },
+  ];
+
+  function pick(choice: ContextChoice) {
+    // A metric can be archived by a refresh while a row press or the dismissal is in flight.
+    const id = metricChoiceId(choice.key);
+    const findChoice = () => {
+      if (!id) return choice;
+      const latest = snapshot();
+      if (latest.status !== 'ready' || latest.refreshing) return undefined;
+      const definition = latest.current.data.definitions.find(d => d.id === id && d.isActive);
+      return definition ? { key: choice.key, label: definition.name, detail: definition.unit } : undefined;
+    };
+    if (!findChoice()) return;
+    triggerHaptic('stepperChange');
+    dismiss(() => {
+      const current = findChoice();
+      if (current) onPick(current);
+    });
+  }
+
+  return <>
+    <SheetHeader title="Qué querés mirar" closeLabel="Cerrar Mirar" onClose={() => dismiss()} />
+    <ScrollView testID="body-context-picker-scroll" style={styles.pickerScroll} contentInsetAdjustmentBehavior="never"
+      automaticallyAdjustsScrollIndicatorInsets={false} scrollIndicatorInsets={{ bottom: bottomInset }}
+      contentContainerStyle={[styles.pickerContent, { paddingBottom: bottomInset + spacing.sm }]}>
+      {archived || missing ? <AppText accessibilityLiveRegion="polite" variant="footnote">
+        {archived ? `${selectedDefinition.name} está archivada.` : `${selected.label} ya no está disponible para elegir.`} Seguís viendo su historial. Podés elegir otra opción.
+      </AppText> : null}
+      {groups.map(({ title, choices, notice }) => <View key={title ?? 'interval'} style={styles.pickerGroup}>
+        {title ? <AppText accessibilityRole="header" muted variant="subheadline">{title}</AppText> : null}
+        {notice}
+        {choices.map((choice, index) => {
+          const checked = choice.key === selected.key;
+          const disabled = !!metricChoiceId(choice.key) && !canPickMetrics;
+          return <Pressable key={choice.key} accessibilityRole="button" accessibilityState={{ selected: checked, disabled }}
+            accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
+            disabled={disabled} onPress={() => pick(choice)}
+            style={({ pressed }) => [styles.pickerRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, disabled && styles.pickerDisabled, pressedStyle(pressed, reduced)]}>
+            <View style={styles.pickerText}>
+              <AppText variant="headline" style={checked ? { color: colors.primary } : undefined}>{choice.label}</AppText>
+              {choice.detail ? <AppText muted variant="footnote">{choice.detail}</AppText> : null}
+            </View>
+            {checked ? <AppIcon color={colors.primary} name="checkmark" size={appIconSize.row} /> : null}
+          </Pressable>;
+        })}
+      </View>)}
+    </ScrollView>
+  </>;
 }
 function ContextStages({ range, today }: { range: DateRange; today?: string }) {
   const { client } = useMobileApi();
@@ -153,29 +241,31 @@ function ExploreContext({ range, choice, chart }: { range: DateRange; choice: st
 }
 /** Context has an exact local range, never changes the shared A/B selection. */
 export function BodyIntervalContext({ range, today }: { range: DateRange | null; today?: string }) {
-  const [choice, setChoice] = useState('nutrition.kcal'), [picker, setPicker] = useState(false);
+  const [selection, setSelection] = useState(INTERVAL_CHOICES[0]), [picker, setPicker] = useState(false);
+  const choice = selection.key;
   return <View style={styles.section} testID="body-interval-context">
     <Heading level={2}>Qué registraste entre esas fechas</Heading>
     {!range ? <AppText muted>No hay días intermedios para resumir contexto.</AppText> : <>
       <AppText muted numeric variant="footnote">{today ? shortRange(range, today) : datesText(range)} · {daysBetween(range.start, range.end)} días.</AppText>
-      <LinkRow label="Mirar" value={choice.startsWith('training.') ? 'Entrenamiento' : choice.startsWith('nutrition.') ? 'Alimentación' : 'Tu métrica'} onPress={() => setPicker(true)} />
+      <LinkRow label="Mirar" value={choiceLabel(selection)} onPress={() => setPicker(true)} />
       {choice.startsWith('nutrition.') ? <NutritionContext range={range} choice={choice} /> : choice.startsWith('training.') ? <TrainingContext range={range} /> : <ExploreContext range={range} choice={choice} />}
       <ContextStages range={range} today={today} />
-      {picker ? <ContextPicker interval range={range} selected={choice} onPick={setChoice} onClose={() => setPicker(false)} /> : null}
+      {picker ? <ContextPicker interval range={range} selected={selection} onPick={setSelection} onClose={() => setPicker(false)} /> : null}
     </>}
   </View>;
 }
 export function BodyTimelineContext({ range, metric, selectedDate, onSelect }: { range: DateRange; metric: ProgressBodyMetric; selectedDate: string | null; onSelect: (date: string | null) => void }) {
-  const [open, setOpen] = useState(false), [choice, setChoice] = useState('nutrition.kcal'), [picker, setPicker] = useState(false);
+  const [open, setOpen] = useState(false), [selection, setSelection] = useState<ContextChoice>(NUTRIENTS[0]), [picker, setPicker] = useState(false);
+  const choice = selection.key;
   const chart = { selectedDate, onSelect: (date: string) => onSelect(date), bodyMetric: metric.key };
   const point = metric.observations.find(o => o.date === selectedDate);
   return <View style={styles.section} testID="body-timeline-context">
     <LinkRow kind="disclosure" expanded={open} label="Ver junto a…" onPress={() => setOpen(v => !v)} />
     {open ? <>
-      <LinkRow label="Mirar" value={CHOICES.find(c => c.key === choice)?.label ?? 'Tu métrica'} onPress={() => setPicker(true)} />
+      <LinkRow label="Mirar" value={choiceLabel(selection)} onPress={() => setPicker(true)} />
       {selectedDate ? <AppText muted numeric variant="footnote">{metric.label} · {formatBodyDate(selectedDate)}: {point ? formatValue(point.value, metric.unit) : 'sin registro corporal en esta fecha'}</AppText> : null}
       {choice.startsWith('nutrition.') ? <NutritionContext range={range} choice={choice} chart={chart} /> : <ExploreContext range={range} choice={choice} chart={chart} />}
-      {picker ? <ContextPicker range={range} selected={choice} onPick={setChoice} onClose={() => setPicker(false)} /> : null}
+      {picker ? <ContextPicker range={range} selected={selection} onPick={setSelection} onClose={() => setPicker(false)} /> : null}
     </> : null}
   </View>;
 }
@@ -214,4 +304,10 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm }, figure: { gap: spacing.xs, paddingVertical: spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md }, cell: { flexGrow: 1, flexBasis: '45%', minWidth: 140 },
   muscle: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md, paddingVertical: spacing.xs },
+  pickerScroll: { flexShrink: 1 },
+  pickerContent: { paddingHorizontal: brandTokens.layout.screenPadding, gap: spacing.sm },
+  pickerGroup: { gap: spacing.xs },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', minHeight: brandTokens.layout.minTouch, gap: spacing.sm, paddingVertical: spacing.xs },
+  pickerDisabled: { opacity: 0.45 },
+  pickerText: { flex: 1, gap: spacing.xs },
 });
