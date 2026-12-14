@@ -32,12 +32,12 @@ function wrap(element: React.ReactElement) {
     <OwnlevelThemeProvider initialMode="light">{element}</OwnlevelThemeProvider></SafeAreaProvider>);
 }
 /** What Progreso › Cuerpo shows of Body: status, the weight and measurement records, the "+" and the sheets. */
-function Body({ state, controller }: { state: BodyState; controller: BodyController }) {
+function Body({ state, controller, editableOverride, onOpenOriginal }: { state: BodyState; controller: BodyController; editableOverride?: boolean; onOpenOriginal?: (date: string) => void }) {
   if (!state.read.overview) return <View testID={state.read.status === 'loading' ? 'body-loading' : 'body-unavailable'} />;
-  const editable = state.phase === 'idle' && !state.intent && !state.editor;
+  const editable = editableOverride ?? (state.phase === 'idle' && !state.intent && !state.editor);
   return <>
     <BodyStatus state={state} controller={controller} />
-    <View testID="body-weight-section"><WeightRecords state={state} controller={controller} editable={editable} /></View>
+    <View testID="body-weight-section"><WeightRecords state={state} controller={controller} editable={editable} onOpenOriginal={onOpenOriginal} /></View>
     <View testID="body-measurement-section"><MeasurementRecords state={state} controller={controller} editable={editable} /></View>
     <BodyAddMenu disabled={!editable} actions={[
       { key: 'weight', label: 'Registrar peso', icon: 'scale', onPress: () => openTodayWeight(state, controller) },
@@ -94,11 +94,31 @@ describe('Body records and sheets', () => {
     const suspect = measurement({ imported: true, importSource: 'sheet', qualityStatus: 'suspect', qualityNote: 'Revisar', armCm: 33 });
     const { view } = await mount(fakeApi(overview({ measurements: { items: [suspect], nextBefore: null } })));
     const weight = within(view.getByTestId('body-weight-section'));
-    expect(weight.getByLabelText('Peso del 4 oct 2026: 80,5 kg')).toBeTruthy(); expect(weight.getByText('↘ 0,5 kg')).toBeTruthy();
+    expect(weight.getByLabelText('Peso del 4 oct 2026: 80,5 kg. 0,5 kg menos que en el pesaje anterior')).toBeTruthy(); expect(weight.getByText('↘ 0,5 kg')).toBeTruthy();
     expect(weight.getByLabelText('Peso del 2 oct 2026: 81 kg')).toBeTruthy();
     // The import source is an internal id: only "Importada" is shown.
     const measures = within(view.getByTestId('body-measurement-section'));
     expect(measures.getByText('2 medidas · Sospechosa · Importada')).toBeTruthy(); expect(measures.queryByText(/sheet/)).toBeNull();
+  });
+  it('compares a weight with the prior valid entry, skipping stored zero values', async () => {
+    const { view } = await mount(fakeApi(overview({}, [
+      { date: '2026-10-04', weightKg: 80 }, { date: '2026-10-03', weightKg: 0 }, { date: '2026-10-02', weightKg: 81 },
+    ])));
+    const rows = within(view.getByTestId('body-weight-section'));
+    expect(rows.getByText('↘ 1 kg')).toBeTruthy();
+    expect(rows.getByText('No cuenta: no es un peso')).toBeTruthy();
+  });
+  it('opens the original separately from editing and does not fetch again when editing is blocked', async () => {
+    const api = fakeApi();
+    const controller = new BodyController(api, repository(memoryStorage().port), () => 'body:1');
+    await act(async () => { await controller.initialize(); });
+    const onOpenOriginal = jest.fn();
+    const view = wrap(<Body state={controller.getSnapshot()} controller={controller} editableOverride={false} onOpenOriginal={onOpenOriginal} />);
+    fireEvent.press(view.getByRole('button', { name: 'Ver original del 4 oct 2026' }));
+    expect(onOpenOriginal).toHaveBeenCalledWith('2026-10-04');
+    expect(controller.getSnapshot().editor).toBeNull();
+    expect(api.overview).toHaveBeenCalledTimes(1);
+    expect(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/)).toBeDisabled();
   });
   it('empty body data is an explicit absence, not zero', async () => {
     const { view } = await mount(fakeApi(overview({ current: null, profileWeightKg: null, measurements: { items: [], nextBefore: null } }, [])));
@@ -127,7 +147,7 @@ describe('Body records and sheets', () => {
     let resolveRead!: (value: Awaited<ReturnType<typeof api.overview>>) => void;
     api.overview.mockImplementationOnce(() => new Promise(resolve => { resolveRead = resolve; }));
     api.weight.mockResolvedValue(ok({ status: 'confirmed', operation: 'set', date: TODAY, weightKg: 79.5, current: { date: TODAY, weightKg: 79.5 }, profileWeightKg: 79.5, currentWeightChanged: true }));
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 80,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/));
     fireEvent.changeText(view.getByLabelText('Peso'), '79,5');
     await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Guardar' })); });
     expect(api.weight).toHaveBeenCalledTimes(1);
@@ -152,7 +172,7 @@ describe('Body records and sheets', () => {
     let finishRead!: (value: Awaited<ReturnType<typeof api.overview>>) => void;
     api.weight.mockImplementationOnce(() => new Promise(resolve => { finishWrite = resolve; }));
     api.overview.mockImplementationOnce(() => new Promise(resolve => { finishRead = resolve; }));
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 80,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/));
     fireEvent.changeText(view.getByLabelText('Peso'), '79,5');
     fireEvent(view.getByTestId('body-weight-sheet'), 'layout', { nativeEvent: { layout: { height: 300 } } });
     const modal = () => view.UNSAFE_getAllByType(Modal).find(node => node.props.testID === 'body-weight-sheet-modal')!;
@@ -185,7 +205,7 @@ describe('Body records and sheets', () => {
     expect(view.queryByTestId('body-editor')).toBeNull();
     expect(view.UNSAFE_queryAllByType(WeightEditorSheet)).toHaveLength(0);
     expect(view.getByText('Peso guardado. Tu peso actual ahora es 79,5 kg.')).toBeTruthy();
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 79,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 79,5 kg/));
     expect(motion().props.closing).toBe(false);
     expect(view.getByLabelText('Peso').props.editable).toBe(true);
   });
@@ -196,7 +216,7 @@ describe('Body records and sheets', () => {
       <OwnlevelThemeProvider initialMode="light"><Harness controller={controller} /></OwnlevelThemeProvider></SafeAreaProvider>;
     const view = render(screen(first));
     await act(async () => { await first.initialize(); await second.initialize(); });
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 80,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/));
     fireEvent.changeText(view.getByLabelText('Peso'), '99');
     view.rerender(screen(second));
     expect(view.queryByLabelText('Peso')).toBeNull();
@@ -206,7 +226,7 @@ describe('Body records and sheets', () => {
   it('a conflict keeps the open draft and offers an explicit review', async () => {
     const { view, api } = await mount();
     api.weight.mockResolvedValue(conflict('WEIGHT_CHANGED', 'El peso de esa fecha cambió desde que lo abriste.'));
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 80,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/));
     // Editing a weight never changes its date: the sheet has no date field at all.
     expect(view.queryByLabelText('Fecha')).toBeNull();
     fireEvent.changeText(view.getByLabelText('Peso'), '79');
@@ -220,7 +240,7 @@ describe('Body records and sheets', () => {
   it('deleting asks for confirmation; closing with changes asks before discarding', async () => {
     const { view, api } = await mount();
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
-    fireEvent.press(view.getByLabelText('Peso del 4 oct 2026: 80,5 kg'));
+    fireEvent.press(view.getByLabelText(/^Peso del 4 oct 2026: 80,5 kg/));
     fireEvent.press(view.getByRole('button', { name: 'Eliminar peso' }));
     expect(alert).toHaveBeenCalledWith('¿Eliminar el peso de esta fecha? El resto del día se conserva.', undefined, expect.any(Array));
     expect(api.weight).not.toHaveBeenCalled();

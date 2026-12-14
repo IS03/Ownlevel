@@ -1,6 +1,6 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { selectedRouteDate } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -8,7 +8,7 @@ import { ReturnToBodyChart } from '@/progress/body-chart-navigation';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { BodyMeasurement, BodyMeasurementField, BodyWeightEntry } from '@/api/body';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ScrollScreen, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ScrollScreen, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import type { BodyController, BodyState } from './body-controller';
 import type { WeightEditor } from './body-storage';
 import { MeasurementEditorSheet, WeightEditorSheet } from './body-editor';
@@ -43,17 +43,41 @@ function Row({ title, detail, value, onPress, label, divided, testID }: {
 }
 
 /** Weight entries, newest first, each against the one before it; tapping one edits it. */
-export function WeightRecords({ state, controller, editable, limit }: { state: BodyState; controller: BodyController; editable: boolean; limit?: number }) {
+export function WeightRecords({ state, controller, editable, limit, onOpenOriginal }: { state: BodyState; controller: BodyController; editable: boolean; limit?: number; onOpenOriginal?: (date: string) => void }) {
+  const { colors } = useOwnlevelTheme();
+  const { fontScale } = useWindowDimensions();
   const { read } = state, today = read.overview!.today, weights = read.weights;
   const shown = limit ? weights.slice(0, limit) : weights;
   return <View style={styles.section} testID="body-weight-records">
     {shown.length ? <View>
       {shown.map((entry: BodyWeightEntry, index) => {
         // A stored 0 kg is not a weight (#367): it stays to correct or delete, and never measures a change.
-        const valid = entry.weightKg > 0, before = weights.slice(index + 1).find(row => row.weightKg > 0) ?? null;
-        return <Row key={entry.date} divided={index > 0} title={shortDate(entry.date, today)} detail={!valid ? 'No cuenta: no es un peso' : before ? change(entry.weightKg - before.weightKg, 'kg') : undefined}
-          value={formatKg(entry.weightKg)} label={`Peso del ${formatBodyDate(entry.date)}: ${formatKg(entry.weightKg)}${valid ? '' : '. No cuenta: no es un peso'}`}
-          onPress={editable ? () => controller.openWeight(entry) : undefined} />;
+        const valid = Number.isFinite(entry.weightKg) && entry.weightKg > 0;
+        const before = weights.slice(index + 1).find(row => Number.isFinite(row.weightKg) && row.weightKg > 0);
+        const delta = valid && before ? entry.weightKg - before.weightKg : null;
+        const detail = !valid ? 'No cuenta: no es un peso' : delta === null ? null : change(delta, 'kg');
+        const spoken = delta === null ? detail : detail === '=' ? 'Igual que en el pesaje anterior'
+          : `${formatKg(Math.abs(delta))} ${delta > 0 ? 'más' : 'menos'} que en el pesaje anterior`;
+        const date = formatBodyDate(entry.date);
+        const label = `Peso del ${date}: ${formatKg(entry.weightKg)}${spoken ? `. ${spoken}` : ''}`;
+        return <View key={entry.date} style={[styles.weightRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={editable ? 'Editá este pesaje' : undefined}
+            disabled={!editable} onPress={() => controller.openWeight(entry)}
+            style={({ pressed }) => [styles.weightEdit, pressed && { opacity: 0.6 }]}>
+            <View style={[styles.weightValues, fontScale > 1.3 && styles.weightValuesStacked]}>
+              <View style={styles.weightDate}>
+                <AppText numeric variant="subheadline">{shortDate(entry.date, today)}</AppText>
+                {detail ? <AppText muted numeric variant="caption">{detail}</AppText> : null}
+              </View>
+              <AppText numeric variant="headline">{formatKg(entry.weightKg)}</AppText>
+            </View>
+            {editable ? <AppIcon color={colors.textMuted} name="chevronRight" size={15} /> : null}
+          </Pressable>
+          {onOpenOriginal ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver original del ${date}`}
+            onPress={() => onOpenOriginal(entry.date)} style={({ pressed }) => [styles.originalAction, pressed && { opacity: 0.6 }]}>
+            <AppIcon color={colors.textMuted} name="book" size={17} />
+          </Pressable> : null}
+        </View>;
       })}
     </View> : <AppText muted>Todavía no registraste peso.</AppText>}
     {limit && weights.length > limit ? null : read.weightsCursor ? <LinkRow kind="disclosure" label={read.loadingMore === 'weights' ? 'Cargando…' : 'Ver más pesajes'}
@@ -228,6 +252,12 @@ const styles = StyleSheet.create({
   hero: { gap: 2, paddingBottom: spacing.xs },
   list: { paddingTop: spacing.sm },
   row: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+  weightRow: { flexDirection: 'row', alignItems: 'center' },
+  weightEdit: { minHeight: brandTokens.layout.minTouch, flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
+  weightValues: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: spacing.sm },
+  weightValuesStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  weightDate: { flexShrink: 1 },
+  originalAction: { width: brandTokens.layout.minTouch, minHeight: brandTokens.layout.minTouch, alignItems: 'center', justifyContent: 'center' },
   flex: { flex: 1, gap: 2 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
   cell: { width: '50%', gap: 2, paddingRight: spacing.md },

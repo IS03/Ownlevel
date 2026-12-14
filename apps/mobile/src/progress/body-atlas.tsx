@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -248,21 +248,52 @@ export function BodyRecordComparison({ metrics, today, weightMetric }: { metrics
 
 export function BodyJournal({ data }: { data: ProgressBody }) {
   const router = useRouter();
-  const dates = bodyDates(data.metrics).reverse();
-  const [limit, setLimit] = useState(20);
+  const { colors } = useOwnlevelTheme();
+  const { fontScale } = useWindowDimensions();
+  const daysPerPage = 20;
+  const [limit, setLimit] = useState(daysPerPage);
+  const days = useMemo(() => {
+    const byDate = new Map<string, Map<string, string>>();
+    for (const metric of data.metrics) {
+      for (const point of metric.observations) {
+        if (!bodyValid(point.value) || point.date < data.period.start || point.date > data.period.end) continue;
+        const values = byDate.get(point.date) ?? new Map<string, string>();
+        if (!values.has(metric.key)) {
+          const formatted = formatValue(point.value, metric.unit);
+          values.set(metric.key, metric.key === 'body.weight' ? formatted : `${metric.label} · ${formatted}`);
+        }
+        byDate.set(point.date, values);
+      }
+    }
+    return [...byDate].sort(([a], [b]) => b.localeCompare(a)).map(([date, values]) => ({
+      date,
+      weight: values.get('body.weight'),
+      measures: [...values].filter(([key]) => key !== 'body.weight'),
+    }));
+  }, [data.metrics, data.period.end, data.period.start]);
   return <View style={styles.section} testID="body-journal">
-    <Heading level={2}>Tu cuaderno</Heading>
-    <AppText muted variant="footnote">Registros válidos del período, agrupados por fecha. Abrí el original para corregirlo.</AppText>
-    {!dates.length ? <AppText muted>No hay registros válidos en este período.</AppText> : null}
-    {dates.slice(0, limit).map(date => <View key={date} style={styles.comparisonRow}>
-      <AppText numeric variant="headline">{formatBodyDate(date)}</AppText>
-      {data.metrics.flatMap(metric => {
-        const point = metric.observations.find(o => o.date === date && Number.isFinite(o.value) && o.value > 0);
-        return point ? [<AppText key={metric.key} numeric variant="footnote">{metric.label} · {formatValue(point.value, metric.unit)}</AppText>] : [];
-      })}
-      <LinkRow label={`Ver original del ${formatBodyDate(date)}`} onPress={() => { const href = bodyObservationHref(date, null); if (href) router.push(href); }} />
-    </View>)}
-    {dates.length > limit ? <LinkRow kind="disclosure" label="Ver más días del período" onPress={() => setLimit(n => n + 20)} /> : null}
+    {!days.length ? <AppText muted>No hay registros válidos en este período.</AppText> : null}
+    <View>{days.slice(0, limit).map(({ date, weight, measures }, index) => {
+      const day = formatBodyDate(date);
+      const original = bodyObservationHref(date, null, 'journal');
+      return <Pressable key={date} testID={`body-journal-day-${date}`} accessibilityRole="button"
+        accessibilityLabel={[day, weight ? `Peso ${weight}` : '', ...measures.map(([, label]) => label)].filter(Boolean).join(', ')}
+        accessibilityHint="Abre los registros originales de esta fecha"
+        disabled={!original} onPress={() => { if (original) router.push(original); }}
+        style={({ pressed }) => [styles.journalRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+          pressed && { opacity: 0.7 }]}>
+        <View style={styles.grow}>
+          <View style={[styles.journalLead, fontScale > 1.3 && styles.stacked]}>
+            <AppText numeric variant="headline" style={styles.journalDate}>{day}</AppText>
+            {weight ? <AppText numeric variant="headline">{weight}</AppText> : null}
+          </View>
+          {measures.length ? <View style={styles.journalMeasures}>{measures.map(([key, label]) =>
+            <AppText key={key} numeric muted variant="footnote">{label}</AppText>)}</View> : null}
+        </View>
+        <AppIcon name="chevronRight" color={colors.textMuted} />
+      </Pressable>;
+    })}</View>
+    {days.length > limit ? <LinkRow kind="disclosure" label="Ver más días del período" onPress={() => setLimit(n => n + daysPerPage)} /> : null}
     {data.excludedSuspect > 0 ? <AppText muted variant="footnote">{data.excludedSuspect} {data.excludedSuspect === 1 ? 'medición sospechosa no cuenta' : 'mediciones sospechosas no cuentan'} en este cuaderno. Siguen disponibles en los registros originales.</AppText> : null}
     <LinkRow label="Ver historial y registros originales" onPress={() => router.push('/(tabs)/progress/body')} />
   </View>;
@@ -287,4 +318,8 @@ const styles = StyleSheet.create({
   weightEndpoint: { flexGrow: 1, flexShrink: 1 },
   comparisonRow: { gap: spacing.xs, paddingVertical: spacing.sm },
   comparisonHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md },
+  journalRow: { flexDirection: 'row', alignItems: 'center', minHeight: brandTokens.layout.rowHeight, paddingVertical: spacing.sm, gap: spacing.sm },
+  journalLead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md, rowGap: spacing.xs },
+  journalDate: { flexShrink: 1 },
+  journalMeasures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.xs, marginTop: spacing.xs },
 });

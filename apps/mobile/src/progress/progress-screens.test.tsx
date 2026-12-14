@@ -366,8 +366,11 @@ describe('Body Trends', () => {
   });
   it('opens the journal without tabs, and gives a direct measurement link a path back to Medidas', async () => {
     mockParams = { section: 'journal' };
-    const journal = wrap(<BodyTrendsScreen />); await flush();
+    const journal = wrap(<BodyTrendsScreen />, comparing); await flush();
     expect(journal.getByTestId('body-journal')).toBeTruthy();
+    expect(journal.getAllByText('Tu cuaderno')).toHaveLength(1);
+    expect(journal.getByTestId('body-period-picker')).toBeTruthy();
+    expect(journal.queryByRole('button', { name: /^Comparar/ })).toBeNull();
     expect(journal.queryByRole('radio', { name: 'Peso' })).toBeNull();
     journal.unmount();
     mockCanGoBack = false;
@@ -559,6 +562,19 @@ describe('Body Trends', () => {
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/trends/body', params: { metric: 'body.calf_left' } });
     expect(mockBack).not.toHaveBeenCalled();
   });
+  it('returns from a journal original to the same route, with a journal fallback for standalone entry', () => {
+    expect(bodyChartReturnHref({ bodyChartReturn: '1', bodyChartMetric: '', bodyChartSection: '/settings' })).toBeNull();
+    expect(bodyChartReturnHref({ bodyChartReturn: '1', bodyChartMetric: 'body.weight', bodyChartSection: 'journal' })).toBeNull();
+    mockParams = { bodyChartReturn: '1', bodyChartMetric: '', bodyChartSection: 'journal' };
+    mockCanGoBack = true;
+    const view = wrap(<ReturnToBodyChart />);
+    fireEvent.press(view.getByRole('button', { name: 'Volver a Tu cuaderno' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockReplace).not.toHaveBeenCalled();
+    mockCanGoBack = false;
+    fireEvent.press(view.getByRole('button', { name: 'Volver a Tu cuaderno' }));
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/trends/body', params: { section: 'journal' } });
+  });
   it('opened from Insights (#367): the weight on the month of that day before the first read, its limit and a way back', async () => {
     mockParams = { metric: 'body.weight', from: '2026-09-01', to: '2026-09-30', insightsReturn: '1', insightsDate: '2026-09-15', insightsSession: '93670000-0000-4000-8000-000000000b02' };
     const view = wrap(<BodyTrendsScreen />); await flush();
@@ -597,6 +613,9 @@ describe('Body Trends', () => {
     expect(records.getByText('No cuenta: no es un peso')).toBeTruthy();
     expect(records.getByText('↘ 0,5 kg')).toBeTruthy();
     expect(records.queryByText('↗ 80,5 kg')).toBeNull();
+    expect(view.getByTestId('body-add-menu')).toBeTruthy();
+    fireEvent.press(records.getByRole('button', { name: 'Ver original del 2 oct 2026' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/body', params: { date: '2026-10-02', bodyChartReturn: '1', bodyChartMetric: 'body.weight' } });
   });
   it('keeps the comparison chosen on the hub', async () => {
     const view = wrap(<BodyTrendsScreen />, comparing); await flush();
