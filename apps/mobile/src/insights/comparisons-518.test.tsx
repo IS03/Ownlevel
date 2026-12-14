@@ -1,7 +1,8 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { OwnlevelThemeProvider, spacing } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
 import { READ_REUSE_MS, clearConfirmedReads } from '@/api/confirmed-read-cache';
 import type { MobileApiReadResult } from '@/api/results';
@@ -22,6 +23,7 @@ jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual(
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 const mockPush = jest.fn(), mockSetParams = jest.fn(), mockBack = jest.fn(), mockReplace = jest.fn(), mockNavigate = jest.fn();
 let mockParams: Record<string, string> = {};
+let mockStack = 'train';
 /** The focus callbacks mounted now: calling them is the screen coming back into view. */
 const mockFocus = new Set<() => unknown>();
 jest.mock('expo-router', () => ({
@@ -30,6 +32,7 @@ jest.mock('expo-router', () => ({
     jest.requireActual<typeof import('react')>('react').useEffect(() => { mockFocus.add(callback); return () => { mockFocus.delete(callback); }; }, [callback]);
   },
   useLocalSearchParams: () => mockParams,
+  useSegments: () => ['(tabs)', mockStack, 'insights'],
 }));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 type ReadOptions = Parameters<MobileApiClient['read']>[0];
@@ -74,7 +77,7 @@ const serve = (source: InsightsSource, revision = 'r1') => {
   };
 };
 const reads = () => mockRead.mock.calls.map(call => String(call[0].path).replace('/api/mobile/v1/progress/performance-insights?method=2', '') || 'summary');
-const screen = (ui: React.ReactElement) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light">{ui}</OwnlevelThemeProvider></SafeAreaProvider>);
+const screen = (ui: React.ReactElement, top = 0) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light">{ui}</OwnlevelThemeProvider></SafeAreaProvider>);
 const flush = () => act(async () => { for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
 const open = async (ui: React.ReactElement) => { const view = screen(ui); await flush(); return view; };
 /** The screen comes back into view (Back from evidence, Nutrition, a session). */
@@ -84,7 +87,7 @@ const lastPush = () => mockPush.mock.calls.at(-1)![0] as Href;
 let now = Date.parse('2026-04-01T15:00:00Z');
 
 beforeEach(() => {
-  mockParams = {}; mockFocus.clear();
+  mockParams = {}; mockStack = 'train'; mockFocus.clear();
   for (const fn of [mockPush, mockSetParams, mockBack, mockReplace, mockNavigate]) fn.mockClear();
   mockRead.mockReset(); clearConfirmedReads(mockClient);
   now = Date.parse('2026-04-01T15:00:00Z'); jest.spyOn(Date, 'now').mockImplementation(() => now);
@@ -92,6 +95,27 @@ beforeEach(() => {
 afterEach(() => { jest.restoreAllMocks(); });
 
 describe('#518 · tres puertas, una pantalla', () => {
+  it.each(['train', 'progress'])('places both readers close to the measured header in the %s stack', async stack => {
+    mockStack = stack;
+    mockRead.mockImplementation(serve(week()));
+    const measure = (view: ReturnType<typeof screen>, id: string) => {
+      fireEvent(view.getByTestId('detail-header-bar'), 'layout', { nativeEvent: { layout: { height: 72 } } });
+      const scroll = view.getByTestId(id);
+      expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingTop).toBe(47 + 72 + spacing.xs);
+      expect(scroll.props.contentInsetAdjustmentBehavior).toBe('never');
+      expect(scroll.props.automaticallyAdjustContentInsets).toBe(false);
+    };
+    const comparisons = screen(<InsightsScreen />, 47); await flush();
+    measure(comparisons, 'insights-screen');
+    fireEvent.press(within(comparisons.getByTestId('insights-hero')).getByRole('button', { name: /^Remo con barra,/ }));
+    expect(lastPush().pathname).toBe(`/(tabs)/${stack}/insights/evidence`);
+    comparisons.unmount();
+    mockParams = lastPush().params;
+    const evidence = screen(<EvidenceScreen />, 47); await flush();
+    measure(evidence, 'evidence-screen');
+    fireEvent.press(evidence.getByRole('button', { name: 'Volver' }));
+    expect(mockBack).toHaveBeenCalledTimes(1);
+  });
   it('Entrenar, Progreso → Entrenamiento and the finished session all open the same route, asking for nothing on the way', () => {
     // Entrenar pushes `/(tabs)/train/${target}` (training-screen.tsx); the other two build their hrefs here.
     expect(comparisonsFromTrainingHref).toEqual({ pathname: '/(tabs)/train/insights', params: { fromProgress: 'training' } });
@@ -127,12 +151,12 @@ describe('#518 · tres puertas, una pantalla', () => {
     const detail = await open(<EvidenceScreen />);
     expect(reads()).toEqual(['summary', `&view=evidence&session=${PULL}&exercise=${ROW}&lane=partial`]);
     // #533: the side-by-side table first; the full sets, each side under its date, one tap away and still in this order.
-    expect(detail.getByTestId('evidence-slopes')).toBeTruthy();
+    expect(detail.getByTestId('evidence-series')).toBeTruthy();
     fireEvent.press(detail.getByTestId('evidence-detail-toggle'));
     expect(within(detail.getByTestId('evidence-current')).getByText('Esta sesión · Lunes, 9 de marzo')).toBeTruthy();
     expect(within(detail.getByTestId('evidence-reference')).getByText('Sesión de referencia · Lunes, 2 de marzo')).toBeTruthy();
-    const order = detail.UNSAFE_root.findAll(node => ['evidence-current', 'evidence-reference', 'evidence-signals'].includes(node.props.testID), { deep: true }).map(node => node.props.testID);
-    expect([...new Set(order)]).toEqual(['evidence-current', 'evidence-reference', 'evidence-signals']);
+    const order = detail.UNSAFE_root.findAll(node => ['evidence-series', 'evidence-current', 'evidence-reference'].includes(node.props.testID), { deep: true }).map(node => node.props.testID);
+    expect([...new Set(order)]).toEqual(['evidence-series', 'evidence-current', 'evidence-reference']);
     // Back is the stack's own; a cross-tab return comes back to the same day of Comparaciones.
     expect(insightsReturnHref(evidence.params)).toEqual({ pathname: '/(tabs)/train/insights', params: { date: D1 } });
     detail.unmount();

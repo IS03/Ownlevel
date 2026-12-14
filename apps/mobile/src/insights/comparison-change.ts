@@ -18,10 +18,21 @@ export function formatPct(pct: number): string {
 export const changeArrow = (pct: number) => (pct > 0 ? '↑' : pct < 0 ? '↓' : '=');
 const spokenPct = (pct: number) => `${pct > 0 ? 'subió' : pct < 0 ? 'bajó' : 'igual,'} ${decimal.format(Math.abs(pct))} por ciento`;
 
+const roundsToZero = (pct: number) => pct !== 0 && decimal.format(Math.abs(pct)) === '0';
+export function formatExercisePct(pct: number) {
+  if (pct === 0) return '0 %';
+  const prefix = pct > 0 ? '+' : '−';
+  return `${prefix}${roundsToZero(pct) ? '<0,1' : decimal.format(Math.abs(pct))} %`;
+}
+
 /** The value of an exercise row: its percentage, a load signal, or null to keep the reading it had before (#518). */
 export function exerciseChangeValue(change: PerformanceChange | undefined): { value: string; spoken: string } | null {
   if (!change) return null;
-  if (change.state === 'measured' && change.pct !== null) return { value: `${changeArrow(change.pct)} ${formatPct(change.pct).replace(/^[+−]/, '')}`, spoken: spokenPct(change.pct) };
+  if (change.state === 'measured' && change.pct !== null) {
+    const pct = change.pct;
+    return { value: `${changeArrow(pct)} ${formatExercisePct(pct).replace(/^[+−]/, '')}`,
+      spoken: roundsToZero(pct) ? `${pct > 0 ? 'subió' : 'bajó'} menos de 0,1 por ciento` : spokenPct(pct) };
+  }
   if (change.state === 'no_amount_signal' && change.load?.unit === 'kg' && (change.load.up || change.load.down) && !(change.load.up && change.load.down))
     return change.load.up ? { value: '↑ Peso', spoken: 'subió el peso, con las mismas repeticiones' } : { value: '↓ Peso', spoken: 'bajó el peso, con las mismas repeticiones' };
   return null;
@@ -154,44 +165,7 @@ export function evidenceChange(item: Pick<ExerciseEvidence, 'evidence'>, result:
   if (!based.length) return null;
   return Math.round((based.reduce((sum, signal) => sum + signal.delta / signal.reference, 0) / based.length) * 1_000_000) / 10_000;
 }
-/** Both sessions' sets side by side, in the order they were recorded, with the change of reps where the load is the same. */
-export function sideBySide(current: readonly { key: string; label: string; value: string; load: number | null; amount: number | null; used: boolean }[], reference: readonly { value: string; load: number | null; amount: number | null }[]) {
-  return Array.from({ length: Math.max(current.length, reference.length) }, (_, index) => {
-    const now = current[index], before = reference[index];
-    const delta = now && before && now.load === before.load && now.amount !== null && before.amount !== null ? now.amount - before.amount : null;
-    return { key: now?.key ?? `reference-${index}`, number: index + 1, before: before?.value ?? '—', now: now?.value ?? '—', used: !!now?.used, change: delta,
-      beforeAmount: before?.amount ?? null, nowAmount: now?.amount ?? null,
-      delta: delta === null ? '' : delta === 0 ? '=' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` };
-  });
-}
 
-/**
- * «Comparaciones más claras» · One sentence that says why the exercise reads as it does, from the signals behind it. A set that went
- * up while the best set stayed equal is said, so it never contradicts the «=». A load step says it is not a percentage.
- */
-const ORDINAL_DONE = new Set(['improved', 'higher_record']), ORDINAL_DOWN = new Set(['declined', 'lower_record']), ORDINAL_SAME = new Set(['observed_stable', 'same_record']);
-export function evidenceSentence(item: Pick<ExerciseEvidence, 'evidence'>, result: string, pairs: readonly { number: number; change: number | null }[], unit: string | null | undefined): string | null {
-  const load = unit === 'lingotes' ? 'lingotes' : 'kg';
-  const reps = item.evidence.filter(signal => signal.kind === 'reps_at_load');
-  const loads = item.evidence.filter(signal => signal.kind === 'load_at_reps');
-  const more = pairs.filter(pair => pair.change !== null && pair.change > 0);
-  const extra = ORDINAL_SAME.has(result) && more.length ? ` En la serie ${more[0]!.number} hiciste ${more[0]!.change === 1 ? 'una más' : `${more[0]!.change} más`}.` : '';
-  if (reps.length) {
-    const best = reps.reduce((top, signal) => ((signal.anchor ?? 0) > (top.anchor ?? 0) ? signal : top));
-    const where = reps.length === 1 ? `Todo a ${amount(best.anchor ?? 0)} ${load}.` : `Con ${amount(best.anchor ?? 0)} ${load},`;
-    const said = ORDINAL_SAME.has(result) ? `tu mejor serie fue igual (${amount(best.current)} reps), así que da =.`
-      : ORDINAL_DONE.has(result) ? `tu mejor serie pasó de ${amount(best.reference)} a ${amount(best.current)} reps.`
-      : ORDINAL_DOWN.has(result) ? `tu mejor serie pasó de ${amount(best.reference)} a ${amount(best.current)} reps.` : null;
-    if (!said) return null;
-    return `${where} ${reps.length === 1 ? capitalize(said) : said}${extra}`;
-  }
-  const time = item.evidence.find(signal => signal.kind === 'time'), body = item.evidence.find(signal => signal.kind === 'bodyweight_reps');
-  if (time) return `Tu mejor tiempo pasó de ${amount(time.reference)} a ${amount(time.current)} s.${extra}`;
-  if (body) return `Tu mejor serie pasó de ${amount(body.reference)} a ${amount(body.current)} reps.${extra}`;
-  if (loads.length && loads.every(signal => signal.delta > 0)) return 'Con más peso y las mismas reps. No se compara en %, porque el peso cambió.';
-  if (loads.length && loads.every(signal => signal.delta < 0)) return 'Con menos peso y las mismas reps. No se compara en %, porque el peso cambió.';
-  return null;
-}
 /** The load step of an exercise whose only signal is the load: «27,5 → 30 kg». Null otherwise. */
 export function loadStep(item: Pick<ExerciseEvidence, 'evidence'>, unit: string | null | undefined): { up: boolean; text: string } | null {
   if (item.evidence.some(signal => signal.kind !== 'load_at_reps')) return null;
