@@ -556,7 +556,7 @@ export function InsightsScreen() {
     if (router.canGoBack()) router.back();
     else router.replace({ pathname: '/(tabs)/train/history/[id]', params: { id: focusId } });
   }} /> : null;
-  const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Comparar entrenamientos"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="insights-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}{returnToSession}</ScrollView></ScrollHeaderScreen>;
+  const scroll = (children: React.ReactNode) => <ScrollHeaderScreen compact title="Comparar entrenamientos"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="insights-screen" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}{returnToSession}</ScrollView></ScrollHeaderScreen>;
 
   if (state.status === 'loading' && !data) return scroll(<View testID="insights-loading" style={styles.block}><SkeletonBlock height={44} /><SkeletonBlock height={120} /><SkeletonBlock height={176} /><SkeletonBlock height={220} /></View>);
   const failed = <UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
@@ -613,8 +613,10 @@ export function InsightsScreen() {
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     {origin.fromSession && origin.revision && origin.revision !== data.sourceRevision ? <AppText muted testID="insights-session-revised">Los registros cambiaron desde el origen. Esta lectura completa está actualizada.</AppText>
       : changedWhileOpen ? <AppText muted accessibilityLiveRegion="polite" testID="insights-revised-now">Tus registros cambiaron mientras mirabas. Esta lectura está actualizada.</AppText> : null}
-    {chrome && strip.length ? <AppText muted variant="footnote" testID="comparisons-history-scope">Sesiones del gráfico · {periodDateRange({ start: strip.at(-1)!.date, end: strip[0]!.date }, data.today)}</AppText> : null}
-    {chrome ? <ExerciseSegmented accessibilityLabel="Ver por sesiones, ejercicios, cómo llegaste u orden" value={view} options={VIEWS} onChange={setView} /> : null}
+    {chrome ? <View style={styles.topControls}>
+      {strip.length ? <AppText muted variant="footnote" testID="comparisons-history-scope">Sesiones del gráfico · {periodDateRange({ start: strip.at(-1)!.date, end: strip[0]!.date }, data.today)}</AppText> : null}
+      <ExerciseSegmented accessibilityLabel="Ver por sesiones, ejercicios, cómo llegaste u orden" value={view} options={VIEWS} onChange={setView} />
+    </View> : null}
     {/* Precarga: the order of the routine in focus (or the latest one) is read while another view is open, so «Orden» opens ready. */}
     {view !== 'order' ? <RoutineOrderPrefetch client={client} routine={orderRoutine} /> : null}
     {view === 'order' ? <RoutineOrderView client={client} initialRoutine={orderRoutine} routines={routineOptions.filter(option => option.value !== 'all')} />
@@ -676,7 +678,8 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing.lg, padding: brandTokens.layout.screenPadding, paddingBottom: spacing.xxl },
   contextScroll: { flexShrink: 1 },
   contextContent: { paddingTop: 0 },
-  scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingBottom: 120, width: '100%' },
+  scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingTop: spacing.xs, paddingBottom: 120, width: '100%' },
+  topControls: { gap: spacing.xs },
   block: { gap: spacing.sm },
   listHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   detail: { gap: spacing.md, paddingBottom: spacing.md },

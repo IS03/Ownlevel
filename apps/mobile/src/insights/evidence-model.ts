@@ -45,8 +45,9 @@ export function signalRow(signal: ExerciseEvidence['evidence'][number], unit: Un
   const [label, field] = signal.kind === 'reps_at_load' ? [`Con ${number(signal.anchor, loadUnit(unit))}`, amountUnit(unit)]
     : signal.kind === 'load_at_reps' ? [`A ${number(signal.anchor)} reps`, loadUnit(unit)]
     : signal.kind === 'time' ? ['Tiempo', 's'] : ['Repeticiones', 'reps'];
-  const value = `${number(signal.reference)} → ${number(signal.current, field)}`;
-  return { key: `${signal.kind}:${signal.anchor ?? ''}`, arrow: arrow(signal.delta), label, value, spoken: `${label}: ${number(signal.reference)} antes, ${number(signal.current, field)} ahora` };
+  const before = number(signal.reference, field), now = number(signal.current, field);
+  return { key: `${signal.kind}:${signal.anchor ?? ''}`, arrow: arrow(signal.delta), label, before, now,
+    spoken: `${label}. Sesión de referencia: ${before}. Esta sesión: ${now}` };
 }
 /** Why there is no signal, or why the signals do not add up to a result. */
 export function evidenceNote(item: ExerciseEvidence, lane: Lane) {

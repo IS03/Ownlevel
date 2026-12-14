@@ -1,27 +1,17 @@
 import { describe, expect, it } from '@jest/globals';
 import type { ExerciseEvidence, PerformanceChange } from '@/api/performance-insights';
-import { evidenceSentence, foodFacts, loadStep } from './comparison-change';
+import { foodFacts, loadStep } from './comparison-change';
 import { arrivalTimelineOf, rowChangeOf, timelineLabel } from './comparison-arrival';
 
 /** Comparaciones más claras: the words and marks the screens draw. Fictitious values only. */
 type Signal = ExerciseEvidence['evidence'][number];
 const signal = (kind: Signal['kind'], anchor: number | null, reference: number, current: number): Signal =>
   ({ kind, anchor, reference, current, delta: current - reference, currentSetIds: [], referenceSetIds: [] }) as unknown as Signal;
-const pairs = (...changes: (number | null)[]) => changes.map((change, index) => ({ number: index + 1, change }));
-
-describe('frase del ejercicio', () => {
-  it('says the best set was equal, and the set that went up, so it never contradicts the «=»', () => {
-    expect(evidenceSentence({ evidence: [signal('reps_at_load', 20, 12, 12)] }, 'same_record', pairs(0, 0, 1), 'kg'))
-      .toBe('Todo a 20 kg. Tu mejor serie fue igual (12 reps), así que da =. En la serie 3 hiciste una más.');
-    expect(evidenceSentence({ evidence: [signal('reps_at_load', 7.5, 18, 20)] }, 'improved', pairs(2), 'kg'))
-      .toBe('Todo a 7,5 kg. Tu mejor serie pasó de 18 a 20 reps.');
-  });
-  it('a load step is said as such, never as a percentage; an unclear result gets no sentence', () => {
+describe('cambio de carga', () => {
+  it('shows a change of load only when the load signals agree', () => {
     const load = { evidence: [signal('load_at_reps', 10, 27.5, 30)] };
-    expect(evidenceSentence(load, 'improved', [], 'kg')).toMatch(/No se compara en %/);
     expect(loadStep(load, 'kg')).toEqual({ up: true, text: '27,5 → 30 kg' });
     expect(loadStep({ evidence: [signal('load_at_reps', 10, 30, 27.5), signal('load_at_reps', 8, 25, 30)] }, 'kg')).toBeNull();
-    expect(evidenceSentence({ evidence: [signal('reps_at_load', 20, 12, 13)] }, 'ambiguous_evidence', [], 'kg')).toBeNull();
   });
 });
 

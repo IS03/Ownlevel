@@ -1,10 +1,10 @@
 import { ChartBar, ChartSelectionRule } from '@/progress/chart-marks';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { AppIcon, AppSheet, AppText, Heading, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
-import { formatPct, type ArrivalFact } from './comparison-change';
+import { formatExercisePct, formatPct, type ArrivalFact } from './comparison-change';
 import { LANE_TITLE, PARTIAL_LIMIT, type Lane } from './insights-model';
 
 /**
@@ -116,35 +116,41 @@ export function ChangeTally({ up, same, down, testID }: { up: number; same: numb
 /** What an exercise row draws on its right: a bar that grows right (up) or left (down) from the middle, a load step, or «igual». */
 export type RowChange = { kind: 'pct'; pct: number } | { kind: 'load'; up: boolean } | { kind: 'same' } | { kind: 'none'; text: string };
 const BAR_MAX = 25;
-function DivergingMark({ change }: { change: RowChange }) {
+function DivergingMark({ change, stacked }: { change: RowChange; stacked: boolean }) {
   const { colors } = useOwnlevelTheme();
   const width = 96, mid = width / 2;
-  if (change.kind === 'none') return <View style={[styles.mark, { width }]}><AppText muted variant="caption" numberOfLines={2} style={styles.markText}>{change.text}</AppText></View>;
-  return <Svg width={width} height={22} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Line x1={mid} y1={0} x2={mid} y2={22} stroke={colors.border} strokeWidth={1} />
-    {change.kind === 'same' || (change.kind === 'pct' && change.pct === 0) ? <Circle cx={mid} cy={11} r={4} fill="none" stroke={colors.textMuted} strokeWidth={1.5} /> : null}
-    {change.kind === 'load' ? <SvgText x={change.up ? mid + 6 : mid - 6} y={15} fontSize={11} fontWeight="600" fill={colors.primary} textAnchor={change.up ? 'start' : 'end'}>{change.up ? '↑ peso' : '↓ peso'}</SvgText> : null}
-    {change.kind === 'pct' && change.pct !== 0 ? (() => {
-      const length = Math.max(4, (Math.min(BAR_MAX, Math.abs(change.pct)) / BAR_MAX) * (mid - 4)), up = change.pct > 0;
-      const label = `${up ? '+' : '−'}${Math.round(Math.abs(change.pct)) || '<1'}`;
-      return <>
-        <Rect x={up ? mid : mid - length} y={8} width={length} height={6} rx={3} fill={colors.primary} fillOpacity={up ? 1 : 0.45} />
-        <SvgText x={up ? width : 0} y={7} fontSize={11} fontWeight="600" fill={up ? colors.text : colors.textMuted} textAnchor={up ? 'end' : 'start'}>{label}</SvgText>
-      </>;
-    })() : null}
-  </Svg>;
+  if (change.kind !== 'pct') {
+    const label = change.kind === 'none' ? change.text : change.kind === 'same' ? 'Igual' : change.up ? '↑ Peso' : '↓ Peso';
+    return <View style={[styles.mark, stacked && styles.markStacked]}>
+      <AppText muted={change.kind === 'none'} variant={change.kind === 'none' ? 'footnote' : 'headline'}>{label}</AppText>
+    </View>;
+  }
+  const up = change.pct > 0, magnitude = Math.abs(change.pct), capped = magnitude > BAR_MAX;
+  const length = Math.max(4, (Math.min(BAR_MAX, magnitude) / BAR_MAX) * (mid - 4));
+  return <View style={[styles.mark, stacked && styles.markStacked]}>
+    <AppText variant="headline" numeric>{formatExercisePct(change.pct)}</AppText>
+    <Svg width={width} height={14} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Line x1={4} y1={7} x2={width - 4} y2={7} stroke={colors.border} />
+      <Line x1={mid} y1={1} x2={mid} y2={13} stroke={colors.textMuted} />
+      {change.pct === 0 ? <Circle cx={mid} cy={7} r={3} fill={colors.textMuted} /> :
+        <Rect x={up ? mid : mid - length} y={4} width={length} height={6} rx={3} fill={colors.primary} fillOpacity={up ? 1 : 0.45} />}
+    </Svg>
+    {capped ? <AppText muted variant="caption" numeric>{`Barra al tope: ${BAR_MAX} %`}</AppText> : null}
+  </View>;
 }
 /** One exercise of the session: its name and what was recorded, and the change drawn on the right. The whole row opens its sets. */
 export function DivergingRow({ name, detail, change, spoken, onPress }: { name: string; detail?: string | null; change: RowChange; spoken: string; onPress: () => void }) {
   const reduced = useReduceMotion();
-  const { fontScale } = useWindowDimensions();
-  return <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress}
-    style={({ pressed }) => [styles.exRow, fontScale > 1.3 && styles.exRowStacked, pressedStyle(pressed, reduced)]}>
-    <View style={styles.flex}>
-      <AppText variant="subheadline" style={styles.exName} numberOfLines={fontScale > 1.3 ? undefined : 1}>{name}</AppText>
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 360;
+  const scaleNote = change.kind === 'pct' && Math.abs(change.pct) > BAR_MAX ? ` La barra llega al tope de ${BAR_MAX} por ciento.` : '';
+  return <Pressable accessibilityRole="button" accessibilityLabel={spoken + scaleNote} onPress={onPress}
+    style={({ pressed }) => [styles.exRow, stacked && styles.exRowStacked, pressedStyle(pressed, reduced)]}>
+    <View style={stacked ? undefined : styles.flex}>
+      <AppText variant="subheadline" style={styles.exName}>{name}</AppText>
       {detail ? <AppText muted variant="caption" numeric>{detail}</AppText> : null}
     </View>
-    <DivergingMark change={change} />
+    <DivergingMark change={change} stacked={stacked} />
   </Pressable>;
 }
 
@@ -247,38 +253,10 @@ const styles = StyleSheet.create({
   tally: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.xs },
   tallyCell: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
   exRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 6 },
-  exRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  exRowStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
   exName: { fontWeight: '600' },
-  mark: { justifyContent: 'center' },
-  markText: { textAlign: 'right' },
+  mark: { minWidth: 96, maxWidth: '45%', gap: spacing.xs, alignItems: 'flex-end' },
+  markStacked: { maxWidth: '100%', alignItems: 'flex-start' },
   method: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   sheet: { gap: spacing.md, padding: brandTokens.layout.screenPadding, paddingBottom: spacing.xxl },
 });
-
-/**
- * The sets of the two sessions as slopes: the previous time on the left, this time on the right, one line per set in its order.
- * The line tilts by the change of reps at the same load; the set the comparison rests on is thicker and in the accent.
- */
-export function SetSlopes({ pairs, before, now, label }: { pairs: readonly { key: string; number: number; before: string; now: string; used: boolean; change: number | null }[]; before: string; now: string; label: string }) {
-  const { colors } = useOwnlevelTheme();
-  const [width, setWidth] = useState(0);
-  const row = 40, top = 26, height = top + pairs.length * row, left = 72, right = Math.max(left + 40, width - 88);
-  const tilt = (change: number | null) => change === null ? 0 : Math.max(-14, Math.min(14, -change * 7));
-  return <View accessible accessibilityRole="image" accessibilityLabel={label} onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height }} testID="evidence-slopes">
-    {width ? <Svg width={width} height={height}>
-      <SvgText x={left} y={12} fontSize={11} fill={colors.textMuted} textAnchor="middle">{before}</SvgText>
-      <SvgText x={right} y={12} fontSize={11} fill={colors.textMuted} textAnchor="middle">{now}</SvgText>
-      <Line x1={left} y1={top - 4} x2={left} y2={height} stroke={colors.border} />
-      <Line x1={right} y1={top - 4} x2={right} y2={height} stroke={colors.border} />
-      {pairs.map((pair, index) => {
-        const y = top + index * row + row / 2, end = y + tilt(pair.change);
-        return <G key={pair.key}>
-          <Line x1={left} y1={y} x2={right} y2={end} stroke={colors.primary} strokeOpacity={pair.used ? 1 : 0.45} strokeWidth={pair.used ? 3 : 2} strokeLinecap="round" />
-          <SvgText x={left - 8} y={y + 4} fontSize={12} fill={colors.text} textAnchor="end">{pair.before}</SvgText>
-          <SvgText x={right + 8} y={end + 4} fontSize={12} fill={colors.text}>{pair.change ? `${pair.now} · ${pair.change > 0 ? '+' : '−'}${Math.abs(pair.change)}` : pair.now}</SvgText>
-          <SvgText x={(left + right) / 2} y={Math.min(y, end) - 6} fontSize={10} fill={colors.textMuted} textAnchor="middle">{`serie ${pair.number}${pair.used ? ' · cuenta' : ''}`}</SvgText>
-        </G>;
-      })}
-    </Svg> : null}
-  </View>;
-}

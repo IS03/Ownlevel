@@ -1,7 +1,7 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
@@ -12,13 +12,11 @@ import { contextRows, evidenceMatch, evidenceNote, evidenceSelectionOf, recordRo
 import { FactRow } from './insights-screen';
 import { InsightRow } from './insight-row';
 import { referenceText, statusArrow, statusText } from './insights-model';
-import { evidenceChange, evidenceSentence, formatPct, loadStep, sideBySide } from './comparison-change';
-import { Kicker, MethodLine, SetSlopes } from './comparison-parts';
+import { evidenceChange, formatExercisePct, loadStep } from './comparison-change';
+import { Kicker, MethodLine } from './comparison-parts';
 import { insightsReturnHref } from './navigation';
 import { useInsightsRouter } from './insights-router';
 
-/** The result in plain words, the same for both methods: the method's name lives in «Cómo comparamos». */
-const PLAIN: Record<string, string> = { improved: 'Mejoró', higher_record: 'Mejoró', observed_stable: 'Igual', same_record: 'Igual', declined: 'Bajó', lower_record: 'Bajó' };
 const Section = ({ title }: { title: string }) => <AppText muted variant="footnote" style={styles.section} accessibilityRole="header">{title}</AppText>;
 
 /**
@@ -28,6 +26,8 @@ const Section = ({ title }: { title: string }) => <AppText muted variant="footno
 export function EvidenceScreen() {
   const { client } = useMobileApi();
   const { colors } = useOwnlevelTheme();
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 360;
   const router = useInsightsRouter();
   const params = useLocalSearchParams();
   const selection = evidenceSelectionOf(params);
@@ -38,12 +38,12 @@ export function EvidenceScreen() {
   const load = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchInsightsEvidence(c, { session, exercise, lane }, signal), [session, exercise, lane]);
   const { state, data, refresh } = useProgressResource(selection ? client : null, key, load);
   const reduced = useReduceMotion();
-  // #533 · The side-by-side table is the reading; every set, signal, record and context stays one tap away, never removed.
+  // The measured extrema are visible; the complete sets, records and context stay one tap away.
   const [detail, setDetail] = useState(false);
   const back = () => { if (router.canGoBack()) router.back(); else router.replace(insightsReturnHref(params) ?? '/(tabs)/train/insights'); };
   const backButton = <Button label="Volver a Comparaciones" onPress={back} />;
   const refreshControl = <PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />;
-  const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Ejercicio"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="evidence-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={selection ? refreshControl : undefined}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
+  const scroll = (children: React.ReactNode) => <ScrollHeaderScreen compact title="Ejercicio"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="evidence-screen" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={selection ? refreshControl : undefined}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
 
   if (!selection) return scroll(<UnavailableState title="No encontramos esta comparación" description="Volvé a Comparaciones y elegí el ejercicio de nuevo." action={backButton} />);
   if (state.status === 'loading' && !data) return scroll(<View style={styles.block} testID="evidence-loading"><SkeletonBlock height={72} /><SkeletonBlock height={132} /><SkeletonBlock height={176} /></View>);
@@ -56,36 +56,52 @@ export function EvidenceScreen() {
     {backButton}
   </View>);
   const { item } = data, result = resultOf(item);
+  const { reference, current } = item;
   const note = evidenceNote(item, lane), records = recordRows(item, lane);
   const signals = item.evidence.map(signal => signalRow(signal, item.context?.unit));
-  const against = item.reference ? referenceText(item.reference.ageDays, item.reference.date) : null;
-  // #533 · The measured change leads, and both sessions sit side by side; the full lists stay below as the evidence.
+  const against = reference ? referenceText(reference.ageDays, reference.date) : null;
   const pct = evidenceChange(item, result);
-  const currentRows = sideRows(item.current, item, 'current'), referenceRows = item.reference ? sideRows(item.reference, item, 'reference') : [];
-  const pairs = item.reference ? sideBySide(currentRows, referenceRows) : [];
-  // One load on both sides: the slopes show reps only (the sentence names the load). The set that counts is the best one used.
-  const loadsShown = new Set([...currentRows, ...referenceRows].map(row => row.load));
-  const oneLoad = loadsShown.size === 1 && !loadsShown.has(null);
-  const best = Math.max(-Infinity, ...pairs.filter(pair => pair.used && pair.nowAmount !== null).map(pair => pair.nowAmount!));
-  const bestIndex = pairs.findIndex(pair => pair.used && pair.nowAmount === best);
-  const slopes = pairs.map((pair, index) => ({ ...pair, used: index === bestIndex,
-    before: oneLoad && pair.beforeAmount !== null ? String(pair.beforeAmount) : pair.before, now: oneLoad && pair.nowAmount !== null ? String(pair.nowAmount) : pair.now }));
-  const sentence = evidenceSentence(item, result, pairs, item.context?.unit), step = loadStep(item, item.context?.unit);
+  const change = pct === null ? null : formatExercisePct(pct);
+  const basis = item.context?.unit === 'seconds' ? 'Tiempo' : item.context?.unit === 'reps' ? 'Repeticiones con peso corporal' : 'Repeticiones al mismo peso';
+  const step = loadStep(item, item.context?.unit);
   return scroll(<>
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     <View style={styles.block}>
-      {item.current.date ? <Kicker>{`${dayShort(item.current.date)}${item.reference?.date ? ` frente al ${dayShort(item.reference.date)}` : ''}`}</Kicker> : null}
       <Heading level={2}>{item.name || 'Ejercicio'}</Heading>
-      <AppText variant="headline" numeric testID="evidence-result" accessibilityLabel={`${statusText(lane, result)}${lane === 'partial' && statusArrow(result) ? ', con contexto parcial' : ''}${against ? `. ${against}` : ''}${pct !== null ? `. Cambio medido: ${formatPct(pct)}, repeticiones al mismo peso` : ''}`}>
-        {statusArrow(result) ? `${statusArrow(result)} ` : ''}{PLAIN[result] ?? statusText(lane, result)}{pct !== null ? <AppText variant="headline" numeric testID="evidence-change">{` · ${formatPct(pct)}`}</AppText> : null}
-      </AppText>
+      <View style={[styles.result, stacked && styles.stacked]}>
+        <AppText variant="headline" testID="evidence-result" style={styles.resultLabel} accessibilityLabel={`${statusText(lane, result)}${lane === 'partial' && statusArrow(result) ? ', con contexto parcial' : ''}${against ? `. ${against}` : ''}`}>
+          {statusArrow(result) ? `${statusArrow(result)} ` : ''}{statusText(lane, result)}
+        </AppText>
+        {change !== null ? <View accessible style={!stacked ? styles.resultValue : undefined} accessibilityLabel={`Cambio medido: ${change}. ${basis}`}>
+          <AppText variant="title2" numeric testID="evidence-change">{change}</AppText>
+          <AppText muted variant="footnote">{basis}</AppText>
+        </View> : null}
+      </View>
       {match === 'newer' ? <AppText muted variant="footnote" testID="evidence-newer">Hubo cambios en tus registros desde que abriste Comparaciones. La comparación es la misma; estos son los datos de ahora.</AppText> : null}
-      {step ? <View style={[styles.pill, { backgroundColor: colors.brandSubtle }]} testID="evidence-load-step"><AppText variant="footnote" numeric style={{ color: colors.primary, fontWeight: '600' }}>{`${step.up ? '↑ Subiste' : '↓ Bajaste'} peso · ${step.text}`}</AppText></View> : null}
+      {step ? <AppText variant="subheadline" testID="evidence-load-step">{`${step.up ? '↑ Subiste' : '↓ Bajaste'} peso con las mismas repeticiones.`}</AppText> : null}
       {lane === 'partial' ? <MethodLine lanes={['partial']} testID="evidence-partial-limit" /> : null}
     </View>
-    {pairs.length ? <SetSlopes pairs={slopes} before={item.reference?.date ? dayShort(item.reference.date) : 'Antes'} now={item.current.date ? dayShort(item.current.date) : 'Ahora'}
-      label={slopes.map(pair => `Serie ${pair.number}: antes ${pair.before}, ahora ${pair.now}${pair.delta ? `, ${pair.delta === '=' ? 'igual' : pair.delta}` : ''}${pair.used ? ', es la que cuenta' : ''}`).join('. ')} /> : null}
-    {sentence ? <AppText testID="evidence-sentence">{sentence}</AppText> : null}
+    {reference ? <View style={styles.series} testID="evidence-series">
+      <Kicker>{signals.length ? 'Mejores series comparadas' : 'Sesiones'}</Kicker>
+      <View style={[styles.columns, stacked && styles.stacked]}>
+        <Endpoint label="Sesión de referencia" value={reference.date ? dayShort(reference.date) : 'Sin fecha'} stacked={stacked} />
+        <Endpoint label="Esta sesión" value={current.date ? dayShort(current.date) : 'Sin fecha'} stacked={stacked} />
+      </View>
+      <View testID="evidence-signals">
+        {signals.map(row => <View key={row.key} accessible accessibilityLabel={row.spoken} style={[styles.signal, { borderColor: colors.border }]}>
+          <AppText variant="subheadline">{row.arrow ? `${row.arrow}  ` : ''}{row.label}</AppText>
+          <View style={[styles.columns, stacked && styles.stacked]}>
+            <Endpoint label={stacked ? 'Sesión de referencia' : undefined} value={row.before} stacked={stacked} />
+            <Endpoint label={stacked ? 'Esta sesión' : undefined} value={row.now} stacked={stacked} />
+          </View>
+        </View>)}
+      </View>
+      {note ? <AppText muted variant="footnote" testID="evidence-note">{note}</AppText> : null}
+    </View> : <View style={styles.block} testID="evidence-no-reference">
+      {current.date ? <Kicker>{dayShort(current.date)}</Kicker> : null}
+      <AppText muted>Sin una sesión compatible para comparar.</AppText>
+      {note ? <AppText muted variant="footnote" testID="evidence-note">{note}</AppText> : null}
+    </View>}
     <Pressable accessibilityRole="button" accessibilityState={{ expanded: detail }} accessibilityLabel="Detalle de la comparación: todas las series, señales, récords y contexto" testID="evidence-detail-toggle"
       onPress={() => setDetail(current => !current)} style={({ pressed }) => [styles.toggle, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
       <View style={styles.flex}>
@@ -95,24 +111,15 @@ export function EvidenceScreen() {
       <AppIcon color={colors.textMuted} name={detail ? 'chevronDown' : 'chevronRight'} size={15} />
     </Pressable>
     {detail ? <>
-    {/* #518 · First the sets: this session's and the reference's, each under its date. Then what was compared. */}
+    {/* #518 · All original sets, including the ones the comparison did not use. */}
     <View testID="evidence-current">
-      <Section title={sideTitle(item.current, 'current')} />
-      {sideRows(item.current, item, 'current').map(row => <FactRow key={row.key} label={row.label} value={row.value} detail={row.detail} spoken={row.spoken} />)}
+      <Section title={sideTitle(current, 'current')} />
+      {sideRows(current, item, 'current').map(row => <FactRow key={row.key} label={row.label} value={row.value} detail={row.detail} spoken={row.spoken} />)}
     </View>
-    {item.reference ? <View testID="evidence-reference">
-      <Section title={sideTitle(item.reference, 'reference')} />
-      {sideRows(item.reference, item, 'reference').map(row => <FactRow key={row.key} label={row.label} value={row.value} detail={row.detail} spoken={row.spoken} />)}
-      <InsightRow label="Abrir la sesión de referencia" spoken="Abrir la sesión de referencia" onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: item.reference!.sessionId } })} />
-    </View> : <View testID="evidence-no-reference">
-      <Section title="Sesión de referencia" />
-      <AppText muted>Sin una sesión compatible para comparar.</AppText>
-    </View>}
-    <View testID="evidence-signals">
-      <Section title="Qué se comparó" />
-      {signals.map(row => <FactRow key={row.key} arrow={row.arrow} label={row.label} value={row.value} spoken={row.spoken} />)}
-      {note ? <AppText muted variant="footnote" style={styles.note} testID="evidence-note">{note}</AppText> : null}
-    </View>
+    {reference ? <View testID="evidence-reference">
+      <Section title={sideTitle(reference, 'reference')} />
+      {sideRows(reference, item, 'reference').map(row => <FactRow key={row.key} label={row.label} value={row.value} detail={row.detail} spoken={row.spoken} />)}
+    </View> : null}
     <View testID="evidence-records">
       <Section title={lane === 'strict' ? 'Récords en este contexto' : 'Lo más alto con contexto parcial'} />
       {records.length ? records.map(row => <FactRow key={row.key} label={row.label} value={row.value} spoken={row.spoken} />)
@@ -125,19 +132,35 @@ export function EvidenceScreen() {
     </View>
     </> : null}
     <View>
-      <InsightRow label="Abrir esta sesión" spoken="Abrir esta sesión" onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: item.current.sessionId } })} />
+      <InsightRow label="Abrir esta sesión" spoken="Abrir esta sesión" onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: current.sessionId } })} />
+      {reference ? <InsightRow label="Abrir la sesión de referencia" spoken="Abrir la sesión de referencia" onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: reference.sessionId } })} /> : null}
       <InsightRow label="Ver historial de este ejercicio" spoken={`Ver historial de ${item.name || 'este ejercicio'}`} onPress={() => router.push({ pathname: '/(tabs)/train/history/exercise/[id]', params: { id: data.exerciseId } })} />
     </View>
   </>);
 }
 
+function Endpoint({ label, value, stacked }: { label?: string; value: string; stacked: boolean }) {
+  return <View style={[styles.endpoint, !stacked && styles.half]}>
+    {label ? <AppText muted variant="caption">{label}</AppText> : null}
+    <AppText numeric variant="headline">{value}</AppText>
+  </View>;
+}
+
 const styles = StyleSheet.create({
-  scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingBottom: 120, width: '100%' },
+  scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.lg, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingTop: spacing.xs, paddingBottom: 120, width: '100%' },
   block: { gap: spacing.sm },
+  series: { gap: spacing.xs },
+  result: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  resultLabel: { flexShrink: 1 },
+  resultValue: { flex: 1 },
+  columns: { flexDirection: 'row', gap: spacing.md },
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.xs },
+  endpoint: { gap: spacing.xs },
+  half: { flex: 1 },
+  signal: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingVertical: spacing.xs },
   section: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
   note: { paddingTop: spacing.xs },
   flex: { flex: 1, flexShrink: 1 },
   toggle: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
-  pill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
 });
 const dayShort = (date: string) => new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');

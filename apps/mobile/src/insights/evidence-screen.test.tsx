@@ -49,9 +49,8 @@ const serve = (source: InsightsSource, revision = REVISION) => async (options: R
 };
 const selection = (over: Partial<Record<string, string>> = {}) => ({ session: id(2, 1), exercise: EX, lane: 'strict', reference: id(2, 0), result: 'improved', revision: REVISION, insightsReturn: '1', insightsDate: '2029-03-03', ...over });
 const screen = (ui: React.ReactElement) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light">{ui}</OwnlevelThemeProvider></SafeAreaProvider>);
-// #533: the full detail is folded under the side-by-side table; these tests read it, so they unfold it first when it is there.
-const open = async () => { const view = screen(<EvidenceScreen />); await act(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
-  const toggle = view.queryByTestId('evidence-detail-toggle'); if (toggle) fireEvent.press(toggle); return view; };
+const open = async (expand = true) => { const view = screen(<EvidenceScreen />); await act(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
+  const toggle = view.queryByTestId('evidence-detail-toggle'); if (expand && toggle) fireEvent.press(toggle); return view; };
 
 beforeEach(() => { mockParams = {}; mockCanGoBack = true; mockPush.mockClear(); mockBack.mockClear(); mockReplace.mockClear(); mockRead.mockReset(); clearConfirmedReads(mockClient); });
 
@@ -67,7 +66,8 @@ describe('#367 evidencia de una comparación', () => {
     expect(view.getByTestId('evidence-result').props.accessibilityLabel).toMatch(/Frente al (jueves|viernes|miércoles)/);
     const signals = within(view.getByTestId('evidence-signals'));
     expect(signals.getByText(/Con 80 kg$/)).toBeTruthy();
-    expect(signals.getByText('8 → 10 reps')).toBeTruthy();
+    const at80 = within(signals.getByLabelText('Con 80 kg. Sesión de referencia: 8 reps. Esta sesión: 10 reps'));
+    expect(at80.getByText('8 reps')).toBeTruthy(); expect(at80.getByText('10 reps')).toBeTruthy();
     const current = within(view.getByTestId('evidence-current'));
     expect(current.getByText('80 kg × 10')).toBeTruthy(); expect(current.getByText('90 kg × 7')).toBeTruthy();
     expect(current.getAllByText('En la comparación')).toHaveLength(2);
@@ -76,6 +76,57 @@ describe('#367 evidencia de una comparación', () => {
     const records = within(view.getByTestId('evidence-records'));
     expect(records.getByText('Más reps con 80 kg')).toBeTruthy(); expect(records.queryByText(/Carga más alta/)).toBeNull();
     expect(view.queryByTestId('evidence-partial-limit')).toBeNull();
+  });
+
+  it('pairs only the extrema from each comparable condition and keeps the other recorded series and original sessions', async () => {
+    mockParams = selection();
+    mockRead.mockImplementation(serve(history([[[8, 80], [4, 90], [6, 80]], [[5, 90], [10, 80], [7, 80]]])));
+    const view = await open(false);
+    const series = within(view.getByTestId('evidence-series'));
+    expect(series.getByLabelText('Con 80 kg. Sesión de referencia: 8 reps. Esta sesión: 10 reps')).toBeTruthy();
+    expect(series.getByLabelText('Con 90 kg. Sesión de referencia: 4 reps. Esta sesión: 5 reps')).toBeTruthy();
+    expect(series.queryByText('7 reps')).toBeNull();
+    expect(view.queryByTestId('evidence-current')).toBeNull();
+    fireEvent.press(view.getByTestId('evidence-detail-toggle'));
+    expect(within(view.getByTestId('evidence-current')).getByText('80 kg × 7')).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Abrir esta sesión' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: id(2, 1) } });
+    fireEvent.press(view.getByRole('button', { name: 'Abrir la sesión de referencia' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: id(2, 0) } });
+  });
+
+  it('labels each side when the values stack at larger text sizes', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const size = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 320, height: 700, scale: 3, fontScale: 2 });
+    try {
+      mockParams = selection();
+      mockRead.mockImplementation(serve(history([[[8, 80]], [[10, 80]]])));
+      const view = await open(false);
+      const pair = view.getByLabelText('Con 80 kg. Sesión de referencia: 8 reps. Esta sesión: 10 reps');
+      expect(within(pair).getByText('Sesión de referencia')).toBeTruthy();
+      expect(within(pair).getByText('Esta sesión')).toBeTruthy();
+      expect(view.getByTestId('evidence-change')).toHaveTextContent('+25 %');
+    } finally { size.mockRestore(); }
+  });
+
+  it('shows measured zero with the same series on both sides', async () => {
+    mockParams = selection({ result: 'observed_stable' });
+    mockRead.mockImplementation(serve(history([[[8, 80]], [[8, 80]]])));
+    const view = await open(false);
+    expect(view.getByLabelText('Cambio medido: 0 %. Repeticiones al mismo peso')).toBeTruthy();
+    expect(view.getByLabelText('Con 80 kg. Sesión de referencia: 8 reps. Esta sesión: 8 reps')).toBeTruthy();
+  });
+
+  it('keeps the original accessible without a fabricated reference or zero', async () => {
+    mockParams = selection({ session: id(2, 0), result: 'insufficient_comparison', reference: 'none' });
+    mockRead.mockImplementation(serve(history([[[8, 80]]])));
+    const view = await open(false);
+    expect(view.getByTestId('evidence-no-reference')).toBeTruthy();
+    expect(view.queryByTestId('evidence-change')).toBeNull();
+    expect(view.queryByTestId('evidence-series')).toBeNull();
+    expect(view.queryByRole('button', { name: 'Abrir la sesión de referencia' })).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Abrir esta sesión' }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: id(2, 0) } });
   });
 
   it('says why more load with fewer reps does not prove an improvement, also next to a signal that went up', async () => {
@@ -104,12 +155,13 @@ describe('#367 evidencia de una comparación', () => {
   });
 
   it('keeps seconds, bodyweight reps and lingotes in their own words', async () => {
-    for (const [mode, rows, text] of [['Tiempo (segundos)', [[[30, null]], [[40, null]]], '30 → 40 s'], ['Peso corporal', [[[10, null]], [[12, null]]], '10 → 12 reps'], ['Lingotes (no kg)', [[[8, 3]], [[9, 3]]], '8 → 9 reps']] as const) {
+    for (const [mode, rows, before, now] of [['Tiempo (segundos)', [[[30, null]], [[40, null]]], '30 s', '40 s'], ['Peso corporal', [[[10, null]], [[12, null]]], '10 reps', '12 reps'], ['Lingotes (no kg)', [[[8, 3]], [[9, 3]]], '8 reps', '9 reps']] as const) {
       clearConfirmedReads(mockClient);
       mockParams = selection();
       mockRead.mockImplementation(serve(history(rows as unknown as Set_[][], mode)));
       const view = await open();
-      expect(within(view.getByTestId('evidence-signals')).getByText(text)).toBeTruthy();
+      const signals = within(view.getByTestId('evidence-signals'));
+      expect(signals.getByText(before)).toBeTruthy(); expect(signals.getByText(now)).toBeTruthy();
       if (mode === 'Lingotes (no kg)') expect(within(view.getByTestId('evidence-signals')).getByText(/Con 3 lingotes$/)).toBeTruthy();
       view.unmount();
     }
@@ -120,7 +172,7 @@ describe('#367 evidencia de una comparación', () => {
     mockRead.mockImplementation(serve(history([[[8, 80]], [[9, 80]]], 'Peso total', null)));
     const view = await open();
     // The result in plain words; the method is named by its limit line.
-    expect(view.getByTestId('evidence-result')).toHaveTextContent(/↑ Mejoró/);
+    expect(view.getByTestId('evidence-result')).toHaveTextContent(/↑ Registro superior/);
     expect(view.getByTestId('evidence-result').props.accessibilityLabel).toMatch(/con contexto parcial/);
     expect(view.getByTestId('evidence-partial-limit')).toBeTruthy();
     expect(view.getByText('Lo más alto con contexto parcial')).toBeTruthy();
