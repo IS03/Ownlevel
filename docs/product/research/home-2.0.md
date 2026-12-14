@@ -1,10 +1,10 @@
 # Inicio 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **investigación futura; nueve decisiones recomendadas, pendientes de aprobación del PO; sin prioridad ni ejecución asignadas**.
+14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**.
 
 ## Fuente y alcance
 
-Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 oportunidades. Lienzo aportado https://claude.ai/artifact/EbAfpAJYj8w59zLxuwFD3j (no se verificó acceso externo). Datos ficticios y render conceptual, no prueba iOS. No publicar PDF ni datos personales. A «Hoy, en orden» recomendada: jerarquía editorial, fila Ahora contextual, orden estable del usuario. B «Tablero de cifras»: rescatar configuración/densidad, no adoptar cuadrícula genérica. C «Línea del día»: dependiente de F1 y Nutrición 2.0; conservar como alternativa futura, no aprobada.
+Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 oportunidades. Lienzo aportado https://claude.ai/artifact/EbAfpAJYj8w59zLxuwFD3j (no se verificó acceso externo). Datos ficticios y render conceptual, no prueba iOS. No publicar PDF ni datos personales. A «Hoy, en orden» aprobada: jerarquía editorial, fila Ahora contextual, orden estable del usuario. B «Tablero de cifras»: rescatar configuración/densidad, no adoptar cuadrícula genérica. C «Línea del día»: dependiente de F1 y Nutrición 2.0; conservar como alternativa futura, no aprobada.
 
 ## Contraste de código y rendimiento
 
@@ -40,7 +40,7 @@ Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 opo
 |19|Pasos/sueño Salud|Contrato/Apple Salud|Importación aparte, opt-in, manual prioritario, procedencia y ausencia.|
 |20|Widget Tu día|Preferencia/F3|Selección propia por instancia, privacidad y actualización independiente, no duplicar F3.|
 
-## Nueve decisiones recomendadas de Dirección (pendientes PO)
+## Nueve decisiones aprobadas por el Product Owner — 14/12/2026
 
 | ID | Decisión |
 |---|---|
@@ -53,6 +53,8 @@ Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 opo
 |D7|Balance estimado opcional, apagado inicialmente; nunca sumar al gasto ni valorar como mejor/peor.|
 |D8|Sustituir tira por /home únicamente con paridad comprobada y sin perder everTrained/Última vez/detalle, mantener lectura si necesaria.|
 |D9|Selección y orden de métricas de Inicio independientes de Nutrición, mismos IDs y registro canónico, respetar activas/archivadas. Inicializar desde selección vigente para no perder accesos.|
+
+El propietario aprueba D1–D9 y las correcciones de Dirección como evolución futura. Se ratifica A, el orden elegido por el usuario, la fila Ahora configurable, las preferencias independientes, la privacidad voluntaria y la densidad adaptable. La reducción de lecturas queda condicionada a consumidores, caché, invalidación y paridad comprobadas; no se autoriza eliminar lecturas compartidas ni afirmar ahorro antes de medir. El tipo de día exige comprobar su fuente y compatibilidad del contrato; el resumen de la semana pasada requiere datos del rango correcto. No se aprueba ejecutar las 20 oportunidades en bloque, ampliar contratos, crear issues ejecutables ni modificar prioridades F0–F5. El editor genérico no es requisito previo de F1; las integraciones mantienen sus propios gates. La secuencia siguiente sigue siendo candidata.
 
 ## Cinco bocetos y secuencia candidata
 
