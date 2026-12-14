@@ -1,9 +1,10 @@
 import { ChartBar } from './chart-marks';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, ChipGroup, Heading, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppIcon, AppText, ChipGroup, Heading, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -32,14 +33,65 @@ export function trainingPerformanceRows(data: ProgressTraining): PerformanceRow[
 function SectionTitle({ children, description }: { children: string; description: string }) {
   return <View style={styles.stack}><View style={styles.between}><Heading level={2} style={styles.flex}>{children}</Heading></View><AppText muted variant="subheadline">{description}</AppText></View>;
 }
-function Disclosure({ title, children, initialOpen = false, testID }: { title: string; children: ReactNode; initialOpen?: boolean; testID?: string }) {
-  const [open, setOpen] = useState(initialOpen), { colors } = useOwnlevelTheme();
-  return <View style={[styles.disclosure, { borderColor: colors.border }]} testID={testID}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={styles.disclosureButton}>
+type DisclosureProps = { title: string; children: ReactNode; initialOpen?: boolean; testID?: string };
+
+function Disclosure({ title, children, initialOpen = false, testID, animate = false }: DisclosureProps & { animate?: boolean }) {
+  const [{ open, hasOpened }, setDisclosure] = useState({ open: initialOpen, hasOpened: initialOpen });
+  const { colors } = useOwnlevelTheme();
+  return <View style={[styles.disclosure, animate && styles.animatedDisclosure, { borderColor: colors.border }]} testID={testID}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+      onPress={() => setDisclosure(state => ({ open: !state.open, hasOpened: true }))} style={styles.disclosureButton}>
       <AppText variant="headline" style={styles.flex}>{title}</AppText><AppIcon name={open ? 'minus' : 'plus'} size={20} color={colors.textMuted} />
-    </Pressable>{open ? <View style={styles.stack}>{children}</View> : null}
+    </Pressable>
+    {animate ? <EvolutionReveal open={open} initialOpen={initialOpen}>{hasOpened ? children : null}</EvolutionReveal>
+      : open ? <View style={styles.stack}>{children}</View> : null}
   </View>;
 }
+
+export function TrainingDisclosure(props: DisclosureProps) {
+  return <Disclosure {...props} animate />;
+}
+
+const revealTiming = { duration: brandTokens.motion.duration.base, easing: Easing.bezier(...brandTokens.motion.easing) };
+// Reduced motion replaces the size animation with an opacity-only transition.
+const fadeTiming = { ...revealTiming, duration: brandTokens.motion.duration.fast, reduceMotion: ReduceMotion.Never };
+
+function EvolutionReveal({ open, initialOpen, children }: { open: boolean; initialOpen: boolean; children: ReactNode }) {
+  const reduced = useReduceMotion();
+  const naturalHeight = useSharedValue(0), height = useSharedValue(0);
+  const opacity = useSharedValue(initialOpen ? 1 : 0);
+  useEffect(() => {
+    const next = open ? naturalHeight.get() : 0;
+    if (!reduced) {
+      opacity.set(1);
+      height.set(withTiming(next, revealTiming));
+    } else if (open) {
+      height.set(next);
+      if (next > 0) opacity.set(withTiming(1, fadeTiming));
+    } else {
+      opacity.set(withTiming(0, fadeTiming, finished => {
+        if (finished) height.set(0);
+      }));
+    }
+  }, [height, naturalHeight, open, opacity, reduced]);
+  const animatedStyle = useAnimatedStyle(() => ({ height: height.get(), opacity: opacity.get() }));
+
+  return <Animated.View style={[styles.reveal, animatedStyle]} testID="training-evolution-panel"
+    pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open}
+    importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}>
+    {children ? <View style={styles.measureEvolution} testID="training-evolution-content" onLayout={event => {
+      const next = event.nativeEvent.layout.height;
+      const previous = naturalHeight.get();
+      if (next <= 0 || next === previous) return;
+      naturalHeight.set(next);
+      if (!open) return;
+      // Measure in its own flow so late intrinsic sizes (selector, readout) can retarget the reveal.
+      height.set(reduced || (initialOpen && previous === 0) ? next : withTiming(next, revealTiming));
+      if (reduced && previous === 0 && !initialOpen) opacity.set(withTiming(1, fadeTiming));
+    }}>{children}</View> : null}
+  </Animated.View>;
+}
+
 function Stat({ label, value, previous }: { label: string; value: string; previous?: string | null }) {
   return <View style={styles.stat} accessible accessibilityLabel={`${label}: ${value}${previous ? `; antes, ${previous}` : ''}`}><AppText numeric variant="title2">{value}</AppText><AppText muted variant="caption">{label}</AppText>{previous ? <AppText muted numeric variant="caption">Antes, {previous}</AppText> : null}</View>;
 }
@@ -226,6 +278,6 @@ const styles = StyleSheet.create({
   muscle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, minHeight: brandTokens.layout.minTouch }, muscleBars: { flex: 1, minWidth: spacing.xl, gap: spacing.xs }, previousBar: { height: 2, borderRadius: radius.full },
   review: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   disclosure: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.sm }, disclosureButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: brandTokens.layout.minTouch, paddingVertical: spacing.sm },
+  animatedDisclosure: { gap: 0 }, reveal: { overflow: 'hidden' },
+  measureEvolution: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: spacing.sm },
 });
-
-export { Disclosure as TrainingDisclosure };

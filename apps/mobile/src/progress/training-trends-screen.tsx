@@ -91,7 +91,6 @@ function FlatRow({
 function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining; inspection: ChartInspection; onInspect: (next: ChartInspection) => void }) {
   const router = useRouter();
   const { fontScale } = useWindowDimensions();
-  const [width, setWidth] = useState(300);
   const { metric } = inspection;
   const max = Math.max(1, ...data.series.map(p => p[metric]));
   const bucket = { day: 'día', week: 'semana', month: 'mes' }[data.period.bucket];
@@ -109,16 +108,19 @@ function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining
 
   return <View style={styles.section}>
     <Heading level={2}>Evolución</Heading>
-    <Selector accessibilityLabel="Medida del gráfico" value={metric}
-      options={(Object.keys(SERIES_LABELS) as SeriesMetric[]).map(value => ({ value, label: SERIES_LABELS[value] }))}
-      onChange={metric => onInspect({ ...inspection, metric })} />
+    {/* SwiftUI reports its intrinsic height after mounting; keep the picker inside the row Yoga has allocated. */}
+    <View style={styles.selector}>
+      <Selector accessibilityLabel="Medida del gráfico" value={metric}
+        options={(Object.keys(SERIES_LABELS) as SeriesMetric[]).map(value => ({ value, label: SERIES_LABELS[value] }))}
+        onChange={metric => onInspect({ ...inspection, metric })} />
+    </View>
     <AppText muted variant="footnote">Actividad registrada · no mide ganancia muscular ni rendimiento.</AppText>
     <ChartReadout testID={selected ? "training-bucket-inspection" : "training-bucket-overview"} reading={selected ? read(selected) : overview}
       candidates={[overview, ...data.series.map(read)]} accessibilityLabel={selected ? `${fullDate(selected.start)} – ${fullDate(selected.end)}, ${shown(selected[metric])}, ${read(selected).detail}` : undefined} onClear={selected ? () => onInspect({ metric, bucket: null }) : undefined} />
-    <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+    <View>
       <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.chartScroll}
         contentContainerStyle={styles.chartContent} accessibilityLabel={`Actividad: ${SERIES_LABELS[metric].toLocaleLowerCase('es-AR')} por ${bucket}`}>
-        <View testID="training-chart" style={[styles.bars, { width: Math.max(width, data.series.length * slot) }]}>
+        <View testID="training-chart" style={[styles.bars, { minWidth: data.series.length * slot }]}>
           {data.series.map(p => {
             const value = p[metric], current = p.start <= data.today && p.end >= data.today;
             const isSelected = selected?.start === p.start && selected?.end === p.end;
@@ -234,7 +236,8 @@ const styles = StyleSheet.create({
   },
   compact: { minHeight: 44, paddingVertical: 10 },
   text: { flex: 1, gap: 4 },
-  bars: { flexDirection: 'row', alignItems: 'flex-start' },
+  selector: { overflow: 'hidden' },
+  bars: { flexDirection: 'row', alignItems: 'flex-start', flexGrow: 1 },
   barColumn: { flex: 1, gap: spacing.sm, minHeight: brandTokens.layout.minTouch, paddingHorizontal: spacing.sm },
   plot: { height: 136, justifyContent: 'flex-end' },
   center: { textAlign: 'center' },

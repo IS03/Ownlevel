@@ -2,7 +2,8 @@ import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-r
 import type { MobileApiClient } from '@/api/client';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { AppState, RefreshControl } from 'react-native';
+import { AccessibilityInfo, AppState, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { ReduceMotion, withTiming } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { parseProgressTraining, parseProgressTrainingExercise, type ProgressQuery, type ProgressExerciseCharts } from '@/api/progress';
@@ -47,6 +48,7 @@ beforeEach(() => {
   mockCurrentClient = mockClient;
   clearConfirmedReads(mockClient);
   jest.clearAllMocks(); mockExercise.mockReset(); mockParams = {}; listeners.length = 0;
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, l) => { listeners.push(l as (s: string) => void); return { remove: jest.fn() } as never; });
   mockTraining.mockImplementation(async (_c, q) => ok(training(q.period)));
   mockExercise.mockImplementation(async (_c, _q, id) => ok(exercise(id)));
@@ -66,6 +68,71 @@ describe('signalLine', () => {
 });
 
 describe('Training Trends', () => {
+  it('reveals the measured chart below the same header, then closes and reopens without remounting it', async () => {
+    const view = wrap(<TrainingTrendsScreen />); await flush();
+    const trigger = view.getByRole('button', { name: 'Actividad en el tiempo' });
+    const verticalScroll = () => view.UNSAFE_getAllByType(ScrollView).find(node => !node.props.horizontal);
+    const viewport = verticalScroll();
+    expect(viewport).toBeDefined();
+    expect(trigger.props.accessibilityState.expanded).toBe(false);
+    expect(view.queryByTestId('training-chart', { includeHiddenElements: true })).toBeNull();
+
+    fireEvent.press(trigger);
+    expect(trigger.props.accessibilityState.expanded).toBe(true);
+    const panel = view.getByTestId('training-evolution-panel');
+    const content = within(panel).getByTestId('training-evolution-content');
+    const chart = within(content).getByTestId('training-chart');
+    expect(StyleSheet.flatten(panel.props.style).overflow).toBe('hidden');
+    const buckets = within(chart).getAllByRole('button');
+    const slot = StyleSheet.flatten(buckets[0].props.style).minWidth;
+    expect(StyleSheet.flatten(chart.props.style)).toMatchObject({ flexGrow: 1, minWidth: buckets.length * slot });
+    expect(StyleSheet.flatten(chart.props.style).width).toBeUndefined();
+
+    // The chart reports its first size, then a taller size once the selector and reading are laid out.
+    fireEvent(content, 'layout', { nativeEvent: { layout: { height: 457 } } });
+    fireEvent(content, 'layout', { nativeEvent: { layout: { height: 521 } } });
+    expect(withTiming).toHaveBeenCalledWith(457, expect.objectContaining({ duration: 300 }));
+    expect(withTiming).toHaveBeenCalledWith(521, expect.objectContaining({ duration: 300 }));
+    fireEvent.press(within(chart).getByTestId('training-bucket-2026-09-06'));
+    const selected = view.getByTestId('training-bucket-inspection');
+
+    fireEvent.press(trigger);
+    expect(trigger.props.accessibilityState.expanded).toBe(false);
+    expect(panel.props.pointerEvents).toBe('none');
+    expect(panel.props.accessibilityElementsHidden).toBe(true);
+    expect(view.queryByTestId('training-bucket-inspection')).toBeNull();
+    expect(withTiming).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: 300 }));
+    fireEvent(content, 'layout', { nativeEvent: { layout: { height: 546 } } });
+    expect(withTiming).toHaveBeenLastCalledWith(0, expect.objectContaining({ duration: 300 }));
+
+    fireEvent.press(trigger);
+    expect(verticalScroll()).toBe(viewport);
+    expect(viewport?.props.contentOffset).toBeUndefined();
+    expect(view.getByRole('button', { name: 'Actividad en el tiempo' })).toBe(trigger);
+    expect(panel.props.pointerEvents).toBe('auto');
+    expect(view.getByTestId('training-chart')).toBe(chart);
+    expect(view.getByTestId('training-bucket-inspection')).toBe(selected);
+    expect(withTiming).toHaveBeenLastCalledWith(546, expect.objectContaining({ duration: 300 }));
+    expect(mockTraining).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses opacity instead of animating the panel height with Reduce Motion', async () => {
+    const reduceMotion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    try {
+      const view = wrap(<TrainingTrendsScreen />); await flush();
+      const trigger = view.getByRole('button', { name: 'Actividad en el tiempo' });
+      fireEvent.press(trigger);
+      fireEvent(view.getByTestId('training-evolution-content'), 'layout', { nativeEvent: { layout: { height: 457 } } });
+      expect(withTiming).not.toHaveBeenCalledWith(457, expect.anything());
+      const fade = expect.objectContaining({ duration: 200, reduceMotion: ReduceMotion.Never });
+      expect(withTiming).toHaveBeenCalledWith(1, fade);
+      fireEvent.press(trigger);
+      expect(trigger.props.accessibilityState.expanded).toBe(false);
+      expect(withTiming).toHaveBeenLastCalledWith(0, fade, expect.any(Function));
+    } finally {
+      reduceMotion.mockResolvedValue(false);
+    }
+  });
   const routineFixture = (durations: (number | null)[]) => {
     const t = training();
     t.exercises = [{ ...t.exercises[0], status: 'stable' as const, signal: null, isPersonalRecord: false }];
@@ -441,7 +508,7 @@ describe('P1-B2 accessible activity and temporal buckets', () => {
       const t = training(); t.period.bucket = 'day';
       t.series = Array.from({ length: 28 }, (_, i) => { const date = `2026-09-${String(i + 1).padStart(2, '0')}`; return { start: date, end: date, sets: i === 1 ? 0 : 12, sessions: i === 1 ? 0 : 1, minutes: 50 }; });
       mockTraining.mockResolvedValue(ok(t)); const view = wrap(<TrainingTrendsScreen />); await flush(); openChart(view);
-      const chart = view.getByTestId('training-chart'); expect(rn.StyleSheet.flatten(chart.props.style).width).toBeGreaterThanOrEqual(28 * 64 * fontScale);
+      const chart = view.getByTestId('training-chart'); expect(rn.StyleSheet.flatten(chart.props.style).minWidth).toBeGreaterThanOrEqual(28 * 64 * fontScale);
       expect(view.getAllByTestId(/^training-bucket-2026/)).toHaveLength(28);
       const zero = view.getByTestId('training-bucket-2026-09-02'); expect(rn.StyleSheet.flatten(zero.props.style).minWidth).toBeGreaterThanOrEqual(44);
       fireEvent.press(zero); expect(within(view.getByTestId('training-bucket-inspection')).getByText('0 series')).toBeTruthy();
