@@ -16,7 +16,7 @@ describe('#367 fase 2: contexto de alimentación de la sesión', () => {
       lastExplicitMeal: { hours: 2.5, state: 'recorded', untimedInScope: false, unverifiedInScope: false } }));
     expect(value(rows, 'protein')?.value).toBe('25 g');
     expect(value(rows, 'calories')?.value).toBe('0 kcal');
-    expect(value(rows, 'last-meal')).toMatchObject({ value: 'Hace 2 h 30 min', detail: 'La última registrada con hora, no necesariamente la última que comiste' });
+    expect(value(rows, 'last-meal')).toMatchObject({ value: '04:30 · Hace 2 h 30 min', detail: 'La última registrada con hora, no necesariamente la última que comiste' });
   });
   it('says why a value is missing, and never fills it: no zero, no 12 h, no fasting', () => {
     const rows = sessionRows(base({ proteinG: { value: null, state: 'untimed_meal_in_scope' }, calories: { value: null, state: 'partial_macro' },

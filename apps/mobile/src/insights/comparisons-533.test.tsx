@@ -134,7 +134,7 @@ describe('#533 · pantallas', () => {
     await view.findByTestId('comparisons-change-hero');
     expect(view.getByText('20 kg · 11 → 13 reps')).toBeTruthy();
     expect(view.getByTestId('insights-counts-partial')).toBeTruthy();
-    fireEvent.press(view.getByRole('button', { name: 'Ver otras sesiones de PULL en Cómo llegaste' }));
+    fireEvent.press(view.getByRole('button', { name: 'Cómo llegaste en PULL' }));
     expect(mockSetParams).toHaveBeenCalledWith(expect.objectContaining({ view: 'relation', routine: ROUTINE, session: undefined }));
   });
 });
