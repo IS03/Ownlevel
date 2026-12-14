@@ -1,6 +1,6 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions, Modal, StyleSheet } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { ProgressBody, ProgressBodyMetric } from '@/api/progress';
 import { BodyJournal, BodyRecordComparison, BodyZones, bodyDatePair, bodyDates } from './body-atlas';
@@ -85,5 +85,93 @@ describe('Body atlas data truth', () => {
       const view = wrap(<BodyZones data={data} />);
       expect(StyleSheet.flatten(view.getByTestId('body-zone-Tronco').props.style).width).toBe('100%');
     } finally { Dimensions.set({ window: initial, screen: Dimensions.get('screen') }); }
+  });
+});
+
+describe('Body record dates', () => {
+  it.each([{ observations: [] }, { observations: [obs('2026-01-10', 71)] }])('requires two distinct valid dates to offer a comparison ($observations.length)', ({ observations }) => {
+    const view = wrap(<BodyRecordComparison metrics={[metric('body.weight', 'Peso', observations)]} />);
+    expect(view.getByText('Necesitás registros en dos fechas distintas para comparar.')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Comparar dos pesajes' })).toBeNull();
+  });
+
+  const acrossYears = [
+    obs('2025-12-29', 70), obs('2026-01-10', 71), obs('2026-03-04', 72), obs('2026-03-08', 0), obs('2026-03-19', 73),
+  ];
+  const comparison = (observations = acrossYears) => <OwnlevelThemeProvider initialMode="dark">
+    <BodyRecordComparison metrics={[metric('body.weight', 'Peso', observations)]} />
+  </OwnlevelThemeProvider>;
+  const button = (view: ReturnType<typeof render>, name: string | RegExp) => view.getByRole('button', { name });
+
+  it('skips months without records, distinguishes disabled dates and applies an exact endpoint after dismissal', () => {
+    const view = render(comparison());
+    fireEvent.press(button(view, 'Comparar dos pesajes'));
+    fireEvent.press(button(view, /^Desde,/));
+    expect(view.getByText('Diciembre 2025')).toBeTruthy();
+    expect(view.getByText('29 dic 2025 · 70 kg')).toBeTruthy();
+    expect(button(view, '29 de diciembre de 2025, con registro').props.accessibilityState.selected).toBe(true);
+    expect(button(view, 'Mes anterior')).toBeDisabled();
+    fireEvent.press(button(view, 'Mes siguiente'));
+    expect(view.getByText('Enero 2026')).toBeTruthy();
+    fireEvent.press(button(view, 'Mes siguiente'));
+    expect(view.getByText('Marzo 2026')).toBeTruthy();
+    expect(button(view, 'Mes siguiente')).toBeDisabled();
+    expect(button(view, '8 de marzo de 2026, sin registro')).toBeDisabled();
+    expect(button(view, '19 de marzo de 2026, registro no elegible')).toBeDisabled();
+    fireEvent.press(button(view, '4 de marzo de 2026, con registro'));
+    expect(view.getByText('4 mar 2026 · 72 kg')).toBeTruthy();
+    fireEvent.press(button(view, 'Confirmar fecha desde'));
+    expect(button(view, 'Desde, 29 dic 2025')).toBeTruthy();
+    fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
+    expect(button(view, 'Desde, 4 mar 2026')).toBeTruthy();
+    expect(button(view, 'Hasta, 19 mar 2026')).toBeTruthy();
+    expect(view.queryByTestId('progress-range-calendar')).toBeNull();
+    fireEvent.press(button(view, /^Hasta,/));
+    expect(button(view, '4 de marzo de 2026, registro no elegible')).toBeDisabled();
+  });
+
+  it('keeps the prior endpoint on cancel and rejects a draft removed by a new reading', () => {
+    const view = render(comparison());
+    fireEvent.press(button(view, 'Comparar dos pesajes'));
+    fireEvent.press(button(view, /^Hasta,/));
+    fireEvent.press(button(view, '4 de marzo de 2026, con registro'));
+    fireEvent.press(button(view, 'Cerrar Hasta sin cambiar'));
+    fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
+    expect(button(view, 'Hasta, 19 mar 2026')).toBeTruthy();
+
+    fireEvent.press(button(view, /^Hasta,/));
+    fireEvent.press(button(view, '4 de marzo de 2026, con registro'));
+    view.rerender(comparison(acrossYears.filter(point => point.date !== '2026-03-04')));
+    expect(button(view, 'Confirmar fecha hasta')).toBeDisabled();
+    expect(button(view, '4 de marzo de 2026, sin registro')).toBeDisabled();
+    fireEvent.press(view.getByLabelText('Descartar fecha hasta', { includeHiddenElements: true }));
+    fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
+    expect(button(view, 'Hasta, 19 mar 2026')).toBeTruthy();
+  });
+
+  it('keeps the heading and close controls outside the scrollable calendar at large text sizes', () => {
+    const initial = Dimensions.get('window');
+    Dimensions.set({ window: { ...initial, fontScale: 2 }, screen: Dimensions.get('screen') });
+    try {
+      const view = render(comparison());
+      fireEvent.press(button(view, 'Comparar dos pesajes'));
+      fireEvent.press(button(view, /^Desde,/));
+      const calendar = within(view.getByTestId('body-date-scroll'));
+      expect(calendar.queryByLabelText('Cerrar Desde sin cambiar')).toBeNull();
+      expect(button(view, 'Cerrar Desde sin cambiar')).toBeTruthy();
+      expect(StyleSheet.flatten(calendar.getByRole('button', { name: '29 de diciembre de 2025, con registro' }).props.style).height).toBeGreaterThanOrEqual(88);
+    } finally {
+      Dimensions.set({ window: initial, screen: Dimensions.get('screen') });
+    }
+  });
+
+  it('can preview an existing weight without making weight-only dates eligible for a measure', () => {
+    const dates = metric('body.waist', 'Cintura', [obs('2026-03-04', 81), obs('2026-03-19', 80)]);
+    const weighIns = metric('body.weight', 'Peso', [...acrossYears, obs('2026-03-06', 72.2)]);
+    const view = wrap(<BodyRecordComparison metrics={[dates]} weightMetric={weighIns} />);
+    fireEvent.press(button(view, 'Comparar dos registros'));
+    fireEvent.press(button(view, /^Desde,/));
+    expect(view.getByText('4 mar 2026 · 72 kg')).toBeTruthy();
+    expect(button(view, '6 de marzo de 2026, sin registro')).toBeDisabled();
   });
 });

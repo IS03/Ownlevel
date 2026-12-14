@@ -1,8 +1,9 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import type { InsightsSummary } from '@/api/performance-insights';
-import { AppIcon, AppSheet, AppText, Heading, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { Kicker } from './comparison-parts';
@@ -117,6 +118,7 @@ export function SingleGroup({ entries, onOpen }: { entries: readonly ListEntry[]
   const { colors } = useOwnlevelTheme();
   const reduced = useReduceMotion();
   const [open, setOpen] = useState(false);
+  const window = useSelectorWindowMetrics();
   if (!entries.length) return null;
   const names = entries.map(entry => entry.row.name || 'Ejercicio');
   return <>
@@ -128,16 +130,17 @@ export function SingleGroup({ entries, onOpen }: { entries: readonly ListEntry[]
       </View>
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
     </Pressable>
-    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar" testID="exercise-single-sheet" style={{ backgroundColor: colors.background }}>
-      <View style={styles.sheet}>
-        <Heading level={2}>Con una sola vez</Heading>
-        <AppText muted>Todavía no tienen otra vez con qué compararse.</AppText>
-        {entries.map(entry => <Pressable key={entry.row.exerciseId} accessibilityRole="button" accessibilityLabel={entry.row.name || 'Ejercicio'} onPress={() => { setOpen(false); onOpen(entry.row.exerciseId); }}
-          style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
-          <AppText style={styles.flex}>{entry.row.name || 'Ejercicio'}</AppText>
-          <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-        </Pressable>)}
-      </View>
+    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Descartar lista de ejercicios con una sola vez" testID="exercise-single-sheet" style={{ backgroundColor: colors.background, maxHeight: window.maxHeight }}>
+      <SelectorSheetContent title="Con una sola vez" closeLabel="Cerrar ejercicios con una sola vez" testID="exercise-single-options">{dismiss => <>
+        <ScrollView testID="exercise-single-options-scroll" style={styles.optionsScroll} contentContainerStyle={[styles.options, { paddingBottom: window.scrollBottomPadding }]} keyboardShouldPersistTaps="handled">
+          <AppText muted>Todavía no tienen otra vez con qué compararse.</AppText>
+          {entries.map(entry => <Pressable key={entry.row.exerciseId} accessibilityRole="button" accessibilityLabel={entry.row.name || 'Ejercicio'} onPress={() => dismiss(() => onOpen(entry.row.exerciseId))}
+            style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+            <AppText style={styles.flex}>{entry.row.name || 'Ejercicio'}</AppText>
+            <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
+          </Pressable>)}
+        </ScrollView>
+      </>}</SelectorSheetContent>
     </AppSheet> : null}
   </>;
 }
@@ -146,6 +149,7 @@ export function SingleGroup({ entries, onOpen }: { entries: readonly ListEntry[]
 export function OrderMenu<T extends string>({ value, options, onChange }: { value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
   const { colors } = useOwnlevelTheme();
   const reduced = useReduceMotion();
+  const window = useSelectorWindowMetrics();
   const [open, setOpen] = useState(false);
   const current = options.find(option => option.value === value)?.label ?? options[0]?.label ?? '';
   return <>
@@ -153,18 +157,45 @@ export function OrderMenu<T extends string>({ value, options, onChange }: { valu
       style={({ pressed }) => pressedStyle(pressed, reduced)}>
       <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>{current} ▾</AppText>
     </Pressable>
-    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar" testID="exercise-order-sheet" style={{ backgroundColor: colors.background }}>
-      <View style={styles.sheet}>
-        <Heading level={2}>Ordenar</Heading>
-        {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: option.value === value }} accessibilityLabel={option.label}
-          onPress={() => { setOpen(false); if (option.value !== value) onChange(option.value); }} testID={`exercise-order-${option.value}`}
-          style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
-          <AppText style={styles.flex}>{option.label}</AppText>
-          {option.value === value ? <AppIcon color={colors.primary} name="check" size={17} /> : null}
-        </Pressable>)}
-      </View>
+    {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Descartar orden de ejercicios" testID="exercise-order-sheet" style={{ backgroundColor: colors.background, maxHeight: window.maxHeight }}>
+      <SelectorSheetContent title="Ordenar ejercicios" closeLabel="Cerrar orden de ejercicios" testID="exercise-order-options">{dismiss => <>
+        <ScrollView testID="exercise-order-options-scroll" style={styles.optionsScroll} contentContainerStyle={[styles.options, { paddingBottom: window.scrollBottomPadding }]} keyboardShouldPersistTaps="handled">
+          {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: option.value === value }} accessibilityLabel={option.label}
+            onPress={() => dismiss(option.value === value ? undefined : () => onChange(option.value))} testID={`exercise-order-${option.value}`}
+            style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+            <AppText style={styles.flex}>{option.label}</AppText>
+            {option.value === value ? <AppIcon color={colors.primary} name="check" size={17} /> : null}
+          </Pressable>)}
+        </ScrollView>
+      </>}</SelectorSheetContent>
     </AppSheet> : null}
   </>;
+}
+
+/** Use the physical window safe area; the tab bar inset belongs to the screen underneath the Modal. */
+function useSelectorWindowMetrics() {
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const windowInsets = initialWindowMetrics?.insets;
+  return {
+    maxHeight: Math.max(0, height - (windowInsets?.top ?? insets.top) - spacing.lg),
+    scrollBottomPadding: Math.max(windowInsets?.bottom ?? insets.bottom, spacing.lg) + spacing.lg,
+  };
+}
+
+function SelectorSheetContent({ title, closeLabel, testID, children }: { title: string; closeLabel: string; testID: string; children: (dismiss: (after?: () => void) => void) => ReactNode }) {
+  const { colors } = useOwnlevelTheme();
+  const reduced = useReduceMotion();
+  const dismiss = useAppSheetDismiss();
+  return <View style={styles.sheet} testID={testID}>
+    <View style={styles.sheetHeader}>
+      <Heading level={2} style={styles.sheetTitle}>{title}</Heading>
+      <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={8} onPress={() => dismiss()} style={({ pressed }) => [styles.sheetClose, pressedStyle(pressed, reduced)]}>
+        <AppIcon color={colors.textMuted} name="close" size={20} />
+      </Pressable>
+    </View>
+    {children(dismiss)}
+  </View>;
 }
 
 export function GroupTitle({ children }: { children: string }) {
@@ -179,6 +210,11 @@ const styles = StyleSheet.create({
   legendStacked: { flexDirection: 'column', gap: spacing.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   single: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
-  sheet: { gap: spacing.sm },
+  sheet: { flexShrink: 1, gap: spacing.sm, paddingHorizontal: spacing.md },
+  sheetHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  sheetTitle: { flex: 1, flexShrink: 1 },
+  sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  optionsScroll: { flexShrink: 1 },
+  options: { gap: spacing.xs },
   groupTitle: { paddingTop: spacing.md },
 });
