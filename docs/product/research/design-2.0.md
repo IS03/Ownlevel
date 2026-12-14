@@ -1,12 +1,12 @@
 # Diseño 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base 24e3c3e, revisión focalizada de Dirección en 2e34284c1188897bd1712046fade3241da4a321a. Estado: **investigación futura; nueve decisiones recomendadas pendientes de aprobación del PO; sin prioridad, fase ni ejecución asignadas**.
+14/12/2026. Informe base 24e3c3e, revisión focalizada de Dirección en 2e34284c1188897bd1712046fade3241da4a321a. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**.
 
 ## Fuente y dirección
 
 Informe «OWNLEVEL Diseño 2.0», 10 páginas, 3 direcciones, 22 oportunidades (12 de sistema y 10 locales), 8 bocetos en claro y oscuro. Lienzo aportado: https://claude.ai/artifact/LdW8yCtD1aPNxKdvFEBdEM (no se verificó acceso externo). Cifras y colores de los bocetos ilustrativos, no capturas de runtime. No publicar PDF ni información personal.
 
-A Editorial vivo recomendada: contenido sobre fondo, separadores finos, champagne discreto, SF Pro y vidrio en controles; movimiento como respuesta a acciones. B Tablero de instrumentos no recomendada por densidad de tarjetas. C Sesión inmersiva oscura forzada no recomendada: respetar tema del usuario, conservar acceso a controles. No reabrir #727, #728, #729, #721, #726, #714, #719 ni #724 por esta investigación. No duplicar Inicio 2.0 ni cambiar F0–F5. Las cifras y acciones de los bocetos no acreditan campos existentes; técnica, récords, imágenes, suplementos, plan del día y demás contenidos dependen de contratos/fases propias.
+A Editorial vivo aprobada: contenido sobre fondo, separadores finos, champagne discreto, SF Pro y vidrio en controles; movimiento como respuesta a acciones. B Tablero de instrumentos no recomendada por densidad de tarjetas. C Sesión inmersiva oscura forzada no recomendada: respetar tema del usuario, conservar acceso a controles. No reabrir #727, #728, #729, #721, #726, #714, #719 ni #724 por esta investigación. No duplicar Inicio 2.0 ni cambiar F0–F5. Las cifras y acciones de los bocetos no acreditan campos existentes; técnica, récords, imágenes, suplementos, plan del día y demás contenidos dependen de contratos/fases propias.
 
 ## Contraste focalizado de Dirección
 
@@ -45,9 +45,9 @@ A Editorial vivo recomendada: contenido sobre fondo, separadores finos, champagn
 |21|Símbolos animados|Local|Verificar expo-symbols bloqueado, fallback estático, no duplicar háptico o feedback, respetar Reduce Motion.|
 |22|Vista previa al mantener pulsado|Local|Verificar Link.Preview/Menu en versión bloqueada, acciones accesibles equivalentes visibles, no autoejecutar ni añadir operaciones no existentes.|
 
-## Nueve decisiones recomendadas — pendientes de aprobación
+## Nueve decisiones aprobadas por el Product Owner — 14/12/2026
 
-| ID | Recomendación |
+| ID | Decisión aprobada |
 |---|---|
 |D1|A Editorial vivo; B y C fuera del alcance inicial. No forzar oscuro en sesión.|
 |D2|Encabezado propio basado en ProgressScroll/ScrollHeaderScreen; unificar patrón, no exigir desactivar todos los nativos. Piloto y adopción por ruta con excepciones.|
@@ -58,6 +58,8 @@ A Editorial vivo recomendada: contenido sobre fondo, separadores finos, champagn
 |D7|Densidad Cómoda (por defecto) y Compacta opcional; una preferencia coherente con Inicio 2.0, adopción piloto, no reducir áreas táctiles ni legibilidad.|
 |D8|No oficializar colores adicionales de atmósfera 9c. Proponer sustitución por tokens existentes tras comparativa y aprobación visual, sin retirar automáticamente ni cambiar paleta global.|
 |D9|Ícono alternativo fuera de alcance inicial; sin nuevo target, dependencia o cambio de firma por esta idea.|
+
+El propietario aprueba D1–D9 y las correcciones de Dirección como evolución futura. Se ratifican la dirección editorial, la adopción gradual del encabezado, el feedback de guardado sin perder Deshacer, el kit SVG incremental, la densidad opcional y la paleta vigente. La minimización de barra sigue condicionada a validación nativa; el zoom alfa se difiere y el ícono alternativo queda fuera del alcance inicial. La aprobación no certifica compatibilidad de GlassContainer, efectos de símbolos o navegación nativa, ni autoriza cambios globales de tokens, dependencias, activación de experimentos, código o nuevos issues ejecutables. Las tres tandas y el inventario de 22 oportunidades siguen siendo una secuencia candidata, sin prioridad asignada y sin modificar F0–F5. Conciliar dependencias con Inicio 2.0 y Entrenamiento 2.0 al activar el frente.
 
 ## Ocho bocetos y secuencia candidata
 
