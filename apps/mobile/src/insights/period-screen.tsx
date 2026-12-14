@@ -15,6 +15,7 @@ import { usePeriodReturn } from './use-period-return';
 import { exactPeriodDate, periodEmpty, periodHeading } from './period-model';
 import { PeriodFeelings, PeriodMethod, PeriodNutrition, PeriodOverview, PeriodTraining, PeriodWeight } from './period-editorial';
 import { useInsightsRouter } from './insights-router';
+import { PeriodComparisons } from './period-comparisons';
 
 /** Insights → the last three whole months: facts with their figures, each part with its own method, and one tap to each detail. */
 export function PeriodScreen() {
@@ -41,6 +42,7 @@ export function PeriodScreen() {
   if (!data || data.integrity !== 'valid') return scroll(<UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   const heading = periodHeading(data);
   const open = (href: Parameters<typeof router.push>[0]) => { haptics.selection(); router.push(href); };
+  const comparisons = <PeriodComparisons key={data.asOf} current={data} refreshSummary={() => { void refresh(); }} />;
   if (periodEmpty(data)) return scroll(<View style={styles.block} testID="period-empty">
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     <Heading level={2}>Sin registros en estos tres meses</Heading>
@@ -49,6 +51,7 @@ export function PeriodScreen() {
     <InsightRow label="Ver energía y fatiga del período" spoken="Ver energía y fatiga de los mismos tres meses" onPress={() => open(periodDetailHref('feelings', data.asOf, data.sourceRevision,origin))} />
     <InsightRow label="Ver los días con alimentación registrada" spoken="Ver los días con alimentación registrada de los mismos tres meses" onPress={() => open(periodDetailHref('nutrition', data.asOf, data.sourceRevision,origin))} />
     <InsightRow label="Ver Cómo terminaste" detail="En todo tu historial, según cómo empezaste" spoken="Ver Cómo terminaste, en todo tu historial" onPress={() => open(withProgressOrigin('/(tabs)/train/insights/feelings',origin))} />
+    {comparisons}
   </View>);
   return scroll(<>
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
@@ -78,6 +81,7 @@ export function PeriodScreen() {
       <InsightRow label="Ver Cómo terminaste" detail="En todo tu historial, según cómo empezaste" spoken="Ver Cómo terminaste, en todo tu historial"
         onPress={() => open(withProgressOrigin('/(tabs)/train/insights/feelings',origin))} />
     </PeriodFeelings>
+    {comparisons}
     <PeriodMethod />
   </>);
 }

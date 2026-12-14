@@ -10,6 +10,7 @@ import { createInsightsSnapshot, insightsPeriodSummary } from '../../../../src/l
 import type { InsightsSource } from '../../../../src/lib/progress/insights-engine/types';
 import { PeriodScreen } from './period-screen';
 import { insightsReturnHref, periodDetailHref } from './navigation';
+import { periodExploration } from '../../../../src/lib/progress/insights-engine/week-exploration';
 
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -217,4 +218,124 @@ it('keeps Progreso as origin through summary, domain details and weeks without c
   fireEvent.press(view.getByRole('button', {name: 'Volver a Progreso'}));
   expect(mockNavigate).toHaveBeenLastCalledWith('/(tabs)/progress');
   expect(mockRead).toHaveBeenCalledTimes(1);
+});
+
+describe('#714 T2: comparative reports load independently on demand', () => {
+  const source = history([
+    { date: '2026-05-04', routine: 'A', reps: 8 },
+    { date: '2026-06-04', routine: 'A', reps: 9 },
+    { date: '2026-07-04', routine: 'B', reps: 10 },
+    { date: '2026-08-04', routine: 'A', reps: 8 },
+    { date: '2026-09-04', routine: 'A', reps: 9 },
+    { date: '2026-10-04', routine: 'B', reps: 10 },
+  ], ['2026-05-04', '2026-06-04', '2026-07-04', '2026-08-04', '2026-09-04', '2026-10-04']);
+  const pinned = (asOf: string, revision = 'r1') => ({
+    ...insightsPeriodSummary(createInsightsSnapshot(source, { today: asOf, revision, method: 2 }), weights),
+    view: 'period-at', asOf, today: '2026-11-06',
+  });
+  const exploration = (asOf: string, revision = 'r1') => periodExploration(source, weights, '2026-11-06', asOf, revision, 2);
+  const query = (options: ReadOptions) => new URL(`http://fixture${options.path}`).searchParams;
+  const reply = (options: ReadOptions, raw: unknown) => {
+    const data = options.parse(JSON.parse(JSON.stringify(raw)));
+    if (data === undefined) throw Error(`Contract rejected ${options.path}`);
+    return { status: 'ok' as const, data, meta };
+  };
+
+  it('reads the monthly and previous-quarter reports only when opened, then reuses each cached result', async () => {
+    mockRead.mockImplementation(async options => {
+      const params = query(options), view = params.get('view'), asOf = params.get('asOf');
+      if (view === 'period-explore' && asOf) return reply(options, exploration(asOf));
+      if (view === 'period-at' && asOf) return reply(options, pinned(asOf));
+      return reply(options, pinned('2026-11-06'));
+    });
+    const view = await open();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    expect(query(mockRead.mock.calls[0]![0]).get('view')).toBe('period-at');
+
+    const monthly = view.getByRole('button', { name: 'Mes a mes' });
+    fireEvent.press(monthly);
+    await view.findByTestId('period-monthly-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(2);
+    expect(query(mockRead.mock.calls[1]![0]).get('view')).toBe('period-explore');
+    expect(query(mockRead.mock.calls[1]![0]).get('asOf')).toBe('2026-11-06');
+    fireEvent.press(monthly);
+    fireEvent.press(monthly);
+    await view.findByTestId('period-monthly-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(2);
+    expect(within(view.getByTestId('period-monthly-comparison')).getByText('agosto')).toBeTruthy();
+    expect(within(view.getByTestId('period-monthly-comparison')).getByText('septiembre')).toBeTruthy();
+    expect(within(view.getByTestId('period-monthly-comparison')).getByText('octubre')).toBeTruthy();
+
+    fireEvent.press(view.getByRole('button', { name: 'Trimestre anterior' }));
+    await view.findByTestId('period-previous-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(3);
+    expect(query(mockRead.mock.calls[2]![0]).get('view')).toBe('period-at');
+    expect(query(mockRead.mock.calls[2]![0]).get('asOf')).toBe('2026-08-01');
+  });
+
+  it('keeps comparison failures independent and retries only the failed period', async () => {
+    let failMonthly = true;
+    mockRead.mockImplementation(async options => {
+      const params = query(options), view = params.get('view'), asOf = params.get('asOf');
+      if (view === 'period-explore' && failMonthly) return lost;
+      if (view === 'period-explore' && asOf) return reply(options, exploration(asOf));
+      if (view === 'period-at' && asOf) return reply(options, pinned(asOf));
+      return reply(options, pinned('2026-11-06'));
+    });
+    const view = await open();
+    fireEvent.press(view.getByRole('button', { name: 'Mes a mes' }));
+    await view.findByText('No pudimos cargar mes a mes.');
+    fireEvent.press(view.getByRole('button', { name: 'Trimestre anterior' }));
+    await view.findByTestId('period-previous-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(3);
+    expect(query(mockRead.mock.calls[2]![0]).get('asOf')).toBe('2026-08-01');
+
+    failMonthly = false;
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar mes a mes' }));
+    await view.findByTestId('period-monthly-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(4);
+    expect(query(mockRead.mock.calls[3]![0]).get('view')).toBe('period-explore');
+    expect(query(mockRead.mock.calls[3]![0]).get('asOf')).toBe('2026-11-06');
+    expect(view.getByTestId('period-previous-comparison')).toBeTruthy();
+  });
+
+  it('retries the previous quarter independently after the monthly report is already available', async () => {
+    let failPrevious = true;
+    mockRead.mockImplementation(async options => {
+      const params = query(options), view = params.get('view'), asOf = params.get('asOf');
+      if (view === 'period-at' && asOf === '2026-08-01' && failPrevious) return lost;
+      if (view === 'period-explore' && asOf) return reply(options, exploration(asOf));
+      if (view === 'period-at' && asOf) return reply(options, pinned(asOf));
+      return reply(options, pinned('2026-11-06'));
+    });
+    const view = await open();
+    fireEvent.press(view.getByRole('button', { name: 'Mes a mes' }));
+    await view.findByTestId('period-monthly-comparison');
+    fireEvent.press(view.getByRole('button', { name: 'Trimestre anterior' }));
+    await view.findByText('No pudimos cargar el trimestre anterior.');
+    expect(view.getByTestId('period-monthly-comparison')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(3);
+
+    failPrevious = false;
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar trimestre anterior' }));
+    await view.findByTestId('period-previous-comparison');
+    expect(mockRead).toHaveBeenCalledTimes(4);
+    expect(query(mockRead.mock.calls[3]![0]).get('view')).toBe('period-at');
+    expect(query(mockRead.mock.calls[3]![0]).get('asOf')).toBe('2026-08-01');
+    expect(view.getByTestId('period-monthly-comparison')).toBeTruthy();
+  });
+
+  it('blocks side-by-side results when an extra read has a different source revision', async () => {
+    mockRead.mockImplementation(async options => {
+      const params = query(options), view = params.get('view'), asOf = params.get('asOf');
+      if (view === 'period-explore' && asOf) return reply(options, exploration(asOf, 'r2'));
+      if (view === 'period-at' && asOf) return reply(options, pinned(asOf));
+      return reply(options, pinned('2026-11-06'));
+    });
+    const view = await open();
+    fireEvent.press(view.getByRole('button', { name: 'Mes a mes' }));
+    await view.findByText('Los registros cambiaron. Actualizá el informe para comparar la misma revisión.');
+    expect(view.queryByTestId('period-monthly-comparison')).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(2);
+  });
 });
