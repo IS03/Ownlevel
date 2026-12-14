@@ -1,0 +1,64 @@
+# Entrenamiento 2.0 — investigación de producto Duet
+
+Fecha: 14/12/2026. Base revisada: `b1e20b061fb7d87ef73ae8c45f8c99f7b0301b80`. Estado: **investigación y recomendaciones de Dirección; pendiente de aprobación del PO, sin prioridad de implementación ni fase asignada**.
+
+## 1. Fuente y alcance
+
+Informe Duet «OWNLEVEL Entrenamiento 2.0», nueve páginas, cinco bocetos de ejemplo (no capturas de la app). Lienzo aportado: https://claude.ai/artifact/2MyU4BBtjfAghq3hCdKw85 (no se verificó acceso externo). Duet consultó documentación oficial y App Store de Hevy, Strong, Fitbod, Alpha Progression, RP Hypertrophy y Boostcamp, sin probar cuentas; sus comparaciones no son una auditoría independiente de Dirección ni una garantía de capacidades/versiones/precios. No se reproducen datos privados ni se publica el PDF. Objetivo: disminuir fricción y mejorar comprensión de objetivos, historial y progresión. No reabrir F4/F5, #367 inferencial ni #729.
+
+## 2. Inventario de 19 oportunidades
+
+Clasificación original de Duet: seis candidatas con datos existentes, seis posibles ampliaciones pequeñas, cuatro de mayor alcance y tres vinculadas a F4/F5. Son hipótesis de viabilidad, no estimaciones verificadas; especialmente sesión previa, rotación, datos musculares y récords requieren preflight.
+
+| # | Oportunidad | Clase original | Dependencias y observaciones de Dirección |
+|---|---|---|---|
+| 1 | Para hoy por ejercicio | P1 | Unificar presentación de última vez, próxima vez y patrón #537; conservar identidad, referencias, silencios y decisiones. |
+| 2 | Completar con un toque | P1 | Ya existe fallback de objetivo en controlador; mejorar visibilidad y confirmación, no crear segundo flujo de guardado. Ajustes explícitos, no convertir sugerencia en registro. |
+| 3 | Siguiente rutina por rotación | P1 | Orden explícito, última sesión y tratamiento de rutinas omitidas/archivadas; no confundir con sugerencia semanal actual. |
+| 4 | Días desde último estímulo | P1 | Reutilizar fuente #639 si vigente, distinguir dato desconocido de cero; no indicador fisiológico. |
+| 5 | Preparar sesión | P1 | Vista opcional sin bloquear inicio, mediana de duración últimas cinco sesiones elegibles de rutina, objetivos confirmados; comprobar disponibilidad/lecturas. |
+| 6 | Calculadora de discos y calentamiento | P1 | Barra, discos disponibles y unidades explícitas; configurables, no asumir barra de 20 kg, no añadir series automáticamente ni contar calentamientos como trabajo. |
+| 7 | Rango de repeticiones y doble progresión | P2 | EXPAND compatible de rutina/objetivos y snapshots; acotar a series por reps y carga comparable; rango opcional, sin alterar rutinas históricas. |
+| 8 | Series semanales por grupo | P2 | Grupo principal y series de trabajo completadas; referencia personal de cuatro semanas cerradas, comparar mismo tramo o identificar semana parcial; no objetivos óptimos ni colores de alarma. |
+| 9 | Tu semana de entrenamiento | P2 | Sección del informe semanal existente; sesiones/series/duración/récords confirmados, no duplicar #714 ni avisos. |
+| 10 | Récord durante sesión | P2 | Referencia compatible, resultado provisional hasta persistencia/finalización según contrato; no falso récord tras cambiar variante, unidad o peso. |
+| 11 | Objetivo semanal de sesiones | P2 | Opcional, sin rachas ni penalización; definir semana y conteo de sesiones vs días, no imponer meta ni tope arbitrario. |
+| 12 | Paso mínimo de carga | P2 | Editable por implemento/ejercicio y modalidad/unidad; no asumir +2,5 kg universal. Vinculado a 7 y 6. |
+| 13 | Bloques y semanas de descarga | P3 | Nuevas entidades/planificación; fuera de alcance inmediato. |
+| 14 | Marcar descarga | P3 | Etiqueta contextual; no excluir retroactivamente resultados ni cambiar comparaciones sin regla aprobada. |
+| 15 | Molestia por ejercicio | P3 | Registro opcional, sin consejo médico; no sustituir/borrar dolor histórico de sesión. |
+| 16 | Superseries y circuitos | P3 | Agrupación, orden, rest timer, Live Activity, reanudación y edición; requiere diseño independiente. |
+| 17 | Sustitución rápida | F4 | Reutilizar F4 §8, sin duplicar catálogo ni adelantar etapa automáticamente. |
+| 18 | Récords por ejercicio | F4 | Reutilizar ficha Rendimiento y fuentes canónicas. |
+| 19 | Tendencia de energía/fatiga | F5 | Reutilizar #716, sin inferencias nuevas antes de gates de #690. |
+
+No recomendados en este informe: porcentaje de recuperación muscular (no calibrado), generador IA de planes, Apple Watch como prioridad inmediata, RPE obligatorio. Son recomendaciones, no cierre irrevocable de ideas futuras. No reintroducir RIR/RPE como requisito. Las señales #537 y los rangos de reps NO miden RIR real ni garantizan esfuerzo, técnica o recuperación.
+
+## 3. Revisión focalizada de Dirección
+
+- #537 está cerrado; su cuerpo describe una idea histórica de patrones de series comparables. No reabrirlo; verificar implementación vigente y reutilizarla. ActiveExerciseCard recibe señales filtradas de #537, recordatorio de próxima sesión y acceso a historial; no asumir equivalencia semántica entre ellos.
+- En `apps/mobile/src/training/active-session-controller.ts`, al completar una serie se usa el valor actual no vacío y, si falta, el target correspondiente (líneas 506–509 en base revisada). Por tanto, oportunidad 2 **no es una capacidad de escritura nueva**: es visibilidad y UX de un flujo existente. `active-session-model.ts` conserva targetReps, targetWeightKg, targetRir separados de actualReps/actualWeightKg. No precargar valores reales desde historial sin acción explícita, no sustituir ausencia por cero. Confirmar origen de objetivos del servidor al iniciar: inspección no completada; un fetch de training-contract.ts devolvió 404 (ruta no verificada). No afirmar que los objetivos siempre existen.
+- #729 integrado: conservar históricos y contratos RIR, no recrear controles ni inferir esfuerzo ausente. #367 inferencial cerrado NOT_PLANNED: mover acceso a variante es UX, no reapertura de investigación. Variante, implemento, modalidad, unidad, identidad y contexto deben conservarse para comparabilidad.
+- Toda escritura reutiliza controlador, validación, idempotencia, reconciliación de borradores, guardas de sesión, errores/reintento, descanso, cronómetro y Live Activity. Los valores sugeridos no se cuentan como realizados. No aceptar valor incompatible ni cambios silenciosos de rutina. No tapar acción de completar cuando hay datos explícitos; mostrar exactamente lo que se confirmará y distinguir de guardado confirmado.
+- No asumir que #639 almacena un mapa completo/vigente de estímulos en todas las vistas. Verificar cobertura y fuente antes de derivar; no pedir N+1. Si solo se conoce última serie registrada, usar esa etiqueta, no inferir recuperación.
+- Rangos: mantener objetivo único y compatibilidad Web/API anteriores; rango opt-in, ausencia legítima, migración no destructiva, no inventar rango. Elegibilidad de doble progresión: mismas unidades/modalidad/variante, series de trabajo planificadas completadas y compatibles, todas alcanzan el techo con carga elegible; si no, sin sugerencia automática. Incremento configurable, nunca prescribir incremento por defecto ni alterar carga/rutina sin elección. Tratar peso corporal/asistencia, ejercicios por tiempo, warmups, series añadidas/omitidas, distintos pesos por serie, unidades e historial incompleto. Describir «alcanzaste tu rango» en vez de garantía de que está listo para subir.
+- Cinco bocetos: Para hoy/registro rápido (p5), preparación opcional (p6), volumen/último registro por grupo (p7), rangos/doble progresión (p8), Tu semana (p9). Identidad editorial, ambos temas, accesibilidad, sin nuevas tarjetas pesadas. No introducir porcentajes de recuperación ni colores de juicio.
+- Simplificaciones del informe: unificar bloques, mantener retiro de RIR, mover Variante con acceso claro, revisar plegado de sensaciones sin reabrir #716/#722, estudiar cardio por ejercicio sin quitar datos de cinta históricos, rotación, molestias opcionales sin borrar datos. Las siete simplificaciones no quedan aprobadas automáticamente.
+
+## 4. Siete decisiones pendientes — recomendación de Dirección
+
+| ID | Decisión | Recomendación |
+|---|---|---|
+| D1 | Unificar Para hoy | Sí, distinguir objetivo, historial y sugerencia y conservar accesos. |
+| D2 | Registro de un toque | Sí, mostrar valores exactos a confirmar, reutilizar fallback y guardado existentes. Sin aceptación automática de subida. |
+| D3 | Rango de reps | Sí, opcional por ejercicio/objetivo de reps; preservar número actual, sin obligar a doble progresión. |
+| D4 | Series por músculo | Sí, grupo principal explícito inicialmente; secundarios solo F4, no duplicar conteos. |
+| D5 | Rotación | Sí, configurable; definir orden, omitidos y rutina manual; no sustituir automáticamente la recomendación actual. |
+| D6 | Meta semanal | Sí, opcional, sin rachas ni juicio; unidad y límites pendientes. |
+| D7 | Variante al menú | Sí, mantener variante usada visible y cambio accesible; no perder contexto/historial. |
+
+## 5. Secuencia candidata, no aprobada
+
+Primero P1.1 (1+2+7 visualización preparada sin contrato de rango todavía), luego evaluar P1.2 (3–6, separables); P2 rangos/paso (7+12), volumen/semana/meta (8+9+11), récord provisional (10), P3 aparte. El número 7 se ejecutaría únicamente en P2, después del preflight de contrato; preparar espacio visual no autoriza cambiar persistencia. Decidir secuencia al terminar F0 y conciliar F1–F5; no desplazar fases aprobadas por este informe.
+
+Preflight cuando se autorice: mapear fuente/contrato/lecturas, fixtures de valores reales vs objetivos, unidad y modalidad, registros históricos y reanudación, cambios concurrentes y guardado; medir interacciones y lecturas con escenario sintético. Pruebas focalizadas, typecheck, lint. QA física diferida por decisión del PO; no certificar runtime ni entrega. Sin código, migraciones, datos reales, producción, build, clones o nuevas dependencias en esta investigación.
