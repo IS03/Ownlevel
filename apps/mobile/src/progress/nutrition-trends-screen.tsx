@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
@@ -16,6 +16,8 @@ import {
   useOwnlevelTheme,
 } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
+import type { DateRange } from './progress-range';
+import { nutritionRangeLabel } from './nutrition-topic-comparison';
 import { useProgressRange } from './progress-range-context';
 import { PRESET_LABELS, formatDelta, formatValue } from './progress-format';
 import { ProgressRow } from './progress-row';
@@ -75,7 +77,7 @@ type InspectionProps = { selection: NutritionInspection; onSelect: (next: Nutrit
   onCompare: () => void; nutrient: NutritionChartNutrient; onNutrient: (next: NutritionChartNutrient) => void; stages: boolean; onStages: (next: boolean) => void };
 // The portada averages the complete days of an interval; this chart shows each day: never the same datum.
 const NO_DAILY_EQUIVALENT = 'La portada promedia los días completos de ese intervalo y este gráfico muestra cada día: no hay un dato equivalente para seleccionar.';
-function ReportContent({ report, reference, selection, onSelect, portada, nutrient, onNutrient, stages, onStages, onCompare }: { report: NutritionReport; reference?: NutritionReport } & InspectionProps) {
+function ReportContent({ report, reference, referenceRange, selection, onSelect, portada, nutrient, onNutrient, stages, onStages, onCompare }: { report: NutritionReport; reference?: NutritionReport; referenceRange?: DateRange } & InspectionProps) {
   const router = useRouter();
   const { compareOn, compareText } = useProgressRange();
   const section = nutritionSection(useLocalSearchParams().section);
@@ -83,8 +85,9 @@ function ReportContent({ report, reference, selection, onSelect, portada, nutrie
   const { width, fontScale, onLayout } = useMeasuredWidth();
   if (section) return <>
     {report.range.notice ? <AppText accessibilityRole="alert">{report.range.notice}</AppText> : null}
-    {compareOn ? <AppText muted variant="caption">Período elegido</AppText> : null}
-    <NutritionTopicContent key={`${reportQueryKey(report.range.requested)}|${section}`} section={section} report={report} onDate={openDate} />
+    {compareOn && !reference ? <AppText muted numeric variant="caption">Período elegido</AppText> : null}
+    {referenceRange && !reference ? <AppText muted numeric variant="footnote">B · {nutritionRangeLabel(referenceRange)}</AppText> : null}
+    <NutritionTopicContent key={`${reportQueryKey(report.range.requested)}|${section}`} section={section} report={report} reference={reference} onDate={openDate} />
   </>;
   const figures = (['calories', 'protein'] as const).map((key, i) => {
     const stat = report.summary.metrics[key], unit = i === 0 ? 'kcal' : 'g';
@@ -141,33 +144,39 @@ function ReportContent({ report, reference, selection, onSelect, portada, nutrie
     </>
   );
 }
-function ComparedReport({ report, query, selection, onSelect, refreshRevision, portada, nutrient, onNutrient, stages, onStages, onCompare }: { report: NutritionReport; query: ReportQuery; refreshRevision: number } & InspectionProps) {
+function ReportWithReference({ report, referenceRange, selection, onSelect, refreshRevision, portada, nutrient, onNutrient, stages, onStages, onCompare }: {
+  report: NutritionReport; referenceRange?: DateRange; refreshRevision: number;
+} & InspectionProps) {
   const { client } = useMobileApi();
+  const from = referenceRange?.start, to = referenceRange?.end;
+  const query = useMemo<ReportQuery | null>(() => from && to ? { period: 'custom', from, to } : null, [from, to]);
+  const key = query ? reportQueryKey(query) : null;
+  const sameReading = key !== null && key === reportQueryKey(report.range.requested);
   const load = useCallback(
-    (c: NonNullable<typeof client>, signal: AbortSignal) => fetchNutritionReport(c, query, signal),
+    (c: NonNullable<typeof client>, signal: AbortSignal) => fetchNutritionReport(c, query!, signal),
     [query],
   );
-  const { state, data, refresh } = useCachedRead(client, 'nutrition-report', reportQueryKey(query), load);
+  const { state, data, refresh } = useCachedRead(key && !sameReading ? client : null, 'nutrition-report', key ?? '', load);
   const seenRefresh = useRef(refreshRevision);
   useEffect(() => {
     if (seenRefresh.current === refreshRevision) return;
     seenRefresh.current = refreshRevision;
-    void refresh();
-  }, [refreshRevision, refresh]);
+    if (key && !sameReading) void refresh();
+  }, [key, sameReading, refreshRevision, refresh]);
+  const reference = key ? sameReading ? report : data : undefined;
   return (
     <>
-      {state.status === 'loading' ? (
-        <AppText muted variant="caption">
-          Cargando el período de comparación…
-        </AppText>
+      {key && !sameReading && (state.status === 'loading' ? (
+        <AppText muted variant="caption">Cargando el período de comparación…</AppText>
       ) : state.status !== 'ready' ? (
         <InlineUnavailable
-          message="No pudimos cargar el período de comparación"
+          message={reference ? 'No pudimos actualizar la comparación. Mostramos la última lectura confirmada.' : 'No pudimos cargar el período de comparación'}
           actionLabel="Reintentar comparación"
           onAction={() => void refresh()}
         />
-      ) : null}
-      <ReportContent onCompare={onCompare} report={report} reference={data} selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={onNutrient} stages={stages} onStages={onStages} />
+      ) : null)}
+      <ReportContent onCompare={onCompare} report={report} reference={reference} referenceRange={referenceRange}
+        selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={onNutrient} stages={stages} onStages={onStages} />
     </>
   );
 }
@@ -224,16 +233,11 @@ function NutritionReportResource() {
               onAction={() => void refresh()}
             />
           ) : null}
-          {compare && !section ? (
-            <ComparedReport
-              onCompare={() => setOpenCompare(true)} refreshRevision={referenceRevision}
-              report={data}
-              selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={setNutrient} stages={stages} onStages={setStages}
-              query={{ period: 'custom', from: compare.start, to: compare.end }}
-            />
-          ) : (
-            <ReportContent onCompare={() => setOpenCompare(true)} report={data} selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={setNutrient} stages={stages} onStages={setStages} />
-          )}
+          <ReportWithReference
+            onCompare={() => setOpenCompare(true)} refreshRevision={referenceRevision}
+            report={data} referenceRange={section !== 'coverage' ? compare ?? undefined : undefined}
+            selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={setNutrient} stages={stages} onStages={setStages}
+          />
         </>
       ) : (
         <UnavailableState

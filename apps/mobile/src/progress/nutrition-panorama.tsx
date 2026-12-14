@@ -52,7 +52,9 @@ export function NutritionTopics({ report, timing, onCompare }: { report: Nutriti
 }
 
 /** All details are fed by the already confirmed report and keep access to the original day. */
-export function NutritionTopicContent({ section, report, onDate }: { section: NutritionSection; report: NutritionReport; onDate: (date: string) => void }) {
+export function NutritionTopicContent({ section, report, reference, onDate }: {
+  section: NutritionSection; report: NutritionReport; reference?: NutritionReport; onDate: (date: string) => void;
+}) {
   const [macro, setMacro] = useState<NutritionMacro>('protein');
   const { fontScale, width } = useWindowDimensions();
   const Selector = fontScale > 1.3 || width < 375 ? ChipGroup : ExerciseSegmented;
@@ -73,8 +75,8 @@ export function NutritionTopicContent({ section, report, onDate }: { section: Nu
       options={[{ value: 'protein', label: 'Proteína' }, { value: 'carbs', label: 'Carbos' }, { value: 'fat', label: 'Grasas' }]}
       onChange={next => { haptics.selection(); setMacro(next); }} /> : null;
   return <View style={styles.section} testID="nutrition-topic-content">
-    {section === 'days' ? null : <NutritionTopicOverview section={section} report={report} macro={macro} macroControl={macroControl} />}
-    <NutritionTopicHistory section={section} report={report} macro={macro} onDate={onDate} />
+    {section === 'days' ? null : <NutritionTopicOverview section={section} report={report} reference={reference} macro={macro} macroControl={macroControl} />}
+    <NutritionTopicHistory section={section} report={report} reference={reference} macro={macro} onDate={onDate} />
   </View>;
 }
 const styles = StyleSheet.create({

@@ -10,12 +10,14 @@ import { NutritionReportDays } from './nutrition-report-details';
 import type { NutritionSection } from './nutrition-sections';
 import { nutritionDifference as signed, nutritionValue as value } from './nutrition-values';
 import { ProgressRow } from './progress-row';
+import { nutritionRangeLabel, nutritionSideLabel, type NutritionComparisonSide } from './nutrition-topic-comparison';
 
 type Section = Exclude<NutritionSection, 'coverage'>;
 export type NutritionMacro = 'protein' | 'carbs' | 'fat';
 type Filter = 'all' | 'data' | 'partial' | 'missing';
 const GROUPINGS = [{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }] as const;
 const FILTERS = [{ value: 'all', label: 'Todos' }, { value: 'data', label: 'Con dato' }, { value: 'partial', label: 'Parciales' }, { value: 'missing', label: 'Sin dato' }] as const;
+const SIDES = [{ value: 'A', label: nutritionSideLabel.A }, { value: 'B', label: nutritionSideLabel.B }] as const;
 const monthFormat = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const count = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
 const groupRange = ({ start, end }: NutritionHistoryGroup) => start === end ? date(start) : `${date(start)} – ${date(end)}`;
@@ -66,34 +68,38 @@ function HistoryDisclosure({ title, detail, testID, open, onPress, children }: {
   </View>;
 }
 
-export function NutritionTopicHistory({ section, report, macro, onDate }: {
-  section: Section; report: NutritionReport; macro: NutritionMacro; onDate: (date: string) => void;
+export function NutritionTopicHistory({ section, report, reference, macro, onDate }: {
+  section: Section; report: NutritionReport; reference?: NutritionReport; macro: NutritionMacro; onDate: (date: string) => void;
 }) {
+  const [side, setSide] = useState<NutritionComparisonSide>('A');
+  const activeSide = side === 'B' && reference ? 'B' : 'A';
+  const active = activeSide === 'B' ? reference! : report;
   const [filter, setFilter] = useState<Filter>('all');
   const [grouping, setGrouping] = useState<NutritionGrouping>(() => defaultNutritionGrouping(report.range.days));
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [expandedWeek, setExpandedWeek] = useState<string | null>(null);
-  const [lastMacro, setLastMacro] = useState(macro);
+  const scope = `${activeSide}|${active.range.start}|${active.range.end}|${macro}`;
+  const [previousScope, setPreviousScope] = useState(scope);
   const { width, fontScale } = useWindowDimensions();
   const Selector = fontScale > 1.3 || width < 375 ? ChipGroup : ExerciseSegmented;
   const nutrient = section === 'protein' ? 'protein' : section === 'macros' ? macro : 'calories';
   const metric = section === 'targets' ? 'targetDeviation' : section === 'balance' ? 'balance' : nutrient;
-  const today = report.days.find(day => day.isToday);
-  const groups = useMemo(() => grouping === 'day' ? [] : buildNutritionHistoryGroups(report.days, grouping), [report.days, grouping]);
+  const today = active.days.find(day => day.isToday);
+  const groups = useMemo(() => grouping === 'day' ? [] : buildNutritionHistoryGroups(active.days, grouping), [active.days, grouping]);
   const visible = (day: ReportDailyRow) => {
     if (day.isToday) return false;
     const comparable = section === 'balance' ? day.energyBalanceKcal : section === 'targets' ? day.targetDeviationKcal : day.nutrients[nutrient].value;
     return filter === 'all' || (filter === 'data' && comparable !== null) ||
       (filter === 'partial' && day.nutrients[nutrient].status === 'partial') || (filter === 'missing' && comparable === null);
   };
-  const shownDays = report.days.filter(visible);
+  const shownDays = active.days.filter(visible);
   const dayLimit = page * 20;
   const groupLimit = page * 8;
   const shownGroups = groups.filter(group => group.rows.some(visible));
   const reset = () => { setPage(1); setExpanded(null); setExpandedWeek(null); };
-  if (lastMacro !== macro) {
-    setLastMacro(macro);
+  if (previousScope !== scope) {
+    setPreviousScope(scope);
     reset();
   }
   const row = (day: ReportDailyRow) => <TopicDay key={day.date} day={day} section={section} nutrient={nutrient} onDate={onDate} />;
@@ -111,6 +117,11 @@ export function NutritionTopicHistory({ section, report, macro, onDate }: {
 
   return <View style={styles.section} testID="nutrition-topic-history">
     <Heading level={2}>Registros del período</Heading>
+    {reference ? <>
+      <ChipGroup accessibilityLabel="Período de los registros nutricionales" value={activeSide} options={SIDES}
+        onChange={next => { haptics.selection(); setSide(next); }} />
+      <AppText numeric muted variant="footnote">{nutritionRangeLabel(active.range)}</AppText>
+    </> : null}
     <Selector accessibilityLabel="Agrupar historial nutricional" value={grouping} options={GROUPINGS}
       onChange={next => { haptics.selection(); setGrouping(next); reset(); }} />
     <Selector key={nutrient} accessibilityLabel="Filtrar días nutricionales" value={filter} options={FILTERS}
