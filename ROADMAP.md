@@ -147,6 +147,8 @@ Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/inte
 
 - [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección (registro de un toque parcialmente existente en Live Activity). Evolución futura sin prioridad ni ejecución asignadas; no modifica F0–F5 ni abre issues ejecutables.
 
+- [Nutrición 2.0 — Duet, 14/12/2026](docs/product/research/nutrition-2.0.md): 22 oportunidades, cinco bocetos, seis simplificaciones, siete decisiones pendientes y contraste de contratos. Investigación futura sin cambio de prioridades ni autorización de código.
+
 ### Otras líneas conservadas, sin orden aprobado
 
 Módulos personalizables, onboarding, importación Apple Salud/Health Connect, exportación de datos, mejoras de Web/identidad, seguridad y preparación de publicación (Apple login, página pública/soporte, privacidad y gates de release). Revisar prioridades y dependencias de Notion y documentos vigentes; no declararlas canceladas ni arrancarlas automáticamente. No iniciar publicación pública, servicios pagos o cambios de infraestructura por leer este plan.
