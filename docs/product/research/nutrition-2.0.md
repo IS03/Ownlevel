@@ -1,6 +1,6 @@
 # Nutrición 2.0 — investigación de producto Duet
 
-14/12/2026. Base del informe b1e20b0; revisión de Dirección en 63e2f78 (cambio documental respecto de la base). Estado: **investigación, siete decisiones pendientes de aprobación; sin prioridad ni implementación autorizada**.
+14/12/2026. Base del informe b1e20b0; revisión de Dirección en 63e2f78 (cambio documental respecto de la base). Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase asignada ni implementación autorizada**.
 
 ## Fuente y límites
 
@@ -49,9 +49,9 @@ Preservar hora y origen, momentos, #723 avisos, Live Activity de comida, objetiv
 - nutrition-saved-contract.ts: templateType manual/composite, ingredientes snapshot o food, cantidad base y fuente food; no rendimiento/peso cocido. Ampliación aditiva con versionado si se autoriza. No inferir conversión ni alterar registro anterior al editar receta.
 - Competencia no verificada por Dirección; bocetos de modo oscuro son conceptuales. Sin QA, pruebas de rendimiento ni acceso a cuenta. No se verificó ubicación de Cuándo comés.
 
-## Siete decisiones recomendadas (pendientes PO)
+## Siete decisiones aprobadas por el Product Owner — 14/12/2026
 
-| ID | Dirección |
+| ID | Decisión aprobada |
 |---|---|
 | D1 | Sí al acceso común con búsqueda; mantener métodos independientes y sus accesos reconocibles; no eliminar Por cantidad/Rápido ni #479 sin validar diseño concreto. |
 | D2 | Para vos opt-in/apagado por defecto, propuestas explícitas Guardar/No sugerir; nunca guardar, fijar o registrar automáticamente. |
@@ -60,6 +60,8 @@ Preservar hora y origen, momentos, #723 avisos, Live Activity de comida, objetiv
 | D5 | Sí a escenario objetivo previsto claramente rotulado, no como entreno efectivo. Real/override tienen prioridad según contrato aprobado, no inferir sesión a partir de sugerencia de rutina ni cambiar históricamente metas sin decisión. |
 | D6 | Reutilizar y mejorar etapas/períodos existentes con fechas, no crear nueva tabla antes de preflight. Preservar snapshots y datos desconocidos. |
 | D7 | Registrar 14/16/22 como experimentos sin prioridad/implementación. Aprobación específica, protocolo, salida y pruebas antes de activar. |
+
+El propietario aprobó las siete decisiones D1–D7 con las correcciones de Dirección como evolución futura. La aprobación conserva los métodos de registro existentes, las fijadas voluntarias, la separación entre previstos y consumidos, las metas opcionales, el escenario provisional de entreno y la reutilización de períodos históricos. Los tres experimentos permanecen exclusivamente documentados, sin ejecución aprobada. No se autorizan las 22 oportunidades en bloque, ampliaciones de contrato, migraciones, nuevos issues ejecutables ni cambios de prioridad F0–F5. Resolver los puntos de viabilidad pendientes al activar cada incremento; la secuencia de abajo sigue siendo candidata.
 
 ## Bocetos y secuencia candidata
 
