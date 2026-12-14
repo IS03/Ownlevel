@@ -1,5 +1,5 @@
 import { Button, Capsule, HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swift-ui';
-import { activityBackgroundTint, buttonStyle, controlSize, font, foregroundStyle, frame, labelsHidden, lineLimit, monospacedDigit, multilineTextAlignment, padding, resizable, tint } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityHidden, accessibilityLabel, activityBackgroundTint, animation, Animation, buttonStyle, contentTransition, controlSize, fixedSize, font, foregroundStyle, frame, labelsHidden, layoutPriority, lineLimit, monospacedDigit, multilineTextAlignment, padding, resizable, tint } from '@expo/ui/swift-ui/modifiers';
 import { createLiveActivity, type LiveActivityEnvironment } from 'expo-widgets';
 import type { LiveActivityProps } from './live-activity-model';
 
@@ -22,7 +22,7 @@ function workoutLayout(props: LiveActivityProps, environment: LiveActivityEnviro
   const interval = rest ? { lower: new Date(rest.startedAt), upper: new Date(rest.endAt) } : null;
   const status = counting ? 'Descanso' : timing ? 'Serie en curso' : ended ? 'Descanso terminado' : 'Entrenando';
   const allDone = !!sets && sets.done >= sets.total;
-  const count = sets ? `${sets.done}/${sets.total} series` : null;
+  const duration = environment.isLuminanceReduced || environment.isActivityUpdateReduced ? 0 : props.completionAnimation ?? 0;
   // What comes next, only when known: the set and its load as the session screen shows them.
   const nextLine = next ? [next.set, next.load].filter(Boolean).join(' · ') : null;
 
@@ -34,6 +34,7 @@ function workoutLayout(props: LiveActivityProps, environment: LiveActivityEnviro
     if (!range) return null;
     const modifiers = [font({ textStyle: style, weight: kind === 'elapsed' ? 'semibold' : 'bold' }), monospacedDigit(), foregroundStyle(color), multilineTextAlignment('trailing')];
     if (width !== null) modifiers.push(frame({ width }));
+    else modifiers.push(layoutPriority(1));
     return <Text timerInterval={range} countsDown={kind === 'rest'} modifiers={modifiers} />;
   }
   function logo() {
@@ -41,36 +42,38 @@ function workoutLayout(props: LiveActivityProps, environment: LiveActivityEnviro
       ? <Image uiImage={props.logoUri} modifiers={[resizable(), frame({ width: 24, height: 20 })]} />
       : <Image systemName="circle.grid.2x2.fill" color={accent} size={20} />;
   }
-  // These are separate truths: the first bar counts recorded sets, the second counts down only a live rest.
-  function progress() {
-    return <VStack alignment="leading" spacing={4}>
-      {sets ? <HStack spacing={8}>
-        <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(muted)]}>Series</Text>
-        <Spacer />
-        <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit(), foregroundStyle(text)]}>{`${sets.done}/${sets.total}`}</Text>
-      </HStack> : null}
-      {sets && sets.total >= 3 && sets.total <= 8 ? <HStack spacing={4}>
-        {Array.from({ length: sets.total }, (_, index) => <Capsule key={index}
-          modifiers={[frame({ width: 20, height: 4 }), foregroundStyle(index < sets.done ? accent : track)]} />)}
-      </HStack> : sets ? <ProgressView value={Math.max(0, Math.min(1, sets.done / sets.total))}
-        modifiers={[tint(accent), labelsHidden()]} /> : null}
-      {counting && interval ? <HStack spacing={8}>
-        <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted)]}>Descanso restante</Text>
-        <ProgressView timerInterval={interval} countsDown modifiers={[tint(muted), labelsHidden()]} />
-      </HStack> : null}
-    </VStack>;
+  function counter() {
+    if (!sets) return null;
+    return <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit(), foregroundStyle(text),
+      fixedSize({ horizontal: true, vertical: false }), accessibilityLabel(`${sets.done} de ${sets.total} series completadas`),
+      contentTransition(duration > 0 ? 'numericText' : 'identity'), animation(Animation.easeOut({ duration }), sets.done)]}>
+      {`${sets.done}/${sets.total} series`}
+    </Text>;
   }
-  // «Siguiente: SENTADILLA» and «Serie 3 de 4 · 100 kg × 8»; when every set is done, says so instead.
-  function upcoming() {
-    if (timing && watch) return <VStack alignment="leading" spacing={4}>
-      <Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' }), foregroundStyle(text), lineLimit(1)]}>{watch.exerciseName || 'Serie por tiempo'}</Text>
-      {targetLabel ? <Text modifiers={[font({ textStyle: 'footnote' }), monospacedDigit(), foregroundStyle(muted), lineLimit(1)]}>{`Objetivo ${targetLabel}`}</Text> : null}
-    </VStack>;
-    if (allDone) return <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(text), lineLimit(1)]}>Todas las series hechas</Text>;
-    if (!next) return null;
-    return <VStack alignment="leading" spacing={4}>
-      <Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' }), foregroundStyle(text), lineLimit(1)]}>{next.exerciseName ? `Siguiente: ${next.exerciseName}` : 'Siguiente serie'}</Text>
-      {nextLine ? <Text modifiers={[font({ textStyle: 'footnote' }), monospacedDigit(), foregroundStyle(muted), lineLimit(1)]}>{nextLine}</Text> : null}
+  function progress(compact: boolean) {
+    if (!sets) return null;
+    const movement = animation(Animation.easeOut({ duration }), sets.done);
+    return <HStack spacing={8}>
+      {counter()}
+      {!compact && sets.total >= 3 && sets.total <= 8 ? <HStack spacing={4} modifiers={[accessibilityHidden()]}>
+        {Array.from({ length: sets.total }, (_, index) => <Capsule key={index}
+          modifiers={[frame({ width: 16, height: 4 }), foregroundStyle(index < sets.done ? accent : track), movement]} />)}
+      </HStack> : <ProgressView value={Math.max(0, Math.min(1, sets.done / sets.total))}
+        modifiers={[tint(accent), labelsHidden(), accessibilityHidden(), ...(compact ? [frame({ width: 40 })] : []), movement]} />}
+    </HStack>;
+  }
+  // Keep the exercise and set independent of the progress animation, including across a transition into rest.
+  function upcoming(compact: boolean) {
+    const name = timing && watch ? watch.exerciseName || 'Serie por tiempo'
+      : next ? next.exerciseName || 'Siguiente serie' : allDone ? 'Todas las series hechas' : null;
+    const detail = timing && targetLabel ? `Objetivo ${targetLabel}` : timing ? null : nextLine;
+    if (!name) return null;
+    return <VStack alignment="leading" spacing={compact ? 2 : 4}>
+      <Text modifiers={[font({ textStyle: compact ? 'subheadline' : 'headline', weight: 'semibold' }),
+        foregroundStyle(text), lineLimit(compact ? 1 : 2), contentTransition('identity'),
+        accessibilityLabel(!timing && next?.exerciseName ? `Siguiente: ${name}` : name)]}>{name}</Text>
+      {detail ? <Text modifiers={[font({ textStyle: 'footnote' }), monospacedDigit(), foregroundStyle(muted),
+        lineLimit(1), contentTransition('identity')]}>{detail}</Text> : null}
     </VStack>;
   }
   // #645 · Buttons, only while the session screen can act. Targets match REST_ADD / REST_SKIP / STOPWATCH_STOP and the «set:» target in
@@ -81,35 +84,38 @@ function workoutLayout(props: LiveActivityProps, environment: LiveActivityEnviro
     const stop = !!controls?.stop && timing;
     if (!controls || (!restButtons && !controls.complete && !stop)) return null;
     const quiet = [buttonStyle('bordered'), tint(accent), controlSize('small')];
+    const primary = [buttonStyle('borderedProminent'), tint(accent), foregroundStyle(background), controlSize(compact ? 'small' : 'large')];
     return <HStack spacing={8}>
-      {restButtons ? <Button label={compact ? '+15' : '+15 s'} systemImage="plus" target="rest:add15" modifiers={quiet} /> : null}
-      {restButtons ? <Button label="Saltar" systemImage="forward.end" target="rest:skip" modifiers={quiet} /> : null}
-      <Spacer />
-      {stop ? <Button label="Parar" systemImage="stop.fill" target="timer:stop"
-        modifiers={[buttonStyle('borderedProminent'), tint(accent), foregroundStyle(background), controlSize('small')]} /> : null}
-      {controls.complete ? <Button label={compact ? 'Completar' : 'Completar serie'} systemImage="checkmark" target={controls.complete}
-        modifiers={[buttonStyle('borderedProminent'), tint(accent), foregroundStyle(background), controlSize('small')]} /> : null}
+      {restButtons ? <Button label="+15 s" target="rest:add15"
+        modifiers={[...quiet, accessibilityLabel('Sumar quince segundos al descanso')]} /> : null}
+      {restButtons ? <Button label="Saltar" target="rest:skip"
+        modifiers={[...quiet, accessibilityLabel('Saltar descanso')]} /> : null}
+      {restButtons && !stop && !controls.complete ? null : <Spacer />}
+      {stop ? <Button label="Parar" systemImage="stop.fill" target="timer:stop" modifiers={primary} /> : null}
+      {controls.complete ? <Button label={compact ? 'Completar' : 'Completar serie'} systemImage={compact || restButtons ? undefined : 'checkmark'}
+        target={controls.complete} modifiers={[...primary, accessibilityLabel('Completar serie')]} /> : null}
     </HStack>;
   }
-  function counter(style: 'caption' | 'footnote') {
-    return count ? <Text modifiers={[font({ textStyle: style }), monospacedDigit(), foregroundStyle(muted), lineLimit(1)]}>{count}</Text> : null;
-  }
-  const main = counting ? clock('rest', accent, 'largeTitle', null) : timing ? clock('set', accent, 'largeTitle', null) : clock('elapsed', text, 'title2', null);
+  const main = counting ? clock('rest', accent, 'title2', null) : timing ? clock('set', accent, 'title2', null) : clock('elapsed', text, 'title2', null);
 
   return {
     banner: (
-      <VStack alignment="leading" spacing={8} modifiers={[padding({ all: 16 }), activityBackgroundTint(background)]}>
+      <VStack alignment="leading" spacing={4} modifiers={[padding({ horizontal: 20, vertical: 8 }), activityBackgroundTint(background)]}>
         <HStack spacing={8}>
           {logo()}
-          <VStack alignment="leading" spacing={4}>
-            <Text modifiers={[font({ textStyle: 'headline' }), foregroundStyle(text), lineLimit(1)]}>{props.sessionName}</Text>
-            <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted), lineLimit(1)]}>{status}</Text>
+          <VStack alignment="leading" spacing={2}>
+            <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(muted), lineLimit(1), contentTransition('identity')]}>{props.sessionName}</Text>
+            <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted), lineLimit(1), contentTransition('identity')]}>{status}</Text>
           </VStack>
           <Spacer />
-          {main}
+          <VStack alignment="trailing" spacing={2}>
+            {main}
+            {counting && interval ? <ProgressView timerInterval={interval} countsDown
+              modifiers={[tint(muted), labelsHidden(), accessibilityHidden(), frame({ width: 48 })]} /> : null}
+          </VStack>
         </HStack>
-        {upcoming()}
-        {progress()}
+        {upcoming(false)}
+        {progress(false)}
         {actions()}
       </VStack>
     ),
@@ -117,27 +123,27 @@ function workoutLayout(props: LiveActivityProps, environment: LiveActivityEnviro
     compactLeading: (
       <HStack spacing={4}>
         {logo()}
-        {sets && !counting && !timing ? <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit(), foregroundStyle(text)]}>{`${sets.done}/${sets.total}`}</Text> : null}
+        {sets && !counting && !timing ? <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), monospacedDigit(), foregroundStyle(text),
+          contentTransition('identity'), animation(Animation.easeOut({ duration: 0 }), sets.done)]}>{`${sets.done}/${sets.total}`}</Text> : null}
       </HStack>
     ),
     compactTrailing: counting ? clock('rest', accent, 'caption', 44) : timing ? clock('set', accent, 'caption', 44) : clock('elapsed', muted, 'caption', 52),
     minimal: counting ? clock('rest', accent, 'caption', 36) : timing ? clock('set', accent, 'caption', 36) : logo(),
     expandedLeading: (
-      <VStack alignment="leading" spacing={4}>
+      <HStack spacing={4} modifiers={[padding({ leading: 8 })]}>
         {logo()}
-        <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted)]}>{status}</Text>
-      </VStack>
+        <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted), lineLimit(2), contentTransition('identity')]}>{status}</Text>
+      </HStack>
     ),
-    expandedTrailing: counting ? clock('rest', accent, 'title2', null) : timing ? clock('set', accent, 'title2', null) : clock('elapsed', text, 'title2', null),
+    expandedTrailing: <HStack modifiers={[padding({ trailing: 8 })]}>{main}</HStack>,
     expandedBottom: (
-      <VStack alignment="leading" spacing={8}>
+      <VStack alignment="leading" spacing={4} modifiers={[padding({ horizontal: 8, bottom: 4 })]}>
         <HStack spacing={8}>
-          <Text modifiers={[font({ textStyle: 'headline' }), foregroundStyle(text), lineLimit(1)]}>{props.sessionName}</Text>
+          <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(muted), lineLimit(1), contentTransition('identity')]}>{props.sessionName}</Text>
           <Spacer />
-          {counter('caption')}
+          {progress(true)}
         </HStack>
-        {upcoming()}
-        {progress()}
+        {upcoming(true)}
         {actions(true)}
       </VStack>
     ),

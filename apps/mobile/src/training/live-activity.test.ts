@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { palette } from '@/design-system/brand';
-import { liveActivityState } from './live-activity-model';
-import { createLiveActivitySync, type LiveActivityApi, type LiveActivityHandle } from './live-activity-sync';
+import { liveActivityState, type LiveActivityProps } from './live-activity-model';
+import { createLiveActivitySync, prepareWorkoutUpdate, type LiveActivityApi, type LiveActivityHandle } from './live-activity-sync';
 import type { SessionPresence } from './session-presence-store';
 
 const session = { id: 'session-1', name: 'Torso A', logDate: '2026-11-25' };
@@ -39,11 +39,12 @@ describe('liveActivityState', () => {
       .toBe(Date.parse('2026-11-25T10:00:00.000Z'));
     expect(liveActivityState(presence(), null, 1000).state?.props.startedAt).toBeNull();
   });
-  it('carries the sets done and the next set, and nothing when unknown (#645)', () => {
+  it('keeps the next set from the draft and displays only recorded progress', () => {
     const next = { exerciseId: 'ex', setId: 'row', exerciseName: 'SENTADILLA', set: 'Serie 2 de 3', load: '100 kg × 8' };
-    const { state } = liveActivityState({ ...presence(), progress: { completedSets: 3, totalSets: 5, next } }, null, 1000);
+    const progress = { completedSets: 4, totalSets: 5, next };
+    const { state } = liveActivityState({ ...presence(), progress, recordedSets: { done: 3, total: 5 } }, null, 1000);
     expect(state?.props).toMatchObject({ sets: { done: 3, total: 5 }, next: { exerciseName: 'SENTADILLA', set: 'Serie 2 de 3', load: '100 kg × 8' } });
-    expect(liveActivityState({ ...presence(), progress: { completedSets: 0, totalSets: 0, next: null } }, null, 1000).state?.props.sets).toBeNull();
+    expect(liveActivityState({ ...presence(), progress }, null, 1000).state?.props.sets).toBeNull();
   });
   it('keeps an expired rest as finished instead of inventing a new countdown', () => {
     const { state } = liveActivityState(presence(rest(5000)), null, 9000);
@@ -70,6 +71,37 @@ function fakeApi() {
 
 describe('syncLiveActivity', () => {
   const url = (id: string) => `ownlevel-dev://train/session/${id}`;
+
+  it('requests one native completion animation only for an existing activity with advancing confirmed progress', async () => {
+    const { api, live } = fakeApi();
+    const allow = jest.fn(async () => true);
+    const sync = createLiveActivitySync<LiveActivityProps>(() => api, { url, prepareUpdate: (props, previous, force) => prepareWorkoutUpdate(props, previous, force, allow) });
+    const state = (done: number, completionRevision?: number, timer: SessionPresence['timer'] = null) => liveActivityState({
+      ...presence(timer), recordedSets: { done, total: 3 }, completionRevision,
+    }, null, 1000).state!;
+    await sync(state(1, 1));
+    expect(live[0].props).not.toHaveProperty('completionAnimation');
+    await sync(state(2, 2));
+    expect(live[0].props).toMatchObject({ sets: { done: 2 }, completionAnimation: 0.2 });
+    await sync(state(2, 2), true);
+    expect(live[0].update).toHaveBeenCalledTimes(1);
+    await sync(state(2, 2, rest(91000)));
+    expect(live[0].props).not.toHaveProperty('completionAnimation');
+    await sync(state(3, 3), true);
+    expect(live[0].props).toMatchObject({ sets: { done: 3 } });
+    expect(live[0].props).not.toHaveProperty('completionAnimation');
+    expect(allow).toHaveBeenCalledTimes(1);
+  });
+
+  it('updates immediately for Reduce Motion, a read without a completion cue, or a changed total', async () => {
+    const { props } = liveActivityState({ ...presence(), recordedSets: { done: 1, total: 3 } }, null, 1000).state!;
+    const allow = jest.fn(async () => false);
+    const advanced = { ...props, sets: { done: 2, total: 3 }, completionRevision: 1 };
+    expect(await prepareWorkoutUpdate(advanced, props, false, allow)).toBe(advanced);
+    expect(await prepareWorkoutUpdate({ ...advanced, completionRevision: undefined }, props, false, allow)).not.toHaveProperty('completionAnimation');
+    expect(await prepareWorkoutUpdate({ ...advanced, sets: { done: 2, total: 4 } }, props, false, allow)).not.toHaveProperty('completionAnimation');
+    expect(allow).toHaveBeenCalledTimes(1);
+  });
 
   it('starts once, updates on a new rest and ends when the session closes', async () => {
     const { api, live } = fakeApi();

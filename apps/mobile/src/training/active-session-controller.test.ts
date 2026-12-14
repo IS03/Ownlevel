@@ -188,6 +188,20 @@ describe('native active-session controller', () => {
     expect(controller.getTimer()).toBeNull(); expect(untouched).not.toHaveBeenCalled();
     expect(controller.getProgress().completedSets).toBe(1);
   });
+  it('does not cue a completion already undone in the draft when its older save comes back', async () => {
+    const { controller, api } = setup(); await controller.refresh();
+    const completed = deferred<Awaited<ReturnType<ActiveSessionApi['save']>>>();
+    api.save.mockReturnValueOnce(completed.promise);
+    const row = controller.getExercise(EXERCISE_ID)!.draft.sets[0]!;
+    controller.toggleSetCompleted(EXERCISE_ID, row.localId); await settle();
+    expect(api.save).toHaveBeenCalledTimes(1);
+    controller.toggleSetCompleted(EXERCISE_ID, row.localId);
+    completed.resolve(ok({ sessionExerciseId: EXERCISE_ID, updatedAt: NEXT_VERSION }));
+    await controller.flush(EXERCISE_ID);
+    expect(api.save).toHaveBeenLastCalledWith(EXERCISE_ID, NEXT_VERSION, expect.objectContaining({ isCompleted: false }));
+    expect(controller.getConfirmedSetRevision()).toBe(0);
+    expect(controller.getConfirmedExercisePayload(EXERCISE_ID)?.sets[0]?.isCompleted).toBe(false);
+  });
   it('persists series reorder/reset/remove through the normal granular autosave CAS', async () => {
     const { controller, api, repository } = setup();
     const detail = testDetail();

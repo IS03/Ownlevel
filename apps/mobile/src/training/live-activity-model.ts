@@ -17,6 +17,10 @@ export type LiveActivityProps = {
   rest: { exerciseName: string; startedAt: number; endAt: number } | null;
   /** #645: sets done over the total, and the next set; null when unknown (never a made-up 0 of 0). */
   sets: { done: number; total: number } | null;
+  /** On-device confirmation cue, only used by the sync to decide whether an update can animate. */
+  completionRevision?: number;
+  /** Duration in seconds for this native update, only when motion is supported and enabled. */
+  completionAnimation?: number;
   next: { exerciseName: string; set: string; load: string | null } | null;
   /**
    * #645: the buttons, only while the session screen can act. `complete` is the target of «Completar serie» for the row it
@@ -68,9 +72,9 @@ export function liveActivityState(presence: SessionPresence, anchor: RestAnchor,
     rest = { exerciseName: timer.exerciseName, startedAt, endAt: timer.endAt };
   }
   const started = session.startedAt ? Date.parse(session.startedAt) : NaN;
-  const progress = presence.progress ?? null;
-  const sets = progress && progress.totalSets > 0 ? { done: progress.completedSets, total: progress.totalSets } : null;
-  const shown = progress?.next ?? null;
+  const recorded = presence.recordedSets;
+  const sets = recorded && recorded.total > 0 ? recorded : null;
+  const shown = presence.progress?.next ?? null;
   const next = shown ? { exerciseName: detail ? shown.exerciseName : '', set: shown.set, load: shown.load } : null;
   const watch = presence.stopwatch ?? null;
   const stopwatch = watch ? { startedAt: watch.startedAt, exerciseName: detail ? watch.exerciseName : '', target: watch.target } : null;
@@ -78,5 +82,5 @@ export function liveActivityState(presence: SessionPresence, anchor: RestAnchor,
   const controls = presence.controls ? { rest: !!timer, stop: !!watch,
     complete: !watch && shown?.setId && shown.load ? completeTarget(shown.exerciseId, shown.setId) : null } : null;
   return { state: { sessionId: session.id, props: { sessionName: detail ? session.name : 'Entrenamiento', startedAt: Number.isFinite(started) ? started : null, rest,
-    sets, next, controls, stopwatch, colors } }, anchor: nextAnchor };
+    sets, next, controls, stopwatch, colors, ...(presence.completionRevision ? { completionRevision: presence.completionRevision } : {}) } }, anchor: nextAnchor };
 }

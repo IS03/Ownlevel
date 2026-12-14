@@ -4,7 +4,7 @@ import type { MobileTrainingActiveSession, MobileTrainingResponse } from '@/api/
 import type { ActiveSessionController } from './active-session-controller';
 import { restoreRestDeadline, restoreSetStopwatch, type RestDeadline, type SessionExerciseDraft, type SetStopwatch } from './active-session-model';
 import { SessionDraftRepository, type SessionStoragePort } from './active-session-storage';
-import { detailProgress, type SessionLiveProgress } from './session-progress-model';
+import { detailProgress, recordedSets, type SessionLiveProgress } from './session-progress-model';
 
 export type SessionPresence = {
   /** `startedAt` only once a detail read confirmed it (#634: elapsed time on the Live Activity); never guessed. */
@@ -12,6 +12,10 @@ export type SessionPresence = {
   timer: RestDeadline | null;
   /** #645: sets done and the next set, for the Live Activity; null when no detail is known. */
   progress?: SessionLiveProgress | null;
+  /** Live Activity counter from confirmed payloads, separate from the next set in the local draft. */
+  recordedSets?: { done: number; total: number };
+  /** Changes only when this mounted controller confirms a local set completion. */
+  completionRevision?: number;
   /** #645: a timed set running (its absolute start), from the mounted session or the device's stored one. */
   stopwatch?: SetStopwatch | null;
   /** #645: the session screen is mounted, so the Live Activity's buttons can act on it. */
@@ -70,7 +74,10 @@ export class SessionPresenceStore {
         const drafts = new Map<string, SessionExerciseDraft>();
         for (const exercise of detail.exercises) { const entry = controller.getExercise(exercise.id); if (entry) drafts.set(exercise.id, entry.draft); }
         this.publish({ session: { id, name: detail.session.name, logDate: detail.session.logDate, startedAt: detail.session.startedAt }, timer: controller.getTimer(),
-          progress: detailProgress(detail, drafts), stopwatch: controller.getStopwatch(), controls: state.status === 'ready' && !state.intent && !state.fenced && !state.finishing,
+          progress: detailProgress(detail, drafts),
+          recordedSets: recordedSets(detail.exercises.map(exercise => controller.getConfirmedExercisePayload(exercise.id) ?? exercise.payload)),
+          completionRevision: controller.getConfirmedSetRevision(),
+          stopwatch: controller.getStopwatch(), controls: state.status === 'ready' && !state.intent && !state.fenced && !state.finishing,
           unavailable: state.status === 'unavailable', recovery: !!state.intent });
       }
     };
@@ -84,7 +91,7 @@ export class SessionPresenceStore {
       if (this.attached?.controller !== controller) return;
       this.attached = null;
       // Without the screen nothing can act: the buttons go, the rest of what it showed stays.
-      if (this.alive && this.snapshot.session?.id === id && this.snapshot.controls) this.publish({ ...this.snapshot, controls: false });
+      if (this.alive && this.snapshot.session?.id === id) this.publish({ ...this.snapshot, controls: false, completionRevision: undefined });
     };
   }
 
@@ -118,6 +125,7 @@ export class SessionPresenceStore {
         this.publish({ session: same ? { ...session, startedAt: this.snapshot.session?.startedAt } : session, timer: same ? this.snapshot.timer : null,
           stopwatch: same ? this.snapshot.stopwatch ?? null : null,
           progress: same ? this.snapshot.progress ?? null : null, controls: same && this.attached?.id === session.id ? this.snapshot.controls : false,
+          recordedSets: same ? this.snapshot.recordedSets : undefined, completionRevision: same ? this.snapshot.completionRevision : undefined,
           unavailable: false, recovery: false });
         const detail = await this.api.detail(session.id);
         if (!current()) return;
@@ -127,7 +135,7 @@ export class SessionPresenceStore {
         if (detail.status !== 'ok') { this.publish({ ...this.snapshot, unavailable: true }); return; }
         const repository = new SessionDraftRepository(this.storage, this.owner, session.id);
         const [storedTimer, storedWatch] = await Promise.all([repository.readTimer(), repository.readStopwatch()]);
-        // This device's unsent drafts count too: the Live Activity shows the same sets as the session screen.
+        // Unsent drafts still identify the next set. The Live Activity's count comes from the confirmed payload.
         const drafts = new Map<string, SessionExerciseDraft>();
         for (const exercise of detail.data.exercises) {
           const stored = await repository.readDraft(exercise.id).catch(() => null);
@@ -137,6 +145,8 @@ export class SessionPresenceStore {
         // A mounted session publishes its own live progress (with row ids for the buttons); a read never overrides it.
         const live = this.attached?.id === session.id && this.snapshot.session?.id === session.id;
         this.publish({ session: { ...session, startedAt: detail.data.session.startedAt }, progress: live ? this.snapshot.progress ?? null : detailProgress(detail.data, drafts),
+          recordedSets: live ? this.snapshot.recordedSets : recordedSets(detail.data.exercises.map(exercise => exercise.payload)),
+          completionRevision: live ? this.snapshot.completionRevision : undefined,
           controls: live ? this.snapshot.controls : false,
           stopwatch: live ? this.snapshot.stopwatch ?? null : restoreSetStopwatch(storedWatch, new Set(detail.data.exercises.map(exercise => exercise.id))), timer: restoreRestDeadline(storedTimer, new Set(detail.data.exercises.map(exercise => exercise.id))), unavailable: false, recovery: false });
         confirmed();

@@ -1,4 +1,4 @@
-import type { SessionDetailDto, SessionSetDto } from '@/api/active-session';
+import type { SessionDetailDto, SessionExercisePayloadDto, SessionSetDto } from '@/api/active-session';
 import { setOrdinal, type SessionExerciseDraft } from './active-session-model';
 import { exerciseSetLabel } from './exercise-detail-model';
 
@@ -48,4 +48,13 @@ export function detailProgress(detail: SessionDetailDto, drafts: ReadonlyMap<str
     const draft = drafts.get(exercise.id);
     return { id: exercise.id, name: exercise.nameSnapshot, weightMode: exercise.weightModeSnapshot, sets: draft ? draftSets(draft) : exercise.payload.sets };
   }));
+}
+
+export function recordedSets(payloads: readonly SessionExercisePayloadDto[]) {
+  let done = 0, total = 0;
+  for (const { sets } of payloads) {
+    total += sets.length;
+    done += sets.filter(set => set.isCompleted).length;
+  }
+  return { done, total };
 }
