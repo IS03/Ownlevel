@@ -143,6 +143,10 @@ Se recibieron dos informes de Duet de solo lectura. Los hallazgos, propuestas de
 
 Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/intelligence.md#13-investigación-anticipada-duet--13122026-insumos-r1r7): candidato de núcleo único, temporalidad, potencia, calibración, límites y nueve decisiones pendientes. No cambia ventanas ni gates aprobados. F5 no autoriza código, uso de datos privados ni piloto. Mantener #690 como seguimiento único, R0–R7 como secuencia técnica y un solo frente de implementación.
 
+### Decisión de alcance del propietario — 14/12/2026: Web sin cambios
+
+La evolución visual y funcional de OWNLEVEL se limita a la aplicación iOS. La Web existente se conserva tal como está: no se autoriza Web 2.0, rediseño, nuevas pantallas, funciones ni una campaña de paridad Web. Retirar Web 2.0 de la cola de investigación de Duet. Esta decisión prevalece sobre propuestas anteriores de adopción o paridad Web en F1, F4, F5 y otras líneas futuras; no cancela el contenido iOS de esas fases ni cambia su orden. Los contratos y servicios compartidos deben preservar la compatibilidad y el comportamiento de la Web existente, sin ampliar su interfaz ni introducir regresiones. Las correcciones Web que resulten imprescindibles requerirán autorización específica del propietario; no se ejecutan automáticamente. No se cambia código, despliegues ni infraestructura por esta decisión.
+
 ### Banco de investigación de producto — sin prioridad ni implementación aprobadas
 
 - [Entrenamiento 2.0 — Duet, 14/12/2026](docs/product/research/training-2.0.md): 19 oportunidades, cinco bocetos, siete decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección (registro de un toque parcialmente existente en Live Activity). Evolución futura sin prioridad ni ejecución asignadas; no modifica F0–F5 ni abre issues ejecutables.
@@ -157,7 +161,7 @@ Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/inte
 
 ### Otras líneas conservadas, sin orden aprobado
 
-Módulos personalizables, onboarding, importación Apple Salud/Health Connect, exportación de datos, mejoras de Web/identidad, seguridad y preparación de publicación (Apple login, página pública/soporte, privacidad y gates de release). Revisar prioridades y dependencias de Notion y documentos vigentes; no declararlas canceladas ni arrancarlas automáticamente. No iniciar publicación pública, servicios pagos o cambios de infraestructura por leer este plan.
+Módulos personalizables, onboarding, importación Apple Salud/Health Connect, exportación de datos, mejoras de identidad iOS (Web sin cambios según decisión del 14/12), seguridad y preparación de publicación (Apple login, página pública/soporte, privacidad y gates de release). Revisar prioridades y dependencias de Notion y documentos vigentes; no declararlas canceladas ni arrancarlas automáticamente. No iniciar publicación pública, servicios pagos o cambios de infraestructura por leer este plan.
 
 ## 4. Método de trabajo: diseñar una función, aprobarla, construirla
 
