@@ -30,6 +30,28 @@ it('draws each historical target even in isolation and never bridges a missing t
   expect(view.queryByTestId('targets-target-2026-11-03',{includeHiddenElements:true})).toBeNull();
 });
 
+it('selects a real calendar day between timestamps without drawing a substitute observation', () => {
+  const onSelect = jest.fn();
+  const range = { start: '2026-11-01', end: '2026-11-03' };
+  const plot = (selectedDate: string | null) => <OwnlevelThemeProvider><FittedChart
+    points={[point(range.start, 75), point(range.end, 76)]} range={range} mode="dots" showExtrema
+    selectedDate={selectedDate} selectedKey={null} onSelect={onSelect} testID="linked" /></OwnlevelThemeProvider>;
+  const view = render(plot(null));
+  const x = (date: string) => {
+    const { left, width } = StyleSheet.flatten(view.getByTestId(`linked-${date}-mark`).props.style);
+    return left + width / 2;
+  };
+  const center = (x(range.start) + x(range.end)) / 2;
+  fireEvent.press(view.getByTestId('linked-plot'), { nativeEvent: { locationX: center } });
+  expect(onSelect).toHaveBeenLastCalledWith('2026-11-02');
+  view.rerender(plot('2026-11-02'));
+  expect(StyleSheet.flatten(view.getByTestId('linked-cursor', { includeHiddenElements: true }).props.style).left).toBe(center);
+  expect(view.queryByTestId('linked-2026-11-02-mark')).toBeNull();
+  expect(view.getByTestId('linked-plot').props.accessibilityLabel).toContain('sin dato en esta fecha');
+  fireEvent(view.getByTestId('linked-plot'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+  expect(onSelect).toHaveBeenLastCalledWith(range.end);
+});
+
 it('keeps wider summary bars fully inside both ends of the plot', () => {
   const points = [point('2026-11-01', 1), point('2026-11-02', 2), point('2026-11-03', 3)];
   const view = render(<OwnlevelThemeProvider><FittedChart points={points} range={{start:'2026-11-01',end:'2026-11-03'}} mode="bars" maxBarWidth={40} selectedKey={null} onSelect={jest.fn()} testID="wide" /></OwnlevelThemeProvider>);

@@ -1,12 +1,12 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileApi } from '@/api';
-import { fetchNutritionReport } from '@/api/nutrition-report';
+import { fetchNutritionReport, type ReportDailyRow } from '@/api/nutrition-report';
 import { fetchProgressBody, fetchProgressExplore, fetchProgressMetrics, fetchProgressTraining, type ProgressBodyMetric } from '@/api/progress';
 import { useCachedRead } from '@/api/use-cached-read';
-import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, SkeletonBlock, appIconSize, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, SkeletonBlock, appIconSize, brandTokens, pressedStyle, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { fetchNutritionStages } from '@/api/nutrition-stages';
 import { bodyWeekRange, bodyWeekReference, intervalStages } from './body-context-model';
@@ -19,6 +19,7 @@ import { useProgressResource } from './use-progress-resource';
 import { nutritionChartDayHref } from './nutrition-chart-navigation';
 import { metricOriginalHref } from './metrics-chart-navigation';
 import { isBodyChartMetric } from './body-chart-navigation';
+import { BodyPointInspection, widestText, type BodyContextPoint } from './body-point-inspection';
 
 const NUTRIENTS = [
   { key: 'nutrition.kcal', field: 'calories', label: 'Calorías', unit: 'kcal' },
@@ -155,8 +156,21 @@ function ContextStages({ range, today }: { range: DateRange; today?: string }) {
       : items.map(s => <AppText key={s.id} numeric muted variant="footnote">{s.name} · {today ? shortRange(s, today) : datesText(s)}</AppText>)}
   </View>;
 }
-type ChartProps = { selectedDate: string | null; onSelect: (date: string) => void; bodyMetric: string };
+type ChartProps = {
+  selectedDate: string | null;
+  onSelect: (date: string) => void;
+  bodyMetric: string;
+  inspect: (point: BodyContextPoint) => ReactNode;
+};
 const bodyOrigin = (chart: ChartProps) => ({ fromProgressBody: '1', fromProgressBodyMetric: isBodyChartMetric(chart.bodyMetric) ? chart.bodyMetric : 'body.weight' });
+function nutrientNote(day: ReportDailyRow, field: typeof NUTRIENTS[number]['field']) {
+  const point = day.nutrients[field];
+  return [
+    day.isToday ? 'Hoy en curso; no entra en el promedio.' : undefined,
+    point.status === 'partial' ? 'Suma parcial.' : undefined,
+    `${point.knownMeals} comidas con dato · ${point.missingMeals} sin ese dato.`,
+  ].filter(Boolean).join(' ');
+}
 function NutritionContext({ range, choice, chart }: { range: DateRange; choice: string; chart?: ChartProps }) {
   const { client } = useMobileApi(), router = useRouter();
   const { start, end } = range;
@@ -164,17 +178,35 @@ function NutritionContext({ range, choice, chart }: { range: DateRange; choice: 
   const { state, data, refresh } = useProgressResource(client, `body-context-nutrition|${rangeKey(range)}`, load);
   const nutrient = NUTRIENTS.find(n => n.key === choice) ?? NUTRIENTS[0];
   const selected = data?.days.find(d => d.date === chart?.selectedDate), point = selected?.nutrients[nutrient.field];
+  const original = selected?.hasNutrition ? nutritionChartDayHref(selected.date) : null;
+  const series = !!chart;
+  const timeline = useMemo(() => {
+    if (!series || !data) return undefined;
+    const points = data.days.slice().reverse().map(day => {
+      const row = day.nutrients[nutrient.field];
+      return {
+        key: day.date, start: day.date, end: day.date, value: row.value, soft: day.isToday, partial: row.status === 'partial',
+        text: `${formatBodyDate(day.date)}, ${nutrient.label}, ${amount(row.value, nutrient.unit)}${day.isToday ? ', hoy en curso' : ''}${row.status === 'partial' ? ', suma parcial entre comidas registradas' : ''}`,
+      };
+    });
+    const reserve = {
+      value: widestText(['Sin dato de este nutriente en esta fecha', ...points.map(row => amount(row.value, nutrient.unit))]),
+      note: widestText(data.days.map(day => nutrientNote(day, nutrient.field))),
+    };
+    return { points, reserve, hasOriginals: data.days.some(day => day.hasNutrition) };
+  }, [data, nutrient, series]);
   return <View style={styles.section}>
     <ReadNotice loading={state.status === 'loading'} unavailable={state.status !== 'ready' && state.status !== 'loading'} retained={!!data} retry={() => void refresh()} />
     {data ? <>
       {data.range.notice ? <AppText muted variant="footnote">{data.range.notice}</AppText> : null}
+      <AppText variant="headline">{chart ? nutrient.label : 'Promedios por día cerrado'}</AppText>
       <View style={styles.grid}>{(chart ? [nutrient] : NUTRIENTS).map(n => {
         const stat = data.summary.metrics[n.field];
         const target = n.field === 'calories' ? data.summary.metrics.targetCalories : n.field === 'protein' ? data.summary.metrics.targetProtein : null;
         return <View key={n.key} style={[styles.figure, styles.cell]}>
           {!chart ? <AppText muted variant="footnote">{n.label}</AppText> : null}
           <AppText numeric variant="title2">{amount(stat.value, n.unit)}{chart && stat.value !== null ? ' promedio' : ''}</AppText>
-          {!chart && target && target.value !== null ? <AppText muted numeric variant="caption">Objetivo {amount(target.value, n.unit)}{target.denominator < data.coverage.finalizedDays ? ` · ${target.denominator} días` : ''}</AppText> : null}
+          {target && target.value !== null ? <AppText muted numeric variant="caption">Objetivo {amount(target.value, n.unit)}{target.denominator < data.coverage.finalizedDays ? ` · ${count(target.denominator, 'día', 'días')}` : ''}</AppText> : null}
         </View>;
       })}</View>
       <AppText muted numeric variant="footnote">
@@ -182,36 +214,51 @@ function NutritionContext({ range, choice, chart }: { range: DateRange; choice: 
           : nutritionCoverageText(NUTRIENTS.map(n => ({ label: n.label, ...data.summary.metrics[n.field] })), data.coverage.finalizedDays)}
       </AppText>
       {data.coverage.registeredDays !== data.coverage.finalizedDays || data.coverage.registeredDays !== data.range.days ? <AppText muted numeric variant="caption">{data.coverage.registeredDays} de {data.range.days} días con comidas registradas.</AppText> : null}
-      {chart ? <>
-        <FittedChart testID="body-context-chart" label={`${nutrient.label} registradas`} range={range} mode="bars" showScale={false} unit={nutrient.unit} selectedKey={chart.selectedDate} onSelect={chart.onSelect}
-          points={data.days.slice().reverse().map(d => ({ key: d.date, start: d.date, end: d.date, value: d.nutrients[nutrient.field].value,
-            soft: d.isToday, partial: d.nutrients[nutrient.field].status === 'partial', text: `${formatBodyDate(d.date)}, ${nutrient.label}, ${formatValue(d.nutrients[nutrient.field].value, nutrient.unit)}${d.isToday ? ', hoy en curso' : ''}${d.nutrients[nutrient.field].status === 'partial' ? ', suma parcial entre comidas registradas' : ''}` }))} />
-        {chart.selectedDate ? <View accessibilityLiveRegion="polite"><AppText numeric variant="headline">{formatBodyDate(chart.selectedDate)}</AppText>
-          <AppText numeric>{point?.value !== null && point?.value !== undefined ? amount(point.value, nutrient.unit) : 'Sin dato de este nutriente en esta fecha'}</AppText>
-          {selected?.isToday ? <AppText muted variant="caption">Hoy en curso; no entra en el promedio.</AppText> : null}
-          {point ? <AppText muted numeric variant="caption">{point.knownMeals} comidas con dato · {point.missingMeals} sin ese dato.</AppText> : null}
-          {selected?.hasNutrition ? <LinkRow label="Ver comidas de esa fecha" onPress={() => { const href = nutritionChartDayHref(selected.date); if (href) router.push({ ...href, params: { ...href.params, ...bodyOrigin(chart) } }); }} /> : null}
-        </View> : null}
-      </> : null}
+      {chart && timeline ? <FittedChart testID="body-context-chart" label={nutrient.label} range={range} mode="bars" alignExtrema unit={nutrient.unit}
+        selectedKey={chart.selectedDate} selectedDate={chart.selectedDate} onSelect={chart.onSelect}
+        points={timeline.points} /> : null}
     </> : null}
+    {chart?.inspect({
+      label: nutrient.label,
+      value: data ? (point?.value != null ? amount(point.value, nutrient.unit) : 'Sin dato de este nutriente en esta fecha')
+        : state.status === 'loading' ? 'Cargando datos' : 'Lectura no disponible',
+      note: selected ? nutrientNote(selected, nutrient.field) : undefined,
+      reserve: timeline?.reserve,
+      original: timeline?.hasOriginals ? {
+        label: 'Ver comidas de esa fecha',
+        onPress: original ? () => router.push({ ...original, params: { ...original.params, ...bodyOrigin(chart) } }) : undefined,
+      } : undefined,
+    })}
   </View>;
 }
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 function TrainingContext({ range }: { range: DateRange }) {
-  const { client } = useMobileApi();
+  const { client } = useMobileApi(), { colors } = useOwnlevelTheme();
+  const { fontScale } = useWindowDimensions();
   const { start, end } = range;
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressTraining(c, queryFor({ start, end }), signal), [start, end]);
   const { state, data, refresh } = useProgressResource(client, `body-context-training|${rangeKey(range)}`, load);
+  const maxSets = Math.max(1, ...(data?.muscles.map(m => m.sets) ?? []));
   return <View style={styles.section}>
     <ReadNotice loading={state.status === 'loading'} unavailable={state.status !== 'ready' && state.status !== 'loading'} retained={!!data} retry={() => void refresh()} />
     {data ? <>
-      <AppText numeric variant="headline">{count(data.summary.sessions, 'sesión', 'sesiones')} · {count(data.summary.sets, 'serie', 'series')} · {formatValue(data.summary.minutes, null, 'duration')}</AppText>
-        <AppText variant="headline">Series por grupo muscular</AppText>
-      {data.muscles.map(m => <View key={m.key} style={styles.muscle}><AppText>{m.label}</AppText><AppText numeric>{count(m.sets, 'serie', 'series')}</AppText></View>)}
+      <View style={fontScale > 1.3 ? styles.section : styles.trainingFigures}>
+        <View style={styles.figure}><AppText numeric variant="title2">{data.summary.sessions}</AppText><AppText muted variant="footnote">Sesiones</AppText></View>
+        <View style={styles.figure}><AppText numeric variant="title2">{data.summary.sets}</AppText><AppText muted variant="footnote">Series</AppText></View>
+        <View style={styles.figure}><AppText numeric variant="title2">{formatValue(data.summary.minutes, null, 'duration')}</AppText><AppText muted variant="footnote">Duración con descansos</AppText></View>
+      </View>
+      <AppText variant="headline">Series por grupo muscular</AppText>
+      {data.muscles.map(m => <View key={m.key} style={styles.figure}>
+        <View style={styles.muscle}><AppText>{m.label}</AppText><AppText numeric>{count(m.sets, 'serie', 'series')}</AppText></View>
+        <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.muscleTrack, { backgroundColor: colors.surfaceRaised }]}>
+          <View testID={`body-context-muscle-${m.key}`} style={[styles.muscleFill, { backgroundColor: colors.primary, width: `${(m.sets / maxSets) * 100}%` }]} />
+        </View>
+      </View>)}
       {!data.muscles.length ? <AppText muted variant="footnote">Sin series asignadas a grupos en estas fechas.</AppText> : null}
     </> : null}
   </View>;
 }
+const AGGREGATION_LABELS = { sum: 'Total registrado', average: 'Promedio por día con dato', latest: 'Último registro', best: 'Mejor registro' };
 function ExploreContext({ range, choice, chart }: { range: DateRange; choice: string; chart?: ChartProps }) {
   const { client } = useMobileApi(), router = useRouter();
   const series = !!chart;
@@ -219,24 +266,46 @@ function ExploreContext({ range, choice, chart }: { range: DateRange; choice: st
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressExplore(c, queryFor({ start, end }), { measure: choice, breakdown: null, days: null, series }, signal), [start, end, choice, series]);
   const { state, data, refresh } = useProgressResource(client, `body-context-explore|${rangeKey(range)}|${choice}|${series}`, load);
   const current = data?.current;
-  const bucket = current?.series?.find(b => chart?.selectedDate && b.start <= chart.selectedDate && b.end >= chart.selectedDate);
-  const value = (v: number | null) => formatValue(v, data?.measure.valueType === 'duration' ? null : data?.measure.unit ?? null, data?.measure.valueType);
+  const buckets = current?.series, today = data?.today;
+  const bucket = buckets?.find(b => chart?.selectedDate && b.start <= chart.selectedDate && b.end >= chart.selectedDate);
+  const unit = data?.measure.unit ?? null, valueType = data?.measure.valueType;
+  const value = useCallback((v: number | null) => formatValue(v, valueType === 'duration' ? null : unit, valueType), [unit, valueType]);
+  const aggregation = data && AGGREGATION_LABELS[data.measure.aggregation];
+  const bucketNote = useCallback((b: DateRange) => {
+    const grouped = b.start !== b.end;
+    const interval = grouped ? `${datesText(b)} · ${aggregation?.toLocaleLowerCase('es-AR')} del intervalo.` : undefined;
+    const ongoing = today && b.start <= today && b.end >= today ? (grouped ? 'Intervalo en curso.' : 'Hoy en curso.') : undefined;
+    return [interval, ongoing].filter(Boolean).join(' ');
+  }, [aggregation, today]);
+  const timeline = useMemo(() => {
+    if (!buckets || !today) return undefined;
+    const points = buckets.map(b => ({
+      key: b.start, start: b.start, end: b.end, value: b.value, soft: b.start <= today && b.end >= today,
+      text: [datesText(b), value(b.value), bucketNote(b)].filter(Boolean).join(', '),
+    }));
+    return { points, reserve: { value: widestText(points.map(p => value(p.value))), note: widestText(buckets.map(bucketNote)) } };
+  }, [bucketNote, buckets, today, value]);
+  const original = bucket && choice.startsWith('metric.') ? metricOriginalHref(choice.slice(7), bucket.start, bucket.end) : null;
   return <View style={styles.section}>
     <ReadNotice loading={state.status === 'loading'} unavailable={state.status !== 'ready' && state.status !== 'loading'} retained={!!data} retry={() => void refresh()} />
     {data && current ? <>
       <AppText variant="headline">{data.measure.label}</AppText><AppText numeric variant="title2">{value(current.value)}</AppText>
-      <AppText muted numeric variant="caption">{data.measure.aggregation === 'sum' ? 'Total registrado' : 'Promedio por día con dato'} · {current.coverage.days} de {current.coverage.eligible} días con dato.</AppText>
-      {chart && current.series ? <>
-        <FittedChart testID="body-context-chart" label={data.measure.label} points={current.series.map(b => ({ key: b.start, start: b.start, end: b.end, value: b.value, soft: b.start <= data.today && b.end >= data.today, text: `${datesText(b)}, ${value(b.value)}${b.start <= data.today && b.end >= data.today ? ', intervalo en curso' : ''}` }))}
-          range={range} unit={data.measure.unit ?? undefined} mode="bars" showScale={false} selectedKey={bucket?.start ?? null} onSelect={chart.onSelect} />
-        {chart.selectedDate ? <View accessibilityLiveRegion="polite"><AppText muted numeric>{bucket ? datesText(bucket) : formatBodyDate(chart.selectedDate)}</AppText>
-          <AppText numeric>{bucket ? value(bucket.value) : 'Sin dato en esta fecha'}</AppText>
-          {bucket && bucket.start <= data.today && bucket.end >= data.today ? <AppText muted variant="caption">Intervalo en curso.</AppText> : null}
-          {bucket && bucket.start !== bucket.end ? <AppText muted variant="caption">Dato del intervalo completo, no de un único día.</AppText> : null}
-          {bucket && choice.startsWith('metric.') ? <LinkRow label="Ver registros de la métrica" onPress={() => { const href = metricOriginalHref(choice.slice(7), bucket.start, bucket.end); if (href) router.push({ ...href, params: { ...href.params, ...bodyOrigin(chart) } }); }} /> : null}
-        </View> : null}
-      </> : null}
+      <AppText muted numeric variant="caption">{aggregation} · {current.coverage.days} de {current.coverage.eligible} días con dato.</AppText>
+      {chart && timeline ? <FittedChart testID="body-context-chart" label={data.measure.label} points={timeline.points}
+        range={range} unit={unit ?? undefined} valueType={valueType} mode="bars" alignExtrema
+        selectedKey={bucket?.start ?? null} selectedDate={chart.selectedDate} onSelect={chart.onSelect} /> : null}
     </> : null}
+    {chart?.inspect({
+      value: data ? (bucket?.value != null ? value(bucket.value) : 'Sin dato en esta fecha')
+        : state.status === 'loading' ? 'Cargando datos' : 'Lectura no disponible',
+      label: data?.measure.label ?? '',
+      note: bucket ? bucketNote(bucket) : undefined,
+      reserve: timeline?.reserve,
+      original: choice.startsWith('metric.') && timeline?.points.length ? {
+        label: 'Ver registros de la métrica',
+        onPress: original ? () => router.push({ ...original, params: { ...original.params, ...bodyOrigin(chart) } }) : undefined,
+      } : undefined,
+    })}
   </View>;
 }
 /** Context has an exact local range, never changes the shared A/B selection. */
@@ -254,19 +323,21 @@ export function BodyIntervalContext({ range, today }: { range: DateRange | null;
     </>}
   </View>;
 }
-export function BodyTimelineContext({ range, metric, selectedDate, onSelect }: { range: DateRange; metric: ProgressBodyMetric; selectedDate: string | null; onSelect: (date: string | null) => void }) {
+export function BodyTimelineContext({ range, metric, routeMetric = null, selectedDate, onSelect }: {
+  range: DateRange; metric: ProgressBodyMetric; routeMetric?: string | null; selectedDate: string | null; onSelect: (date: string | null) => void;
+}) {
   const [open, setOpen] = useState(false), [selection, setSelection] = useState<ContextChoice>(NUTRIENTS[0]), [picker, setPicker] = useState(false);
   const choice = selection.key;
-  const chart = { selectedDate, onSelect: (date: string) => onSelect(date), bodyMetric: metric.key };
-  const point = metric.observations.find(o => o.date === selectedDate);
+  const inspect = (point?: BodyContextPoint) => <BodyPointInspection key={point ? choice : 'body'} metric={metric} routeMetric={routeMetric} date={selectedDate}
+    context={point ? { ...point, label: point.label || selection.label } : undefined} onClear={() => onSelect(null)} />;
+  const chart = { selectedDate, onSelect: (date: string) => onSelect(date === selectedDate ? null : date), bodyMetric: metric.key, inspect };
   return <View style={styles.section} testID="body-timeline-context">
     <LinkRow kind="disclosure" expanded={open} label="Ver junto a…" onPress={() => setOpen(v => !v)} />
     {open ? <>
       <LinkRow label="Mirar" value={choiceLabel(selection)} onPress={() => setPicker(true)} />
-      {selectedDate ? <AppText muted numeric variant="footnote">{metric.label} · {formatBodyDate(selectedDate)}: {point ? formatValue(point.value, metric.unit) : 'sin registro corporal en esta fecha'}</AppText> : null}
       {choice.startsWith('nutrition.') ? <NutritionContext range={range} choice={choice} chart={chart} /> : <ExploreContext range={range} choice={choice} chart={chart} />}
       {picker ? <ContextPicker range={range} selected={selection} onPick={setSelection} onClose={() => setPicker(false)} /> : null}
-    </> : null}
+    </> : inspect()}
   </View>;
 }
 function WeeklyReferenceRead({ a, b, today }: { a: string; b: string; today: string }) {
@@ -303,6 +374,9 @@ export function WeeklyWeightReference({ a, b, today }: { a: string; b: string; t
 const styles = StyleSheet.create({
   section: { gap: spacing.sm }, figure: { gap: spacing.xs, paddingVertical: spacing.xs },
   grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md }, cell: { flexGrow: 1, flexBasis: '45%', minWidth: 140 },
+  trainingFigures: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md },
+  muscleTrack: { height: spacing.sm, overflow: 'hidden', borderRadius: radius.full },
+  muscleFill: { height: '100%', borderRadius: radius.full },
   muscle: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: spacing.md, paddingVertical: spacing.xs },
   pickerScroll: { flexShrink: 1 },
   pickerContent: { paddingHorizontal: brandTokens.layout.screenPadding, gap: spacing.sm },

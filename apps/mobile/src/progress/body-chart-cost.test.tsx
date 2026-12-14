@@ -1,5 +1,5 @@
 import { pressFittedMark } from './fitted-chart.test-helper';
-import { act, render } from '@testing-library/react-native';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import { expect, it, jest } from '@jest/globals';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -7,6 +7,7 @@ import type { MobileApiClient } from '@/api/client';
 import type { ProgressBody } from '@/api/progress';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 import { overview } from '@/body/body-fixture.test-helper';
+import { reportFixture } from '@/nutrition/report-fixture.test-helper';
 import { BodyTrendsScreen } from './body-trends-screen';
 import { ProgressRangeProvider } from './progress-range-context';
 
@@ -15,6 +16,7 @@ const mockPush = jest.fn();
 const mockFocus = new Set<{ focus: () => void; blur: () => void }>();
 const mockOverview = jest.fn(async () => ok(structuredClone(overview())));
 const mockProgress = jest.fn(async () => ok(structuredClone(data)));
+const mockNutrition = jest.fn(async () => ok(reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-05' })));
 const meta = { durationMs: 1, httpStatus: 200, outcome: 'ok' as const };
 const ok = <T,>(data: T) => ({ status: 'ok' as const, data, meta });
 const points = [{ date: '2026-10-01', value: 82 }, { date: '2026-10-02', value: 81 }, { date: '2026-10-04', value: 80 }].map(o => ({ ...o, imported: false, provenanceLabel: 'Registro de peso' }));
@@ -27,6 +29,7 @@ jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'cos
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn(), success: jest.fn(), warning: jest.fn() }, triggerHaptic: jest.fn() }));
 jest.mock('@/api/body', () => ({ ...jest.requireActual<object>('@/api/body'), fetchBodyOverview: () => mockOverview() }));
 jest.mock('@/api/progress', () => ({ ...jest.requireActual<object>('@/api/progress'), fetchProgressBody: () => mockProgress() }));
+jest.mock('@/api/nutrition-report', () => ({ ...jest.requireActual<object>('@/api/nutrition-report'), fetchNutritionReport: () => mockNutrition() }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush }),
   useFocusEffect: (callback: () => void | (() => void)) => {
     const effect = jest.requireActual<typeof import('react')>('react').useEffect;
@@ -39,7 +42,7 @@ jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchP
   },
 }));
 const flush = () => act(async () => { for (let i = 0; i < 25; i++) await Promise.resolve(); });
-const counts = () => ({ progress: mockProgress.mock.calls.length, overview: mockOverview.mock.calls.length });
+const counts = () => ({ progress: mockProgress.mock.calls.length, overview: mockOverview.mock.calls.length, nutrition: mockNutrition.mock.calls.length });
 
 it('measures the real Body controller and cache: local point interaction and existing focus revalidation', async () => {
   clearConfirmedReads(client);
@@ -48,6 +51,15 @@ it('measures the real Body controller and cache: local point interaction and exi
   pressFittedMark(view.getByTestId('body-trend-chart-2026-10-02-mark'));
   await flush(); const inspected = counts();
   expect(inspected).toEqual(initial);
+  fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
+  await flush();
+  const linked = counts();
+  expect(linked).toEqual({ ...initial, nutrition: initial.nutrition + 1 });
+  pressFittedMark(view.getByTestId('body-context-chart-2026-10-01-bar'));
+  pressFittedMark(view.getByTestId('body-trend-chart-2026-10-04-mark'));
+  fireEvent.press(view.getByRole('button', { name: 'Quitar selección del gráfico' }));
+  await flush();
+  expect(counts()).toEqual(linked);
   act(() => mockFocus.forEach(f => f.blur()));
   act(() => mockFocus.forEach(f => f.focus()));
   await flush(); const returned = counts();
