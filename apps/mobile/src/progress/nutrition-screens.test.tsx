@@ -215,6 +215,29 @@ describe('Progress Nutrition', () => {
     expect(view.getByText('Período elegido')).toBeTruthy();
     expect(mockReport).toHaveBeenCalledTimes(1);
   });
+  it('groups, filters and switches the macro locally while keeping the requested range', async () => {
+    mockParams = { section: 'macros' };
+    const state: ProgressRangeState = {
+      unit: 'custom', anchor: TODAY, custom: { start: '2026-09-05', end: TODAY }, compare: { kind: 'previous' },
+    };
+    const view = wrap(<NutritionTrendsScreen />, state);
+    await flush();
+    expect(mockReport).toHaveBeenCalledWith(mockClient, { period: 'custom', from: '2026-09-05', to: TODAY });
+    expect(view.getByTestId('nutrition-history-today')).toBeTruthy();
+    const week = view.getByTestId('nutrition-history-week-2026-09-28');
+    expect(week.props.accessibilityState.expanded).toBe(false);
+    fireEvent.press(week);
+    expect(view.getByTestId('nutrition-history-day-2026-10-01')).toBeTruthy();
+    fireEvent.press(view.getByRole('radio', { name: /^Mes$/ }));
+    fireEvent.press(view.getByRole('radio', { name: 'Carbos' }));
+    expect(view.getByTestId('nutrition-history-month-2026-10-01')).toBeTruthy();
+    fireEvent.press(view.getByRole('radio', { name: 'Sin dato' }));
+    expect(view.getByTestId('nutrition-topic-chart-plot').props.accessibilityLabel).toMatch(/^Carbohidratos/);
+    expect(view.getByTestId('nutrition-history-today')).toBeTruthy();
+    expect(view.getByText('No hay días con este filtro.')).toBeTruthy();
+    expect(mockReport).toHaveBeenCalledTimes(1);
+    expect(mockTiming).not.toHaveBeenCalled();
+  });
   it('opens the comparison from Explore without reading another report until it is applied', async () => {
     const view = wrap(<NutritionTrendsScreen />); await flush();
     const calls = mockReport.mock.calls.length;

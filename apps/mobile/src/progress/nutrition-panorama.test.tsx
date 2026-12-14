@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Dimensions, StyleSheet } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { reportFixture } from '@/nutrition/report-fixture.test-helper';
+import type { NutritionReport } from '@/api/nutrition-report';
 import { NutritionTopics, NutritionTopicContent } from './nutrition-panorama';
 import { nutritionChartDayHref, ReturnToNutritionChart } from './nutrition-chart-navigation';
 import { nutritionSection } from './nutrition-sections';
@@ -14,93 +15,171 @@ jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, trig
 const initialWindow = Dimensions.get('window');
 afterEach(() => { Dimensions.set({ window: initialWindow, screen: Dimensions.get('screen') }); mockParams = {}; jest.clearAllMocks(); });
 const wrap = (children: React.ReactNode, mode: 'light' | 'dark' = 'light') => render(<OwnlevelThemeProvider initialMode={mode}>{children}</OwnlevelThemeProvider>);
+const openTopics = (report = reportFixture(), mode: 'light' | 'dark' = 'light') => wrap(<NutritionTopics report={report} timing={null} onCompare={jest.fn()} />, mode);
+const row = (view: ReturnType<typeof wrap>, date: string) => view.getByTestId(`nutrition-history-day-${date}`);
 
-describe('Nutrition panorama and destinations', () => {
-  it.each(['light', 'dark'] as const)('gives each topic its destination and a subtle raised surface in %s', mode => {
+function customReport(from: string, to: string, today = to): NutritionReport {
+  const report = reportFixture({ period: 'custom', from, to });
+  return { ...report, today, days: report.days.map(day => ({ ...day, isToday: day.date === today })) };
+}
+
+describe('Nutrition panorama and topic histories', () => {
+  it.each(['light', 'dark'] as const)('shows four editorial topics and keeps their destinations in %s', mode => {
     const compare = jest.fn();
     const view = wrap(<NutritionTopics report={reportFixture()} timing={null} onCompare={compare} />, mode);
+    const grid = view.getByTestId('nutrition-topics-grid');
+    expect(grid.props.children).toHaveLength(2);
     for (const section of ['protein', 'targets', 'macros', 'balance']) {
       const tile = view.getByTestId(`nutrition-topic-${section}`);
-      expect(StyleSheet.flatten(tile.props.style).experimental_backgroundImage).toContain('gradient');
-      expect(StyleSheet.flatten(tile.props.style).backgroundColor).not.toBe('#FFFFFF');
+      const style = StyleSheet.flatten(tile.props.style);
+      expect(style.backgroundColor).toBeUndefined();
+      expect(style.experimental_backgroundImage).toBeUndefined();
       fireEvent.press(tile);
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/trends/nutrition', params: { section } });
     }
-    fireEvent.press(view.getByRole('button', { name: 'Comparar períodos' })); expect(compare).toHaveBeenCalledTimes(1);
-    fireEvent.press(view.getByRole('button', { name: 'Etapas y objetivos históricos' })); expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/progress/stages');
+    fireEvent.press(view.getByRole('button', { name: 'Comparar períodos' }));
+    expect(compare).toHaveBeenCalledTimes(1);
+    fireEvent.press(view.getByRole('button', { name: 'Etapas y objetivos históricos' }));
+    expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/progress/stages');
   });
-  it('filters unknown and partial protein independently; a real zero remains data', () => {
+
+  it('stacks the topic grid for large text and narrow screens', () => {
+    for (const dimensions of [{ width: 320, fontScale: 1 }, { width: 390, fontScale: 1.5 }]) {
+      Dimensions.set({ window: { ...initialWindow, ...dimensions }, screen: Dimensions.get('screen') });
+      const view = openTopics();
+      expect(StyleSheet.flatten(view.getByTestId('nutrition-topic-protein').props.style).width).toBe('100%');
+      view.unmount();
+    }
+  });
+
+  it('filters zero, partial and missing values without losing the original day route', () => {
     const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-03' });
-    report.days = report.days.map((d, i) => ({ ...d, nutrients: { ...d.nutrients, protein: i === 0 ? { value: 0, status: 'complete', knownMeals: 1, missingMeals: 0 } : i === 1 ? { value: null, status: 'unknown', knownMeals: 0, missingMeals: 1 } : { value: 40, status: 'partial', knownMeals: 1, missingMeals: 1 } } }));
+    report.days = report.days.map((day, i) => ({ ...day, nutrients: { ...day.nutrients,
+      protein: i === 0 ? { value: 0, status: 'complete', knownMeals: 1, missingMeals: 0 }
+        : i === 1 ? { value: null, status: 'unknown', knownMeals: 0, missingMeals: 1 }
+          : { value: 40, status: 'partial', knownMeals: 1, missingMeals: 1 } } }));
     const onDate = jest.fn(), view = wrap(<NutritionTopicContent section="protein" report={report} onDate={onDate} />);
     fireEvent.press(view.getByRole('radio', { name: 'Con dato' }));
-    expect(view.getByText('0 g')).toBeTruthy(); expect(view.getByText('40 g')).toBeTruthy();
+    expect(view.getByText('0 g')).toBeTruthy();
+    expect(view.getByText('40 g')).toBeTruthy();
     fireEvent.press(view.getByRole('radio', { name: 'Sin dato' }));
-    expect(view.queryByText('0 g')).toBeNull(); expect(view.queryByText('40 g')).toBeNull();
-    const missing = view.getByRole('button', { name: /^02\/10\/2026/ }); fireEvent.press(missing); expect(onDate).toHaveBeenCalledWith('2026-10-02');
-    fireEvent.press(view.getByRole('radio', { name: 'Parciales' })); expect(view.getByText('40 g')).toBeTruthy(); expect(view.queryByText('0 g')).toBeNull();
+    expect(view.queryByText('0 g')).toBeNull();
+    expect(view.queryByText('40 g')).toBeNull();
+    fireEvent.press(row(view, '2026-10-02'));
+    expect(onDate).toHaveBeenCalledWith('2026-10-02');
+    expect(nutritionChartDayHref('2026-10-02', 'protein')?.params).toEqual({ date: '2026-10-02', fromProgressNutrition: '1', fromProgressNutritionSection: 'protein' });
+    fireEvent.press(view.getByRole('radio', { name: 'Parciales' }));
+    expect(view.getByText('40 g')).toBeTruthy();
+    expect(view.queryByText('0 g')).toBeNull();
   });
-  it('shows the chosen macro using its own day value, without inventing an energy share from different denominators', () => {
-    const report = reportFixture(); report.summary.metrics.carbs = { value: 222, denominator: 3, partialDays: 1 };
-    const view = wrap(<NutritionTopicContent section="macros" report={report} onDate={jest.fn()} />);
-    expect(view.getByText('3 días con dato · 1 parciales')).toBeTruthy();
-    fireEvent.press(view.getByRole('radio', { name: 'Grasas' })); expect(view.getAllByText('0 g').length).toBeGreaterThan(0);
-    expect(view.queryByText(/% de/)).toBeNull();
+
+  it('keeps historical zero labels exact and preserves a positive value below display precision', () => {
+    const exact = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-02' });
+    exact.days[0] = { ...exact.days[0]!, targetDeviationKcal: 0, energyBalanceKcal: 0 };
+    const targets = wrap(<NutritionTopicContent section="targets" report={exact} onDate={jest.fn()} />);
+    expect(targets.getByText('Exacto')).toBeTruthy();
+    const balance = wrap(<NutritionTopicContent section="balance" report={exact} onDate={jest.fn()} />);
+    expect(balance.getByText('Balance cero')).toBeTruthy();
+
+    const macro = reportFixture();
+    macro.days = macro.days.map(day => ({ ...day, nutrients: { ...day.nutrients, protein: { ...day.nutrients.protein, value: 0.04 } } }));
+    const view = wrap(<NutritionTopicContent section="macros" report={macro} onDate={jest.fn()} />);
+    expect(view.getAllByText('< 0,1 g').length).toBeGreaterThan(0);
+    expect(view.queryAllByText('0 g')).toHaveLength(0);
   });
-  it('bounds a long day history and stacks topic tiles for large text', () => {
+
+  it('uses the selected macro for both graph and folded, paginated day history', () => {
     const report = reportFixture({ period: '30' });
-    const days = wrap(<NutritionTopicContent section="days" report={report} onDate={jest.fn()} />);
-    expect(within(days.getByTestId('nutrition-report-day-rows')).getAllByRole('button')).toHaveLength(20);
-    fireEvent.press(days.getByRole('button', { name: 'Ver más días' }));
-    expect(within(days.getByTestId('nutrition-report-day-rows')).getAllByRole('button')).toHaveLength(30);
-    days.unmount();
-    Dimensions.set({ window: { ...initialWindow, fontScale: 2 }, screen: Dimensions.get('screen') });
-    const tiles = wrap(<NutritionTopics report={report} timing={null} onCompare={jest.fn()} />);
-    expect(StyleSheet.flatten(tiles.getByTestId('nutrition-topic-protein').props.style).width).toBe('100%');
+    report.days = report.days.map((day, index) => ({ ...day, nutrients: { ...day.nutrients, carbs: { ...day.nutrients.carbs, value: index + 20 } } }));
+    const view = wrap(<NutritionTopicContent section="macros" report={report} onDate={jest.fn()} />);
+    expect(view.getByText('Evolución')).toBeTruthy();
+    expect(view.getByTestId('nutrition-topic-chart')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-history-week-2026-09-28')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-topic-chart-2026-10-04-bar')).toBeNull();
+    fireEvent.press(view.getByRole('radio', { name: 'Día' }));
+    expect(row(view, '2026-10-03')).toBeTruthy();
+
+    fireEvent.press(view.getByRole('radio', { name: 'Carbos' }));
+    expect(view.getByTestId('nutrition-topic-chart')).toBeTruthy();
+    expect(view.getByText('21 g')).toBeTruthy();
+
+    const daysView = wrap(<NutritionTopicContent section="days" report={report} onDate={jest.fn()} />);
+    fireEvent.press(daysView.getByRole('radio', { name: 'Día' }));
+    const dayRows = () => within(daysView.getByTestId('nutrition-report-day-rows')).getAllByRole('button');
+    expect(dayRows()).toHaveLength(20);
+    fireEvent.press(daysView.getByRole('button', { name: 'Ver más días' }));
+    expect(dayRows()).toHaveLength(29);
   });
-  it('retains an imported summary even when its original meals are not available', () => {
-    const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-01' });
-    report.days = report.days.map(d => ({ ...d, imported: true, mealCount: 0, hasNutrition: true }));
+
+  it('keeps today visible but outside detail and chart aggregates', () => {
+    const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-04' });
+    report.days[0] = { ...report.days[0]!, isToday: true, nutrients: { ...report.days[0]!.nutrients, calories: { ...report.days[0]!.nutrients.calories, value: 0 } } };
+    const view = wrap(<NutritionTopicContent section="balance" report={report} onDate={jest.fn()} />);
+    expect(view.getByTestId('nutrition-history-today')).toBeTruthy();
+    expect(view.getByText('El resumen y la evolución no cuentan el día de hoy.')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-topic-chart-2026-10-04-bar')).toBeNull();
+  });
+
+  it('folds calendar months and weeks and clips weeks at the month edge', () => {
+    const report = customReport('2026-09-27', '2026-10-05');
     const view = wrap(<NutritionTopicContent section="days" report={report} onDate={jest.fn()} />);
-    const list = within(view.getByTestId('nutrition-report-day-rows'));
-    expect(list.getByRole('button', { name: /100 kcal.*registro importado/ })).toBeTruthy();
-    expect(list.queryByText('sin registro')).toBeNull();
+    fireEvent.press(view.getByRole('radio', { name: 'Mes' }));
+    const september = view.getByTestId('nutrition-history-month-2026-09-27');
+    expect(september.props.accessibilityState.expanded).toBe(false);
+    fireEvent.press(september);
+    const firstWeek = view.getByTestId('nutrition-history-nested-2026-09-27');
+    expect(view.queryByTestId('nutrition-history-day-2026-09-27')).toBeNull();
+    fireEvent.press(firstWeek);
+    const clippedRows = within(view.getByTestId('nutrition-report-day-rows'));
+    expect(clippedRows.getByRole('button', { name: /^dom 27 sep 2026/ })).toBeTruthy();
+    expect(clippedRows.queryByRole('button', { name: /^lun 28 sep 2026/ })).toBeNull();
+    expect(view.getByTestId('nutrition-history-nested-2026-09-28').props.accessibilityLabel).toContain('28/09/2026 – 30/09/2026');
+    const october = view.getByTestId('nutrition-history-month-2026-10-01');
+    fireEvent.press(october);
+    expect(view.getByTestId('nutrition-history-nested-2026-10-01')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-history-nested-2026-10-05')).toBeNull();
+    expect(within(view.getByTestId('nutrition-history-today')).getByTestId('nutrition-history-day-2026-10-05')).toBeTruthy();
   });
-  it.each(['balance', 'targets'] as const)('filters %s by its actual comparable value, not by calories alone', section => {
-    const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-02' });
-    report.days = report.days.map((d, i) => ({ ...d, energyBalanceKcal: i === 0 ? null : 0, targetDeviationKcal: i === 0 ? null : 0 }));
-    const view = wrap(<NutritionTopicContent section={section} report={report} onDate={jest.fn()} />);
-    fireEvent.press(view.getByRole('radio', { name: 'Con dato' }));
-    expect(view.queryByRole('button', { name: /^02\/10\/2026/ })).toBeNull();
-    expect(view.getByRole('button', { name: /^01\/10\/2026/ })).toBeTruthy();
-    fireEvent.press(view.getByRole('radio', { name: 'Sin dato' }));
-    expect(view.getByRole('button', { name: /^02\/10\/2026/ })).toBeTruthy();
-    expect(view.queryByRole('button', { name: /^01\/10\/2026/ })).toBeNull();
+
+  it('paginates a 366-day calendar by folded months before loading daily rows', () => {
+    const report = customReport('2025-10-04', '2026-10-04');
+    const view = wrap(<NutritionTopicContent section="days" report={report} onDate={jest.fn()} />);
+    const months = () => view.getAllByRole('button').filter(button => String(button.props.testID).startsWith('nutrition-history-month-'));
+    expect(months().length).toBeLessThanOrEqual(8);
+    expect(view.queryByTestId('nutrition-report-day-rows')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Ver más meses' }));
+    expect(months()).toHaveLength(13);
+    expect(view.queryByTestId('nutrition-report-day-rows')).toBeNull();
+
+    fireEvent.press(months()[0]!);
+    const week = view.getAllByRole('button').find(button => String(button.props.testID).startsWith('nutrition-history-nested-'));
+    expect(week).toBeTruthy();
+    expect(view.queryByTestId('nutrition-report-day-rows')).toBeNull();
+    fireEvent.press(week!);
+    expect(within(view.getByTestId('nutrition-report-day-rows')).getAllByRole('button').length).toBeLessThanOrEqual(7);
   });
-  it.each(['balance', 'targets'] as const)('marks partial calorie inputs next to %s instead of presenting them as complete', section => {
-    const report = reportFixture();
-    report.days = report.days.map(d => ({ ...d, nutrients: { ...d.nutrients, calories: { value: 40, status: 'partial', knownMeals: 1, missingMeals: 1 } } }));
-    const view = wrap(<NutritionTopicContent section={section} report={report} onDate={jest.fn()} />);
-    expect(view.getAllByRole('button', { name: /calorías parciales/ }).length).toBeGreaterThan(0);
-  });
-  it('does not round a positive daily macro below one gram into a recorded zero', () => {
-    const report = reportFixture();
-    report.days = report.days.map(d => ({ ...d, nutrients: { ...d.nutrients, protein: { ...d.nutrients.protein, value: 0.4 } } }));
-    const view = wrap(<NutritionTopicContent section="macros" report={report} onDate={jest.fn()} />);
-    expect(view.getAllByText('0,4 g').length).toBeGreaterThan(0);
-  });
-  it('does not describe an imported macro with a valid value as an absent record', () => {
-    const report = reportFixture(); report.days = report.days.map(d => ({ ...d, mealCount: 0, hasNutrition: true, imported: true }));
-    const view = wrap(<NutritionTopicContent section="macros" report={report} onDate={jest.fn()} />);
-    expect(view.queryAllByText('Sin registro')).toHaveLength(0);
-    expect(view.getAllByText('Registro nutricional sin desglose de comidas').length).toBeGreaterThan(0);
-  });
-  it('returns to the originating section and rejects arbitrary sections in incoming links', () => {
-    expect(nutritionChartDayHref('2026-10-01', 'protein')?.params).toEqual({ date: '2026-10-01', fromProgressNutrition: '1', fromProgressNutritionSection: 'protein' });
+
+  it('keeps the period filters and the return path to the original nutrition chart', () => {
+    const view = wrap(<NutritionTopicContent section="days" report={reportFixture({ period: '30' })} onDate={jest.fn()} />);
+    fireEvent.press(view.getByRole('radio', { name: 'Parciales' }));
+    expect(view.getByRole('radio', { name: 'Todos' })).toBeTruthy();
+    expect(view.getByRole('radio', { name: 'Con dato' })).toBeTruthy();
+    expect(view.getByRole('radio', { name: 'Sin dato' })).toBeTruthy();
+    expect(nutritionSection('/settings')).toBeNull();
+    expect(nutritionSection(['protein'])).toBeNull();
+    expect(nutritionSection('__proto__')).toBeNull();
+
     mockParams = { fromProgressNutrition: '1', fromProgressNutritionSection: 'protein' };
-    const view = wrap(<ReturnToNutritionChart />);
-    fireEvent.press(view.getByRole('button', { name: 'Volver al gráfico de Nutrición' }));
+    const returnView = wrap(<ReturnToNutritionChart />);
+    fireEvent.press(returnView.getByRole('button', { name: 'Volver al gráfico de Nutrición' }));
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/trends/nutrition', params: { section: 'protein' } });
-    expect(nutritionSection('/settings')).toBeNull(); expect(nutritionSection(['protein'])).toBeNull(); expect(nutritionSection('__proto__')).toBeNull();
+  });
+
+  it('retains a previously imported nutrition record when meal originals are unavailable', () => {
+    const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-01' });
+    report.days = report.days.map(day => ({ ...day, imported: true, mealCount: 0, hasNutrition: true }));
+    const view = wrap(<NutritionTopicContent section="days" report={report} onDate={jest.fn()} />);
+    expect(view.getByRole('button', { name: /100 kcal.*registro importado/i })).toBeTruthy();
+    expect(view.queryByText('sin registro')).toBeNull();
   });
 });

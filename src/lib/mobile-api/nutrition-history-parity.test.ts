@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildNutritionHistoryGroups, defaultNutritionGrouping, summarizeNutritionRows,
+} from '../../../apps/mobile/src/progress/nutrition-history-model';
+import { buildMobileNutritionReport } from './nutrition-report';
+import {
+  resolveNutritionReportRange, type NutritionReportDayLogFact, type NutritionReportMealFact,
+} from '../nutrition/reports-core';
+import type { ReportQuery } from './nutrition-report-contract';
+
+const today = '2026-10-04';
+
+function log(date: string, overrides: Partial<NutritionReportDayLogFact> = {}): NutritionReportDayLogFact {
+  return {
+    id: date,
+    log_date: date,
+    total_calories_consumed: 1600,
+    total_protein_g: 100,
+    total_carbs_g: 80,
+    total_fat_g: 50,
+    nutrition_target_kcal_snapshot: 1800,
+    protein_target_g_snapshot: 100,
+    water_target_l_snapshot: null,
+    estimated_expenditure_kcal_snapshot: 2000,
+    delta_vs_nutrition_target: -200,
+    energy_balance_kcal: -400,
+    water_l: null,
+    mate_l: null,
+    steps: null,
+    work_effective_snapshot: null,
+    gym_effective_snapshot: null,
+    gym_source_snapshot: null,
+    nutrition_goal_period_id: null,
+    nutrition_plan_period_id: null,
+    goal_type_snapshot: 'maintain',
+    ...overrides,
+  };
+}
+
+function meal(date: string, overrides: Partial<NutritionReportMealFact> = {}): NutritionReportMealFact {
+  return {
+    day_log_id: date,
+    entry_kind: 'meal',
+    final_calories: 1600,
+    final_protein_g: 100,
+    final_carbs_g: 80,
+    final_fat_g: 50,
+    source_type: 'manual',
+    deleted_at: null,
+    ...overrides,
+  };
+}
+
+const facts = {
+  dayLogs: [
+    log('2026-09-28', { delta_vs_nutrition_target: 0, energy_balance_kcal: 0 }),
+    log('2026-09-29', {
+      total_calories_consumed: 1500, total_protein_g: 80, total_carbs_g: 100, total_fat_g: 40,
+      nutrition_target_kcal_snapshot: 1700, protein_target_g_snapshot: 90, delta_vs_nutrition_target: -200,
+      estimated_expenditure_kcal_snapshot: 2000, energy_balance_kcal: -500, goal_type_snapshot: 'lose',
+    }),
+    log('2026-09-30', {
+      total_calories_consumed: 1800, total_protein_g: 85, total_carbs_g: 60, total_fat_g: 20,
+      nutrition_target_kcal_snapshot: 2000, delta_vs_nutrition_target: 0.25,
+      estimated_expenditure_kcal_snapshot: 2100, energy_balance_kcal: -300, goal_type_snapshot: 'gain',
+    }),
+    log('2026-10-01', {
+      total_calories_consumed: 2000, total_protein_g: 100, total_carbs_g: 0, total_fat_g: 0,
+      nutrition_target_kcal_snapshot: 1800, protein_target_g_snapshot: 100, delta_vs_nutrition_target: 200,
+      estimated_expenditure_kcal_snapshot: 2000, energy_balance_kcal: 0,
+    }),
+    log('2026-10-02', {
+      total_calories_consumed: 1200, total_protein_g: 0, total_carbs_g: 0, total_fat_g: 0,
+      nutrition_target_kcal_snapshot: null, protein_target_g_snapshot: null, delta_vs_nutrition_target: null,
+      estimated_expenditure_kcal_snapshot: 1700, energy_balance_kcal: -500,
+    }),
+    log('2026-10-03'),
+    log(today, {
+      total_calories_consumed: 9000, total_protein_g: 900, total_carbs_g: 900, total_fat_g: 900,
+      nutrition_target_kcal_snapshot: 1, protein_target_g_snapshot: 1, delta_vs_nutrition_target: 8999,
+      estimated_expenditure_kcal_snapshot: 1, energy_balance_kcal: 8999,
+    }),
+  ],
+  meals: [
+    meal('2026-09-28'),
+    meal('2026-09-29'),
+    meal('2026-09-30', { final_calories: 1800, final_protein_g: 85, final_carbs_g: 60, final_fat_g: 15 }),
+    meal('2026-09-30', { final_calories: null, final_protein_g: null, final_carbs_g: null, final_fat_g: 5 }),
+    meal('2026-10-01', { final_calories: 2000, final_carbs_g: 0, final_fat_g: 0 }),
+    meal('2026-10-02', { final_calories: 1200, final_protein_g: null, final_carbs_g: 0, final_fat_g: 0 }),
+    meal(today, { final_calories: 9000, final_protein_g: 900, final_carbs_g: 900, final_fat_g: 900 }),
+  ],
+  workouts: [],
+  goalNames: new Map<string, string>(),
+};
+
+function serverReport(query: ReportQuery = { period: 'custom', from: '2026-09-28', to: today }, source = facts) {
+  const range = resolveNutritionReportRange(query, today);
+  return buildMobileNutritionReport(query, range, today, source);
+}
+
+describe('nutrition local history summaries', () => {
+  it('matches server aggregates with independent denominators, snapshots, partial values, and today excluded', () => {
+    const report = serverReport();
+
+    expect(summarizeNutritionRows(report.days)).toEqual(report.summary);
+    expect(report.days.find(row => row.date === today)?.isToday).toBe(true);
+    expect(report.days.find(row => row.date === today)?.nutrients.calories.value).toBe(9000);
+    expect(report.summary.metrics.calories.denominator).toBe(5);
+    expect(report.summary.metrics.protein.denominator).toBe(4);
+    expect(report.summary.metrics.carbs.denominator).toBe(5);
+    expect(report.summary.metrics.fat.denominator).toBe(5);
+    expect(report.summary.metrics.protein.partialDays).toBe(1);
+    expect(report.summary.metrics.carbs.partialDays).toBe(1);
+    expect(report.summary.metrics.calories.partialDays).toBe(1);
+    expect(report.summary.metrics.expenditure.partialDays).toBe(1);
+    expect(report.summary.metrics.targetCalories.denominator).toBe(4);
+    expect(report.summary.metrics.targetProtein.denominator).toBe(4);
+    expect(report.summary.metrics.targetDeviation).toEqual({ value: 0.0625, denominator: 4, partialDays: 1 });
+    expect(report.summary.exactTargetDays).toBe(1);
+    expect(report.summary.aboveTargetDays).toBe(2);
+    expect(report.summary.metrics.balance.denominator).toBe(5);
+    expect(report.summary.accumulatedBalance.value).toBe(-1300);
+    expect(report.summary.neutralDays).toBe(2);
+    expect(report.summary.goalStages).toEqual(['Mantenimiento', 'Volumen', 'Déficit']);
+    expect(report.days.find(row => row.date === '2026-10-02')?.nutrients.protein.value).toBeNull();
+    expect(report.days.find(row => row.date === '2026-10-02')?.nutrients.carbs.value).toBe(0);
+  });
+
+  it('matches a fresh server summary for each calendar segment of the confirmed report', () => {
+    const report = serverReport();
+    for (const month of buildNutritionHistoryGroups(report.days, 'month')) {
+      for (const group of [month, ...month.weeks]) {
+        const reference = serverReport({ period: 'custom', from: group.start, to: group.end });
+        expect(group.summary).toEqual(reference.summary);
+      }
+    }
+  });
+
+  it('preserves the server exclusion of an old balance with missing expenditure', () => {
+    const report = serverReport({ period: 'custom', from: '2026-09-29', to: '2026-09-29' }, {
+      ...facts,
+      dayLogs: [log('2026-09-29', { estimated_expenditure_kcal_snapshot: null, energy_balance_kcal: 200 })],
+    });
+    expect(report.days[0]?.energyBalanceKcal).toBeNull();
+    const summary = summarizeNutritionRows(report.days);
+    expect(summary).toEqual(report.summary);
+    expect(summary.metrics.calories.denominator).toBe(1);
+    expect(summary.metrics.balance).toEqual({ value: null, denominator: 0, partialDays: 0 });
+  });
+
+  it('uses recorded target deviations and exact equality without rounding nearby values', () => {
+    const report = serverReport();
+    const nearZeroDay = report.days.find(row => row.date === '2026-09-30')!;
+
+    expect(nearZeroDay.targetDeviationKcal).toBe(0.25);
+    expect(nearZeroDay.targetDeviationKcal).not.toBe(0);
+    expect(summarizeNutritionRows([nearZeroDay]).exactTargetDays).toBe(0);
+    expect(summarizeNutritionRows([nearZeroDay]).aboveTargetDays).toBe(1);
+  });
+
+  it('keeps today visible in its group but out of the group aggregates', () => {
+    const report = serverReport();
+    const todayRow = report.days.find(row => row.date === today)!;
+    const group = buildNutritionHistoryGroups([todayRow], 'week')[0]!;
+
+    expect(group.rows.some(row => row.date === today)).toBe(true);
+    expect(group.summary.metrics.calories.denominator).toBe(0);
+    expect(group.summary.metrics.calories.value).toBeNull();
+    expect(group.summary.accumulatedBalance.denominator).toBe(0);
+  });
+
+  it('groups weeks Monday through Sunday and months by civil dates, clipped to range and month', () => {
+    const report = serverReport({ period: 'custom', from: '2024-03-01', to: '2025-03-01' });
+    const weeks = buildNutritionHistoryGroups(report.days, 'week');
+    const months = buildNutritionHistoryGroups(report.days, 'month');
+
+    expect(report.days).toHaveLength(366);
+    expect(weeks[0]?.start).toBe('2025-02-24');
+    expect(weeks[0]?.end).toBe('2025-03-01');
+    expect(weeks.at(-1)?.start).toBe('2024-03-01');
+    expect(weeks.at(-1)?.end).toBe('2024-03-03');
+    expect(months[0]).toMatchObject({ start: '2025-03-01', end: '2025-03-01' });
+    expect(months.at(-1)).toMatchObject({ start: '2024-03-01', end: '2024-03-31' });
+
+    for (const month of months) {
+      expect(month.weeks.length).toBeGreaterThan(0);
+      for (const week of month.weeks) {
+        expect(week.start >= month.start).toBe(true);
+        expect(week.end <= month.end).toBe(true);
+        expect(week.rows.every(row => row.date.slice(0, 7) === month.start.slice(0, 7))).toBe(true);
+        const naturalMonday = new Date(`${week.start}T00:00:00Z`).getUTCDay();
+        expect(week.start === month.start || naturalMonday === 1).toBe(true);
+        expect(week.rows.every(row => week.end >= row.date && week.start <= row.date)).toBe(true);
+      }
+    }
+
+    const january = months.find(month => month.start === '2025-01-01')!;
+    const januaryFirstWeek = january.weeks.at(-1)!;
+    expect(januaryFirstWeek.rows[0]?.date).toBe('2025-01-05');
+    expect(januaryFirstWeek.start).toBe('2025-01-01');
+    const february = months.find(month => month.start === '2025-02-01')!;
+    expect(february.weeks.some(week => week.rows.some(row => row.date === '2025-02-01'))).toBe(true);
+    expect(february.weeks[0]?.end).toBe('2025-02-28');
+    expect(february.weeks.at(-1)?.end).toBe('2025-02-02');
+  });
+
+  it('selects the default granularity from the visible range length', () => {
+    expect(defaultNutritionGrouping(7)).toBe('day');
+    expect(defaultNutritionGrouping(14)).toBe('day');
+    expect(defaultNutritionGrouping(15)).toBe('week');
+    expect(defaultNutritionGrouping(62)).toBe('week');
+    expect(defaultNutritionGrouping(30)).toBe('week');
+    expect(defaultNutritionGrouping(90)).toBe('month');
+  });
+
+  it('keeps leap day inside the February part of a week that crosses into March', () => {
+    const report = serverReport({ period: 'custom', from: '2024-02-27', to: '2024-03-03' });
+    expect(buildNutritionHistoryGroups(report.days, 'week')).toHaveLength(1);
+    const months = buildNutritionHistoryGroups(report.days, 'month');
+    expect(months.map(month => month.weeks.map(({ start, end }) => ({ start, end })))).toEqual([
+      [{ start: '2024-03-01', end: '2024-03-03' }],
+      [{ start: '2024-02-27', end: '2024-02-29' }],
+    ]);
+  });
+});

@@ -1,0 +1,86 @@
+import type { NutritionReport, ReportDailyRow, ReportStatistic } from '../../../../src/lib/mobile-api/nutrition-report-contract';
+import { addProgressIsoDays } from '../../../../src/lib/progress/analytics/periods';
+
+type ReportNutrient = keyof ReportDailyRow['nutrients'];
+export type NutritionGrouping = 'day' | 'week' | 'month';
+export type NutritionHistoryGroup = {
+  start: string; end: string; rows: ReportDailyRow[];
+  summary: NutritionReport['summary']; weeks: NutritionHistoryGroup[];
+};
+
+export function defaultNutritionGrouping(days: number): NutritionGrouping {
+  return days <= 14 ? 'day' : days <= 62 ? 'week' : 'month';
+}
+
+const nutrient = (key: ReportNutrient) => (day: ReportDailyRow) => day.nutrients[key].value;
+const calories = nutrient('calories'), protein = nutrient('protein');
+const target = (day: ReportDailyRow) => day.targetCalories;
+const targetProtein = (day: ReportDailyRow) => day.targetProteinG;
+const deviation = (day: ReportDailyRow) => day.targetDeviationKcal;
+const balance = (day: ReportDailyRow) => day.energyBalanceKcal;
+
+/** Calendar subranges of the existing DTO use the same samples as the server's period summary. */
+export function summarizeNutritionRows(rows: readonly ReportDailyRow[]): NutritionReport['summary'] {
+  // Match the server's newest-first order for floating-point totals and stage labels.
+  const completed = rows.filter(day => day.hasNutrition && !day.isToday).sort((a, b) => b.date.localeCompare(a.date));
+  const withCalories = completed.filter(day => calories(day) !== null);
+  const withProtein = completed.filter(day => protein(day) !== null);
+  const targetDays = withCalories.filter(day => target(day) !== null && deviation(day) !== null);
+  const balanceDays = withCalories.filter(day => balance(day) !== null);
+  const proteinDays = withProtein.filter(day => targetProtein(day) !== null);
+
+  function stat(days: ReportDailyRow[], read: (day: ReportDailyRow) => number | null, key: ReportNutrient, sum = false): ReportStatistic {
+    let total = 0, denominator = 0, partialDays = 0;
+    for (const day of days) {
+      const value = read(day);
+      if (value === null) continue;
+      total += value;
+      denominator++;
+      if (day.nutrients[key].status === 'partial') partialDays++;
+    }
+    return { value: denominator ? sum ? total : total / denominator : null, denominator, partialDays };
+  }
+
+  const below = (day: ReportDailyRow) => day.targetDeviationKcal! < 0;
+  const above = (day: ReportDailyRow) => day.targetDeviationKcal! > 0;
+  return {
+    metrics: {
+      calories: stat(withCalories, calories, 'calories'),
+      targetCalories: stat(targetDays, target, 'calories'),
+      targetDeviation: stat(targetDays, deviation, 'calories'),
+      expenditure: stat(balanceDays, day => day.expenditureKcal, 'calories'),
+      balance: stat(balanceDays, balance, 'calories'),
+      protein: stat(withProtein, protein, 'protein'),
+      targetProtein: stat(proteinDays, targetProtein, 'protein'),
+      carbs: stat(completed, nutrient('carbs'), 'carbs'),
+      fat: stat(completed, nutrient('fat'), 'fat'),
+    },
+    accumulatedBalance: stat(balanceDays, balance, 'calories', true),
+    belowTargetDays: targetDays.filter(below).length,
+    exactTargetDays: targetDays.filter(day => deviation(day) === 0).length,
+    aboveTargetDays: targetDays.filter(above).length,
+    deficitDays: balanceDays.filter(day => day.energyBalanceKcal! < 0).length,
+    neutralDays: balanceDays.filter(day => balance(day) === 0).length,
+    surplusDays: balanceDays.filter(day => day.energyBalanceKcal! > 0).length,
+    proteinHitDays: proteinDays.filter(day => day.nutrients.protein.value! >= day.targetProteinG!).length,
+    proteinComparableDays: proteinDays.length,
+    goalStages: [...new Set(completed.flatMap(day => day.goalStage === null ? [] : [day.goalStage]))],
+  };
+}
+
+/** Rows cover the effective range. Splitting each month's own rows also clips its outer weeks to that month. */
+export function buildNutritionHistoryGroups(rows: readonly ReportDailyRow[], grouping: 'week' | 'month'): NutritionHistoryGroup[] {
+  const byGroup = new Map<string, ReportDailyRow[]>();
+  for (const day of [...rows].sort((a, b) => b.date.localeCompare(a.date))) {
+    const key = grouping === 'month' ? day.date.slice(0, 7)
+      : addProgressIsoDays(day.date, -((new Date(`${day.date}T00:00:00Z`).getUTCDay() + 6) % 7));
+    const members = byGroup.get(key);
+    if (members) members.push(day);
+    else byGroup.set(key, [day]);
+  }
+  return [...byGroup.values()].map(members => ({
+    start: members[members.length - 1]!.date, end: members[0]!.date, rows: members,
+    summary: summarizeNutritionRows(members),
+    weeks: grouping === 'month' ? buildNutritionHistoryGroups(members, 'week') : [],
+  }));
+}
