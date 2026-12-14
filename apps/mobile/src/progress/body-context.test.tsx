@@ -7,6 +7,8 @@ import type { ProgressBodyMetric } from '@/api/progress';
 import { reportFixture } from '@/nutrition/report-fixture.test-helper';
 import { BodyIntervalContext, BodyTimelineContext, WeeklyWeightReference } from './body-context';
 import { pressFittedMark } from './fitted-chart.test-helper';
+import { FittedChart } from './fitted-chart';
+import { useState } from 'react';
 const mockPush = jest.fn(), mockRead = jest.fn();
 const mockClient = {};
 let mockUnavailable = false;
@@ -21,12 +23,22 @@ const mockSleepHistory = {
   measure: { label: 'Horas de sueño', unit: 'h', valueType: 'number', aggregation: 'average' },
   current: { value: 7, coverage: { days: 1, eligible: 3 }, series: null },
 };
+const mockGroupedId = 'c1000000-0000-4000-8000-000000000001';
+const mockGroupedHistory = {
+  today: '2026-10-03',
+  measure: { label: 'Horas de sueño', unit: 'h', valueType: 'decimal', aggregation: 'average' },
+  current: { value: 0, coverage: { days: 2, eligible: 3 }, series: [
+    { start: '2026-10-01', end: '2026-10-02', value: 0 },
+    { start: '2026-10-03', end: '2026-10-03', value: null },
+  ] },
+};
 let mockReport = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-03' });
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/stages/stages-provider', () => ({ useNutritionStages: () => null }));
 jest.mock('./use-progress-resource', () => ({ useProgressResource: (_c: unknown, key: string, load: unknown) => {
   mockRead(key, load);
-  const data = mockUnavailable ? undefined : key.includes('nutrition') ? mockReport : key.includes('training') ? mockTraining : key.includes('|metric.sleep|') ? mockSleepHistory : undefined;
+  const data = mockUnavailable ? undefined : key.includes('nutrition') ? mockReport : key.includes('training') ? mockTraining
+    : key.includes('|metric.sleep|') ? mockSleepHistory : key.includes(`|metric.${mockGroupedId}|`) ? mockGroupedHistory : undefined;
   return { data, state: { status: mockUnavailable ? 'unavailable' : 'ready' }, refresh: jest.fn() };
 } }));
 jest.mock('@/api/use-cached-read', () => ({ useCachedRead: (_c: unknown, family: string, key: string, load: unknown) => {
@@ -55,7 +67,7 @@ beforeEach(() => {
   mockDefinitions = [mockSleep, mockHydration, mockArchived];
   mockRefreshingMetrics = false;
   mockMetricsUnavailable = false;
-  mockRead.mockClear();
+  mockRead.mockClear(); mockPush.mockClear();
   mockReport = reportFixture({ period: 'custom', from: range.start, to: range.end });
 });
 describe('Cuerpo interval and timeline context', () => {
@@ -69,9 +81,11 @@ describe('Cuerpo interval and timeline context', () => {
   it('shows each nutrient denominator and partial sums beside the numbers', () => {
     mockReport.summary.metrics.calories = { value: 2400, denominator: 2, partialDays: 1 };
     mockReport.summary.metrics.protein = { value: 0, denominator: 1, partialDays: 0 };
+    mockReport.summary.metrics.targetCalories = { value: 2250, denominator: 1, partialDays: 0 };
     const view = wrap(<BodyIntervalContext range={range} />);
     expect(view.getByText('2.400 kcal')).toBeTruthy(); expect(view.getByText('0 g')).toBeTruthy();
     expect(view.getByText(/Días con dato de 2 cerrados · Calorías: 2 \(1 parcial\) · Proteína: 1/)).toBeTruthy();
+    expect(view.getByText(/Objetivo 2\.250 kcal · 1 día/)).toBeTruthy();
     expect(mockRead.mock.calls[0][0]).toBe('body-context-nutrition|2026-10-01|2026-10-03');
   });
   it('preserves unavailable instead of claiming empty meals or zero intake', () => {
@@ -84,7 +98,7 @@ describe('Cuerpo interval and timeline context', () => {
     const selected = jest.fn();
     const view = wrap(<BodyTimelineContext range={range} metric={metric} selectedDate="2026-10-02" onSelect={selected} />);
     fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
-    expect(view.getByText(/sin registro corporal en esta fecha/)).toBeTruthy();
+    expect(view.getByText(/No hay un registro corporal en esa fecha/)).toBeTruthy();
     const count = mockRead.mock.calls.length;
     pressFittedMark(view.getByTestId('body-context-chart-2026-10-01-bar'));
     expect(selected).toHaveBeenCalledWith('2026-10-01');
@@ -98,13 +112,13 @@ describe('Cuerpo interval and timeline context', () => {
     const view = wrap(<BodyTimelineContext range={range} metric={metric} selectedDate="2026-10-02" onSelect={jest.fn()} />);
     fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
     expect(view.getByTestId('body-context-chart-2026-10-02-gap')).toBeTruthy();
-    expect(view.getByText('Sin dato de este nutriente en esta fecha')).toBeTruthy();
+    expect(view.getByText(/Sin dato de este nutriente en esta fecha/)).toBeTruthy();
   });
   it('labels today as in progress instead of implying a closed day', () => {
     mockReport.days = mockReport.days.map(d => ({ ...d, isToday: d.date === '2026-10-03' }));
     const view = wrap(<BodyTimelineContext range={range} metric={metric} selectedDate="2026-10-03" onSelect={jest.fn()} />);
     fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
-    expect(view.getByText('Hoy en curso; no entra en el promedio.')).toBeTruthy();
+    expect(view.getByText(/Hoy en curso; no entra en el promedio\./)).toBeTruthy();
   });
   it('groups training in one honest summary: plurals, one group per exercise, no jump to Entrenar', () => {
     const view = wrap(<BodyIntervalContext range={range} />);
@@ -113,8 +127,11 @@ describe('Cuerpo interval and timeline context', () => {
     finishDismiss(view);
     expect(view.getByRole('button', { name: 'Mirar, Entrenamiento' })).toBeTruthy();
     expect(mockRead.mock.calls.some(([key]) => String(key).startsWith('body-context-training|2026-10-01|2026-10-03'))).toBe(true);
-    expect(view.getByText(/1 sesión · 1 serie/)).toBeTruthy();
+    expect(view.getByText('Sesiones')).toBeTruthy();
+    expect(view.getByText('Series')).toBeTruthy();
+    expect(view.getByText('0 h 50 min')).toBeTruthy();
     expect(view.getByText('1 serie')).toBeTruthy();
+    expect(StyleSheet.flatten(view.getByTestId('body-context-muscle-back', { includeHiddenElements: true }).props.style).width).toBe('100%');
     expect(view.queryByRole('button', { name: 'Ver sesiones en el historial' })).toBeNull();
   });
   it.each(['interval', 'timeline'])('shows all active names and units without offering archived choices in %s', route => {
@@ -139,6 +156,71 @@ describe('Cuerpo interval and timeline context', () => {
     expect(mockRead.mock.calls.some(([key]) => String(key).endsWith(`|metric.sleep|${isTimeline}`))).toBe(true);
     fireEvent.press(view.getByRole('button', { name: 'Mirar, Horas de sueño · h' }));
     expect(view.getByRole('button', { name: 'Horas de sueño, h', selected: true })).toBeTruthy();
+  });
+  it('keeps the two plots mounted and aligned when inspecting, sliding or clearing an exact date', () => {
+    function Linked() {
+      const [date, setDate] = useState<string | null>(null);
+      return <>
+        <FittedChart testID="linked-body" mode="dots" showExtrema showScale={false} range={range}
+          points={[{ key: range.start, start: range.start, end: range.start, value: 80, text: '1 de octubre, 80 cm' }]}
+          selectedKey={date} selectedDate={date} onSelect={next => setDate(next === date ? null : next)} />
+        <BodyTimelineContext range={range} metric={metric} selectedDate={date} onSelect={setDate} />
+      </>;
+    }
+    const view = wrap(<Linked />);
+    fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
+    const body = view.getByTestId('linked-body-plot');
+    const context = view.getByTestId('body-context-chart-plot');
+    const inspection = view.getByTestId('body-point-inspection');
+    const reserve = view.getByTestId('body-point-reading-reserve');
+    const measure = reserve.findAll(node => typeof node.props.onLayout === 'function')[0];
+    fireEvent(measure, 'layout', { nativeEvent: { layout: { height: 96 } } });
+
+    pressFittedMark(view.getByTestId('linked-body-2026-10-01-mark'));
+    expect(view.getByTestId('body-context-chart-2026-10-01-bar').props.accessibilityState.selected).toBe(true);
+    const cursor = (id: string) => StyleSheet.flatten(view.getByTestId(`${id}-cursor`, { includeHiddenElements: true }).props.style).left;
+    expect(cursor('linked-body')).toBe(cursor('body-context-chart'));
+    const position = (date: string) => {
+      const { left, width } = StyleSheet.flatten(view.getByTestId(`body-context-chart-${date}-bar`).props.style);
+      return { nativeEvent: { locationX: left + width / 2 } };
+    };
+    fireEvent(context, 'pressIn', position(range.start));
+    fireEvent(context, 'longPress', position(range.start));
+    fireEvent(context, 'touchMove', position('2026-10-02'));
+    expect(cursor('linked-body')).toBe(cursor('body-context-chart'));
+    expect(within(inspection).getByText('2 oct 2026')).toBeTruthy();
+    expect(within(inspection).getByText('No hay un registro corporal en esa fecha.')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Ver registro original' })).toBeNull();
+    fireEvent(context, 'pressOut');
+    fireEvent.press(view.getByRole('button', { name: 'Quitar selección del gráfico' }));
+    expect(view.queryByTestId('linked-body-cursor', { includeHiddenElements: true })).toBeNull();
+    expect(view.getByTestId('linked-body-plot')).toBe(body);
+    expect(view.getByTestId('body-context-chart-plot')).toBe(context);
+    expect(view.getByTestId('body-point-reading-reserve')).toBe(reserve);
+    expect(reserve.props.style.minHeight).toBe(96);
+  });
+  it('preserves recorded zero in a grouped interval and links to that interval, never to an adjacent body date', () => {
+    mockDefinitions = [{ ...mockSleep, id: mockGroupedId }];
+    const view = wrap(<BodyTimelineContext range={range} metric={metric} selectedDate="2026-10-02" onSelect={jest.fn()} />);
+    fireEvent.press(view.getByRole('button', { name: 'Ver junto a…' }));
+    fireEvent.press(view.getByRole('button', { name: 'Mirar, Calorías' }));
+    fireEvent.press(view.getByRole('button', { name: 'Horas de sueño, h' }));
+    finishDismiss(view);
+    const inspection = within(view.getByTestId('body-point-inspection'));
+    expect(inspection.getByText('2 oct 2026')).toBeTruthy();
+    expect(inspection.getByText('No hay un registro corporal en esa fecha.')).toBeTruthy();
+    expect(inspection.getByText('Horas de sueño · 0 h')).toBeTruthy();
+    expect(inspection.getByText(/1 oct 2026 → 2 oct 2026 · promedio por día con dato del intervalo/)).toBeTruthy();
+    expect(view.getByText('Promedio por día con dato · 2 de 3 días con dato.')).toBeTruthy();
+    fireEvent.press(inspection.getByRole('button', { name: 'Ver registros de la métrica' }));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(tabs)/progress/metrics',
+      params: {
+        date: '2026-10-01', fromMetricsChart: '1', metricsChartMetric: mockGroupedId,
+        metricsChartStart: '2026-10-01', metricsChartEnd: '2026-10-02',
+        fromProgressBody: '1', fromProgressBodyMetric: 'body.waist',
+      },
+    });
   });
   it('keeps an archived selection and its historical result until the user picks an alternative', () => {
     const screen = <BodyIntervalContext range={range} />;

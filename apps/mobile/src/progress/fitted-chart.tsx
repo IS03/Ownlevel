@@ -6,12 +6,14 @@ import { formatValue } from './progress-format';
 import { nutritionValue } from './nutrition-values';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { haptics } from '@/platform/haptics';
-import { daysBetween, shortRange, type DateRange } from './progress-range';
+import { addDays, daysBetween, shortRange, type DateRange } from './progress-range';
 
 export type FittedPoint = DateRange & {key: string; value: number | null; text: string; target?: number | null; partial?: boolean; soft?: boolean; kind?: string};
 /** One full-period plot. Touch chooses the closest real date; VoiceOver steps through the same observations. */
-export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, animateBars = true, maxBarWidth = spacing.xl }: {
+export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, animateBars = true, maxBarWidth = spacing.xl, selectedDate, alignExtrema = false }: {
   points: FittedPoint[]; range: DateRange; mode: 'bars' | 'dots'; selectedKey: string | null; onSelect: (key: string) => void;
+  /** Linked plots select exact calendar dates, even where one of the series has a gap. */
+  selectedDate?: string | null; alignExtrema?: boolean;
   showScale?: boolean; showExtrema?: boolean; highlightLast?: boolean; animateBars?: boolean; maxBarWidth?: number; currentTarget?: number | null; valueType?: 'integer' | 'decimal' | 'duration';
   testID: string; label?: string; unit?: string; color?: string; bounds?: {low: number; high: number}; connect?: boolean; bands?: (DateRange & {label: string})[];
 }) {
@@ -19,26 +21,49 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const [width, setWidth] = useState(300), height = 150, pad = spacing.md;
   const ink = color ?? colors.primary;
   const padX = Math.max(pad, maxBarWidth / 2);
-  const paintExtrema = showExtrema && fontScale <= 1.3 && width >= 260;
-  const rightPad = paintExtrema ? Math.max(padX, spacing.xxxl + spacing.lg) : padX;
+  const roomForExtrema = fontScale <= 1.3 && width >= 260;
+  const paintExtrema = showExtrema && roomForExtrema;
+  const rightPad = (showExtrema || alignExtrema) && roomForExtrema ? Math.max(padX, spacing.xxxl + spacing.lg) : padX;
+  const widthForDates = Math.max(0, width - padX - rightPad), daySpan = daysBetween(range.start, range.end) - 1;
   const values = [...(currentTarget == null ? [] : [currentTarget]), ...points.flatMap(p => [p.value,p.target].filter((v): v is number => v !== null && v !== undefined))];
   const low = bounds?.low ?? (mode === 'bars' ? Math.min(0,...values) : Math.min(...values));
   const high = bounds?.high ?? Math.max(mode === 'bars' ? 1 : -Infinity,...values);
-  const x = (start: string, end = start) => range.start===range.end?(width-rightPad+padX)/2:padX + Math.max(0,Math.min(1,(daysBetween(range.start,start)-1 + (daysBetween(start,end)-1)/2) / (daysBetween(range.start,range.end)-1))) * Math.max(0, width-padX-rightPad);
+  const x = (start: string, end = start) => daySpan === 0 ? (width - rightPad + padX) / 2
+    : padX + Math.max(0, Math.min(1, (daysBetween(range.start, start) - 1 + (daysBetween(start, end) - 1) / 2) / daySpan)) * widthForDates;
   const y = (v: number) => high === low ? height/2 : pad + (high-v)/(high-low)*(height-2*pad);
   const baseline = y(0);
   const lastKey = highlightLast ? [...points].reverse().find(p => p.value !== null)?.key : undefined;
   const selected = points.findIndex(p => p.key === selectedKey), inspected = points[selected];
-  const dragging = useRef(false), dragged = useRef(false), lastPicked = useRef<string | null>(selectedKey);
-  const pick = (i: number, toggle = true) => { if (points[i] && (toggle || lastPicked.current !== points[i].key)) {
-    lastPicked.current = points[i].key; haptics.selection(); onSelect(points[i].key);
+  const linked = selectedDate !== undefined;
+  const dragging = useRef(false), dragged = useRef(false), lastPicked = useRef<string | null>(linked ? selectedDate : selectedKey);
+  const pick = (key: string, toggle = true) => { if (toggle || lastPicked.current !== key) {
+    lastPicked.current = key; haptics.selection(); onSelect(key);
   }};
   const nearestAt = (at: number) => {
     let nearest = 0;
     points.forEach((p, i) => { if (Math.abs(x(p.start, p.end) - at) < Math.abs(x(points[nearest].start, points[nearest].end) - at)) nearest = i; });
     return nearest;
   };
-  const step = (delta: number) => { const next = selected < 0 ? delta > 0 ? 0 : points.length-1 : Math.max(0,Math.min(points.length-1,selected+delta)); if(next!==selected) pick(next); };
+  const pickAt = (at: number, toggle = true) => {
+    if (!Number.isFinite(at)) return;
+    if (linked) {
+      const ratio = widthForDates ? Math.max(0, Math.min(1, (at - padX) / widthForDates)) : 0;
+      pick(addDays(range.start, Math.round(ratio * daySpan)), toggle);
+    } else {
+      const point = points[nearestAt(at)];
+      if (point) pick(point.key, toggle);
+    }
+  };
+  const step = (delta: number) => {
+    if (linked && selected < 0 && selectedDate) {
+      const point = delta > 0 ? points.find(p => p.start > selectedDate) : [...points].reverse().find(p => p.end < selectedDate);
+      if (point) pick(point.start);
+      return;
+    }
+    const next = selected < 0 ? (delta > 0 ? 0 : points.length - 1) : Math.max(0, Math.min(points.length - 1, selected + delta));
+    const point = points[next];
+    if (point && next !== selected) pick(linked ? point.start : point.key);
+  };
   const dated = (d: string) => shortRange({start:d,end:d},range.end);
   const ticks = fontScale > 1.3 ? [range.start,range.end] : [range.start, new Date((Date.parse(range.start)+Date.parse(range.end))/2).toISOString().slice(0,10),range.end];
   const barWidth = Math.max(1, Math.min(maxBarWidth, (width-padX-rightPad)/Math.max(1,points.length)*0.65));
@@ -46,14 +71,14 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const hasScale = values.length > 0 && Number.isFinite(low) && Number.isFinite(high);
   return <View testID={testID} style={styles.wrap} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     {(showScale || (showExtrema && !paintExtrema)) && hasScale ?<AppText numeric muted variant="caption">Escala · {number(low)} – {number(high)}</AppText>:null}
-    <Pressable testID={`${testID}-plot`} accessibilityRole="adjustable" accessibilityLabel={`${label ? `${label}. ` : ''}${inspected?.text ?? 'Gráfico del período completo. Deslizá hacia arriba o abajo para recorrer los datos.'}`}
+    <Pressable testID={`${testID}-plot`} accessibilityRole="adjustable" accessibilityLabel={`${label ? `${label}. ` : ''}${inspected?.text ?? (selectedDate ? `${dated(selectedDate)}, sin dato en esta fecha.` : 'Gráfico del período completo. Deslizá hacia arriba o abajo para recorrer los datos.')}`}
       accessibilityActions={[{name:'increment',label:'Dato siguiente'},{name:'decrement',label:'Dato anterior'}]}
       onAccessibilityAction={event => step(event.nativeEvent.actionName === 'decrement' ? -1 : 1)}
-      onPressIn={() => { dragging.current = false; dragged.current = false; lastPicked.current = selectedKey; }}
-      onLongPress={event => { dragging.current = true; dragged.current = true; pick(nearestAt(event.nativeEvent.locationX), false); }}
-      onTouchMove={event => { if (dragging.current) pick(nearestAt(event.nativeEvent.locationX), false); }}
+      onPressIn={() => { dragging.current = false; dragged.current = false; lastPicked.current = linked ? selectedDate : selectedKey; }}
+      onLongPress={event => { dragging.current = true; dragged.current = true; pickAt(event.nativeEvent.locationX, false); }}
+      onTouchMove={event => { if (dragging.current) pickAt(event.nativeEvent.locationX, false); }}
       onPressOut={() => { dragging.current = false; }}
-      onPress={event => { if (!dragged.current) pick(nearestAt(event.nativeEvent.locationX)); }}
+      onPress={event => { if (!dragged.current) pickAt(event.nativeEvent.locationX); }}
       style={{height,minHeight:brandTokens.layout.minTouch,overflow:'hidden'}}>
       <Svg width="100%" height={height} pointerEvents="none" accessibilityElementsHidden>
         {currentTarget != null ? <Line testID={`${testID}-target`} x1={0} x2={width} y1={y(currentTarget)} y2={y(currentTarget)} stroke={colors.textMuted} strokeWidth={1} strokeDasharray="4 3" /> : null}
@@ -68,7 +93,7 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
       </Svg>
       {points.map(p => <View key={p.key} accessible={false} pointerEvents="none" testID={`${testID}-${p.key}-${p.kind ?? (p.value===null?'gap':mode==='bars'?'bar':'mark')}`} accessibilityLabel={p.text} accessibilityState={{selected:p.key===selectedKey}}
         style={[styles.mark,{borderRadius:radius.inner,left:x(p.start,p.end)-barWidth/2,width:barWidth,bottom:0, backgroundColor:'transparent'}]}>
-        <ChartSelectionRule selected={p.key===selectedKey} />
+        {!linked ? <ChartSelectionRule selected={p.key === selectedKey} /> : null}
         {p.value === null ? null : mode === 'dots'
           ? p.key === lastKey
             ? <View testID={`${testID}-last`} style={[styles.halo, { top: y(p.value) - spacing.lg / 2, backgroundColor: colors.brandSubtle }]}>
@@ -81,6 +106,8 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
             style={{ position: 'absolute', width: barWidth, ...(p.value < 0 ? { top: baseline } : { bottom: height - baseline }) }} />}
 
       </View>)}
+      {selectedDate ? <View testID={`${testID}-cursor`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        style={[styles.cursor, { left: x(selectedDate), backgroundColor: colors.textMuted }]} /> : null}
       {paintExtrema && hasScale ? [...new Set([high, low])].map((value, index) => <AppText key={value}
         testID={`${testID}-${index === 0 ? 'max' : 'min'}`} numeric muted variant="caption"
         style={[styles.extreme, { top: Math.max(0, Math.min(height - spacing.lg, y(value) - spacing.sm)) }]}>
@@ -93,6 +120,7 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   </View>;
 }
 const styles = StyleSheet.create({
+  cursor: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, opacity: 0.6 },
   dot: { width: spacing.xs, height: spacing.xs, borderRadius: radius.full },
   halo: { position: 'absolute', width: spacing.lg, height: spacing.lg, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   extreme: { position: 'absolute', right: 0, maxWidth: spacing.xxxl + spacing.md, textAlign: 'right' },

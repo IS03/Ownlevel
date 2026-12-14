@@ -7,8 +7,8 @@ import { haptics } from '@/platform/haptics';
 export type ChartReading = { title: string; value: string; detail: string; note?: string; placeholder?: boolean };
 
 /** Intrinsic, measured reserve: selecting any real observation cannot move the plot, even with Dynamic Type. */
-export function ChartReadout({ reading, candidates, testID, accessibilityLabel, onClear, noteTestID, noteHidden = false, clearPresentation = 'row' }: {
-  reading: ChartReading; candidates: ChartReading[]; testID: string; accessibilityLabel?: string; onClear?: () => void; noteTestID?: string; noteHidden?: boolean; clearPresentation?: 'row' | 'inline';
+export function ChartReadout({ reading, candidates, testID, accessibilityLabel, onClear, noteTestID, noteHidden = false, clearPresentation = 'row', fade = true }: {
+  reading: ChartReading; candidates: ChartReading[]; testID: string; accessibilityLabel?: string; onClear?: () => void; noteTestID?: string; noteHidden?: boolean; clearPresentation?: 'row' | 'inline'; fade?: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
@@ -31,7 +31,8 @@ export function ChartReadout({ reading, candidates, testID, accessibilityLabel, 
         }}>{fields(item, true)}</View>)}
       </View>
       <View testID={testID} accessible accessibilityLiveRegion="polite" accessibilityLabel={accessibilityLabel ?? `${reading.title}, ${reading.value}, ${reading.detail}${reading.note ? `, ${reading.note}` : ''}`}>
-        <Animated.View key={`${reading.title}|${reading.value}|${reading.detail}|${reading.note ?? ''}`} entering={FadeIn.duration(motionDurations.fast)}>{fields(reading)}</Animated.View>
+        <Animated.View key={fade ? `${reading.title}|${reading.value}|${reading.detail}|${reading.note ?? ''}` : undefined}
+          entering={fade ? FadeIn.duration(motionDurations.fast) : undefined}>{fields(reading)}</Animated.View>
       </View>
     </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Quitar selección del gráfico" disabled={!onClear}

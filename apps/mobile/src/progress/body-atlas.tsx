@@ -149,6 +149,40 @@ function DateChoiceCalendar({ dates, eligibleDates, label, value, today, weight,
   </>;
 }
 
+function WeightComparison({ first, last, change, unit, interval, weekly }: {
+  first: ProgressBodyMetric['observations'][number];
+  last: ProgressBodyMetric['observations'][number];
+  change: number;
+  unit: string;
+  interval: NonNullable<ReturnType<typeof bodyInterval>>;
+  weekly: number | null;
+}) {
+  const { fontScale } = useWindowDimensions();
+  const delta = difference(change, unit);
+  const direction = Math.abs(change) < 1e-9 ? 'Sin cambio' : change > 0 ? 'Subió' : 'Bajó';
+  return <View style={styles.weightComparison} testID="body-weight-comparison-summary">
+    <View accessible accessibilityLabel={`${direction}. ${delta.replace(/^[↗↘=] /, '')}`} accessibilityLiveRegion="polite">
+      <AppText muted variant="subheadline">{direction}</AppText>
+      <AppText numeric variant="title1">{delta}</AppText>
+    </View>
+    <View testID="body-weight-comparison-endpoints" style={[styles.datePair, fontScale > 1.3 && styles.stacked]}>
+      {[{ label: 'Desde', record: first }, { label: 'Hasta', record: last }].map(({ label, record }) => {
+        const date = formatBodyDate(record.date);
+        const value = formatValue(record.value, unit);
+        return <View key={label} style={[styles.weightDetails, styles.weightEndpoint]} accessible accessibilityLabel={`${label}, ${date}, ${value}`}>
+          <AppText muted variant="caption">{label}</AppText>
+          <AppText muted numeric variant="footnote">{date}</AppText>
+          <AppText numeric variant="headline">{value}</AppText>
+        </View>;
+      })}
+    </View>
+    <View style={styles.weightDetails}>
+      <AppText numeric muted variant="footnote">{interval.elapsed} {interval.elapsed === 1 ? 'día' : 'días'} entre pesajes{interval.short ? ' · intervalo corto' : ''}</AppText>
+      {weekly !== null ? <AppText numeric muted variant="footnote">Ritmo equivalente · ≈ {difference(weekly, unit)} por semana</AppText> : null}
+    </View>
+  </View>;
+}
+
 /** Comparison reads the same confirmed period, with no request or fabricated cross-date snapshot. */
 export function BodyRecordComparison({ metrics, today, weightMetric }: { metrics: ProgressBodyMetric[]; today?: string; weightMetric?: ProgressBodyMetric }) {
   const dates = bodyDates(metrics).filter(date => !today || date <= today);
@@ -188,10 +222,8 @@ export function BodyRecordComparison({ metrics, today, weightMetric }: { metrics
       {comparable.some(row => row.metric.key !== 'body.weight') ? <AppText muted variant="caption">Una medida puede variar algunos milímetros según cómo te medís, y no separa músculo de grasa.</AppText> : null}
       {comparable.map(row => {
         const weekly = row.metric.key === 'body.weight' && interval && Math.abs(row.change!) >= 1e-9 ? equivalentPerWeek(row.change!, interval.elapsed) : null;
-        if (weight && interval) return <View key={row.metric.key} style={styles.comparisonRow}>
-          <AppText numeric variant="headline">{formatValue(row.first!.value, row.metric.unit)} → {formatValue(row.last!.value, row.metric.unit)} · {difference(row.change!, row.metric.unit)}</AppText>
-          <AppText numeric muted variant="footnote">{weekly !== null ? `≈ ${difference(weekly, row.metric.unit)} por semana · ` : ''}{interval.elapsed} {interval.elapsed === 1 ? 'día' : 'días'}{interval.short ? ' · intervalo corto' : ''}</AppText>
-        </View>;
+        if (weight && interval) return <WeightComparison key={row.metric.key} first={row.first!} last={row.last!} change={row.change!}
+          unit={row.metric.unit} interval={interval} weekly={weekly} />;
         return <View key={row.metric.key} style={styles.comparisonRow} accessible accessibilityLabel={`${row.metric.label}: ${formatValue(row.first!.value, row.metric.unit)} a ${formatValue(row.last!.value, row.metric.unit)}, ${difference(row.change!, row.metric.unit)}`}>
           <View style={styles.comparisonHead}>
             <AppText variant="headline">{row.metric.label}</AppText>
@@ -250,6 +282,9 @@ const styles = StyleSheet.create({
   dateSummary: { textAlign: 'center' },
   pickerRow: { minHeight: sizes.touchTarget, paddingVertical: spacing.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   datePair: { flexDirection: 'row', gap: spacing.md }, stacked: { flexDirection: 'column' }, grow: { flex: 1 },
+  weightComparison: { gap: spacing.md, paddingVertical: spacing.sm },
+  weightDetails: { gap: spacing.xs },
+  weightEndpoint: { flexGrow: 1, flexShrink: 1 },
   comparisonRow: { gap: spacing.xs, paddingVertical: spacing.sm },
   comparisonHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: spacing.md },
 });

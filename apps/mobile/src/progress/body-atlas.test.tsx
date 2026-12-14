@@ -1,7 +1,7 @@
 import { fireEvent, render, within } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { Dimensions, Modal, StyleSheet } from 'react-native';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { darkColors, lightColors, OwnlevelThemeProvider, typography } from '@/design-system';
 import type { ProgressBody, ProgressBodyMetric } from '@/api/progress';
 import { BodyJournal, BodyRecordComparison, BodyZones, bodyDatePair, bodyDates } from './body-atlas';
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
@@ -58,12 +58,6 @@ describe('Body atlas data truth', () => {
     expect(long.getByText('90 cm → 90 cm')).toBeTruthy();
     expect(long.getByText('28 días entre registros.')).toBeTruthy();
   });
-  it('shows only the two weights, the difference and equivalent pace when compared alone', () => {
-    const view = wrap(<BodyRecordComparison metrics={[metric('body.weight', 'Peso', [obs('2026-10-01', 70), obs('2026-10-29', 72)])]} />);
-    fireEvent.press(view.getByRole('button', { name: 'Comparar dos pesajes' }));
-    expect(view.getByText('70 kg → 72 kg · ↗ 2 kg')).toBeTruthy();
-    expect(view.getByText('≈ ↗ 0,5 kg por semana · 28 días')).toBeTruthy();
-  });
   it('groups the cuaderno by exact date and keeps access to excluded originals', () => {
     const view = wrap(<BodyJournal data={data} />);
     fireEvent.press(view.getByRole('button', { name: 'Ver original del 8 nov 2026' }));
@@ -85,6 +79,62 @@ describe('Body atlas data truth', () => {
       const view = wrap(<BodyZones data={data} />);
       expect(StyleSheet.flatten(view.getByTestId('body-zone-Tronco').props.style).width).toBe('100%');
     } finally { Dimensions.set({ window: initial, screen: Dimensions.get('screen') }); }
+  });
+});
+
+describe('Weight comparison summary', () => {
+  it.each([
+    { mode: 'light', end: 72.45, direction: 'Subió', delta: '↗ 2,2 kg', amount: '2,2 kg', pace: '↗ 0,55 kg', color: lightColors.text },
+    { mode: 'dark', end: 68.25, direction: 'Bajó', delta: '↘ 2 kg', amount: '2 kg', pace: '↘ 0,5 kg', color: darkColors.text },
+    { mode: 'dark', end: 70.25, direction: 'Sin cambio', delta: '= 0 kg', amount: '0 kg', pace: null, color: darkColors.text },
+  ] as const)('uses a neutral $direction reading in $mode', ({ mode, end, direction, delta, amount, pace, color }) => {
+    const weights = metric('body.weight', 'Peso', [obs('2026-10-01', 70.25), obs('2026-10-09', 71.25), obs('2026-10-29', end)]);
+    const view = wrap(<BodyRecordComparison metrics={[weights]} />, mode);
+    expect(view.queryByTestId('body-weight-comparison-summary')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Comparar dos pesajes' }));
+    const summary = within(view.getByTestId('body-weight-comparison-summary'));
+    expect(summary.getByLabelText(`${direction}. ${amount}`)).toBeTruthy();
+    expect(summary.getByText(direction)).toBeTruthy();
+    expect(summary.getByText(delta)).toHaveStyle({ color, fontSize: typography.title1.fontSize, fontVariant: ['tabular-nums'] });
+    expect(summary.getByLabelText('Desde, 1 oct 2026, 70,25 kg')).toBeTruthy();
+    const last = summary.getByLabelText(/^Hasta, 29 oct 2026,/);
+    expect(within(last).getByText('29 oct 2026')).toBeTruthy();
+    expect(within(last).getByText(`${String(end).replace('.', ',')} kg`)).toBeTruthy();
+    expect(summary.queryByText('71,25 kg')).toBeNull();
+    expect(summary.getByText('28 días entre pesajes')).toBeTruthy();
+    if (pace) {
+      expect(summary.getByText(`Ritmo equivalente · ≈ ${pace} por semana`)).toHaveStyle({ fontSize: typography.footnote.fontSize });
+    } else {
+      expect(summary.queryByText(/por semana/)).toBeNull();
+    }
+  });
+
+  it('keeps interval-short copy and weekly reference separate from the exact daily weights', () => {
+    const weights = metric('body.weight', 'Peso', [obs('2026-10-01', 70.25), obs('2026-10-02', 69.75)]);
+    const view = wrap(<BodyRecordComparison metrics={[weights]} today="2026-10-03" />);
+    fireEvent.press(view.getByRole('button', { name: 'Comparar dos pesajes' }));
+    expect(view.getByText('1 día entre pesajes · intervalo corto')).toBeTruthy();
+    expect(view.queryByText(/por semana/)).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Peso semanal de referencia' }));
+    expect(view.getByText(/dos semanas distintas, completas y cerradas/)).toBeTruthy();
+    expect(view.getByLabelText('Desde, 1 oct 2026, 70,25 kg')).toBeTruthy();
+    expect(view.getByLabelText('Hasta, 2 oct 2026, 69,75 kg')).toBeTruthy();
+  });
+
+  it('stacks both endpoints with Dynamic Type and keeps their dates and weights readable', () => {
+    const initial = Dimensions.get('window');
+    Dimensions.set({ window: { ...initial, fontScale: 2 }, screen: Dimensions.get('screen') });
+    try {
+      const view = wrap(<BodyRecordComparison metrics={[weight]} />);
+      fireEvent.press(view.getByRole('button', { name: 'Comparar dos pesajes' }));
+      const endpoints = view.getByTestId('body-weight-comparison-endpoints');
+      expect(endpoints).toHaveStyle({ flexDirection: 'column' });
+      expect(within(endpoints).getByLabelText('Desde, 1 nov 2026, 72 kg')).toBeTruthy();
+      expect(within(endpoints).getByLabelText('Hasta, 18 nov 2026, 71,8 kg')).toBeTruthy();
+      expect(within(endpoints).getByText('71,8 kg').props.numberOfLines).toBeUndefined();
+    } finally {
+      Dimensions.set({ window: initial, screen: Dimensions.get('screen') });
+    }
   });
 });
 
@@ -122,9 +172,12 @@ describe('Body record dates', () => {
     expect(view.getByText('4 mar 2026 · 72 kg')).toBeTruthy();
     fireEvent.press(button(view, 'Confirmar fecha desde'));
     expect(button(view, 'Desde, 29 dic 2025')).toBeTruthy();
+    expect(view.getByLabelText('Desde, 29 dic 2025, 70 kg', { includeHiddenElements: true })).toBeTruthy();
     fireEvent(view.UNSAFE_getByType(Modal), 'dismiss');
     expect(button(view, 'Desde, 4 mar 2026')).toBeTruthy();
     expect(button(view, 'Hasta, 19 mar 2026')).toBeTruthy();
+    expect(view.getByLabelText('Desde, 4 mar 2026, 72 kg')).toBeTruthy();
+    expect(view.getByText('↗ 1 kg')).toBeTruthy();
     expect(view.queryByTestId('progress-range-calendar')).toBeNull();
     fireEvent.press(button(view, /^Hasta,/));
     expect(button(view, '4 de marzo de 2026, registro no elegible')).toBeDisabled();

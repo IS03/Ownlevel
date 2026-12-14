@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, ScrollView, View } from 'react-native';
 import { haptics } from '@/platform/haptics';
 import { BodyEditors, BodyStatus, MeasurementRecords, WeightRecords, openTodayWeight, useMeasurementEntry, useWeightEntry } from '@/body/body-screen';
@@ -16,7 +16,7 @@ import { FittedChart } from './fitted-chart';
 import { BODY_CHOICES, BodyJournal, BodyRecordComparison, BodyZones } from './body-atlas';
 import { ProgressScroll } from './progress-scroll';
 import { useProgressRange } from './progress-range-context';
-import { PROGRESS_UNITS, addDays, progressRange, periodHeading, shortRange, type ProgressUnit } from './progress-range';
+import { PROGRESS_UNITS, addDays, periodHeading, shortRange, type DateRange, type ProgressUnit } from './progress-range';
 import { arrowDelta, formatValue, trendText } from './progress-format';
 import { useCachedRead } from '@/api/use-cached-read';
 import { ReturnToInsights } from '@/insights/return-to-insights';
@@ -24,7 +24,7 @@ import { useProgressRouteRange } from './use-progress-route-range';
 import { WeeklyWeights } from './weekly-weights';
 import { BodyTimelineContext } from './body-context';
 import { formatBodyDate } from '@/body/body-model';
-import { bodyObservationHref, isBodyChartMetric } from './body-chart-navigation';
+import { isBodyChartMetric } from './body-chart-navigation';
 import { figuresFitInRow, useMeasuredWidth } from './figure-layout';
 import { MIN_WEEKLY_WEIGH_INS } from '../../../../src/lib/progress/body-evolution/weekly';
 import { SHORT_BODY_INTERVAL_DAYS } from './body-context-model';
@@ -38,15 +38,13 @@ const spokenDifference = (value: number, unit: string) => Math.abs(value) < 1e-9
 const LONGER: Partial<Record<ProgressUnit, ProgressUnit>> = { week: '3m', '2w': '3m', '3w': '3m', month: '3m', '3m': '6m', '6m': 'year' };
 
 
-function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, routeMetric, portada }: {
+function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, chartRange, portada }: {
   metric: ProgressBodyMetric; excluded: number; storedZeros?: readonly string[]; selectedDate: string | null;
-  onSelect: (date: string | null) => void; routeMetric: string | null; portada?: { point: PortadaPoint; matched: boolean } | null;
+  onSelect: (date: string | null) => void; chartRange: DateRange; portada?: { point: PortadaPoint; matched: boolean } | null;
 }) {
-  const router = useRouter();
   const { colors } = useOwnlevelTheme();
   const { compareText, state, setState, today } = useProgressRange();
   const { width, fontScale, onLayout } = useMeasuredWidth();
-  const chartRange = progressRange(state,today);
   const day = (d: string) => shortRange({ start: d, end: d }, today);
   // With too few records, one tap to a longer period (never Personalizado: that one you chose on purpose).
   const longer = LONGER[state.unit];
@@ -65,8 +63,10 @@ function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, 
   // Do not repair an older server's aggregates in presentation or label a stored 0 kg as valid body weight.
   const safeSummary = !invalid.length && (!metric.first || valid(metric.first.value)) && (!metric.last || valid(metric.last.value));
   const point = metric.observations.find(o => o.date === selectedDate);
-  const original = point ? bodyObservationHref(point.date, routeMetric) : null;
-  const provenance = point?.provenanceLabel.trim() || (point?.imported ? 'Importado' : 'Procedencia no informada');
+  const points = useMemo(() => [...metric.observations].sort((a, b) => a.date.localeCompare(b.date)).map(o => ({
+    key: o.date, start: o.date, end: o.date, value: validBodyValue(o.value) ? o.value : null, kind: validBodyValue(o.value) ? 'mark' : 'gap',
+    text: `${formatBodyDate(o.date)}, ${formatValue(o.value, metric.unit)}${o.provenanceLabel ? ` · ${o.provenanceLabel}` : ''}`,
+  })), [metric]);
   // A stored 0 kg is not a weight. A server that still counts it sends it as an observation: said so, never re-computed here.
   // A server that already leaves it out does not send it: the records of the period say it is there and does not count.
   const counted = metric.key === 'body.weight' ? metric.observations.filter(o => o.value === 0).map(o => o.date) : [];
@@ -112,23 +112,7 @@ function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, 
     {portada ? <PortadaPointNote point={portada.point} matched={portada.matched} reason="No hay en este período un pesaje con esa fecha y ese valor: no seleccionamos otro en su lugar." /> : null}
     <FittedChart testID="body-trend-chart" unit={metric.unit} mode="dots" connect showScale={false} showExtrema range={chartRange}
       bands={showStages ? bands.map(b=>({start:b.start<chartRange.start?chartRange.start:b.start,end:b.end&&b.end<=chartRange.end?addDays(b.end,-1):chartRange.end,label:b.label})).filter(b=>b.start<=b.end) : []}
-      selectedKey={point?.date ?? null} onSelect={date=>onSelect(date===selectedDate?null:date)} points={[...metric.observations].sort((a,b)=>a.date.localeCompare(b.date)).map(o=>({
-        key:o.date,start:o.date,end:o.date,value:valid(o.value)?o.value:null,kind:valid(o.value)?'mark':'gap',
-        text:`${formatBodyDate(o.date)}, ${formatValue(o.value,metric.unit)}${o.provenanceLabel?` · ${o.provenanceLabel}`:''}`,
-      }))} />
-    <View style={styles.section} testID="body-point-inspection">
-      <View accessible accessibilityLiveRegion="polite" accessibilityLabel={point ? `${formatBodyDate(point.date)}, ${metric.label}, ${formatValue(point.value, metric.unit)}, ${provenance}${valid(point.value) ? '' : ', registro no válido'}` : undefined}>
-        {point ? <>
-          <AppText variant="headline">{formatBodyDate(point.date)}</AppText>
-          <AppText numeric>{`${metric.label} · ${formatValue(point.value, metric.unit)}`}</AppText>
-          <AppText muted variant="caption">{provenance}</AppText>
-        </> : null}
-      </View>
-      {point && !valid(point.value) ? <AppText muted variant="caption">Registro no válido como {metric.key === 'body.weight' ? 'peso corporal' : 'medida corporal'}. Podés corregirlo o borrarlo en el original.</AppText> : null}
-      {selectedDate && !point ? <AppText muted variant="caption">No hay un registro corporal en esa fecha. Elegí un punto del gráfico para ver el original.</AppText> : null}
-      {original ? <LinkRow label="Ver registro original" onPress={() => router.push(original)} /> : null}
-
-    </View>
+      selectedKey={point?.date ?? null} selectedDate={selectedDate} onSelect={date => onSelect(date === selectedDate ? null : date)} points={points} />
     {counted.length ? <AppText muted numeric variant="caption" testID="body-trend-zero">
       {counted.length === 1 ? `El pesaje del ${day(counted[0]!)} está en 0 kg` : `${counted.length} pesajes están en 0 kg`}: no es un peso corporal válido. Esta lectura antigua no permite mostrar su cambio ni tendencia.
     </AppText> : left.length ? <AppText muted numeric variant="caption" testID="body-trend-zero">
@@ -194,10 +178,10 @@ function Content({ data, selected, body, editable, selectedDate, onSelect, porta
   return <>
     {metric ? <>
       <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <Selected selectedDate={selectedDate} onSelect={onSelect} routeMetric={selected} metric={metric} portada={portada} excluded={data.excludedSuspect} storedZeros={weight ? (body?.state.read.weights ?? [])
+        <Selected selectedDate={selectedDate} onSelect={onSelect} chartRange={data.period} metric={metric} portada={portada} excluded={data.excludedSuspect} storedZeros={weight ? (body?.state.read.weights ?? [])
           .filter(row => row.weightKg <= 0 && row.date >= data.period.start && row.date <= data.period.end).map(row => row.date) : []} />
+        <BodyTimelineContext range={data.period} metric={metric} routeMetric={selected} selectedDate={selectedDate} onSelect={onSelect} />
       </View>
-      <BodyTimelineContext range={data.period} metric={metric} selectedDate={selectedDate} onSelect={onSelect} />
       {weight ? <BodyRecordComparison metrics={[metric]} today={data.today} /> : null}
       {weight ? <SegmentedControl accessibilityLabel="Leer registros de peso" value={reading} options={RECORD_OPTIONS} onChange={setReading} /> : null}
       {!showRecords ? <WeeklyWeights observations={metric.observations} period={data.period} today={data.today} compactMethod /> : null}
@@ -315,7 +299,7 @@ export function BodyTrendsScreen() {
   return applied ? <BodyTrends /> : <SkeletonBlock height={200} />;
 }
 const styles = StyleSheet.create({
-  summaryCard: { padding: brandTokens.layout.cardPadding, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth },
+  summaryCard: { padding: brandTokens.layout.cardPadding, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, gap: spacing.md },
   section: { gap: spacing.sm },
   numbers: { flexDirection: 'row', gap: spacing.lg },
   grow: { flex: 1, gap: 2 },
