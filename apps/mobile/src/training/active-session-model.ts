@@ -75,7 +75,7 @@ export function appendSessionSet(draft: SessionExerciseDraft): SessionExerciseDr
   if (draft.sets.length >= 50) return draft;
   const last = draft.sets.at(-1);
   return { ...draft, sets: [...draft.sets, { localId: rowId(), setNumber: draft.sets.length + 1,
-    targetReps: last?.targetReps ?? null, targetWeightKg: last?.targetWeightKg ?? null, targetRir: last?.targetRir ?? null,
+    targetReps: last?.targetReps ?? null, targetWeightKg: last?.targetWeightKg ?? null, targetRir: null,
     actualReps: last?.actualReps ?? '', actualWeightKg: last?.actualWeightKg ?? '', isCompleted: false, notes: null,
     // A new set is a working set; the kind is named only when the server knows kinds.
     ...(knowsSetKinds(draft) ? { setKind: 'work' as const } : {}) }] };
@@ -147,9 +147,9 @@ export function durationLabel(milliseconds: number): string {
 }
 export function compactActual(value: number | null): string { return value === null ? '—' : String(value).replace('.', ','); }
 export function historySetLabel(set: SessionSetDto): string {
-  const parts = [set.actualReps === null ? null : `${set.actualReps} reps`, set.actualWeightKg === null ? null : `${compactActual(set.actualWeightKg)} kg`,
-    set.targetRir === null ? null : `RIR obj ${set.targetRir}`].filter(Boolean);
-  return parts.join(' · ') || 'Sin carga ni reps registradas';
+  const parts = [set.actualReps === null ? null : `${set.actualReps} reps`,
+    set.actualWeightKg === null ? null : `${compactActual(set.actualWeightKg)} kg`].filter(Boolean);
+  return `${set.setKind === 'warmup' ? 'Calentamiento: ' : ''}${parts.join(' · ') || 'Sin carga ni reps registradas'}`;
 }
 export function historyLoadLabel(set: Pick<SessionSetDto, 'actualWeightKg' | 'actualReps'>): string {
   if (set.actualWeightKg !== null && set.actualReps !== null) return `${compactActual(set.actualWeightKg)} kg × ${set.actualReps}`;
@@ -163,15 +163,15 @@ export function compactHistoryDate(date: string): string {
   return `${day} ${months[Number(month) - 1]} ${year}`;
 }
 export function quickSessions(rows: readonly QuickSessionHistoryDto[]) { return rows.slice(0, 6); }
-/** One display row of the quick history: consecutive completed sets with the same actuals and target RIR (#513). */
+/** One display row of the quick history: consecutive completed sets with the same actuals and kind. */
 export type QuickHistoryRow = {
   from: number; to: number; count: number;
-  actualWeightKg: number | null; actualReps: number | null; targetRir: number | null; note: string | null;
+  actualWeightKg: number | null; actualReps: number | null; setKind?: SessionSetDto['setKind']; note: string | null;
 };
 const setNote = (set: SessionSetDto) => set.notes?.trim() || null;
 /**
  * Completed sets only, in order. Presentation grouping, never data: a set with a note, a gap in the original numbering,
- * or any difference in actual kg, actual reps or target RIR starts a new row; null stays distinct from 0.
+ * or a difference in actual kg, actual reps or kind starts a new row; null stays distinct from 0.
  */
 export function quickHistoryRows(sets: readonly SessionSetDto[]): QuickHistoryRow[] {
   const rows: QuickHistoryRow[] = [];
@@ -179,18 +179,12 @@ export function quickHistoryRows(sets: readonly SessionSetDto[]): QuickHistoryRo
     if (!set.isCompleted) continue;
     const note = setNote(set), last = rows[rows.length - 1];
     if (last && !last.note && !note && last.to + 1 === set.setNumber && last.actualWeightKg === set.actualWeightKg &&
-      last.actualReps === set.actualReps && last.targetRir === set.targetRir) {
+      last.actualReps === set.actualReps && last.setKind === set.setKind) {
       last.to = set.setNumber; last.count += 1; continue;
     }
-    rows.push({ from: set.setNumber, to: set.setNumber, count: 1, actualWeightKg: set.actualWeightKg, actualReps: set.actualReps, targetRir: set.targetRir, note });
+    rows.push({ from: set.setNumber, to: set.setNumber, count: 1, actualWeightKg: set.actualWeightKg, actualReps: set.actualReps, setKind: set.setKind, note });
   }
   return rows;
-}
-/** Target RIR shared by every completed set (shown once), null when no completed set has one, 'mixed' otherwise (shown per row). */
-export function quickHistoryTargetRir(sets: readonly SessionSetDto[]): number | null | 'mixed' {
-  const values = sets.filter(set => set.isCompleted).map(set => set.targetRir);
-  if (values.every(value => value === null)) return null;
-  return values.every(value => value === values[0]) ? values[0] : 'mixed';
 }
 /** Rows shown before «Ver N series más»: long sessions (more than six rows) start with five. */
 export const QUICK_HISTORY_FOLDED_ROWS = 5;
@@ -242,13 +236,13 @@ export function parseStoredSummary(value: unknown): SessionSummaryDraft | null {
 /** Shared kg/reps text parser (same limits and messages as the active session). */
 export const parseDraftNumber = numeric;
 
-/** Copy only completed historical actuals into today's normal editable draft. RIR is a target. */
+/** Copy completed historical sets into today's draft, carrying today's objectives by position. */
 export function draftUsingHistory(draft: SessionExerciseDraft, history: QuickSessionHistoryDto): SessionExerciseDraft {
   const completed = history.sets.filter(set => set.isCompleted);
   if (completed.length < 1 || completed.length > 50) throw new Error('No podemos usar estas series. Elegí otra sesión.');
   const copied = exerciseDraft({ ...draft, isCompleted: false, sets: completed.map((set, index) => ({
     setNumber: index + 1, targetReps: draft.sets[index]?.targetReps ?? null, targetWeightKg: draft.sets[index]?.targetWeightKg ?? null,
-    targetRir: set.targetRir, actualReps: set.actualReps, actualWeightKg: set.actualWeightKg, isCompleted: false, notes: null,
+    targetRir: draft.sets[index]?.targetRir ?? null, actualReps: set.actualReps, actualWeightKg: set.actualWeightKg, isCompleted: false, notes: null,
     // Copied sets keep their kind (a warm-up stays one) when the server knows kinds.
     ...(knowsSetKinds(draft) ? { setKind: set.setKind ?? 'work' } : {}),
   })) });

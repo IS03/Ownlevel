@@ -609,6 +609,33 @@ describe('native finish (M3.4-2)', () => {
     const lastSave = Math.max(...api.save.mock.invocationCallOrder);
     expect(api.finish.mock.invocationCallOrder[0]).toBeGreaterThan(lastSave);
   });
+  it('restores the saved zero target beside a new null target, and flushes both before finishing', async () => {
+    const { controller, repository, api } = setup();
+    const server = testDetail();
+    server.exercises[0].payload.sets[0].targetRir = 0;
+    api.detail.mockResolvedValue(ok(server));
+    await controller.refresh();
+    controller.change(EXERCISE_ID, draft => {
+      const next = appendSessionSet(draft);
+      return { ...next, sets: next.sets.map(set => ({ ...set, actualWeightKg: '42,5', isCompleted: true })) };
+    });
+    await settle();
+    expect((await repository.readDraft(EXERCISE_ID))?.draft.sets.map(set => set.targetRir)).toEqual([0, null]);
+    expect(api.save).not.toHaveBeenCalled();
+    controller.dispose();
+
+    const resumed = new ActiveSessionController(api, repository, () => 'resume:finish');
+    await resumed.refresh();
+    expect(resumed.getExercise(EXERCISE_ID)?.draft.sets.map(set => set.targetRir)).toEqual([0, null]);
+    expect(await resumed.finish()).toBe(true);
+    expect(api.save).toHaveBeenCalledWith(EXERCISE_ID, VERSION, expect.objectContaining({ sets: [
+      expect.objectContaining({ actualWeightKg: 42.5, targetRir: 0 }),
+      expect.objectContaining({ actualWeightKg: 42.5, targetRir: null }),
+    ] }));
+    expect(api.finish.mock.invocationCallOrder[0]).toBeGreaterThan(api.save.mock.invocationCallOrder[0]);
+    expect(await repository.readDraft(EXERCISE_ID)).toBeNull();
+    resumed.dispose();
+  });
   it.each([
     ['unconfirmed save (network)', (api: ReturnType<typeof setup>['api']) => { api.save.mockResolvedValueOnce(unavailable); api.sync.mockResolvedValueOnce(unavailable); }],
     ['conflicting save', (api: ReturnType<typeof setup>['api']) => {
@@ -716,13 +743,13 @@ describe('native finish (M3.4-2)', () => {
     controller.startRest(EXERCISE_ID, 0); controller.startRest(EXERCISE_ID, 3601); expect(controller.getTimer()?.endAt).toBe(85000);
     expect(controller.getExercise(EXERCISE_ID)?.exercise.restMaxSecondsSnapshot).toBeNull(); expect(api.save).not.toHaveBeenCalled(); controller.dispose();
   });
-  it('copies actual historical series through the same draft/autosave CAS and never marks today completed', async () => {
+  it('copies recorded actuals while keeping today’s existing objective and leaving extra rows unset', async () => {
     const { controller, api } = setup(); await controller.refresh();
     controller.change(EXERCISE_ID, draft => draftUsingHistory(draft, { sessionId: SECOND_ID, logDate: '2026-09-29', completedAt: null, routineId: null, routineName: 'PULL', decision: 'increase_weight',
-      sets: [{ ...testPayload().sets[0], actualWeightKg: 0, actualReps: null, targetRir: 0, isCompleted: true }, { ...testPayload().sets[0], actualWeightKg: null, actualReps: 0, targetRir: null, isCompleted: true }] }), true);
+      sets: [{ ...testPayload().sets[0], actualWeightKg: 0, actualReps: null, targetRir: 0, isCompleted: true }, { ...testPayload().sets[0], actualWeightKg: null, actualReps: 0, targetRir: 4, isCompleted: true }] }), true);
     await controller.flush(EXERCISE_ID);
     expect(api.save).toHaveBeenCalledWith(EXERCISE_ID, VERSION, expect.objectContaining({ isCompleted: false, decision: 'maintain', applyToRoutine: false, sets: [
-      expect.objectContaining({ setNumber: 1, actualWeightKg: 0, actualReps: null, targetRir: 0, isCompleted: false }),
+      expect.objectContaining({ setNumber: 1, actualWeightKg: 0, actualReps: null, targetRir: 2, isCompleted: false }),
       expect.objectContaining({ setNumber: 2, actualWeightKg: null, actualReps: 0, targetRir: null, isCompleted: false }),
     ] })); controller.dispose();
   });

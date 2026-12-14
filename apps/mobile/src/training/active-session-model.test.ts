@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import type { SessionSetDto } from '@/api/active-session';
-import { appendSessionSet, draftUsingHistory, knowsSetKinds, setOrdinal, toggleSetKind, compactHistoryDate, exerciseDraft, exercisePayload, historyLoadLabel, historySetLabel, moveSessionSet, quickHistoryFold, quickHistoryRows, quickHistoryTargetRir, parseStoredExerciseDraft, removeSessionSet, resetSessionSet, restoreRestDeadline, restRemaining, restSeconds, shouldSignalRestEnd, sameExercisePayload, setProgress } from './active-session-model';
+import { appendSessionSet, draftUsingHistory, knowsSetKinds, setOrdinal, toggleSetKind, compactHistoryDate, exerciseDraft, exercisePayload, historyLoadLabel, historySetLabel, moveSessionSet, quickHistoryFold, quickHistoryRows, parseStoredExerciseDraft, removeSessionSet, resetSessionSet, restoreRestDeadline, restRemaining, restSeconds, shouldSignalRestEnd, sameExercisePayload, setProgress } from './active-session-model';
 import { EXERCISE_ID, SESSION_ID, VERSION, testExercise, testPayload } from './active-session-test-fixtures';
 
 describe('native active-session product model', () => {
@@ -21,7 +21,7 @@ describe('native active-session product model', () => {
   });
   it('copies last values for pending new sets, renumbers removals and enforces 1..50', () => {
     let draft = appendSessionSet(exerciseDraft(testPayload()));
-    expect(draft.sets[1]).toMatchObject({ setNumber: 2, actualReps: '8', actualWeightKg: '40', targetRir: 2, isCompleted: false });
+    expect(draft.sets[1]).toMatchObject({ setNumber: 2, actualReps: '8', actualWeightKg: '40', targetRir: null, isCompleted: false });
     draft = removeSessionSet(draft, 0); expect(draft.sets[0].setNumber).toBe(1);
     expect(removeSessionSet(draft, 0)).toBe(draft);
     for (let i = 1; i < 50; i++) draft = appendSessionSet(draft);
@@ -94,9 +94,9 @@ describe('native active-session product model', () => {
     const pick = (rows: ReturnType<typeof quickHistoryRows>) => rows.map(row => [row.from, row.to, row.count]);
     expect(pick(quickHistoryRows(sets([{}])))).toEqual([[1, 1, 1]]);
     expect(pick(quickHistoryRows(sets([{}, {}, {}])))).toEqual([[1, 3, 3]]);
-    // Different actual kg, actual reps or target RIR start a new row; null is not 0.
-    expect(pick(quickHistoryRows(sets([{}, { actualWeightKg: 77.5 }, { actualReps: 7 }, { targetRir: 1 }, { targetRir: null }, { actualWeightKg: null }, { actualWeightKg: 0 }]))))
-      .toEqual([[1, 1, 1], [2, 2, 1], [3, 3, 1], [4, 4, 1], [5, 5, 1], [6, 6, 1], [7, 7, 1]]);
+    // Different actuals or set kinds stay apart. Hidden targets do not split a row.
+    expect(pick(quickHistoryRows(sets([{}, { actualWeightKg: 77.5 }, { actualReps: 7 }, { targetRir: 1 }, { targetRir: null }, { setKind: 'warmup' }, { actualWeightKg: null }, { actualWeightKg: 0 }]))))
+      .toEqual([[1, 1, 1], [2, 2, 1], [3, 3, 1], [4, 5, 2], [6, 6, 1], [7, 7, 1], [8, 8, 1]]);
     // A note keeps its set alone; blank notes are not notes.
     const noted = quickHistoryRows(sets([{}, { notes: ' Pausa de 2 s ' }, {}, { notes: '  ' }]));
     expect(pick(noted)).toEqual([[1, 1, 1], [2, 2, 1], [3, 4, 2]]); expect(noted[1].note).toBe('Pausa de 2 s'); expect(noted[2].note).toBeNull();
@@ -107,15 +107,8 @@ describe('native active-session product model', () => {
     const twelve = quickHistoryRows(sets(Array.from({ length: 12 }, (_, i) => ({ actualReps: 8 - (i % 3) }))));
     expect(twelve).toHaveLength(12); expect(twelve.reduce((total, row) => total + row.count, 0)).toBe(12);
   });
-  it('shows the target RIR once only when every completed set shares it, and folds long sessions visually', () => {
-    const set = { ...testPayload().sets[0], isCompleted: true };
-    expect(quickHistoryTargetRir([{ ...set, targetRir: 2 }, { ...set, targetRir: 2 }, { ...set, targetRir: 0, isCompleted: false }])).toBe(2);
-    expect(quickHistoryTargetRir([{ ...set, targetRir: 0 }, { ...set, targetRir: 0 }])).toBe(0);
-    expect(quickHistoryTargetRir([{ ...set, targetRir: 2 }, { ...set, targetRir: 1 }])).toBe('mixed');
-    expect(quickHistoryTargetRir([{ ...set, targetRir: 2 }, { ...set, targetRir: null }])).toBe('mixed');
-    expect(quickHistoryTargetRir([{ ...set, targetRir: null }, { ...set, targetRir: null }])).toBeNull();
-    expect(quickHistoryTargetRir([])).toBeNull();
-    const row = (from: number, count = 1) => ({ from, to: from + count - 1, count, actualWeightKg: 80, actualReps: 8, targetRir: 2, note: null });
+  it('folds long quick history visually and counts hidden sets', () => {
+    const row = (from: number, count = 1) => ({ from, to: from + count - 1, count, actualWeightKg: 80, actualReps: 8, note: null });
     const six = [1, 2, 3, 4, 5, 6].map(n => row(n));
     expect(quickHistoryFold(six, false)).toEqual({ shown: six, hiddenSets: 0 });
     const seven = [row(1), row(2), row(3), row(4), row(5), row(6, 3), row(9)];

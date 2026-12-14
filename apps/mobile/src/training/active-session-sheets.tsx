@@ -7,7 +7,7 @@ import type { QuickSessionHistoryDto, SessionDetailDto, SessionExerciseDto } fro
 import type { MobileTrainingExercise, MobileTrainingMuscleGroup } from '@/api/exercises';
 import { LinkRow, AppText, Chip, EmptyState, InlineUnavailable, SkeletonBlock, Surface, spacing, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { pickerExercises } from './routine-editor-model';
-import { compactActual, historyLoadLabel, quickHistoryDate, quickHistoryFold, quickHistoryRows, quickHistoryTargetRir, quickSessions, type QuickHistoryRow } from './active-session-model';
+import { historyLoadLabel, quickHistoryDate, quickHistoryFold, quickHistoryRows, quickSessions, type QuickHistoryRow } from './active-session-model';
 import { RoutineExercisePickerBody } from './routine-exercise-picker-body';
 import { RoutineEditorSheet } from './routine-editor-sheet';
 import { RoutineSheetButton } from './routine-sheet-button';
@@ -92,7 +92,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
   </View></RoutineEditorSheet>;
 }
 /**
- * Compact card (#513): completed sets only, consecutive identical sets in one row, target RIR once when shared.
+ * Completed sets with identical recorded values and kind share one row. Historical objectives stay available separately.
  * Folding long sessions is visual only: «Usar» always hands over the whole session.
  */
 export function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
@@ -101,15 +101,16 @@ export function QuickHistoryCard({ session, showRoutine, expanded, large, number
   onExpand: () => void; onUse?: (session: QuickSessionHistoryDto) => void;
 }) {
   const { colors, isDark } = useOwnlevelTheme();
+  const [showHistoricalTargets, setShowHistoricalTargets] = useState(false);
   const date = quickHistoryDate(session.logDate);
-  const rows = quickHistoryRows(session.sets), rir = quickHistoryTargetRir(session.sets);
+  const rows = quickHistoryRows(session.sets);
+  const recordedSets = session.sets.filter(set => set.isCompleted);
   const completed = rows.reduce((total, row) => total + row.count, 0);
   const { shown, hiddenSets } = quickHistoryFold(rows, expanded);
   const summary = completed === 0 ? 'Sin series completadas'
-    : `${completed} ${completed === 1 ? 'serie' : 'series'}${typeof rir === 'number' ? ` · RIR obj. ${compactActual(rir)}` : ''}`;
+    : `${completed} ${completed === 1 ? 'serie' : 'series'}`;
   return <Surface testID={`quick-history-session-${session.sessionId}`}
     style={[styles.card, { backgroundColor: isDark ? colors.surface : colors.field, borderColor: colors.fieldBorder }]}>
-    {/* Date and summary share the 44 pt «Usar» row, so the target adds no empty band under the date. */}
     <View style={styles.cardHeader}>
       <View style={styles.flex}>
         <AppText numeric variant="headline">{date}{showRoutine ? <AppText muted variant="headline">{` · ${session.routineName}`}</AppText> : null}</AppText>
@@ -118,23 +119,29 @@ export function QuickHistoryCard({ session, showRoutine, expanded, large, number
       {onUse ? <UseAction date={date} disabled={!canUse || completed === 0} onPress={() => onUse(session)} /> : null}
     </View>
     {decisionLabel[session.decision] ? <AppText muted variant="footnote">{decisionLabel[session.decision]}</AppText> : null}
-    {shown.length ? <View style={styles.sets}>{shown.map(row => <QuickHistorySetRow key={row.from} row={row} perRowRir={rir === 'mixed'} large={large} numberWidth={numberWidth} />)}</View> : null}
+    {shown.length ? <View style={styles.sets}>{shown.map(row => <QuickHistorySetRow key={row.from} row={row} large={large} numberWidth={numberWidth} />)}</View> : null}
     {hiddenSets > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${hiddenSets} series más`} onPress={onExpand} testID="quick-history-more"
       style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
       <AppText numeric variant="subheadline" style={{ color: colors.primary }}>Ver {hiddenSets} series más</AppText>
     </Pressable> : null}
+    {recordedSets.some(set => set.targetRir !== null) ? <View>
+      <LinkRow label="Objetivos históricos" kind="disclosure" expanded={showHistoricalTargets} onPress={() => setShowHistoricalTargets(open => !open)} />
+      {showHistoricalTargets ? recordedSets.map(set => <AppText key={set.setNumber} muted numeric variant="footnote">
+        {`${set.setKind === 'warmup' ? 'Calentamiento' : 'Serie'} ${set.setNumber} · ${set.targetRir === null ? 'Sin RIR objetivo' : `RIR objetivo ${set.targetRir}`}`}
+      </AppText>) : null}
+    </View> : null}
   </Surface>;
 }
-function QuickHistorySetRow({ row, perRowRir, large, numberWidth }: { row: QuickHistoryRow; perRowRir: boolean; large: boolean; numberWidth: number }) {
+function QuickHistorySetRow({ row, large, numberWidth }: { row: QuickHistoryRow; large: boolean; numberWidth: number }) {
   const load = historyLoadLabel(row);
-  const rir = perRowRir && row.targetRir !== null ? compactActual(row.targetRir) : null;
-  const spoken = `${row.count === 1 ? `Serie ${row.from}` : `Series ${row.from} a ${row.to}`}: ${load}${rir ? `, RIR objetivo ${rir}` : ''}${row.note ? `. Nota: ${row.note}` : ''}`;
+  const warmup = row.setKind === 'warmup';
+  const spoken = `${row.count === 1 ? `Serie ${row.from}` : `Series ${row.from} a ${row.to}`}${warmup ? ', calentamiento' : ''}: ${load}${row.note ? `. Nota: ${row.note}` : ''}`;
   return <View accessible accessibilityLabel={spoken} testID={`quick-history-row-${row.from}`}>
     <View style={styles.setRow}>
       <AppText muted numeric variant="footnote" style={{ minWidth: numberWidth }}>{row.count === 1 ? row.from : `${row.from}–${row.to}`}</AppText>
       <View style={[styles.setBody, large && styles.setBodyStacked]}>
         <AppText numeric variant="body" style={large ? null : styles.flex}>{load}</AppText>
-        {rir ? <AppText muted numeric variant="footnote">RIR obj. {rir}</AppText> : null}
+        {warmup ? <AppText muted variant="footnote">Calentamiento</AppText> : null}
       </View>
     </View>
     {row.note ? <AppText muted variant="footnote" style={{ marginLeft: numberWidth + spacing.sm }}>{row.note}</AppText> : null}

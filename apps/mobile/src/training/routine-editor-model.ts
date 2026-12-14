@@ -6,7 +6,8 @@ import { formatRest, normalizeExerciseSearch, parseRest } from './exercise-libra
 export type SetDraft = {
   targetReps: string;
   targetWeightKg: string;
-  targetRir: string;
+  /** Existing template objective, carried through edits without exposing a control. */
+  targetRir: number | null;
   notes: string | null;
   /** #537 · Only when the server sent it; see RoutineSet. */
   setKind?: 'work' | 'warmup';
@@ -31,7 +32,7 @@ export function draftFromTargets(targets: RoutineTargets): TargetsDraft {
     sets: targets.sets.map((set) => ({
       targetReps: set.targetReps === null ? '' : String(set.targetReps),
       targetWeightKg: set.targetWeightKg === null ? '' : String(set.targetWeightKg).replace('.', ','),
-      targetRir: set.targetRir === null ? '' : String(set.targetRir),
+      targetRir: set.targetRir,
       notes: set.notes,
       ...(set.setKind ? { setKind: set.setKind } : {}),
     })),
@@ -82,7 +83,7 @@ export function targetsFromDraft(draft: TargetsDraft): RoutineTargets {
     setNumber: index + 1,
     targetReps: parseNumber(set.targetReps, 'Repeticiones', 1000, true),
     targetWeightKg: parseNumber(set.targetWeightKg, 'Peso', 9999.99, false),
-    targetRir: parseNumber(set.targetRir, 'RIR', 10, true),
+    targetRir: set.targetRir,
     notes: set.notes,
     ...(set.setKind ? { setKind: set.setKind } : {}),
   }));
@@ -105,7 +106,7 @@ export function addSet(draft: TargetsDraft): TargetsDraft {
     sets: [...draft.sets, {
       targetReps: last?.targetReps ?? '',
       targetWeightKg: last?.targetWeightKg ?? '',
-      targetRir: last?.targetRir ?? '',
+      targetRir: null,
       notes: null,
       ...(routineKnowsSetKinds(draft) ? { setKind: 'work' as const } : {}),
     }],
@@ -211,7 +212,6 @@ export function validateTargetsDraft(draft: TargetsDraft): Record<string, string
   draft.sets.forEach((set, index) => {
     check(`sets.${index}.targetReps`, () => parseNumber(set.targetReps, 'Repeticiones', 1000, true));
     check(`sets.${index}.targetWeightKg`, () => parseNumber(set.targetWeightKg, 'Peso', 9999.99, false));
-    check(`sets.${index}.targetRir`, () => parseNumber(set.targetRir, 'RIR', 10, true));
   });
   check('rest', () => { const min = parseRest(draft.restMin, 'Descanso mínimo'), max = parseRest(draft.restMax, 'Descanso máximo');
     if (min !== null && max !== null && min > max) throw new Error('El descanso mínimo no puede superar al máximo.'); });
