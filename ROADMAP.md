@@ -153,6 +153,8 @@ Investigación Duet 13/12/2026 registrada en [spec §13](docs/product/specs/inte
 
 - [Inicio 2.0 — Duet, 14/12/2026](docs/product/research/home-2.0.md): 20 oportunidades, tres alternativas, cinco bocetos y nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección; contraste de siete recursos y optimizaciones condicionadas a paridad. Evolución futura sin prioridad ni ejecución asignadas; F0–F5 intactos.
 
+- [Diseño 2.0 — Duet, 14/12/2026](docs/product/research/design-2.0.md): 22 oportunidades (12 de sistema y 10 locales), ocho bocetos, nueve decisiones pendientes y tres tandas candidatas; reutilizar componentes y tokens existentes, experimentos nativos condicionados. Evolución futura sin prioridad ni implementación autorizadas; F0–F5 intactos.
+
 ### Otras líneas conservadas, sin orden aprobado
 
 Módulos personalizables, onboarding, importación Apple Salud/Health Connect, exportación de datos, mejoras de Web/identidad, seguridad y preparación de publicación (Apple login, página pública/soporte, privacidad y gates de release). Revisar prioridades y dependencias de Notion y documentos vigentes; no declararlas canceladas ni arrancarlas automáticamente. No iniciar publicación pública, servicios pagos o cambios de infraestructura por leer este plan.
