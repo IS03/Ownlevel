@@ -1,5 +1,9 @@
 # Laboratorio de funcionalidades iOS — Duet
 
+## Prioridad futura ratificada — R2/N2, 14/12/2026
+
+Idea 7 (Lugares de entrenamiento) será parte del primer bloque de evolución del banco junto con Entrenamiento 2.0, después de F1–F5. Las otras ideas permanecen sin orden de ejecución asignado; sus prioridades internas son candidatas. N2 ratifica navegación/formulario precompletado primero para idea 1, escritura directa solo fiable y autenticada. No altera D1–D11, ni amplía #723/F2 automáticamente. [Registro de decisiones](../decisions-2026-12-14.md).
+
 Fecha: 14/12/2026. Base del informe: `0db376f`. **Dirección de producto futura decidida por Dirección por delegación expresa del propietario («Decidí vos»). D1–D11 resueltas. Sin fase, prioridad de implementación ni autorización de código asignadas.** F0–F5 conservan orden y alcance iOS.
 
 ## Fuente y límites

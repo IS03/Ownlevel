@@ -1,5 +1,16 @@
 # OWNLEVEL — F3 · Widgets iOS
 
+## Decisiones vigentes del Product Owner — 14/12/2026
+
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **N1:** Mantener Expo 57 y evaluar Swift propio mediante preflight reproducible. No autoriza SDK upgrade, nuevas dependencias, firma o instalación.
+- **N3:** Widgets con personalización dinámica por instancia; diferir lo que no sea viable, no reemplazar silenciosamente por opciones fijas.
+
+F3.0 conserva requisito de configuración por instancia (incluidos IDs dinámicos), privacidad, aislamiento y snapshots; lectura/navegación primero, escrituras fiables sujetas a N2 y gates. No crear nuevos targets ni reemplazar la elección del usuario sin autorización.
+
+Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
+
 **Revisión 1 · 2026-12-03 · Diseño de producto aprobado.** Pendiente de autorización de implementación, preflight F3.0 y validación de firma/ejecución. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [F1 Suplementos](supplements.md) · [F2 Integraciones iOS](ios-integrations.md) · [Diario](../../mobile/ios-daily-release.md).
 
 ## 1. Objetivo y decisiones aprobadas

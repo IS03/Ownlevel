@@ -1,5 +1,18 @@
 # OWNLEVEL — F4 · Biblioteca de ejercicios 2.0
 
+## Decisiones vigentes del Product Owner — 14/12/2026
+
+**Alcance vigente 14/12/2026:** solo evolución iOS; Web existente sin cambios de interfaz o funcionalidades, con compatibilidad de contratos y regresiones aplicables. Apple Watch fuera. QA física diferida, no acreditada ni bloqueo general de avance; capacidades nativas no demostradas siguen condicionadas. La aprobación es de planificación/producto, no de código, migraciones, builds, instalación, producción, permisos, pilotos o contratación. Las decisiones anteriores no modificadas conservan vigencia. Esta nota prevalece sobre referencias históricas contradictorias a adopción/paridad Web o decisiones aún pendientes.
+
+- **B1:** Mantener repositorio público sin publicar activos restringidos. Verificar derechos y mecanismo reproducible autorizado; no cambiar visibilidad ni asumir que un repositorio privado resuelve licencia.
+- **B2:** RepDB gratuito como fuente preferente, condicionado a licencia vigente, procedencia, calidad, atribución y muestra revisada. No descargar/importar activos por esta decisión.
+- **B3:** Preferir empaquetar imágenes si licencia, tamaño y rendimiento lo permiten; si no, conservar alternativa híbrida previamente aprobada solo si cumple derechos y gates, o elevar limitación. Sin publicación de dataset restringido.
+- **B4:** Anatomía SVG propia, original, interactiva y accesible, taxonomía verificada; sin copiar trazados de terceros no autorizados.
+
+Equivalencia con las decisiones históricas de §13: B1=D1 (repo público sin activos restringidos), B2=D2 (RepDB Free condicional), B3=D3 (A preferida bajo gate; sustituye preferencia híbrida solo si viable), B4=D4 (SVG original). F4.0 debe verificar licencia exacta, derechos de distribución, procedencia, manifiesto, muestra, tamaño real y rendimiento; no se aprueba proveedor incondicional ni importación de 150 ejercicios. F4.6 valida iOS y compatibilidad de Web existente, sin nueva adopción Web.
+
+Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
+
 **Revisión 1 · 2026-12-03 · Especificación de producto aprobada.** Pendiente de autorización de ejecución y preflight F4.0. No implica fuente aprobada, licencia verificada para distribución, importación ni rendimiento medido. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [Biblioteca M9 y QA](../../mobile/m9-exercise-library-qa.md) · [Identidad](../../brand/ownlevel-marca/IDENTIDAD.md).
 
 ## 1. Propósito, decisiones y alcance
@@ -23,7 +36,7 @@ Enriquecer Entrenar con una biblioteca que permita descubrir ejercicios, aprende
 | Almacenamiento | Índice textual local, recursos visuales bajo demanda con caché. |
 | Offline | Catálogo textual disponible y medios previamente almacenados; no descarga integral manual en F4. |
 
-Requisito explícito del PO: rapidez, fluidez, utilidad y viabilidad demostrada; no prometer galería, datasets, animaciones o compatibilidad técnica sin comprobarlos. Mobile primero, Web con semántica equivalente y experiencia propia. Excluir modelo 3D, IA en tiempo real para sugerencias, prescripción médica, importación indiscriminada, dependencia de API externa por búsqueda, reconstrucción completa de Entrenar, actualización automática de ejercicios personales y nuevos motores de récords. No crear nueva tab principal.
+Requisito explícito del PO: rapidez, fluidez, utilidad y viabilidad demostrada; no prometer galería, datasets, animaciones o compatibilidad técnica sin comprobarlos. Evolución iOS, preservar comportamiento y contratos Web existentes. Excluir modelo 3D, IA en tiempo real para sugerencias, prescripción médica, importación indiscriminada, dependencia de API externa por búsqueda, reconstrucción completa de Entrenar, actualización automática de ejercicios personales y nuevos motores de récords. No crear nueva tab principal.
 
 ## 2. Baseline comprobada y riesgos de compatibilidad
 
@@ -186,7 +199,7 @@ F4.0 obligatorio, antes de comprometer fuente o importación:
 | F4.3 | Ficha General/Técnica, recursos visuales y anatomía interactiva. |
 | F4.4 | Rendimiento, récords, historial y notas reutilizados; ficha completa. |
 | F4.5 | Alternativas y sustituciones contextuales en sesión/rutina, garantías y recuperación. |
-| F4.6 | Validación integral, optimización, paridad Web y QA física autorizada. |
+| F4.6 | Validación integral iOS, optimización y regresión de compatibilidad Web existente; QA física diferida. |
 
 PM puede reorganizar por dependencias y agrupar slices útiles (no siete PR obligatorios). Un solo frente de implementación; subagentes eficientes para auditoría de licencias, taxonomía, UI o pruebas independientes, modelo principal para arquitectura/seguridad/sesión y revisión. No malgastar tokens duplicando auditorías. No ampliar alcance/costo/infraestructura o redefinir identidad/unidades/privacidad sin aprobación. No iniciar F5 ni crear issue ejecutable por guardar este spec. Al autorizar F4, crear issues enlazados y registrar evidencia en cuerpo.
 
@@ -203,7 +216,7 @@ PM puede reorganizar por dependencias y agrupar slices útiles (no siete PR obli
 - [ ] Media híbrida con derechos, carga diferida/cache y fallback sin imagen; offline índice disponible tras inicialización documentada y media cacheada, sin falsa escritura offline.
 - [ ] RLS y aislamiento por usuario/variante, metadata de referencia no mezcla privados, logout/late responses; compatibilidad de clientes/API, pruebas de migración aislada.
 - [ ] Rendimiento medido P50/P95 y jank/frame times, memoria/bytes/red, 10/150/estrés, frío/caliente, media lenta/offline, no regresión en biblioteca actual/Entrenar. Objetivos y desviaciones explícitos.
-- [ ] Diseño OWNLEVEL claro/oscuro, controles nativos, sin franjas sólidas, accesibilidad y Reduce Motion, nombres largos y unidades. Web con semántica y acciones equivalentes.
+- [ ] Diseño OWNLEVEL claro/oscuro, controles nativos, sin franjas sólidas, accesibilidad y Reduce Motion, nombres largos y unidades. Compatibilidad y acciones Web existentes preservadas.
 - [ ] Evidencia de pruebas y decisiones en issue/spec, SHA/PR, licencia y costo, límites reales; separar merge/deploy/build/firma/instalación/simulador/QA física. No afirmar prueba física no hecha; política general de cierre con evidencia del roadmap.
 
 Fixtures mínimos: dos personales homónimos, varios vínculos a un catálogo, ejercicio archivado y referencia retirada, nombre ES/EN con acentos, modo kg vs placas/por mancuerna/tiempo, falta de imagen/técnica, caché fría/obsoleta, historial sin datos, sustitución parcial con serie pendiente, destino ya incluido, conflicto de rutina y respuesta perdida, logout durante media o lectura.
@@ -224,7 +237,7 @@ Fixtures mínimos: dos personales homónimos, varios vínculos a un catálogo, e
 - Estimación a partir de muestra: 10–38 KB por imagen (media ~18 KB), ~2,3 KB de texto/ejercicio, ~0,35 MB texto y ~4,6 MB imágenes para 150; no medición de Release ni tamaño definitivo. Índice normalizado precalculado, lista virtualizada, evitar normalización/reorden en render; medir búsqueda, jank/memoria/offline en iPhone según §10–11.
 - Anatomía: candidato SVG anterior/posterior original sobre react-native-svg existente, regiones accesibles y lista alternativa. react-native-body-highlighter MIT puede servir de referencia de viabilidad solo si se verifica procedencia/licencia de trazados; agrupa deltoides/espalda. No copiar ilustraciones ajenas ni usar recursos premium.
 
-### Decisiones pendientes del PO (no autorizadas por guardar este informe)
+### Decisiones históricas del informe (resueltas por B1–B4 el 14/12/2026; gates pendientes)
 
 | ID | Opciones | Recomendación preliminar |
 | --- | --- | --- |
