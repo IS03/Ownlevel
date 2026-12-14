@@ -1,5 +1,7 @@
-import Svg, { Circle, G } from 'react-native-svg';
+import { useId } from 'react';
+import Svg, { Circle, Defs, G, LinearGradient, Stop } from 'react-native-svg';
 import { brandTokens, useOwnlevelTheme } from '@/design-system';
+import { nutritionIndicatorStops, type NutritionIndicatorStops } from './indicator-gradient';
 import { ringFraction, type DayRings, type RingReading } from './day-home-model';
 
 /** More than one turn keeps the base full, then paints the current lap in a darker champagne. */
@@ -14,11 +16,13 @@ export function ringDrawnTurns(fraction: number | null) {
 }
 const darker = (hex: string) => `#${[1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.74).toString(16).padStart(2, '0')).join('')}`;
 
-function Ring({ color, radius, reading, stroke, testID, track, quietUnknown = false }: {
-  color: string; radius: number; reading: RingReading; stroke: number; testID: string; track: string;
+function Ring({ color, gradient, radius, reading, stroke, testID, track, quietUnknown = false }: {
+  color: string; gradient?: NutritionIndicatorStops; radius: number; reading: RingReading; stroke: number; testID: string; track: string;
   /** A small ring with no reading keeps a solid track (a stable circle) instead of the dotted one, which vanishes at 36 pt. */
   quietUnknown?: boolean;
 }) {
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const baseId = `nutrition-base-${id}`, excessId = `nutrition-excess-${id}`;
   const fraction = ringFraction(reading);
   const { base, excess } = ringLaps(fraction);
   const circumference = 2 * Math.PI * radius;
@@ -36,21 +40,30 @@ function Ring({ color, radius, reading, stroke, testID, track, quietUnknown = fa
       {segment(share - tail, tail, tint)}</G>;
   };
   return <G rotation={-90} origin="80, 80">
+    {gradient ? <Defs>
+      <LinearGradient id={baseId} gradientUnits="userSpaceOnUse" x1={80 - radius} y1={80 - radius} x2={80 + radius} y2={80 + radius}>
+        <Stop offset="0" stopColor={gradient[0]} /><Stop offset="1" stopColor={gradient[1]} />
+      </LinearGradient>
+      {excess > 0 ? <LinearGradient id={excessId} gradientUnits="userSpaceOnUse" x1={80 - radius} y1={80 - radius} x2={80 + radius} y2={80 + radius}>
+        <Stop offset="0" stopColor={darker(gradient[0])} /><Stop offset="1" stopColor={darker(gradient[1])} />
+      </LinearGradient> : null}
+    </Defs> : null}
     <Circle cx={80} cy={80} r={radius} fill="none" stroke={track} strokeWidth={stroke}
       strokeDasharray={fraction === null && !quietUnknown ? '3 5' : undefined} testID={`${testID}-${fraction === null ? 'unknown' : 'track'}`} />
-    {arc(base, color, `${testID}-base`)}
-    {arc(excess, darker(color), `${testID}-excess`, true)}
+    {arc(base, gradient ? `url(#${baseId})` : color, `${testID}-base`)}
+    {arc(excess, gradient ? `url(#${excessId})` : darker(color), `${testID}-excess`, true)}
   </G>;
 }
 
 /** Decorative geometry only; the containing control provides exact values and data-state labels. */
-export function NutritionRings({ readings, size = 148, testID = 'nutrition-rings' }: { readings: DayRings; size?: number; testID?: string }) {
+export function NutritionRings({ readings, size = 148, gradient = false, testID = 'nutrition-rings' }: { readings: DayRings; size?: number; gradient?: boolean; testID?: string }) {
   const { colors, isDark } = useOwnlevelTheme();
+  const tones = gradient ? nutritionIndicatorStops(isDark) : undefined;
   const outer = brandTokens.palette.dark.accent;
   const inner = isDark ? brandTokens.palette.dark.heroTo : colors.primary;
   return <Svg accessibilityElementsHidden importantForAccessibility="no-hide-descendants" width={size} height={size} viewBox="0 0 160 160" testID={testID}>
-    <Ring color={outer} radius={69} reading={readings.calories} stroke={16} testID={`${testID}-calories`} track={colors.surfaceRaised} />
-    <Ring color={inner} radius={47} reading={readings.protein} stroke={16} testID={`${testID}-protein`} track={colors.surfaceRaised} />
+    <Ring gradient={tones?.calories} color={outer} radius={69} reading={readings.calories} stroke={16} testID={`${testID}-calories`} track={colors.surfaceRaised} />
+    <Ring gradient={tones?.protein} color={inner} radius={47} reading={readings.protein} stroke={16} testID={`${testID}-protein`} track={colors.surfaceRaised} />
   </Svg>;
 }
 

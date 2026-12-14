@@ -103,12 +103,12 @@ export function HomeButton({ accessibilityHint, label, onPress, testID, tone }: 
  * A capsule filled to the actual `fraction` (0–1) on the first render. Binary training
  * markers and consumed ratios must never depend on a mount animation to show truth.
  */
-export function HomeBar({ color, fraction, height, testID, track }: { color: string; fraction: number; height: number; testID?: string; track?: string }) {
+export function HomeBar({ color, fraction, gradient, height, testID, track }: { color: string; fraction: number; gradient?: string; height: number; testID?: string; track?: string }) {
   const { colors } = useOwnlevelTheme();
   const target = Math.min(1, Math.max(0, fraction));
   return (
     <View style={[styles.track, { backgroundColor: track ?? colors.surfaceRaised, height }]} testID={testID}>
-      {target > 0 ? <View style={[styles.fill, { backgroundColor: color, width: `${target * 100}%` }]} testID={testID ? `${testID}-fill` : undefined} /> : null}
+      {target > 0 ? <View style={[styles.fill, { backgroundColor: color, width: `${target * 100}%` }, gradient ? { experimental_backgroundImage: gradient } : null]} testID={testID ? `${testID}-fill` : undefined} /> : null}
     </View>
   );
 }

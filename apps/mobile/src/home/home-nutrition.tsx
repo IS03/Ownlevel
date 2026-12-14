@@ -11,6 +11,7 @@ import type { HomeResource } from './home-resource';
 import { HEADER_SLACK, homeLayout } from './home-layout';
 import { HomeBar, HomeSectionTitle, useHomeGutter } from './home-ui';
 import { NutritionSwitchText } from './home-nutrition-switch';
+import { nutritionIndicatorStops } from '@/nutrition/indicator-gradient';
 
 /** Existing Nutrition flows reachable from the "+ Comida" menu. */
 export type HomeMealEntry = 'manual' | 'food' | 'quick' | 'plate';
@@ -100,7 +101,7 @@ export function HomeNutrition({
         ) : nutrition.status === 'unavailable' ? (
           <InlineUnavailable message="No pudimos cargar Nutrición." />
         ) : (
-          <NutritionBody key={home.data?.date} band={band} colors={{ primary: colors.primary, protein: colors.textMuted }} n={nutrition.data} onConfigure={onConfigure} today={today} />
+          <NutritionBody key={home.data?.date} band={band} colors={{ primary: colors.primary }} n={nutrition.data} onConfigure={onConfigure} today={today} />
         )}
       </View>
     </View>
@@ -110,8 +111,11 @@ export function HomeNutrition({
 type NutritionData = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
 
 function NutritionBody({ band, colors, n, onConfigure, today }: {
-  band: BandColors; colors: { primary: string; protein: string }; n: NutritionData; onConfigure: () => void; today: HomeResource<HistoryDay>;
+  band: BandColors; colors: { primary: string }; n: NutritionData; onConfigure: () => void; today: HomeResource<HistoryDay>;
 }) {
+  const { isDark } = useOwnlevelTheme();
+  const tones = nutritionIndicatorStops(isDark);
+  const gradient = (key: keyof typeof tones) => `linear-gradient(to right, ${tones[key].join(', ')})`;
   const [remaining, setRemaining] = useState(false);
   const reduceMotion = useReduceMotion();
   const [progress] = useState(() => new Animated.Value(0));
@@ -155,7 +159,7 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
       </Pressable>
       <View style={styles.caloriesBar}>
         {target !== null ? (
-          <HomeBar color={colors.primary} fraction={target > 0 ? n.calories / target : 1} height={8} testID="home-calorie-bar" track={band.track} />
+          <HomeBar gradient={gradient('calories')} color={tones.calories[1]} fraction={target > 0 ? n.calories / target : 1} height={8} testID="home-calorie-bar" track={band.track} />
         ) : (
           <Pressable accessibilityRole="button" hitSlop={8} onPress={onConfigure} style={styles.link}>
             <AppText style={{ color: colors.primary }} variant="subheadline">Configurá tu objetivo de calorías</AppText>
@@ -177,7 +181,7 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
         </Pressable>
         {proteinTarget !== null ? (
           <View style={styles.proteinBar}>
-            <HomeBar color={colors.protein} fraction={proteinTarget > 0 ? n.proteinG / proteinTarget : 1} height={5} testID="home-protein-bar" track={band.track} />
+            <HomeBar gradient={gradient('protein')} color={tones.protein[1]} fraction={proteinTarget > 0 ? n.proteinG / proteinTarget : 1} height={5} testID="home-protein-bar" track={band.track} />
           </View>
         ) : null}
       </View>

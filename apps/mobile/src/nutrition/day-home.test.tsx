@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Animated, Modal, StyleSheet } from 'react-native';
+import { LinearGradient, Stop } from 'react-native-svg';
 import type { MobileApiClient } from '@/api/client';
 import type { MobileApiReadResult } from '@/api/results';
 import type { NutritionReport, ReportQuery } from '@/api/nutrition-report';
@@ -62,6 +63,17 @@ describe('Nutrition Home data truth and rings', () => {
     expect(view.getByTestId('nutrition-rings-calories-excess', { includeHiddenElements: true })).toBeTruthy();
     expect(view.getByTestId('nutrition-rings-protein-excess', { includeHiddenElements: true })).toBeTruthy();
   });
+  it.each(['light', 'dark'] as const)('uses distinct gradient stops and preserves both excess laps in %s', mode => {
+    const view = render(<OwnlevelThemeProvider initialMode={mode}><NutritionRings readings={readings} gradient /></OwnlevelThemeProvider>);
+    const gradients = view.UNSAFE_getAllByType(LinearGradient);
+    expect(gradients).toHaveLength(4);
+    expect(new Set(gradients.map(gradient => gradient.props.id)).size).toBe(4);
+    const stops = view.UNSAFE_getAllByType(Stop).map(stop => stop.props.stopColor);
+    expect(stops.slice(0, 2)).not.toEqual(stops.slice(4, 6));
+    expect(view.getByTestId('nutrition-rings-protein-excess', { includeHiddenElements: true })).toBeTruthy();
+    view.rerender(<OwnlevelThemeProvider initialMode={mode}><NutritionRings readings={readings} size={32} /></OwnlevelThemeProvider>);
+    expect(view.UNSAFE_queryAllByType(LinearGradient)).toHaveLength(0);
+  });
   it('never paints progress for an unknown value or missing target', () => {
     const view = render(wrap(<NutritionRings readings={{ calories: { value: null, target: 1900, partial: false }, protein: { value: 15, target: null, partial: false } }} />));
     expect(view.getByTestId('nutrition-rings-calories-unknown', { includeHiddenElements: true })).toBeTruthy();
@@ -85,6 +97,8 @@ describe('Nutrition Home data truth and rings', () => {
     expect(StyleSheet.flatten(view.getByTestId('nutrition-summary-macros').props.style).opacity).toBe(0.55);
     fireEvent.press(view.getByTestId('nutrition-summary'));
     expect(view.getByText('Llevás')).toBeTruthy();
+    view.rerender(wrap(<NutritionDaySummary data={{ ...data, today: '2026-12-14' }} />));
+    expect(view.UNSAFE_queryAllByType(LinearGradient)).toHaveLength(0);
     jest.restoreAllMocks();
   });
   it('uses logical dates across month/year and leap-year boundaries', () => {
