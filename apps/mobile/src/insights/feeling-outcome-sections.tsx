@@ -61,8 +61,6 @@ function OutcomeDetails({ summary, outcome, prefix }: { summary: FeelingOutcomeS
   const directionSegments = FEELING_DIRECTIONS.map(({ key }) => ({
     key, count: outcome.changes[key], color: colors.text, opacity: directionOpacity[key],
   }));
-  const finalLabel = FEELING_NAMES[summary.kind];
-  const finalResponses = outcome.finalCount === 1 ? 'respuesta válida' : 'respuestas válidas';
   return <>
     <View style={styles.block}>
       <AppText accessibilityRole="header" variant="headline">Antes y después</AppText>
@@ -93,13 +91,28 @@ function OutcomeDetails({ summary, outcome, prefix }: { summary: FeelingOutcomeS
       })}
     </View> : null}
 
+    <FeelingFinalDistribution summary={summary} outcome={outcome} prefix={prefix} />
+  </>;
+}
+
+/** The final distribution uses the same contract in the historical and pinned views. */
+export function FeelingFinalDistribution({ summary, outcome, prefix, coverage = false }: {
+  summary: FeelingOutcomeSummary; outcome: Outcome; prefix: string; coverage?: boolean;
+}) {
+  const { colors, isDark } = useOwnlevelTheme();
+  const shades = brandTokens.intensity[isDark ? 'dark' : 'light'];
+  const levelColor = (level: number) => level === 1 ? colors.textMuted : shades[level - 1]!;
+  const finalLabel = FEELING_NAMES[summary.kind];
+  const finalResponses = outcome.finalCount === 1 ? 'respuesta válida' : 'respuestas válidas';
+  return (
     <View style={styles.block}>
       <AppText accessibilityRole="header" variant="headline">{finalLabel} al terminar</AppText>
+      {coverage ? <AppText numeric muted variant="footnote">{outcome.finalCount} de {summary.sessions.completed} sesiones con respuesta válida</AppText> : null}
       {outcome.finalCount > 0 ? <>
-        <AppText numeric muted variant="subheadline">
+        {coverage ? null : <AppText numeric muted variant="subheadline">
           {outcome.finalCount} {finalResponses}
           {outcome.withoutPrior ? ` · ${outcome.withoutPrior} sin inicio comparable` : ''}
-        </AppText>
+        </AppText>}
         {outcome.final.map(level => <View key={level.level} style={styles.finalRow} accessible
           accessibilityLabel={`${level.label}: ${level.count} de ${outcome.finalCount} ${finalResponses} al terminar`}>
           <AppText variant="subheadline" numeric>{level.label} · {level.count}</AppText>
@@ -108,7 +121,7 @@ function OutcomeDetails({ summary, outcome, prefix }: { summary: FeelingOutcomeS
         </View>)}
       </> : <AppText muted variant="subheadline">Todavía no hay respuestas al terminar para mostrar.</AppText>}
     </View>
-  </>;
+  );
 }
 
 function OutcomeQuality({ summary, outcome }: { summary: FeelingOutcomeSummary; outcome: Outcome }) {

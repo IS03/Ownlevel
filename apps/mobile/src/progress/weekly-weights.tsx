@@ -92,21 +92,25 @@ function WeekRow({ week, label, change, stacked }: { week: BodyWeekly['weeks'][n
   </View>;
 }
 
-/** Cuerpo → peso: the weeks of the period already read. Nothing is asked for here, and nothing is interpolated. */
-export function WeeklyWeights({ observations, period, today, compactMethod = false }: { compactMethod?: boolean; observations: readonly { date: string; value: number }[]; period: { start: string; end: string }; today: string }) {
+/** Present the existing weekly DTO, including the recorded values behind each median. */
+export function WeeklyWeightRows({ weekly, today }: { weekly: BodyWeekly; today: string }) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = fontScale > 1.3 || width < 360;
-  const weekly = weeklyWeights(observations, period, today);
   const rows = weeksNewestFirst(weekly, today);
+  return rows.length ? <View>{rows.map(({ week, label, change }, index) => <View key={week.start}>
+    {index > 0 ? <Separator /> : null}
+    <WeekRow week={week} label={label} change={change?.change ?? null} stacked={stacked} />
+  </View>)}</View> : <AppText muted variant="footnote" testID="body-weekly-empty">Este período no tiene semanas completas ya cerradas.</AppText>;
+}
+
+/** Cuerpo → peso: the weeks of the period already read. Nothing is asked for here, and nothing is interpolated. */
+export function WeeklyWeights({ observations, period, today, compactMethod = false }: { compactMethod?: boolean; observations: readonly { date: string; value: number }[]; period: { start: string; end: string }; today: string }) {
+  const weekly = weeklyWeights(observations, period, today);
   const left = weekly.outside.partialWeeks + weekly.outside.currentWeek;
-  const showMethod = !compactMethod || rows.length > 0;
+  const showMethod = !compactMethod || weekly.weeks.length > 0;
   return <View style={styles.section} testID="body-weekly">
     <AppText muted variant="footnote" accessibilityRole="header">Semana a semana</AppText>
-    {rows.length ? <View>{rows.map(({ week, label, change }, index) => <View key={week.start}>
-      {index > 0 ? <Separator /> : null}
-      <WeekRow week={week} label={label} change={change?.change ?? null} stacked={stacked} />
-    </View>)}</View>
-      : <AppText muted variant="footnote" testID="body-weekly-empty">Este período no tiene semanas completas ya cerradas.</AppText>}
+    <WeeklyWeightRows weekly={weekly} today={today} />
     {showMethod || left > 0 ? <View style={styles.note}>
       {showMethod ? <AppText muted numeric variant="caption">
         {compactMethod ? '' : 'De lunes a domingo, sin contar la semana en curso. '}

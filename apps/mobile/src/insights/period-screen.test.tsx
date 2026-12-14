@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Dimensions, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
@@ -25,6 +26,7 @@ const mockRead = jest.fn<(options: ReadOptions) => Promise<MobileApiReadResult<u
 const mockClient = { read: mockRead, request: jest.fn() } as unknown as MobileApiClient;
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 
+const originalWindow = Dimensions.get('window');
 const meta = { durationMs: 1, httpStatus: 200, outcome: 'ok' as const };
 const lost = { status: 'unavailable' as const, reason: 'network' as const, meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' as const } };
 const id = (group: number, n: number) => `93670000-0000-4000-8${String(group).padStart(3, '0')}-${String(n).padStart(12, '0')}`;
@@ -49,43 +51,68 @@ const serve = (source: InsightsSource, weights: { date: string; value: number }[
   if (parsed === undefined) throw Error(`Contract rejected ${options.path}`);
   return { status: 'ok' as const, data: parsed, meta };
 };
-const open = async () => {
-  const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light"><PeriodScreen /></OwnlevelThemeProvider></SafeAreaProvider>);
+const open = async (options: { width?: number; fontScale?: number } = {}) => {
+  const { width = 390, fontScale = 1 } = options;
+  Dimensions.set({ window: { ...originalWindow, width, fontScale } });
+  const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}><OwnlevelThemeProvider initialMode="light"><PeriodScreen /></OwnlevelThemeProvider></SafeAreaProvider>);
   await act(async () => { for (let i = 0; i < 3; i++) await new Promise(resolve => setTimeout(resolve, 0)); });
   return view;
 };
 const weights = ['2026-08-03', '2026-08-05', '2026-08-07', '2026-08-10', '2026-08-12', '2026-08-14'].map((date, n) => ({ date, value: n < 3 ? 80 : 79.5 }));
 beforeEach(() => { mockParams = {}; mockFocus.clear(); mockPush.mockClear(); mockNavigate.mockClear(); mockRead.mockReset(); clearConfirmedReads(mockClient); });
+afterEach(() => Dimensions.set({ window: originalWindow }));
 
 describe('#367 fase 4: resumen de los últimos tres meses', () => {
-  it('reads once when it opens and writes the period with its exact dates and figures, facts only', async () => {
+  it('reads the pinned period once and renders editorial sections with the exact range and supplied facts', async () => {
     mockRead.mockImplementation(serve(history([{ date: '2026-08-03', routine: 'A', reps: 8, post: 4 }, { date: '2026-08-20', routine: 'A', reps: 9 }, { date: '2026-09-15', routine: 'B', reps: 9, post: 2 }], ['2026-08-03', '2026-08-04']), weights));
     const view = await open();
     expect(mockRead).toHaveBeenCalledTimes(1);
     expect(String(mockRead.mock.calls[0]![0].path)).toContain('view=period');
-    expect(view.getByTestId('period-range')).toHaveTextContent('1 ago – 31 oct');
+    expect(view.getByTestId('period-range')).toHaveTextContent('01/08/2026 – 31/10/2026');
     expect(view.getByText('Agosto, septiembre y octubre. El mes en curso no entra.')).toBeTruthy();
-    const written = within(view.getByTestId('period-written'));
-    expect(written.getByText('Entrenaste 3 veces en 3 días.')).toBeTruthy();
-    expect(written.queryByText(/Comparación completa|contexto parcial/)).toBeNull();
-    expect(written.getByText('Registraste comidas en 2 de 92 días. Es lo registrado, no necesariamente todo lo que comiste.')).toBeTruthy();
-    expect(written.getByText('Rutinas, una después de otra: A, B.')).toBeTruthy();
-    expect(view.queryByText(/explica|porque|por eso|causa|relación entre/i)).toBeNull();
-    // Each method on its own row; the end answers in the words of the scale.
+    const overview = within(view.getByTestId('period-overview'));
+    expect(overview.getByText('3 sesiones')).toBeTruthy();
+    expect(overview.getByText('En 3 días de entrenamiento')).toBeTruthy();
+    expect(overview.getByText('2 de 92 días')).toBeTruthy();
+    expect(view.getByTestId('period-training')).toBeTruthy();
+    expect(view.getByTestId('period-nutrition')).toBeTruthy();
+    expect(view.getByTestId('period-weight')).toBeTruthy();
+    expect(view.getByTestId('period-feelings')).toBeTruthy();
     const training = within(view.getByTestId('period-training'));
-    expect(training.getByText('Comparación completa')).toBeTruthy(); expect(training.getByText('Con contexto parcial')).toBeTruthy();
-    expect(within(view.getByTestId('period-feelings')).getByText('alta 1 · baja 1')).toBeTruthy();
-    expect(within(view.getByTestId('period-weight')).getByText('Mediana 79,5 kg')).toBeTruthy();
+    expect(training.getByText('Comparación completa')).toBeTruthy();
+    expect(training.getByText('Con contexto parcial')).toBeTruthy();
+    expect(training.getByTestId('period-training-strict')).toBeTruthy();
+    expect(training.getByTestId('period-training-partial')).toBeTruthy();
+    expect(training.getByTestId('period-distribution-strict', { includeHiddenElements: true })).toBeTruthy();
+    expect(training.getByText('Sin comparaciones con contexto parcial')).toBeTruthy();
+    expect(training.getByText('Rutinas y fechas')).toBeTruthy();
+    expect(within(view.getByTestId('period-feelings')).getByText('2 de 3 sesiones con respuesta válida')).toBeTruthy();
+    expect(within(view.getByTestId('period-nutrition-medians')).getAllByText('2 de 2 días con dato en todas las comidas')).toHaveLength(4);
+    expect(within(view.getByTestId('period-weight')).getByText('Semanas y pesajes')).toBeTruthy();
+    expect(view.getByTestId('period-weight-chart')).toBeTruthy();
+    expect(view.queryByText(/explica|porque|por eso|causa|relación entre/i)).toBeNull();
+    const methods = view.getByRole('button', { name: 'Cómo se armó el informe' });
+    expect(methods.props.accessibilityState).toEqual({ expanded: false });
+    fireEvent.press(methods);
+    expect(view.getByText(/El informe describe tres meses civiles completos/)).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Cómo se armó el informe' }).props.accessibilityState).toEqual({ expanded: true });
+    expect(mockRead).toHaveBeenCalledTimes(1);
   });
 
   it('writes energy and fatigue apart, each with its real coverage, and never takes a late answer for a missing one (#416)', async () => {
     // Energy: answered at the finish twice, missing once. Fatigue: once at the finish, once 4 h 30 min after the end, once missing.
     mockRead.mockImplementation(serve(history([{ date: '2026-08-03', routine: 'A', reps: 8, post: 4, fatigue: { value: 2 } }, { date: '2026-08-10', routine: 'A', reps: 8, post: 3, fatigue: { value: 3, late: true } },
       { date: '2026-08-17', routine: 'A', reps: 8 }])));
-    const written = within((await open()).getByTestId('period-written'));
-    expect(written.getByText('Energía al terminar: respondida en 2 de 3 sesiones; 1 sin respuesta.')).toBeTruthy();
-    expect(written.getByText('Fatiga al terminar: respondida en 1 de 3 sesiones; 1 más tarde y 1 sin respuesta.')).toBeTruthy();
-    expect(written.queryByText(/Respondiste cómo terminaste/)).toBeNull();
+    const view = await open();
+    expect(within(view.getByTestId('period-feeling-energy')).getByText('2 de 3 sesiones con respuesta válida')).toBeTruthy();
+    expect(within(view.getByTestId('period-feeling-energy')).getByText('Alta · 1')).toBeTruthy();
+    expect(within(view.getByTestId('period-feeling-fatigue')).getByText('1 de 3 sesiones con respuesta válida')).toBeTruthy();
+    const fatigue = within(view.getByTestId('period-feeling-fatigue'));
+    const coverage = fatigue.getByRole('button', { name: 'Cobertura de Fatiga' });
+    expect(coverage.props.accessibilityState).toEqual({ expanded: false });
+    fireEvent.press(coverage);
+    expect(fatigue.getByText('Respondidas más tarde · 1 sesión')).toBeTruthy();
+    expect(view.queryByText(/Respondiste cómo terminaste/)).toBeNull();
   });
 
   it('opens each detail and comes back to the summary from Cuerpo', async () => {
@@ -108,9 +135,42 @@ describe('#367 fase 4: resumen de los últimos tres meses', () => {
   it('says alternating routines alternated, and when no week has enough weigh-ins', async () => {
     mockRead.mockImplementation(serve(history([{ date: '2026-08-03', routine: 'A', reps: 8 }, { date: '2026-08-05', routine: 'B', reps: 8 }, { date: '2026-08-07', routine: 'A', reps: 8 }]), [{ date: '2026-08-04', value: 80 }]));
     const view = await open();
-    expect(view.getByText('Alternaste 2 rutinas: A, B.')).toBeTruthy();
+    const routines = within(view.getByTestId('period-training')).getByRole('button', { name: 'Rutinas y fechas' });
+    expect(routines.props.accessibilityState).toEqual({ expanded: false });
+    fireEvent.press(routines);
     expect(view.getByText('Las rutinas se alternaron: no hay un orden de una a otra.')).toBeTruthy();
+    expect(within(view.getByTestId('period-training')).getAllByText('A · 2 sesiones')).toHaveLength(2);
+    expect(within(view.getByTestId('period-training')).getAllByText('B · 1 sesión')).toHaveLength(2);
+    expect(view.getByText('03/08/2026 – 07/08/2026')).toBeTruthy();
     expect(view.getByTestId('period-weight-insufficient')).toBeTruthy();
+  });
+
+  it('keeps real weekly gaps and compares only consecutive weeks', async () => {
+    mockRead.mockImplementation(serve(history([{ date: '2026-08-03', routine: 'A', reps: 8 }]), [
+      { date: '2026-08-03', value: 80 }, { date: '2026-08-05', value: 80 }, { date: '2026-08-07', value: 80 },
+      { date: '2026-08-24', value: 78 }, { date: '2026-08-26', value: 78 }, { date: '2026-08-28', value: 78 },
+    ]));
+    const view = await open();
+    expect(view.getByTestId('period-weight-chart-2026-08-10-gap')).toBeTruthy();
+    expect(view.queryByTestId('period-weight-chart-line-2026-08-24')).toBeNull();
+    const weight = within(view.getByTestId('period-weight'));
+    fireEvent.press(weight.getByRole('button', { name: 'Semanas y pesajes' }));
+    expect(weight.getByText('80 kg')).toBeTruthy();
+    expect(weight.getByText('78 kg')).toBeTruthy();
+    expect(weight.getAllByText('Sin pesajes').length).toBeGreaterThanOrEqual(2);
+    expect(weight.queryByText(/−2 kg|2 kg menos/i)).toBeNull();
+  });
+
+  it('retains all editorial labels at a narrow viewport', async () => {
+    mockRead.mockImplementation(serve(history([{ date: '2026-08-03', routine: 'A', reps: 8 }]), weights));
+    const view = await open({ width: 320 });
+    const rows = view.getByTestId('period-overview').children.filter(row => typeof row !== 'string');
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(StyleSheet.flatten(row.props.style)?.flexDirection).not.toBe('row');
+    for (const id of ['period-overview', 'period-training', 'period-nutrition', 'period-weight', 'period-feelings']) {
+      expect(view.getByTestId(id)).toBeTruthy();
+    }
+    expect(view.getByTestId('period-range')).toHaveTextContent('01/08/2026 – 31/10/2026');
   });
 
   it('tells an empty period from a failed read', async () => {
@@ -137,7 +197,7 @@ describe('#367 fase 4: resumen de los últimos tres meses', () => {
     mockRead.mockImplementation(serve(source, [], '2027-01-02'));
     await act(async () => { for (const callback of [...mockFocus]) callback(); });
     expect(mockRead).toHaveBeenCalledTimes(2); expect(mockRead.mock.calls[1]![0].path).toContain('asOf=2026-11-06');
-    expect(view.getByTestId('period-range')).toHaveTextContent('1 ago – 31 oct 2026');
+    expect(view.getByTestId('period-range')).toHaveTextContent('01/08/2026 – 31/10/2026');
     expect(view.getByText('Conservamos el período que abriste el 06/11/2026.')).toBeTruthy();
     view.unmount(); mockRead.mockClear(); mockParams = { asOf: '2026-02-30' };
     const invalid = await open(); expect(invalid.getByText('No pudimos identificar el período')).toBeTruthy(); expect(mockRead).not.toHaveBeenCalled();
