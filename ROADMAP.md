@@ -163,13 +163,15 @@ La evolución visual y funcional de OWNLEVEL se limita a la aplicación iOS. La 
 
 - [Diseño 2.0 — Duet, 14/12/2026](docs/product/research/design-2.0.md): 22 oportunidades (12 de sistema y 10 locales), ocho bocetos, nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección y tres tandas candidatas. Reutilizar componentes y tokens existentes; experimentos nativos condicionados, zoom diferido. Evolución futura sin prioridad ni ejecución asignadas; F0–F5 intactos.
 
+- [Laboratorio de funcionalidades iOS — Duet, 14/12/2026](docs/product/research/ios-feature-lab.md): 30 oportunidades, cinco bocetos y once decisiones resueltas por Dirección por delegación expresa del propietario. Cinco líneas seleccionadas: avisos interactivos, lugares, fotos privadas, etiquetas y exportación. Las 30 quedan en investigación futura, sin fase/ejecución asignada; F0–F5 intactos.
+
 ### Cola de investigación Duet — exclusivamente iOS (14/12/2026)
 
-La investigación de F0 y la anticipada de F1–F5 ya están documentadas; no repetirlas. Banco integrado: Entrenamiento 2.0 (19), Nutrición 2.0 (22), Inicio 2.0 (20), Diseño 2.0 (22): 83 oportunidades y, junto con Apple Salud, 41 decisiones de producto aprobadas. Son insumos, no 83 tareas autorizadas. Continuar investigación en paralelo al único frente Codex, sin desplazar F0–F5.
+La investigación de F0 y la anticipada de F1–F5 ya están documentadas; no repetirlas. Banco integrado: Entrenamiento 2.0 (19), Nutrición 2.0 (22), Inicio 2.0 (20), Diseño 2.0 (22): 83 oportunidades y, junto con Apple Salud, 41 decisiones de producto aprobadas; laboratorio iOS añade 30 oportunidades y 11 decisiones por delegación. Total documental: 113 oportunidades (no necesariamente independientes) y 52 decisiones estratégicas. Son insumos, no 113 tareas autorizadas. Continuar investigación en paralelo al único frente Codex, sin desplazar F0–F5.
 
 | Orden de investigación propuesto | Tema | Alcance |
 |---|---|---|
-| 1 | Descubrimiento de nuevas capacidades iOS | 20–30 candidatas no duplicadas, cinco bocetos, utilidad/viabilidad/dependencias, priorizar problemas reales. |
+| 1 | Descubrimiento de nuevas capacidades iOS — completada | 30 oportunidades y 11 decisiones documentadas en el laboratorio; sin ejecución autorizada. |
 | 2 | Experiencia cotidiana | Reducir toques, esperas y entradas repetitivas; mapear recorridos reales y evitar repetir Inicio/Entrenamiento/Nutrición/Diseño 2.0. |
 | 3 | Automatización inteligente | Reglas y acciones voluntarias, sin registros inventados ni duplicar F2/F5. |
 | 4 | Offline y recuperación | Diagnosticar capacidades actuales, cambios pendientes, conflictos, reconexión e idempotencia; no prometer cola universal ni iniciar rework de arquitectura. |
