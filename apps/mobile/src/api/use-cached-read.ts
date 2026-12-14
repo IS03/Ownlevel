@@ -9,7 +9,8 @@ import { nutritionToday } from '@/nutrition/day-format';
 
 /** Opt-in presentation reads only. Operational/CAS reads never pass through this hook. */
 export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFamily, key: string,
-  load: (client: MobileApiClient, signal: AbortSignal, background?: boolean) => Promise<MobileApiReadResult<T>>) {
+  load: (client: MobileApiClient, signal: AbortSignal, background?: boolean) => Promise<MobileApiReadResult<T>>,
+  { revalidateWhileOpen = true }: { revalidateWhileOpen?: boolean } = {}) {
   const day = nutritionToday();
   const [, updateDay] = useState(day);
   const cache = client ? confirmedReads(client) : null;
@@ -24,6 +25,7 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
   useEffect(() => {
     const detach = cache && entry ? cache.mount(entry) : () => {};
     if (cache && entry) void cache.ensure(entry, 'initial'); else void resource.refresh('initial');
+    if (!revalidateWhileOpen) return detach;
     let previous = AppState.currentState;
     const subscription = AppState.addEventListener('change', next => {
       if (visible.current && shouldRefreshOnForeground(previous, next)) {
@@ -35,8 +37,9 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
       previous = next;
     });
     return () => { subscription.remove(); detach(); };
-  }, [cache, entry, resource, day]);
+  }, [cache, entry, resource, day, revalidateWhileOpen]);
   useFocusEffect(useCallback(() => {
+    if (!revalidateWhileOpen) return;
     visible.current = true;
     const blur = cache && entry ? cache.focus(entry) : () => {};
     if (cache && entry) {
@@ -44,7 +47,7 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
       if (today !== day) updateDay(today); else void cache.ensure(entry, 'initial');
     }
     return () => { visible.current = false; blur(); };
-  }, [cache, entry, day]));
+  }, [cache, entry, day, revalidateWhileOpen]));
   const refresh = useCallback(() => cache && entry ? cache.ensure(entry, 'manual') : resource.refresh('manual'), [cache, entry, resource]);
   /** After a confirmed write: never settle on a read that started before it. */
   const reload = useCallback(() => cache && entry ? cache.reload(entry) : resource.reload('manual'), [cache, entry, resource]);
