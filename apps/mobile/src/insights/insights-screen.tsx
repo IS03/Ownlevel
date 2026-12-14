@@ -1,4 +1,4 @@
-import { shortRange as periodDateRange } from '@/progress/progress-range';
+import { addDays, shortRange as periodDateRange } from '@/progress/progress-range';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,7 +14,8 @@ import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { RoutineOrderPrefetch, RoutineOrderView } from './routine-order-view';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
-import { EXPLAIN_DOWN, FAMILY_OPTIONS, LANE_TITLE, NUTRITION_SCOPE, contextRows, feelingRows, outsideText, preStartNote, preStartRows, withoutComparison, type Counts, dayLabel, dayLanes, daySessions, referenceText, sessionLanes, feelingClockNote, nutritionRows, sessionName, sessionTime, exerciseSentence, focusOf, heroCaption, heroOf, joinDays, nextDate, nothingComparable, readingRows, reasonDetail, reasonText, relationGroups, relationName, relationState, sameRead, statusArrow, statusText, type ContextRow, type DayLanes, type FamilyFilter, type Lane } from './insights-model';
+import { exactPeriodRange } from './period-model';
+import { coverageText, EXPLAIN_DOWN, FAMILY_OPTIONS, LANE_TITLE, NUTRITION_SCOPE, contextRows, feelingRows, outsideText, preStartNote, preStartRows, withoutComparison, type Counts, dayLabel, dayLanes, daySessions, referenceText, sessionLanes, feelingClockNote, nutritionRows, sessionName, sessionTime, exerciseSentence, focusOf, heroCaption, heroOf, joinDays, nextDate, nothingComparable, readingRows, reasonDetail, reasonText, relationGroups, relationName, relationState, sameRead, statusArrow, statusText, type ContextRow, type DayLanes, type FamilyFilter, type Lane } from './insights-model';
 import { InsightRow } from './insight-row';
 import { arrivalFacts, exerciseChangeValue, formatPct, joinedChange, sessionHero, shownText } from './comparison-change';
 import { ArrivalLinks, ArrivalSheetContent, FoodBlock, rowChangeOf, timelineLabel } from './comparison-arrival';
@@ -490,37 +491,69 @@ function DayReading({ hero, model, router, origin, actions }: { hero: NonNullabl
   </>;
 }
 
-function RelationList({ lane, title, items, metrics, family, router, evaluated }: { lane: Lane; title: string; items: readonly (RelationSummary | PartialRelationSummary)[]; metrics: InsightsSummary['metrics']; family: FamilyFilter; router: ReturnType<typeof useRouter>; evaluated: number }) {
-  const relationOrigin=progressOriginParams(useLocalSearchParams());
+function RelationList({ lane, items, metrics, family, router, evaluated, outcomeDays }: {
+  lane: Lane; items: readonly (RelationSummary | PartialRelationSummary)[]; metrics: InsightsSummary['metrics'];
+  family: FamilyFilter; router: ReturnType<typeof useRouter>; evaluated: number; outcomeDays: number;
+}) {
+  const relationOrigin = progressOriginParams(useLocalSearchParams());
   const [showWaiting, setShowWaiting] = useState(false);
-  const groups = relationGroups([...items], family);
-  const row = (item: RelationSummary | PartialRelationSummary) => <InsightRow key={item.id} label={relationName(item, metrics)} value={relationState(item)}
-    spoken={`${relationName(item, metrics)}: ${relationState(item)}${lane === 'partial' ? ', con contexto parcial' : ''}`}
-    onPress={() => router.push({ pathname: '/(tabs)/train/insights/[relation]', params: { ...relationOrigin,relation: item.id } })} />;
-  return <View style={styles.block}>
-    <Section title={title} />
-    {groups.readable.map(row)}
-    {groups.waiting.length ? <InsightRow muted label="Todavía sin datos suficientes" value={groups.waiting.length} expanded={showWaiting} spoken={`${groups.waiting.length} relaciones todavía sin datos suficientes`} onPress={() => setShowWaiting(current => !current)} /> : null}
-    {showWaiting ? groups.waiting.map(row) : null}
-    <AppText muted variant="caption">Evaluamos {evaluated} relaciones y te mostramos todas, también las que no dieron nada. {lane === 'partial' ? 'Una coincidencia no dice por qué pasó.' : 'Una relación no dice por qué pasó.'}</AppText>
+  const { signals, unclear, waiting, total } = relationGroups(items, family);
+  const row = (item: RelationSummary | PartialRelationSummary) => {
+    const name = relationName(item, metrics), state = relationState(item), coverage = coverageText(item);
+    return <InsightRow key={item.id} label={name} value={state} detail={coverage}
+      spoken={`${name}: ${state}. ${coverage}. ${LANE_TITLE[lane]}`}
+      onPress={() => router.push({ pathname: '/(tabs)/train/insights/[relation]', params: { ...relationOrigin, relation: item.id } })} />;
+  };
+  const signalLabel = lane === 'strict' ? 'Señales exploratorias' : 'Coincidencias';
+  return <View style={styles.block} testID={`relation-list-${lane}`}>
+    <Section title={LANE_TITLE[lane]} />
+    <AppText muted numeric variant="footnote">{outcomeDays} días con comparaciones utilizables en este método.</AppText>
+    <View>
+      <FactRow label="Relaciones evaluadas" value={family === 'all' ? String(evaluated) : `${total} de ${evaluated}`} />
+      <FactRow label={signalLabel} value={String(signals.length)} />
+      <FactRow label="Sin señal clara" value={String(unclear.length)} />
+      <FactRow label="Datos insuficientes" value={String(waiting.length)} />
+    </View>
+    {!total ? <AppText muted variant="footnote">No hay relaciones para este filtro.</AppText> : null}
+    {signals.length ? <View><Section title={signalLabel} />{signals.map(row)}</View> : null}
+    {unclear.length ? <View><Section title="Sin señal clara" />{unclear.map(row)}</View> : null}
+    {waiting.length ? <View>
+      <InsightRow muted label="Ver relaciones con datos insuficientes" value={waiting.length} expanded={showWaiting}
+        spoken={`Ver ${waiting.length} relaciones con datos insuficientes`} onPress={() => setShowWaiting(current => !current)} />
+      {showWaiting ? waiting.map(row) : null}
+    </View> : null}
   </View>;
 }
 
 /** Its own read, only once asked for: the relations are what costs, and they are never at the top. */
 function Relations({ client, family, onFamily, router, facts, onStale }: { client: MobileApiClient | null; family: FamilyFilter; onFamily: (next: FamilyFilter) => void; router: ReturnType<typeof useRouter>; facts: InsightsSummary; onStale: () => void }) {
   const { state, data, refresh } = useProgressResource(client, 'performance-insights|relations', loadRelations);
-  const stale = !!data && !sameRead(data, facts);
-  const pair = stale ? `${data.sourceRevision}|${facts.sourceRevision}` : null, handled = useRef<string | null>(null);
+  const stale = data && (!sameRead(data, facts) || data.methodVersion !== facts.methodVersion
+    || data.partial.engineMethodVersion !== facts.partial.engineMethodVersion);
+  const pair = stale ? JSON.stringify([
+    data.sourceRevision, data.today, data.methodVersion, data.partial.engineMethodVersion,
+    facts.sourceRevision, facts.today, facts.methodVersion, facts.partial.engineMethodVersion,
+  ]) : null;
+  const handled = useRef<string | null>(null);
   // Never next to facts of another read. Both get read again, once per pair, until they agree.
   useEffect(() => { if (pair && handled.current !== pair) { handled.current = pair; void refresh(); onStale(); } }, [pair, refresh, onStale]);
-  if (stale && state.status === 'ready') return <View testID="relations-changed" style={styles.block}><AppText muted variant="footnote" accessibilityLiveRegion="polite">Tus datos cambiaron. Estamos actualizando las relaciones.</AppText><SkeletonBlock height={132} /></View>;
+  if (stale && (state.status === 'ready' || state.status === 'loading')) return <View testID="relations-changed" style={styles.block}><AppText muted variant="footnote" accessibilityLiveRegion="polite">Tus datos cambiaron. Estamos actualizando las relaciones.</AppText><SkeletonBlock height={132} /></View>;
   if (state.status === 'loading' && !data) return <View testID="relations-loading" style={styles.block}><SkeletonBlock height={44} /><SkeletonBlock height={132} /></View>;
-  if (!data || data.integrity !== 'valid' || data.partial.integrity !== 'valid') return <InlineUnavailable message="No pudimos traer las relaciones." actionLabel="Reintentar" onAction={() => void refresh()} />;
+  if (!data || stale || data.integrity !== 'valid' || data.partial.integrity !== 'valid') return <InlineUnavailable message="No pudimos traer las relaciones." actionLabel="Reintentar" onAction={() => void refresh()} />;
+  const { firstDate, lastDate } = facts.history;
+  const lastClosed = addDays(data.today, -1);
+  const end = lastDate && lastDate < lastClosed ? lastDate : lastClosed;
   return <View style={styles.block}>
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    <View style={{ gap: spacing.xs }}>
+      {firstDate && lastDate && firstDate <= end ? <AppText numeric variant="footnote" testID="relations-period">
+        Historial de entrenamiento · {exactPeriodRange({ start: firstDate, end })}
+      </AppText> : null}
+      <AppText muted variant="footnote">La prueba usa días cerrados con comparaciones utilizables. Una coincidencia no explica por qué ocurrió.</AppText>
+    </View>
     <ChipGroup accessibilityLabel="Filtrar relaciones" value={family} options={FAMILY_OPTIONS} onChange={onFamily} />
-    {data.strict.outcomeDays ? <RelationList lane="strict" title={LANE_TITLE.strict} items={data.strict.items} metrics={data.metrics} family={family} router={router} evaluated={data.strict.candidatesEvaluated} /> : null}
-    {data.partial.outcomeDays ? <RelationList lane="partial" title={LANE_TITLE.partial} items={data.partial.items} metrics={data.metrics} family={family} router={router} evaluated={data.partial.candidatesEvaluated} /> : null}
+    {data.strict.outcomeDays ? <RelationList lane="strict" items={data.strict.items} metrics={data.metrics} family={family} router={router} evaluated={data.strict.candidatesEvaluated} outcomeDays={data.strict.outcomeDays} /> : null}
+    {data.partial.outcomeDays ? <RelationList lane="partial" items={data.partial.items} metrics={data.metrics} family={family} router={router} evaluated={data.partial.candidatesEvaluated} outcomeDays={data.partial.outcomeDays} /> : null}
   </View>;
 }
 
@@ -697,8 +730,8 @@ export function InsightsScreen() {
         <IconRow icon="activity" label="Cómo terminaste" detail="Energía y fatiga al terminar" spoken="Cómo terminaste: energía y fatiga al terminar, según cómo empezaste"
           onPress={() => router.push(withProgressOrigin('/(tabs)/train/insights/feelings',origin))} />
         {data.relations.strict.outcomeDays || data.relations.partial.outcomeDays ? <>
-          <IconRow icon="search" label="Relaciones estadísticas" detail="Lo que coincidió en todo tu historial" expanded={relationsOpen} onPress={toggleRelations}
-            spoken={`Relaciones estadísticas, ${data.relations.partial.outcomeDays ? data.relations.partial.candidatesEvaluated : data.relations.strict.candidatesEvaluated} relaciones`} />
+          <IconRow icon="search" label="Relaciones estadísticas" detail="Señales y cobertura del historial" expanded={relationsOpen} onPress={toggleRelations}
+            spoken="Relaciones estadísticas del historial" />
           {/* Its own read, only once asked for. */}
           {relationsOpen ? <Relations client={client} family={family} onFamily={setFamily} router={router} facts={data} onStale={refresh} /> : null}
         </> : null}

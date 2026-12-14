@@ -2,13 +2,14 @@ import type { AssociationResult, DayFact, ExerciseSummary, InsightsSummary, Part
 import { formatClockTime } from '@/home/format';
 import { formatValue } from '@/progress/progress-format';
 import { feelingTransition, type FeelingSide } from '@/training/feeling-transition';
+import { ASSOCIATION_POLICY } from '../../../../src/lib/progress/insights-engine/associations';
 
 /** Pure presentation of the Insights read model. It never adds across methods and never computes a relation on the client. */
 export type Lane = 'strict' | 'partial';
 export const LANE_TITLE: Record<Lane, string> = { strict: 'Comparación completa', partial: 'Con contexto parcial' };
 export const PARTIAL_LIMIT = 'Comparamos el mismo ejercicio, modo, unidad e implemento. No sabemos si cambiaste agarre, banco o posición, así que un cambio puede venir de ahí. Dice lo que registraste, no cómo estás.';
 export const EXPLAIN_DOWN = 'Puede ser programación, descarga o el día.';
-const MIN_PAIRS = 20;
+const { minPairs, minPerGroup } = ASSOCIATION_POLICY;
 
 export type Counts = { up: number; same: number; down: number; ambiguous: number; insufficient: number; comparable: number; total: number };
 const strictCounts = (c: DayFact['counts']): Counts => ({ up: c.improved, same: c.observedStable, down: c.declined, ambiguous: c.ambiguous, insufficient: c.insufficient, comparable: c.comparable, total: c.total });
@@ -224,7 +225,11 @@ export function relationState(item: Pick<AnyRelation, 'state' | 'reason' | 'pair
   if (item.state === 'exploratory') return 'Exploratorio';
   if (item.state === 'coincidence_context_unknown') return 'Coincidieron';
   if (item.state === 'no_clear_signal') return 'Sin señal clara';
-  return item.reason === 'too_few_pairs' ? `Faltan días: ${item.pairs} de ${MIN_PAIRS}` : 'Casi siempre el mismo valor';
+  if (item.reason === 'too_few_pairs') return `Faltan días: ${item.pairs} de ${minPairs}`;
+  if (item.reason === 'no_variation') return 'El dato no varió';
+  if (item.reason === 'no_local_variation') return 'Sin variación tras el ajuste local';
+  if (item.reason === 'sparse_variation') return 'Muy pocos valores distintos del habitual';
+  return 'Datos insuficientes';
 }
 const lowerName = (name: string) => name.charAt(0).toLocaleLowerCase('es-AR') + name.slice(1);
 /**
@@ -233,11 +238,18 @@ const lowerName = (name: string) => name.charAt(0).toLocaleLowerCase('es-AR') + 
  */
 export function relationSentence(lane: Lane, item: AssociationResult | PartialAssociationResult, metrics: readonly Metric[]) {
   const base = lowerName(relationName(item, metrics));
-  if (item.state === 'insufficient_data') return item.reason === 'too_few_pairs' ? `Todavía faltan días: tenés ${item.pairs} de ${MIN_PAIRS}.` : 'Este dato casi no cambia entre días, así que no se puede mirar.';
-  if (item.state === 'no_clear_signal' || item.rho === null) return 'Por ahora no se ve una relación clara.';
-  const more = item.rho < 0 ? 'menos' : 'más', subject = base.replace(/, (ese día|día anterior)$/, '');
-  if (item.state === 'coincidence_context_unknown') return `Los días con más ${subject} coincidieron con ${more} ejercicios con registro inferior, en ${item.pairs} de ${item.outcomeDays} días. No sabemos si esos días cambiaste de variante, así que esto no dice que tenga que ver.`;
-  return `Los días con más ${subject}, ${more} ejercicios quedaron por debajo de la última vez. Lo vimos en ${item.pairs} de ${item.outcomeDays} días. Todavía no alcanza para decir que se repite.`;
+  if (item.state === 'insufficient_data') {
+    if (item.reason === 'too_few_pairs') return `Hay ${item.pairs} días con ambos datos. Hacen falta al menos ${minPairs} para evaluar la señal.`;
+    if (item.reason === 'no_variation') return 'El dato fue igual en todos los días con ambos registros.';
+    if (item.reason === 'no_local_variation') return 'El dato no varió lo suficiente después de descontar su nivel habitual en días cercanos.';
+    if (item.reason === 'sparse_variation') return `Hubo menos de ${minPerGroup} días con un valor distinto del más repetido.`;
+    return 'La lectura indicó que los datos no alcanzan para evaluar la señal.';
+  }
+  if (item.state === 'no_clear_signal' || item.rho === null) return 'La prueba no encontró una señal clara con los datos disponibles.';
+  const direction = item.rho < 0 ? 'menor' : 'mayor';
+  const subject = base.replace(/, (ese día|día anterior)$/, '');
+  const outcome = lane === 'partial' ? 'registros inferiores' : 'comparaciones por debajo de la referencia';
+  return `Los días con más ${subject} coincidieron con una ${direction} proporción de ${outcome}. La prueba usó ${item.pairs} de ${item.outcomeDays} días.`;
 }
 export const coverageText = (item: Pick<AnyRelation, 'pairs' | 'outcomeDays'>) => `Visto en ${item.pairs} de ${item.outcomeDays} días`;
 /**
@@ -274,11 +286,15 @@ export const shareText = (lane: Lane, share: number) => `${percent(share)} ${lan
 
 export type FamilyFilter = 'all' | AnyRelation['definition']['family'];
 export const FAMILY_OPTIONS: readonly { value: FamilyFilter; label: string }[] = [{ value: 'all', label: 'Todas' }, { value: 'metric', label: 'Métricas' }, { value: 'nutrition', label: 'Nutrición' }, { value: 'meal_window', label: 'Comidas' }, { value: 'feeling', label: 'Sensaciones' }];
-const STATE_ORDER = { exploratory: 0, coincidence_context_unknown: 0, no_clear_signal: 1, insufficient_data: 2 };
-/** Every evaluated relation stays reachable, including those that said nothing: showing only hits would hide the denominator. */
+/** Keep all candidate outcomes, with each filter applied to both the rows and their state counts. */
 export function relationGroups<T extends AnyRelation>(items: readonly T[], family: FamilyFilter) {
-  const shown = items.filter(item => family === 'all' || item.definition.family === family).sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
-  return { readable: shown.filter(item => item.state !== 'insufficient_data'), waiting: shown.filter(item => item.state === 'insufficient_data'), total: shown.length };
+  const shown = items.filter(item => family === 'all' || item.definition.family === family);
+  return {
+    signals: shown.filter(item => item.state === 'exploratory' || item.state === 'coincidence_context_unknown'),
+    unclear: shown.filter(item => item.state === 'no_clear_signal'),
+    waiting: shown.filter(item => item.state === 'insufficient_data'),
+    total: shown.length,
+  };
 }
 
 export function dayLabel(date: string) {

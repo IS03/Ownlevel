@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
+import { exactPeriodRange } from '@/insights/period-model';
 import { progressRequestKey } from '@/api/progress';
 import type { InfluenceViewDefinition } from '@/api/progress-views';
 import { fetchProgressInfluence, influenceDefinitionKey, validInfluenceDefinition, type InfluenceDefinition, type InfluenceReading, type InfluenceSuggestedKey } from '@/api/progress-influence';
@@ -79,6 +80,7 @@ function Reading({ definition, questionKey }: { definition: InfluenceDefinition;
   return <ProgressScroll comparisonControls={false} title={title} multilineTitle compactTitle="Qué influye" testID="influence-answer-screen">
     {state.status === 'loading' ? <SkeletonBlock height={240} /> : data ? <>
       {state.status !== 'ready' ? <InlineUnavailable message="No se pudo actualizar. Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+      <AppText muted numeric variant="footnote" testID="influence-answer-period">Período de la pregunta · {exactPeriodRange(data.period)}. Se usan resultados de días cerrados.</AppText>
       <AppText muted>{definition.split === 'day.training' ? 'Días con y sin entrenamiento' : definition.split === 'day.work' ? 'Días laborales y no laborales'
         : `${data.measure.split.label} ${LAG_LABELS[definition.lag]}`}{definition.split.startsWith('day.') && definition.lag ? (definition.lag === 1 ? ', el día siguiente' : ', 2 días después') : ''} · {data.measure.outcome.label.toLocaleLowerCase('es-AR')} del día</AppText>
       <Answer data={data} />

@@ -6,7 +6,7 @@ import { OwnlevelThemeProvider } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 import type { MobileApiReadResult } from '@/api/results';
-import { parseCompleteInsights, type InsightsReadModel } from '@/api/performance-insights';
+import { parseCompleteInsights, type InsightsReadModel, type InsightsRelationDetail } from '@/api/performance-insights';
 import { buildInsightsReadModel, createInsightsSnapshot, insightsDaysPage, insightsRelation, insightsRelations, insightsSummary } from '../../../../src/lib/progress/insights-engine/read-model';
 import type { InsightsSource } from '../../../../src/lib/progress/insights-engine/types';
 import { InsightsScreen } from './insights-screen';
@@ -92,13 +92,13 @@ describe('modelo de presentación', () => {
     const item = model.partial.associations.items.find(row => row.definition.subject === METRIC && row.definition.window === 'same_day')!;
     const coincidence = { ...item, state: 'coincidence_context_unknown' as const, rho: -0.4, pairs: 34, outcomeDays: 120 };
     const sentence = relationSentence('partial', coincidence, model.metrics);
-    expect(sentence).toBe('Los días con más sueño coincidieron con menos ejercicios con registro inferior, en 34 de 120 días. No sabemos si esos días cambiaste de variante, así que esto no dice que tenga que ver.');
+    expect(sentence).toBe('Los días con más sueño coincidieron con una menor proporción de registros inferiores. La prueba usó 34 de 120 días.');
     expect(sentence).not.toMatch(/porque|causa|deber|consistente|patr[oó]n|mejor/i);
     expect(relationState(coincidence)).toBe('Coincidieron');
     const strictItem = { ...model.associations.items.find(row => row.definition.subject === METRIC)!, state: 'exploratory' as const, rho: 0.4, pairs: 34, outcomeDays: 120 };
-    expect(relationSentence('strict', strictItem, model.metrics)).toBe('Los días con más sueño, más ejercicios quedaron por debajo de la última vez. Lo vimos en 34 de 120 días. Todavía no alcanza para decir que se repite.');
+    expect(relationSentence('strict', strictItem, model.metrics)).toBe('Los días con más sueño coincidieron con una mayor proporción de comparaciones por debajo de la referencia. La prueba usó 34 de 120 días.');
     const groups = relationGroups(model.partial.associations.items, 'all');
-    expect(groups.readable.length + groups.waiting.length).toBe(model.partial.associations.candidatesEvaluated);
+    expect(groups.signals.length + groups.unclear.length + groups.waiting.length).toBe(model.partial.associations.candidatesEvaluated);
   });
 });
 
@@ -207,12 +207,28 @@ describe('pantalla', () => {
     mockParams = { relations: '1' };
     const view = await open(<InsightsScreen />);
     expect(String(mockRead.mock.calls.at(-1)![0].path)).toContain('view=relations');
-    expect(view.getAllByText('Con contexto parcial').length).toBeGreaterThan(0);
-    expect(view.queryByText('Comparación completa')).toBeNull();
+    expect(view.getByTestId('relation-list-partial')).toBeTruthy();
+    expect(view.queryByTestId('relation-list-strict')).toBeNull();
+    expect(view.getByText('Relaciones evaluadas')).toBeTruthy();
+    expect(view.getAllByText('Sin señal clara').length).toBeGreaterThan(0);
+    expect(view.getAllByText('Datos insuficientes').length).toBeGreaterThan(0);
+    expect(view.getByTestId('relations-period').props.children).toContain('01/01/2026 – 09/02/2026');
+    const relationReads = mockRead.mock.calls.filter(([options]) => String(options.path).includes('view=relations')).length;
     fireEvent.press(view.getByText('Métricas'));
     expect(mockSetParams).toHaveBeenCalledWith({ family: 'metric' });
+    expect(mockRead.mock.calls.filter(([options]) => String(options.path).includes('view=relations'))).toHaveLength(relationReads);
     fireEvent.press(view.getByRole('button', { name: /Sueño, ese día/ }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/insights/[relation]', params: { relation: `partial:metric:${METRIC}:same_day` } });
+  });
+  it('keeps complete results in their own lane and uses one read for the result', async () => {
+    mockParams = { relations: '1' };
+    mockRead.mockImplementation(serve(withMetric(history(oscillating, 'none'))));
+    const view = await open(<InsightsScreen />);
+    expect(view.getByTestId('relation-list-strict')).toBeTruthy();
+    expect(view.queryByTestId('relation-list-partial')).toBeNull();
+    expect(view.getByText('Relaciones evaluadas')).toBeTruthy();
+    expect(view.getByText(/días con comparaciones utilizables en este método/)).toBeTruthy();
+    expect(mockRead.mock.calls.filter(([options]) => String(options.path).includes('view=relations'))).toHaveLength(1);
   });
 });
 
@@ -422,6 +438,30 @@ describe('detalle de una relación', () => {
     const row = view.getAllByRole('button', { name: /Abrir sesión$/ })[0]!;
     fireEvent.press(row);
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: expect.stringMatching(/^s\d+$/) } });
+  });
+  it('explains each failed and unavailable exploratory condition from one synthetic detail read', async () => {
+    mockParams = { relation: id };
+    const answer = serve(withMetric(history(oscillating)));
+    mockRead.mockImplementation(async options => {
+      const result = await answer(options);
+      if (result.status !== 'ok' || !String(options.path).includes('association=')) return result;
+      const detail = result.data as InsightsRelationDetail;
+      const item = detail.item!;
+      return { ...result, data: { ...detail, item: {
+        ...item, state: 'no_clear_signal', reason: 'weak_or_unstable', rho: 0.1, localRho: -0.2, permutationP: 0.01,
+        stability: { ...item.stability, selectiveAbsenceGap: null },
+      } } };
+    });
+    const view = await open(<RelationDetailScreen />);
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('relation-checklist')).toBeTruthy();
+    expect(view.getByText('Qué mide el resultado')).toBeTruthy();
+    expect(view.getByTestId('relation-pair-period')).toBeTruthy();
+    expect(view.getByText('Magnitud en los datos registrados')).toBeTruthy();
+    expect(view.getAllByText('No cumple')).toHaveLength(2);
+    expect(view.getAllByText('Cumple')).toHaveLength(2);
+    expect(view.getByText('No comprobable')).toBeTruthy();
+    expect(view.queryByText(/No sabemos si esos días cambiaste de variante/)).toBeNull();
   });
   it('reads the newest days, says how many there are, and brings all of them only when asked', async () => {
     mockParams = { relation: id };
