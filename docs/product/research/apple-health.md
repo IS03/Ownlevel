@@ -1,6 +1,6 @@
 # Apple Salud — investigación de producto Duet
 
-14/12/2026. Informe basado en main 63e2f78; revisión focalizada de Dirección en ae9c9bfcc623b8597f88dcbe988e70662e2b641d. Estado: **investigación de evolución futura, nueve decisiones pendientes del PO; sin prioridad, fase asignada ni implementación autorizada**.
+14/12/2026. Informe basado en main 63e2f78; revisión focalizada de Dirección en ae9c9bfcc623b8597f88dcbe988e70662e2b641d. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase asignada ni implementación autorizada**.
 
 ## 1. Fuente y alcance
 
@@ -48,9 +48,9 @@ Modelo H2 candidato, no esquema aprobado: observaciones importadas con identidad
 
 El informe coloca los entrenamientos externos en viabilidad, sin hito explícito de importación; Dirección los ubica como candidato de H3, no H1, para mantener alcance pequeño. Datos pasivos pueden mejorar cobertura pero no garantizan reducir sesgo: uso del dispositivo puede ser selectivo, cambios de fuente y medición generan cortes. Registrar fuente y versión, cobertura y temporalidad, no combinar dispositivos sin compatibilidad ni bajar umbrales. No reabrir #367.
 
-## 5. Nueve decisiones recomendadas — pendientes del PO
+## 5. Nueve decisiones aprobadas por el Product Owner — 14/12/2026
 
-| ID | Recomendación |
+| ID | Decisión aprobada |
 |---|---|
 | D1 | Módulo Swift propio, condicionado al preflight; alternativa Kingstinct solo si demuestra compatibilidad/menor mantenimiento. |
 | D2 | Resolver al leer, manual prioritario por defecto, completar ausencias por opt-in, conflicto y elección reversible, sin sobrescritura. |
@@ -61,6 +61,8 @@ El informe coloca los entrenamientos externos en viabilidad, sin hito explícito
 | D7 | Ventana inicial 90 días, configurable por categoría/alcance, no suponer acceso histórico, límites de retención y backfill pendientes. |
 | D8 | Solo Diario exporta; excluir fuentes de Dev/Diario en importación. Dev sintético y lectura de prueba autorizada, nunca escribe Salud real. |
 | D9 | Evolución futura sin prioridad asignada; conservar F0–F5 y coordinar dependencias, no abrir issues ejecutables ni exigir prueba física ahora. |
+
+El propietario aprueba D1–D9 y las correcciones de Dirección como evolución futura. Se ratifican la lectura al abrir primero, la prioridad manual por defecto, el aislamiento de observaciones importadas, el consentimiento granular y el almacenamiento local inicial. El envío de agregados al servidor requiere consentimiento específico y revisión de seguridad; la exportación solo desde Diario y el segundo plano quedan condicionados a sus gates. No se autoriza todavía H0–H6, acceso a datos de Salud, build, migración, permisos efectivos, despliegue ni nuevos issues ejecutables. La compatibilidad de firma, integración nativa y ejecución en dispositivo no se considera acreditada por esta aprobación. F0–F5 mantienen su orden; la secuencia H0–H6 es candidata.
 
 ## 6. Bocetos
 
