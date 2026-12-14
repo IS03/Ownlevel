@@ -94,6 +94,37 @@ describe('pantallas', () => {
     expect(view.queryByTestId('own-factor-sleep_week')).toBeNull();
     expect(view.getByRole('button', { name: /todavía sin datos para comparar: .*Sueño promedio/ })).toBeTruthy();
   });
+  it('opens Cómo llegaste for the selected routine and preserves the denominators, references and existing destinations', async () => {
+    const comparison = screen(<InsightsScreen />);
+    const link = await comparison.findByRole('button', { name: 'Cómo llegaste en ESPALDA' });
+    fireEvent.press(link);
+    expect(mockSetParams).toHaveBeenLastCalledWith({ view: 'relation', routine: ROUTINE, session: undefined, date: undefined, fromSession: undefined });
+    expect(ownReads()).toEqual([]);
+    comparison.unmount();
+
+    mockParams = { view: 'relation', routine: ROUTINE };
+    const view = screen(<InsightsScreen />);
+    const summary = within(await view.findByTestId('own-tramos-summary'));
+    const model = insightsOwnPerformance(snapshot(), ROUTINE);
+    const measured = model.sessions.filter(row => row.pct !== null).length;
+    const factor = model.factors.day.find(row => row.key === 'sleep_night_before')!;
+    expect(view.getByRole('header', { name: 'Cómo llegaste en ESPALDA' })).toBeTruthy();
+    expect(summary.getByLabelText(`${measured} de 30 sesiones con rendimiento frente a lo tuyo`)).toBeTruthy();
+    const sleep = view.getByTestId('own-factor-sleep_night_before');
+    expect(within(sleep).getByText(`${factor.valid} de ${measured} sesiones con dato`)).toBeTruthy();
+    fireEvent.press(sleep);
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/insights/tramo', params: expect.objectContaining({ routine: ROUTINE, horizon: 'day' }) });
+    fireEvent.press(summary.getByRole('button', { name: /Ver sesiones de esta rutina.*vez anterior/ }));
+    expect(mockSetParams).toHaveBeenLastCalledWith({ view: 'days', routine: ROUTINE, date: undefined, session: undefined, fromSession: undefined });
+    expect(ownReads()).toHaveLength(2);
+  });
+  it('does not use all-routines totals for a routine outside the window', async () => {
+    mockParams = { view: 'relation', routine: id(901) };
+    const view = screen(<InsightsScreen />);
+    expect(await view.findByText('Sin sesiones de esta rutina en el período de Cómo llegaste.')).toBeTruthy();
+    expect(view.queryByTestId('own-tramos-summary')).toBeNull();
+    expect(view.queryByTestId('own-factor-sleep_night_before')).toBeNull();
+  });
   it('a factor in tramos shows its chart and the same comparison per routine; one without data says how many and why', async () => {
     mockParams = { factor: 'sleep_night_before', horizon: 'day' };
     const ready = screen(<TramoScreen />);

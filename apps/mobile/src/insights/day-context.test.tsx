@@ -157,12 +157,37 @@ describe('#367 contexto diario: pantalla', () => {
     expect(hero.getByTestId(`insights-before-${MORNING}`)).toBeTruthy(); expect(hero.getByTestId(`insights-before-${EVENING}`)).toBeTruthy();
     expect(hero.getByTestId('insights-day-shared-note').props.children).toEqual(['Se registra por día: es lo mismo para las ', 2, ' sesiones.']);
     expect(hero.getAllByTestId('insights-day-shared')).toHaveLength(1);
-    expect(hero.getAllByText('Calorías')).toHaveLength(1);
+    const nutrition = within(hero.getByTestId('insights-daily-nutrition'));
+    expect(nutrition.getAllByText('Calorías')).toHaveLength(1);
+    expect(nutrition.getByText('0 g')).toBeTruthy();
+    expect(nutrition.getByLabelText('Carbohidratos: 40 g, total parcial, 1 de 2 comidas sin ese dato')).toBeTruthy();
     expect(hero.getByText('Antes: respondida después de empezar')).toBeTruthy();
     expect(hero.getByText('El momento de cada respuesta sale del reloj del teléfono.')).toBeTruthy();
     expect(hero.queryByText(/todo lo que comiste/)).toBeTruthy();
     fireEvent.press(top.getByRole("button", { name: /^Abrir sesión Piernas/ }));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: EVENING } });
+  });
+  it('shows session times and only a checked last meal, keeps zero, and opens the original after dismiss', async () => {
+    const data = source();
+    const timed = { ...meal('explicit', { calories: 0, carbsG: 0, proteinG: 0, fatG: 0 }), consumedAt: `${D1}T10:30:00.000Z`, consumedAtSource: 'user_declared' };
+    mockRead.mockImplementation(serve({ ...data, meals: [timed] }));
+    const view = await open();
+    const before = mockRead.mock.calls.length;
+    fireEvent.press(view.getByTestId('insights-context-toggle'));
+    const morning = within(view.getByTestId(`insights-before-${MORNING}`));
+    const evening = within(view.getByTestId(`insights-before-${EVENING}`));
+    expect(morning.getByText('09:00–10:00')).toBeTruthy();
+    expect(morning.getByText('07:30 · Hace 1 h 30 min')).toBeTruthy();
+    expect(morning.getByLabelText('Calorías: 0 kcal')).toBeTruthy();
+    expect(evening.getByText('17:00–18:00')).toBeTruthy();
+    expect(evening.getByText('07:30 · Hace 9 h 30 min')).toBeTruthy();
+    expect(evening.getAllByText('Sin comidas con hora')).toHaveLength(3);
+    expect(mockRead.mock.calls).toHaveLength(before);
+    fireEvent.press(morning.getByRole('button', { name: 'Abrir sesión Empuje, 09:00–10:00' }));
+    expect(mockPush).not.toHaveBeenCalled();
+    didDismiss(view);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/history/[id]', params: { id: MORNING } });
   });
   it('keeps the close control outside the scroll and inside the safe area on repeated opens (#721)', async () => {
     mockRead.mockImplementation(serve(source()));

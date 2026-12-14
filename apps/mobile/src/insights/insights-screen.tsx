@@ -51,19 +51,42 @@ function ContextList({ rows, date, onMetric, onBody }: { rows: readonly ContextR
     : row.body && date && onBody ? <InsightRow key={row.key} label={row.label} value={row.value} spoken={`${row.label}: ${row.value}. Ver en Cuerpo`} onPress={() => onBody(date)} />
     : <FactRow key={row.key} label={row.label} value={row.value} detail={row.detail} spoken={row.spoken} />)}</>;
 }
+
+function ContextGrid({ rows, testID }: { rows: readonly ContextRow[]; testID?: string }) {
+  const { fontScale, width } = useWindowDimensions();
+  const stacked = fontScale > 1.3 || width < 360;
+  return <View style={styles.contextGrid} testID={testID}>
+    {rows.map(row => <View key={row.key} accessible accessibilityLabel={row.spoken ?? `${row.label}: ${row.value}${row.detail ? `. ${row.detail}` : ''}`}
+      style={[styles.contextCell, (stacked || rows.length === 1) && styles.contextCellFull]}>
+      <AppText muted variant="caption">{row.label}</AppText>
+      <AppText variant="headline" numeric>{row.value}</AppText>
+      {row.detail ? <AppText muted variant="caption" numeric>{row.detail}</AppText> : null}
+    </View>)}
+  </View>;
+}
 const Section = ({ title }: { title: string }) => <AppText muted variant="footnote" style={styles.section} accessibilityRole="header">{title}</AppText>;
 
 type DayActions = { onMetric: (metricId: string, date: string) => void; onNutrition: (date: string) => void; onBody: (date: string) => void };
 /** What belongs to the whole day, shown once: never repeated under each session as if each had its own. */
 function DayShared({ day, metrics, onMetric, onNutrition, onBody }: { day: DayLanes; metrics: InsightsSummary['metrics'] } & DayActions) {
   const rows = contextRows(day.strict, metrics), shared = day.strict.sessions.length;
-  return <View testID="insights-day-shared">
-    <Section title="Todo el día · alimentación registrada" />
+  const meals = day.strict.context.nutrition?.activeMeals ?? 0;
+  const weight = rows.filter(row => row.body), dailyMetrics = rows.filter(row => !row.body);
+  return <View style={styles.contextGroup} testID="insights-day-shared">
+    <AppText variant="title2" accessibilityRole="header">Todo el día</AppText>
     {shared > 1 ? <AppText muted variant="footnote" numeric testID="insights-day-shared-note">Se registra por día: es lo mismo para las {shared} sesiones.</AppText> : null}
-    <ContextList rows={nutritionRows(day.strict)} />
-    <AppText muted variant="caption" style={styles.note}>{NUTRITION_SCOPE}</AppText>
-    <InsightRow label="Ver Nutrición de ese día" spoken={`Ver Nutrición del ${dayLabel(day.date)}`} onPress={() => onNutrition(day.date)} />
-    {rows.length ? <><Section title="Todo el día · métricas" /><ContextList rows={rows} date={day.date} onMetric={onMetric} onBody={onBody} /></> : null}
+    <View style={styles.contextGroup}>
+      <AppText variant="headline" accessibilityRole="header">Alimentación registrada</AppText>
+      {meals > 0 ? <AppText muted variant="footnote" numeric>{`${meals} ${meals === 1 ? 'comida registrada' : 'comidas registradas'}`}</AppText> : null}
+      <ContextGrid rows={nutritionRows(day.strict)} testID="insights-daily-nutrition" />
+      <AppText muted variant="caption">{NUTRITION_SCOPE}</AppText>
+      <InsightRow label="Ver Nutrición de ese día" spoken={`Ver Nutrición del ${dayLabel(day.date)}`} onPress={() => onNutrition(day.date)} />
+    </View>
+    <View style={styles.contextGroup} testID="insights-daily-measures">
+      <AppText variant="headline" accessibilityRole="header">Peso y métricas</AppText>
+      {weight.length ? <ContextList rows={weight} date={day.date} onBody={onBody} /> : <AppText muted variant="footnote">Peso no disponible en esta lectura.</AppText>}
+      {dailyMetrics.length ? <ContextList rows={dailyMetrics} date={day.date} onMetric={onMetric} /> : <AppText muted variant="footnote">Sin métricas registradas ese día.</AppText>}
+    </View>
   </View>;
 }
 
@@ -169,8 +192,13 @@ const shortRange = (from: string, to: string) => from === to ? shortDay(to) : `$
 function RelationLink({ session, router }: { session: SessionFact; router: ReturnType<typeof useRouter> }) {
   if (!session.routineId) return null;
   const name = session.routineName ?? sessionName(session);
-  return <IconRow icon="progress" accent label={`Otras sesiones de ${name}`} detail="Cómo llegaste a las que subieron y a las que bajaron" spoken={`Ver otras sesiones de ${name} en Cómo llegaste`}
-    onPress={() => router.setParams({ view: 'relation', routine: session.routineId!, session: undefined, date: undefined, fromSession: undefined })} />;
+  const label = `Cómo llegaste en ${name}`;
+  return <IconRow icon="progress" accent label={label} detail="Sesiones y tramos frente a lo tuyo" spoken={label}
+    onPress={() => showRoutineArrival(router, session.routineId!)} />;
+}
+
+function showRoutineArrival(router: ReturnType<typeof useRouter>, routine: string) {
+  router.setParams({ view: 'relation', routine, session: undefined, date: undefined, fromSession: undefined });
 }
 
 /** #518 · One method's result: the clear count (the screen's one hero), the arrows, and what stayed outside, said apart. */
@@ -234,14 +262,24 @@ function ContextSheetContent({ day, sessions, model, router, origin, sessionId, 
     </View>
     <ScrollView testID="insights-context-scroll" style={styles.contextScroll} contentContainerStyle={[styles.sheet, styles.contextContent]} contentInsetAdjustmentBehavior="never">
       <View style={styles.detail} testID="insights-context-open">
-        {sessions.map(session => { const note = preStartNote(session); return <View key={session.sessionId} testID={`insights-before-${session.sessionId}`}>
-          {sessions.length > 1 ? <AppText variant="headline" style={styles.section}>{sessionName(session)} · {sessionTime(session)}</AppText> : null}
-          <Section title="Sensaciones" />
-          <ContextList rows={feelingRows(session)} />
-          <Section title="Antes de esta sesión · comidas con hora en las 3 h previas" />
-          <ContextList rows={preStartRows(session)} />
-          {note ? <AppText muted variant="footnote" style={styles.note} testID="insights-window-undetermined">{note}</AppText> : null}
-        </View>; })}
+        {sessions.map(session => {
+          const note = preStartNote(session), rows = preStartRows(session);
+          const name = sessionName(session), time = sessionTime(session), lastMeal = rows.find(row => row.key === 'last-meal');
+          const nutrients = rows.filter(row => row.key !== 'last-meal').map(row => ({
+            ...row, label: row.label.replace(/ registrad[oa]s?, 3 h antes$/, ''),
+          }));
+          return <View key={session.sessionId} style={styles.contextGroup} testID={`insights-before-${session.sessionId}`}>
+            <InsightRow heading label={name} detail={time} spoken={`Abrir sesión ${name}, ${time}`}
+              onPress={() => dismiss(() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: session.sessionId } }))} />
+            <AppText variant="headline" accessibilityRole="header">Sensaciones antes y después</AppText>
+            <ContextGrid rows={feelingRows(session)} />
+            <Section title="Antes de esta sesión · comidas con hora en las 3 h previas" />
+            <ContextGrid rows={nutrients} />
+            {note ? <AppText muted variant="caption" testID="insights-window-undetermined">{note}</AppText> : null}
+            {lastMeal ? <FactRow label={lastMeal.label} value={lastMeal.value} detail={lastMeal.detail} spoken={lastMeal.spoken} />
+              : <AppText muted variant="footnote">Última comida con hora no disponible en esta lectura.</AppText>}
+          </View>;
+        })}
         {clock ? <AppText muted variant="caption">{clock}</AppText> : null}
         <InsightRow label="Ver horarios y comidas registradas" detail="Inicio, final y registros previos y posteriores de ese día. No explican el resultado."
           spoken={`Ver horarios y comidas registradas del ${dayLabel(day.date)}, incluidas las otras sesiones de ese día`}
@@ -310,8 +348,9 @@ function SessionComparison({ session, day, partial, model, router, origin, expla
   const lastText = facts.find(fact => fact.key === 'last-meal')?.value ?? (meals.length ? 'con hora' : null);
   const tally = lanes.reduce((sum, { counts }) => ({ up: sum.up + counts.up, same: sum.same + counts.same, down: sum.down + counts.down }), { up: 0, same: 0, down: 0 });
   const rowOrigin = { ...origin, date: day.date, revision: model.sourceRevision };
+  const routineArrival = `Cómo llegaste en ${session.routineName ?? name}`;
   const links = [
-    ...(session.routineId ? [{ label: `Otras sesiones de ${session.routineName ?? name}`, spoken: `Ver otras sesiones de ${session.routineName ?? name} en Cómo llegaste`, onPress: () => { setOpen(false); haptics.selection(); router.setParams({ view: 'relation', routine: session.routineId!, session: undefined, date: undefined, fromSession: undefined }); } }] : []),
+    ...(session.routineId ? [{ label: routineArrival, spoken: routineArrival, onPress: () => { setOpen(false); haptics.selection(); showRoutineArrival(router, session.routineId!); } }] : []),
     { label: 'Ver horarios y comidas', spoken: `Ver horarios y comidas del ${dayLabel(day.date)}`, onPress: () => { setOpen(false); router.push({ pathname: '/(tabs)/train/insights/temporal', params: { ...origin, date: day.date, session: session.sessionId, revision: model.sourceRevision } }); } },
   ];
   const previousLine = `Frente a la vez anterior: ${hero ? `${hero.value} · ` : ''}${tally.up} ${tally.up === 1 ? 'subió' : 'subieron'}, ${tally.same} igual, ${tally.down} ${tally.down === 1 ? 'bajó' : 'bajaron'}`;
@@ -571,6 +610,7 @@ export function InsightsScreen() {
   // #533 · Routine filter of Días: a client-side cut of the days already read, never another request.
   const routineOptions = routinesOf(days);
   const routine = typeof params.routine === 'string' && routineOptions.some(option => option.value === params.routine) ? params.routine : 'all';
+  const arrivalRoutine = routine === 'all' ? validSession(params.routine) ? params.routine : null : routine;
   const dayContextReturn = {
     insightsDayContextFrom: inProgressStack ? 'progress' : 'train',
     ...(routine === 'all' ? {} : { insightsDayContextRoutine: routine }),
@@ -614,13 +654,15 @@ export function InsightsScreen() {
     {origin.fromSession && origin.revision && origin.revision !== data.sourceRevision ? <AppText muted testID="insights-session-revised">Los registros cambiaron desde el origen. Esta lectura completa está actualizada.</AppText>
       : changedWhileOpen ? <AppText muted accessibilityLiveRegion="polite" testID="insights-revised-now">Tus registros cambiaron mientras mirabas. Esta lectura está actualizada.</AppText> : null}
     {chrome ? <View style={styles.topControls}>
-      {strip.length ? <AppText muted variant="footnote" testID="comparisons-history-scope">Sesiones del gráfico · {periodDateRange({ start: strip.at(-1)!.date, end: strip[0]!.date }, data.today)}</AppText> : null}
+      {view !== 'relation' && strip.length ? <AppText muted variant="footnote" testID="comparisons-history-scope">Sesiones del gráfico · {periodDateRange({ start: strip.at(-1)!.date, end: strip[0]!.date }, data.today)}</AppText> : null}
       <ExerciseSegmented accessibilityLabel="Ver por sesiones, ejercicios, cómo llegaste u orden" value={view} options={VIEWS} onChange={setView} />
     </View> : null}
     {/* Precarga: the order of the routine in focus (or the latest one) is read while another view is open, so «Orden» opens ready. */}
     {view !== 'order' ? <RoutineOrderPrefetch client={client} routine={orderRoutine} /> : null}
     {view === 'order' ? <RoutineOrderView client={client} initialRoutine={orderRoutine} routines={routineOptions.filter(option => option.value !== 'all')} />
-    : view === 'relation' ? <OwnTramosView client={client} metrics={data.metrics} router={router} origin={origin} initialRoutine={routine === 'all' ? null : routine}
+    : view === 'relation' ? <OwnTramosView key={arrivalRoutine ?? 'all'} client={client} metrics={data.metrics} router={router} origin={origin} initialRoutine={arrivalRoutine}
+      sessionRoutines={routineOptions.map(option => option.value)}
+      onSessions={selected => router.setParams({ view: 'days', routine: selected, session: undefined, date: undefined, fromSession: undefined })}
       evaluated={data.relations.partial.outcomeDays ? data.relations.partial.candidatesEvaluated : data.relations.strict.candidatesEvaluated}
       onStatistics={() => router.setParams({ view: 'days', relations: '1' })} />
     : view === 'exercises' ? <Exercises model={data} router={router} routine={routine} routines={routineOptions} onRoutine={setRoutine}
@@ -678,6 +720,10 @@ const styles = StyleSheet.create({
   sheet: { gap: spacing.lg, padding: brandTokens.layout.screenPadding, paddingBottom: spacing.xxl },
   contextScroll: { flexShrink: 1 },
   contextContent: { paddingTop: 0 },
+  contextGroup: { gap: spacing.sm },
+  contextGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
+  contextCell: { width: '50%', paddingRight: spacing.sm, gap: spacing.xs },
+  contextCellFull: { width: '100%', paddingRight: 0 },
   scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingTop: spacing.xs, paddingBottom: 120, width: '100%' },
   topControls: { gap: spacing.xs },
   block: { gap: spacing.sm },

@@ -313,7 +313,9 @@ const LATE: Partial<Record<string, string>> = { after_first_set: 'respondida des
  * Energy and fatigue as ordinal answers, before → after ("Energía: baja → alta"). Not recorded, unreadable and answered late
  * stay distinct. The legacy energy has no moment of its own, so it is its own row and never stands in for the energy at the end.
  */
-export function sessionRows(session: Pick<Session, 'context'>): ContextRow[] {
+type SessionContext = Pick<Session, 'context'> & Partial<Pick<Session, 'startedAt'>>;
+
+export function sessionRows(session: SessionContext): ContextRow[] {
   const { feelings, unreadableFeelings = [], legacy, carbsPre3h } = session.context;
   const rows: ContextRow[] = [];
   const side = (key: 'energyPre' | 'fatiguePre' | 'energyPost' | 'fatiguePost'): FeelingSide =>
@@ -335,7 +337,12 @@ export function sessionRows(session: Pick<Session, 'context'>): ContextRow[] {
     rows.push({ key: 'protein', label: 'Proteína registrada, 3 h antes', value: windowValue(pre.proteinG, 'g') });
     rows.push({ key: 'calories', label: 'Calorías registradas, 3 h antes', value: windowValue(pre.calories, 'kcal') });
     const last = pre.lastExplicitMeal;
-    const value = last.state === 'recorded' && last.hours !== null ? `Hace ${hoursText(last.hours)}` : last.state === 'no_start_time' ? 'Sin hora de inicio' : 'Ninguna con hora en las 12 h previas';
+    const start = instant(session.startedAt ?? null);
+    const elapsed = last.state === 'recorded' ? last.hours : null;
+    // The summary carries an exact elapsed time for the checked meal. Use the same clock as the session.
+    const mealAt = elapsed !== null && start !== null ? new Date(start - elapsed * 3_600_000).toISOString() : null;
+    const value = elapsed !== null ? `${mealAt ? `${formatClockTime(mealAt)} · ` : ''}Hace ${hoursText(elapsed)}`
+      : last.state === 'no_start_time' ? 'Sin hora de inicio' : 'Ninguna con hora en las 12 h previas';
     const detail = last.untimedInScope ? 'Hay comidas sin hora que podrían ser posteriores' : last.unverifiedInScope ? 'Hay comidas con una hora que no sabemos si es la real' : last.state === 'recorded' ? 'La última registrada con hora, no necesariamente la última que comiste' : undefined;
     rows.push({ key: 'last-meal', label: 'Última comida registrada con hora', value, ...(detail ? { detail } : {}), spoken: `Última comida registrada con hora: ${value.toLocaleLowerCase('es-AR')}${detail ? `. ${detail}` : ''}` });
   }
@@ -345,7 +352,7 @@ const FEELING_KEYS = new Set(['feelings', 'feelings-energy', 'feelings-fatigue',
 /** #518 · How the session was felt: before and at the end. */
 export const feelingRows = (session: Pick<Session, 'context'>) => sessionRows(session).filter(row => FEELING_KEYS.has(row.key));
 /** #518 · Only meals with a checkable time in the 3 h before this session started: per session, never the whole day. */
-export const preStartRows = (session: Pick<Session, 'context'>) => sessionRows(session).filter(row => !FEELING_KEYS.has(row.key));
+export const preStartRows = (session: SessionContext) => sessionRows(session).filter(row => !FEELING_KEYS.has(row.key));
 const UNDETERMINED = new Set(['untimed_meal_in_scope', 'unverified_meal_time_in_scope']);
 /**
  * #518 · Said once, next to the rows it affects: a meal without a time (or with one we cannot confirm) may fall inside the
