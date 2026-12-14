@@ -36,12 +36,12 @@ describe('routine editor model', () => {
     expect(targetsFromDraft(draft)).toEqual(confirmed);
   });
 
-  it('adds by duplicating last values, removes and renumbers, enforces limits', () => {
+  it('duplicates load and reps on append, keeps existing RIR and leaves new targets null', () => {
     const draft = draftFromTargets(detailFixture.items[0]!.targets);
     const added = addSet(draft);
     expect(added.sets).toHaveLength(2);
-    expect(added.sets[1]).toEqual({ targetReps: '0', targetWeightKg: '', targetRir: '0', notes: null });
-    expect(targetsFromDraft(added).sets.map((set) => set.setNumber)).toEqual([1, 2]);
+    expect(added.sets[1]).toEqual({ targetReps: '0', targetWeightKg: '', targetRir: null, notes: null });
+    expect(targetsFromDraft(added).sets.map((set) => [set.setNumber, set.targetRir])).toEqual([[1, 0], [2, null]]);
     expect(targetsFromDraft(removeSet(added, 0)).sets[0]!.setNumber).toBe(1);
     expect(() => removeSet(draft, 0)).toThrow();
     expect(() => addSet({ ...draft, sets: Array(50).fill(draft.sets[0]) })).toThrow();

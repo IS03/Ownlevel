@@ -94,7 +94,7 @@ describe('routine editor sheets and native list', () => {
     mockTemplate.mockResolvedValue({ status: 'ok', data: { ...detailFixture, routine: { ...detailFixture.routine, templateVersion: 4 } }, meta });
     const view = screen(); await ready(view); press(view, 'Editar Press'); expect(view.getByTestId('routine-targets-sheet')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Guardar objetivos' })).toBeDisabled();
-    expect(view.getByLabelText('Serie 1, peso').props.value).toBe(''); expect(view.getByLabelText('Serie 1, RIR').props.value).toBe('0');
+    expect(view.getByLabelText('Serie 1, peso').props.value).toBe(''); expect(view.queryByLabelText('Serie 1, RIR')).toBeNull();
     fireEvent.changeText(view.getByLabelText('Serie 1, reps'), '9'); await act(async () => press(view, 'Guardar objetivos'));
     await waitFor(() => expect(view.queryByTestId('routine-targets-sheet')).toBeNull());
     expect(mockTemplate).toHaveBeenCalledWith(expect.anything(), detailFixture.routine.id, expect.objectContaining({ expectedTemplateVersion: 3,

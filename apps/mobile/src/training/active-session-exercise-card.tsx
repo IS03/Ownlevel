@@ -8,7 +8,7 @@ import type { NextSessionDecision } from './session-next-options.types';
 import { SessionGlassButton } from './session-glass-button';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { ActiveSessionController, ExercisePhase } from './active-session-controller';
-import { appendSessionSet, compactActual, draftIncomplete, knowsSetKinds, nextReminder, removeSessionSet, resetSessionSet, setOrdinal, setProgress, stopwatchSeconds, TIME_MODE, toggleSetKind, type SessionExerciseDraft } from './active-session-model';
+import { appendSessionSet, draftIncomplete, knowsSetKinds, nextReminder, removeSessionSet, resetSessionSet, setOrdinal, setProgress, stopwatchSeconds, TIME_MODE, toggleSetKind, type SessionExerciseDraft } from './active-session-model';
 import { SessionRestDuration } from './session-rest-duration';
 import { restSeconds } from './active-session-model';
 import { LoadPatternRow } from './load-pattern-row';
@@ -26,17 +26,17 @@ const statusLabels: Partial<Record<ExercisePhase, string>> = {
 export function phaseIsFailure(phase: ExercisePhase): boolean {
   return phase === 'retryable' || phase === 'validation';
 }
-// Header and data rows share these exact five cells. Do not put flex styles on
+// Header and data rows share the same cells. Do not put flex styles on
 // Text in the header and View in rows: Text measurement can change the columns.
-function SeriesColumns({ ordinal, kg, reps, rir, completed, header = false }: {
-  ordinal: ReactNode; kg: ReactNode; reps: ReactNode; rir: ReactNode; completed: ReactNode; header?: boolean;
+function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false }: {
+  ordinal: ReactNode; kg: ReactNode; reps: ReactNode; stopwatch?: ReactNode; completed: ReactNode; header?: boolean;
 }) {
   return <View style={styles.columns} accessibilityElementsHidden={header} testID={header ? 'series-column-header' : 'series-column-row'}>
     <View style={styles.ordinalColumn}>{ordinal}</View>
     <View style={styles.numericColumn}>{kg}</View>
     <View style={styles.numericColumn}>{reps}</View>
-    <View style={styles.numericColumn}>{rir}</View>
-    <View style={styles.completedColumn}>{completed}</View>
+    {stopwatch ? <View style={styles.numericColumn}>{stopwatch}</View> : null}
+    <View style={stopwatch ? styles.completedColumn : styles.completedWideColumn}>{completed}</View>
   </View>;
 }
 export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, historyCard, variant, onSheetChange, onReveal, reveal = 0, loadPattern = null, onLoadPattern }: {
@@ -150,8 +150,8 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         onPress={() => { Keyboard.dismiss(); onLoadPattern(id); }} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
         kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}
-        rir={timed ? <View accessible accessibilityLabel="Cronómetro" style={styles.columnIcon}><AppIcon name="timer" color={colors.textMuted} size={15} /></View>
-          : <AppText muted style={styles.columnTitle} variant="footnote">RIR</AppText>} completed={<AppText muted style={styles.columnTitle} variant="footnote">✓</AppText>} />
+        stopwatch={timed ? <View accessible accessibilityLabel="Cronómetro" style={styles.columnIcon}><AppIcon name="timer" color={colors.textMuted} size={15} /></View> : undefined}
+        completed={<AppText muted style={styles.columnTitle} variant="footnote">✓</AppText>} />
       <NativeReorderList ids={draft.sets.map(set => set.localId)} onLift={() => { const accepted = controller.beginSetDrag(id); if (accepted) Keyboard.dismiss(); return accepted; }}
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
@@ -221,7 +221,7 @@ function pendingLabel(sets: SessionExerciseDraft['sets'], index: number) {
 /** m:ss, tabular: the same reading as the Live Activity's count. */
 const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 /**
- * #645 · A set of an exercise measured in time («Tiempo (segundos)»): its stopwatch, in place of the RIR column. Iniciar
+ * #645 · A set of an exercise measured in time («Tiempo (segundos)») has its own stopwatch column. Iniciar
  * counts up from an absolute start (also on the Lock Screen and the Dynamic Island); Parar records the seconds in the set and
  * completes it like a tap. One stopwatch at a time.
  */
@@ -254,7 +254,7 @@ function SetStopwatchCell({ controller, id, set, label, editable }: { controller
 function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, kinds, timed = false }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
-  /** Measured in time (#645): seconds in the load field, and a stopwatch instead of the RIR. */ timed?: boolean;
+  /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
   // Only a tap here animates the tick; a row that arrives completed (reload, other device) shows it still.
@@ -306,11 +306,10 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
         reps={<TextInput accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus
           placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, { borderColor: colors.border, color: colors.text }]} />}
-        rir={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} /> : <NativeDragHandle testID={`set-rir-${set.localId}`} disabled={!editable} accessibilityRole="button" accessibilityLabel={`RIR objetivo ${label.toLocaleLowerCase('es-AR')}: ${compactActual(set.targetRir)}`}
-          accessibilityActions={actions} onAccessibilityAction={accessibilityAction} style={[styles.controlTrack, styles.rirField]}><AppText muted numeric variant="label">{compactActual(set.targetRir)}</AppText></NativeDragHandle>}
+        stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} /> : undefined}
         completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={`${label} completada`} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
           accessibilityActions={actions} onAccessibilityAction={accessibilityAction}
-          onTap={tapCompleted} style={styles.controlTrack}>
+          onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
           <SetCheck checked={set.isCompleted} animate={tapped} reducedMotion={reducedMotion} /></NativeDragHandle>} />
     </Animated.View>
   </NativeSwipeActions></View>;
@@ -324,9 +323,9 @@ const styles = StyleSheet.create({
   noteIndicator: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, body: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, ordinalColumn: { width: sizes.touchTarget }, numericColumn: { flex: 1, minWidth: 0 },
-  completedColumn: { width: sizes.touchTarget }, columnTitle: { textAlign: 'center' },
+  completedColumn: { width: sizes.touchTarget }, completedWideColumn: { width: sizes.touchTarget + spacing.sm }, columnTitle: { textAlign: 'center' },
   controlTrack: { minHeight: 48, width: sizes.touchTarget, justifyContent: 'center', alignItems: 'center' },
-  rirField: { width: '100%', borderRadius: 12 }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
+  completeTrack: { width: '100%' }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
   numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
   setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 }, recovery: { gap: spacing.sm },

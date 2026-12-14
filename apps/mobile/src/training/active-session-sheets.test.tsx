@@ -42,7 +42,7 @@ describe('session quick history', () => {
     expect(view.getAllByTestId(/^quick-history-session-/)).toHaveLength(5); expect(view.queryByText('Última sesión')).toBeNull(); expect(use).not.toHaveBeenCalled();
     fireEvent.press(view.getByRole('checkbox', { name: 'Todas' })); expect(view.getAllByTestId(/^quick-history-session-/)).toHaveLength(6);
     const row = within(view.getByTestId(`quick-history-session-${sessions[0].sessionId}`));
-    expect(row.getAllByText('17,5 kg × 10')).toHaveLength(2); expect(row.getByText('RIR obj. 2')).toBeTruthy(); expect(row.getByText('RIR obj. 1')).toBeTruthy(); expect(row.getByText(' · PULL')).toBeTruthy();
+    expect(row.getAllByText('17,5 kg × 10')).toHaveLength(1); expect(row.queryByText(/RIR objetivo/)).toBeNull(); expect(row.getByText(' · PULL')).toBeTruthy();
     expect(row.getByText('Pediste más peso para la próxima')).toBeTruthy(); fireEvent.press(row.getByRole('button', { name: 'Usar' })); expect(use).toHaveBeenCalledWith(sessions[0]);
     expect(view.queryByText('Ver historial completo')).toBeNull();
   });
@@ -69,15 +69,27 @@ describe('session quick history', () => {
   it('preserves unknown actuals and zero without substituting targets', () => {
     const session = historical(0); session.sets[0] = { ...session.sets[0], actualWeightKg: null, actualReps: null, targetRir: null }; session.sets[1] = { ...session.sets[1], actualWeightKg: 0, actualReps: 0 };
     const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
-    expect(view.getByText('Sin carga ni reps registradas')).toBeTruthy(); expect(view.getByText('0 kg × 0')).toBeTruthy(); expect(view.queryByText(/RIR obj\. —/)).toBeNull(); expect(view.getByText('RIR obj. 1')).toBeTruthy(); expect(view.queryByText('40 kg × 8')).toBeNull();
+    expect(view.getByText('Sin carga ni reps registradas')).toBeTruthy(); expect(view.getByText('0 kg × 0')).toBeTruthy(); expect(view.queryByText(/RIR objetivo/)).toBeNull(); expect(view.queryByText('40 kg × 8')).toBeNull();
   });
-  it('groups identical sets, states the shared target RIR once, keeps notes and numbering gaps (#513)', () => {
+  it('keeps legacy objectives available on demand, including zero, unset and a separate warm-up', () => {
+    const session = historical(0);
+    const first = { ...session.sets[0], targetRir: 0, setKind: 'warmup' as const };
+    session.sets = [first, { ...first, setNumber: 2, targetRir: null, setKind: 'work' }];
+    const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
+    expect(view.getByLabelText('Serie 1, calentamiento: 17,5 kg × 10')).toBeTruthy();
+    expect(view.getByLabelText('Serie 2: 17,5 kg × 10')).toBeTruthy();
+    expect(view.queryByText(/RIR objetivo/)).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Objetivos históricos' }));
+    expect(view.getByText('Calentamiento 1 · RIR objetivo 0')).toBeTruthy();
+    expect(view.getByText('Serie 2 · Sin RIR objetivo')).toBeTruthy();
+  });
+  it('groups identical sets and keeps notes and numbering gaps (#513)', () => {
     const session = historical(0), set = { ...session.sets[0], actualWeightKg: 80, actualReps: 8, targetRir: 2 };
     session.sets = [set, { ...set, setNumber: 2 }, { ...set, setNumber: 3, notes: 'Pausa de 2 s abajo' }, { ...set, setNumber: 4, isCompleted: false }, { ...set, setNumber: 5 }, { ...set, setNumber: 6, actualReps: 6 }];
     const empty = historical(1); empty.sets = empty.sets.map(item => ({ ...item, isCompleted: false }));
     const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} routineId="push" routineName="PUSH" history={{ status: 'ok', data: { [EXERCISE_ID]: [session, empty] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
     const card = within(view.getByTestId(`quick-history-session-${session.sessionId}`));
-    expect(card.getByText('5 series · RIR obj. 2')).toBeTruthy(); expect(card.queryByText(/^RIR obj\. 2$/)).toBeNull();
+    expect(card.getByText('5 series')).toBeTruthy(); expect(card.queryByText(/RIR objetivo/)).toBeNull();
     expect(card.getByLabelText('Series 1 a 2: 80 kg × 8')).toBeTruthy();
     expect(card.getByLabelText('Serie 3: 80 kg × 8. Nota: Pausa de 2 s abajo')).toBeTruthy(); expect(card.getByText('Pausa de 2 s abajo')).toBeTruthy();
     expect(card.getByLabelText('Serie 5: 80 kg × 8')).toBeTruthy(); expect(card.getByLabelText('Serie 6: 80 kg × 6')).toBeTruthy(); expect(card.queryByTestId('quick-history-row-4')).toBeNull();
@@ -89,7 +101,7 @@ describe('session quick history', () => {
     const session = historical(0), set = { ...session.sets[0], actualWeightKg: 80, targetRir: 2 }, use = jest.fn();
     session.sets = Array.from({ length: 12 }, (_, i) => ({ ...set, setNumber: i + 1, actualReps: 8 - (i % 3), targetRir: i % 2 ? 1 : null }));
     const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={use} />));
-    expect(view.getByText('12 series')).toBeTruthy(); expect(view.getByLabelText('Serie 2: 80 kg × 7, RIR objetivo 1')).toBeTruthy(); expect(view.getByLabelText('Serie 1: 80 kg × 8')).toBeTruthy();
+    expect(view.getByText('12 series')).toBeTruthy(); expect(view.getByLabelText('Serie 2: 80 kg × 7')).toBeTruthy(); expect(view.getByLabelText('Serie 1: 80 kg × 8')).toBeTruthy();
     expect(view.getByTestId('quick-history-row-5')).toBeTruthy(); expect(view.queryByTestId('quick-history-row-6')).toBeNull();
     const more = view.getByRole('button', { name: 'Ver 7 series más' });
     expect(StyleSheet.flatten(more.props.style).minHeight).toBeGreaterThanOrEqual(brandTokens.layout.minTouch);

@@ -180,7 +180,7 @@ describe('native active session screen', () => {
     expect(view.queryByLabelText('Peso serie 1 de PRESS')).toBeNull(); expect(mockSelection).not.toHaveBeenCalled();
     controller.dispose();
   });
-  it('tells a finished exercise from a pending one, draws inputs on the background and the RIR target without a box', async () => {
+  it('tells a finished exercise from a pending one, draws inputs on the background without a RIR control', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     await waitFor(() => expect(view.getByLabelText('Peso serie 1 de PRESS')).toBeTruthy());
     expect(view.getByTestId(`exercise-progress-${EXERCISE_ID}`)).toBeTruthy();
@@ -188,7 +188,7 @@ describe('native active session screen', () => {
     expect(StyleSheet.flatten(view.getByTestId(`exercise-progress-${EXERCISE_ID}`).props.style).backgroundColor).toBeUndefined();
     const input = StyleSheet.flatten(view.getByLabelText('Peso serie 1 de PRESS').props.style);
     expect(input.backgroundColor).toBeUndefined(); expect(input.borderWidth).toBe(1);
-    expect(StyleSheet.flatten(view.getByLabelText('RIR objetivo serie 1: 2').props.style).backgroundColor).toBeUndefined();
+    expect(view.queryByLabelText(/RIR objetivo/)).toBeNull();
     expect(view.getByTestId('set-check-open')).toBeTruthy();
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap');
     await act(async () => { await controller.flush(EXERCISE_ID); });
@@ -196,14 +196,14 @@ describe('native active session screen', () => {
     expect(view.getByTestId(`exercise-progress-done-${EXERCISE_ID}`)).toBeTruthy();
     controller.dispose();
   });
-  it('renders actuals, targets/RIR and immediate completion; the finish CTA only opens the summary', async () => {
+  it('keeps the hidden target when editing actuals and completing a set; the finish CTA only opens the summary', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     await waitFor(() => expect(view.getByLabelText('Peso serie 1 de PRESS')).toBeTruthy());
     fireEvent.changeText(view.getByLabelText('Peso serie 1 de PRESS'), '45,5');
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap');
     await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(api.save).toHaveBeenCalledWith(EXERCISE_ID, expect.any(String), expect.objectContaining({ isCompleted: true, sets: [expect.objectContaining({ actualWeightKg: 45.5, targetRir: 2 })] }));
-    expect(view.getByLabelText('RIR objetivo serie 1: 2')).toBeTruthy();
+    expect(view.queryByLabelText(/RIR objetivo/)).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Finalizar entrenamiento' }));
     expect(view.getByTestId('finish-session-sheet')).toBeTruthy(); expect(api.finish).not.toHaveBeenCalled();
     expect(view.queryByText('Descanso · PRESS')).toBeNull();
@@ -440,12 +440,12 @@ describe('native active session screen', () => {
     expect(mockSuccess).not.toHaveBeenCalled(); expect(mockWarning).not.toHaveBeenCalled();
     controller.dispose();
   });
-  it('shares all five column widths and preserves touch targets and input gestures', async () => {
+  it('aligns the four repetition columns and preserves touch targets and input gestures', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     const header = view.getByTestId('series-column-header', { includeHiddenElements: true });
     const row = view.getByTestId('series-column-row');
     const widths = (node: typeof header) => node.children.filter(child => typeof child !== 'string').map(child => StyleSheet.flatten(child.props.style));
-    expect(header.children).toHaveLength(5); expect(widths(row)).toEqual(widths(header));
+    expect(header.children).toHaveLength(4); expect(widths(row)).toEqual(widths(header));
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.onLongPress).toBeUndefined();
     expect(view.getByLabelText('Reps serie 1 de PRESS').props.onLongPress).toBeUndefined();
     expect(StyleSheet.flatten(view.getByLabelText('Peso serie 1 de PRESS').props.style).minHeight).toBeGreaterThanOrEqual(44);
@@ -1316,7 +1316,7 @@ function timedDetail() {
 describe('#645 · cronómetro de una serie por tiempo', () => {
   beforeEach(() => { mockHeaderOptions = {}; mockSelection.mockReset(); mockTrigger.mockReset(); });
   afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
-  it('an exercise measured in time reads SEG and offers the stopwatch in place of the RIR', async () => {
+  it('an exercise measured in time reads SEG and keeps its stopwatch column', async () => {
     const { controller, Screen } = fixture(timedDetail()); await controller.refresh();
     const view = renderWithPressOpen(<Screen />); await act(async () => {});
     expect(view.getAllByText('SEG', { includeHiddenElements: true }).length).toBeGreaterThan(0);
@@ -1337,9 +1337,10 @@ describe('#645 · cronómetro de una serie por tiempo', () => {
     expect(mockTrigger).toHaveBeenCalledWith('setComplete');
     expect(view.getByRole('button', { name: 'Iniciar cronómetro de serie 2' }).props.accessibilityState).toMatchObject({ disabled: false });
   });
-  it('a weight exercise keeps its KG and RIR columns', async () => {
+  it('a weight exercise keeps the KG column and has no stopwatch or RIR', async () => {
     const { controller, Screen } = fixture(); await controller.refresh();
     const view = renderWithPressOpen(<Screen />); await act(async () => {});
     expect(view.queryByRole('button', { name: /cronómetro/ })).toBeNull(); expect(view.getAllByText('KG', { includeHiddenElements: true }).length).toBeGreaterThan(0);
+    expect(view.queryByText('RIR', { includeHiddenElements: true })).toBeNull();
   });
 });

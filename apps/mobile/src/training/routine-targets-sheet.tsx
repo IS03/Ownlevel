@@ -42,7 +42,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
   // #537: a warm-up is marked from the row's swipe, next to «Quitar»; only when the server knows kinds.
   const kinds = routineKnowsSetKinds(draft);
   const toggleKind = (index: number) => { if (!pending && kinds) onChange(toggleRoutineSetKind(draft, index)); };
-  const updateSet = (index: number, field: 'targetWeightKg' | 'targetReps' | 'targetRir', value: string) =>
+  const updateSet = (index: number, field: 'targetWeightKg' | 'targetReps', value: string) =>
     onChange({ ...draft, sets: draft.sets.map((set, position) => position === index ? { ...set, [field]: value } : set) });
   return <RoutineEditorSheet open={open} onDismissed={onDismissed} pending={pending} dirty={dirty} onClose={onClose}>
     <View style={styles.root} testID="routine-targets-sheet">
@@ -61,7 +61,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
         <View style={styles.table}>
           <View style={styles.setRow} accessibilityElementsHidden>
             <AppText muted style={styles.number} variant="caption">#</AppText>
-            {['KG', 'REPS', 'RIR'].map(label => <AppText key={label} muted style={styles.cell} variant="caption">{label}</AppText>)}
+            {['KG', 'REPS'].map(label => <AppText key={label} muted style={styles.cell} variant="caption">{label}</AppText>)}
           </View>
           {draft.sets.map((set, index) => { const ordinal = setOrdinal(draft.sets, index), label = ordinal.warmup ? 'Calentamiento' : `Serie ${ordinal.number}`;
             return <Animated.View key={setKeys[index]} style={styles.setGap}
@@ -81,7 +81,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
             <View style={styles.setRow} testID={`routine-set-${index + 1}`}>
               {/* A warm-up shows «C» in grey; the working sets keep 1, 2, 3. */}
               <AppText muted numeric style={styles.number} variant="footnote" accessibilityLabel={label}>{ordinal.warmup ? 'C' : ordinal.number}</AppText>
-              {(['targetWeightKg', 'targetReps', 'targetRir'] as const).map(field => <TextField key={field} label={`${label}, ${field === 'targetWeightKg' ? 'peso' : field === 'targetReps' ? 'reps' : 'RIR'}`}
+              {(['targetWeightKg', 'targetReps'] as const).map(field => <TextField key={field} label={`${label}, ${field === 'targetWeightKg' ? 'peso' : 'reps'}`}
                 hideLabel numeric disabled={pending} keyboardType={field === 'targetWeightKg' ? 'decimal-pad' : 'number-pad'} selectTextOnFocus placeholder="—"
                 value={set[field]} onChangeText={value => updateSet(index, field, value)} error={errors[`sets.${index}.${field}`]}
                 style={styles.cell} inputStyle={styles.input} />)}
