@@ -1,6 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Alert, RefreshControl } from 'react-native';
+import { Alert, RefreshControl, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { MobileTrainingExercisesResponse } from '@/api/exercises';
@@ -178,6 +178,20 @@ describe('exercise library polish', () => {
     expect(view.queryByText('Curl bíceps')).toBeNull(); fireEvent.press(view.getByRole('checkbox', { name: 'Bíceps' }));
     expect(view.getByText('Curl bíceps')).toBeTruthy(); expect(view.getByRole('checkbox', { name: 'Pecho' }).props.accessibilityState.checked).toBe(true);
     fireEvent.press(view.getByRole('checkbox', { name: 'Todos' })); expect(view.getByRole('checkbox', { name: 'Bíceps' }).props.accessibilityState.checked).toBe(false);
+  });
+  it('shows full names and routine indicators on rows separated by a hairline', () => {
+    const name = 'Press declinado con mancuernas y pausa en el punto más bajo';
+    mockUseApiResource.mockReturnValue({ refresh: mockRefresh, state: readyState(fixture({
+      catalog: { status: 'ok', data: { exercises: [{ ...press, id: curlId, name, routineIds: [pushId, pullId] }, press], routines } },
+    })) });
+    const view = renderScreen();
+    const first = view.getByRole('button', { name: `Abrir ${name}` });
+    const second = view.getByRole('button', { name: 'Abrir Press inclinado' });
+    expect(view.getByText(name).props.numberOfLines).toBeUndefined();
+    expect(view.getByLabelText('En PUSH y PULL')).toBeTruthy();
+    expect(StyleSheet.flatten(first.props.style).backgroundColor).toBeUndefined();
+    expect(StyleSheet.flatten(first.props.style).borderTopWidth).toBeUndefined();
+    expect(StyleSheet.flatten(second.props.style).borderTopWidth).toBe(StyleSheet.hairlineWidth);
   });
   it('keeps filters isolated until applying their real count and includes all implement choices', () => {
     const view = renderScreen(); fireEvent.press(view.getByRole('button', { name: 'Filtros, 0 activos' }));

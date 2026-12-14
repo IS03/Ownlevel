@@ -28,12 +28,14 @@ function ExerciseFilterForm({ filters, exercises, query, onApply, onClose, style
       <AppText variant="headline">Mostrar</AppText><ExerciseSegmented accessibilityLabel="Estado" value={draft.status} options={[{ value: 'active', label: 'Activos' }, { value: 'archived', label: 'Archivados' }, { value: 'all', label: 'Todos' }]} onChange={status => setDraft(previous => ({ ...previous, status }))} />
       <AppText variant="headline" style={styles.label}>En rutinas</AppText><ExerciseSegmented accessibilityLabel="Uso en rutinas" value={draft.usage} options={[{ value: 'any', label: 'Todos' }, { value: 'assigned', label: 'En alguna' }, { value: 'unassigned', label: 'En ninguna' }]} onChange={usage => setDraft(previous => ({ ...previous, usage, routineIds: [] }))} />
       <AppText variant="headline" style={styles.label}>Implemento</AppText>
-      <View style={[styles.group, { backgroundColor: colors.surface }]}>{options.map((label, index) => {
+      <View>{options.map((label, index) => {
         const selected = draft.implements.includes(label);
         return <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${label}${selected ? ', seleccionado' : ''}`} onPress={() => setDraft(previous => ({ ...previous, implements: toggleValue(previous.implements, label) }))}
-          style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceRaised }]}>
-          {index > 0 ? <View style={[styles.separator, { backgroundColor: colors.border }]} /> : null}
-          <AppText variant="body" style={{ flex: 1 }}>{label}</AppText>{selected ? <AppIcon name="checkmark" size={15} color={colors.primary} /> : null}
+          style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
+          {({ pressed }) => <>
+            {pressed ? <View pointerEvents="none" style={[styles.pressed, { backgroundColor: colors.text }]} /> : null}
+            <AppText variant="body" style={{ flex: 1 }}>{label}</AppText>{selected ? <AppIcon name="checkmark" size={15} color={colors.primary} /> : null}
+          </>}
         </Pressable>;
       })}</View>
     </ScrollView><View style={styles.footer}><Button numeric label={`Ver ${count} ${count === 1 ? 'ejercicio' : 'ejercicios'}`} onPress={() => onApply(draft)} /></View>
@@ -42,6 +44,6 @@ function ExerciseFilterForm({ filters, exercises, query, onApply, onClose, style
 const styles = StyleSheet.create({ root: { paddingBottom: spacing.lg }, header: { flexDirection: 'row', alignItems: 'center', padding: spacing.lg, gap: spacing.sm }, side: { width: 96 },
   clearShape: { borderRadius: radius.full, alignSelf: 'flex-start' }, clear: { height: brandTokens.layout.minTouch, borderRadius: radius.full, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-start' },
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.sm }, label: { marginTop: spacing.sm },
-  group: { borderRadius: radius.card, overflow: 'hidden' }, row: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', paddingHorizontal: brandTokens.layout.cardPadding },
-  separator: { position: 'absolute', top: 0, left: brandTokens.layout.cardPadding, right: 0, height: StyleSheet.hairlineWidth },
+  row: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+  pressed: { ...StyleSheet.absoluteFill, opacity: 0.06 },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md } });
