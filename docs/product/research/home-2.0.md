@@ -1,0 +1,61 @@
+# Inicio 2.0 — investigación de producto Duet
+
+14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **investigación futura; nueve decisiones recomendadas, pendientes de aprobación del PO; sin prioridad ni ejecución asignadas**.
+
+## Fuente y alcance
+
+Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 oportunidades. Lienzo aportado https://claude.ai/artifact/EbAfpAJYj8w59zLxuwFD3j (no se verificó acceso externo). Datos ficticios y render conceptual, no prueba iOS. No publicar PDF ni datos personales. A «Hoy, en orden» recomendada: jerarquía editorial, fila Ahora contextual, orden estable del usuario. B «Tablero de cifras»: rescatar configuración/densidad, no adoptar cuadrícula genérica. C «Línea del día»: dependiente de F1 y Nutrición 2.0; conservar como alternativa futura, no aprobada.
+
+## Contraste de código y rendimiento
+
+- apps/mobile/src/home/home-data.ts: siete recursos home, today, calories, habits, training, progressBody, progressRecords. No confundir recursos lógicos con siete GET efectivos: home/today compartidos y caché; training loadTrainingWeek hasta 4 páginas (si excede presupuesto devuelve unavailable, no totales parciales). Prefetch de nutritionWeek y Panorama cuando homeSettled/visible, no equivalente necesariamente a dos GET. El informe describe 2 recursos preparados antes del splash y 5 después; orden temporal del arranque no medido por Dirección. Foco 30 s, nueva fecha, foreground, pull-to-refresh y dominios de escritura; verificar cada vía y no romper coalescencia/cancelación ni invalidación. Medir baseline con fixtures, cold/warm, regreso de pestaña, sesión activa, errores, cambio cuenta/día.
+- home-data.ts: hoy todos los recursos se declaran; refreshNow recorre HOME_READS, invalidate recarga home/today/calories. Ocultar UI no elimina consultas. Preferencias con hidratación por cuenta antes de iniciar recursos exclusivos, gating inicial/foreground/foco/pull/reload/prefetch sin violar reglas hooks; recursos compartidos siempre disponibles cuando otro consumidor activo los necesita. Mantener revision bookkeeping de recursos desactivados para reactivación, no presentar snapshot obsoleto como vigente. No cancelar una lectura promovida/compartida por otro consumidor (#689). homeSettled debe excluir recursos desactivados sin bloquear precargas. No reactivar por escribir en módulo oculto salvo consumidor necesario. No prometer ahorro exacto antes de medir.
+- src/lib/mobile-api/home.ts y apps/mobile/src/api/home.ts confirman waterL/waterTargetL, mealCount, energyBalanceKcal, summary.trainingDays/muscleGroups/routines/sessions/sets/minutes, todaySessions y activeSession. No exponen día entreno/trabajo efectivo en este DTO; informe señala cálculo upstream, no verificado en Dirección. EXPAND aditivo con clientes antiguos y desconocido explícito, no inferir descanso de ausencia de sesión. D2 requiere comprobar prioridad y procedencia de contexto nutricional real/override/plan; no usar horarios de Avisos como prueba de planificación efectiva, ni crear nueva consulta. /home calories/proteinG actualmente usan ??0; no etiquetar como consumo confirmado si no hay base, conservar semántica de contrato y distinguir lectura indisponible, sin registro y cero real; si DTO no distingue, no inventar y separar ampliación.
+- home-week.tsx: TrainingSummary ya usa summary.trainingDays como fallback y weekStrip de historial cuando disponible; primer uso depende de training.data.everTrained. home-data.ts recent/historyComplete también alimentan hoja inicial «Última vez». No quitar lectura paginada global por sustituir tira: comprobar todos los consumidores, estado de primer uso (no entrenó nunca vs semana sin sesiones), rango, sesión actual, navegación por fecha y últimas rutinas, exactitud y latencia. Posible carga a demanda de detalle en hoja solo si no degrada flujo; no N+1. Si no hay equivalencia, mantener lectura.
+- Lecturas de semana actual cubren lunes a hoy, no semana anterior. La oportunidad 15 del informe necesita recurso/caché anterior confirmado (mismo rango/revisión) o lectura explícita justificada y aprobada, nunca afirmar costo cero ni reusar datos de otra semana. No duplicar #714 (trimestre) ni avisos #723. No mostrar hoy como finalizado a las 20, ni dividir por siete como si todos fueran días elegibles; separar días cerrados elegibles, cobertura y parcialidad.
+- F1 spec ya aprueba Inicio B compacto al crear primer suplemento y no degradar arranque; no convertir editor genérico en bloqueo de F1 ni alterar orden F0–F5. F3 selección por instancia y privacidad independiente; no asumir que preferencias de Inicio llegan a widget. Las 3 integraciones futuras requieren contratos y autorización propios. No afirmar que futuras fases no añadirán lecturas hasta medir presupuesto.
+
+## Veinte oportunidades (clasificación original y correcciones)
+
+| # | Oportunidad | Clase original | Restricción |
+|---|---|---|---|
+|1|Agua bajo proteína|Visual|Dato /home, unidades, ausencia/objetivo nulo y sobreobjetivo, no duplicar carga rápida ni alterar #727.|
+|2|Fila Ahora|Visual|Una sola acción prioritaria, sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica; no ofrecer repetir rutina como pendiente tras entrenar. Sin rutina asignada, abrir selector; no inventar próxima rutina/horario. Peso opcional solo con preferencia/recencia acreditadas, no presión.|
+|3|Grupos musculares de semana|Visual|Datos /home, unidad real, no volumen óptimo ni recuperación; coordinar Entrenamiento 2.0.|
+|4|Regla de vacío|Visual|Sin registro, cero válido, parcial, error, caché con antigüedad diferenciados.|
+|5|Promedios/cobertura|Visual|Denominador por indicador y días cerrados según método existente; no declarar toda ingesta registrada.|
+|6|Tira desde /home|Interna|Gate de paridad y consumidores del historial arriba.|
+|7|Menú de registro rápido|Visual|Reusar hojas existentes, sin segundo guardado ni cambiar navbar aprobada automáticamente; accesible y acciones claras.|
+|8|Proteína fija|Visual|Valor y objetivo histórico/efectivo, aritmética sin juicio; no sustituir alternancia consumido/restante ni inventar objetivo.|
+|9|Ajustes → Inicio|Preferencia|Mostrar/ocultar/reordenar por cuenta, persistencia local versionada; reset explícito, migración conservadora, sin módulos futuros activos ficticios.|
+|10|Densidad|Preferencia|Cómoda/Compacta, Dynamic Type y accesibilidad prevalecen; tamaños táctiles, no truncar.|
+|11|Privacidad|Preferencia|Opt-in, peso/medidas, calorías opcionales; ocultar también textos secundarios, gráficos, accesibilidad, capturas de app switcher si viable, reocultar al perder foco/background/cambio cuenta; no prometer seguridad criptográfica. Revisar fugas por valores derivados.|
+|12|Métricas propias de Inicio|Preferencia|Selección/orden independientes, no crear métricas duplicadas ni modificar lista activa de Nutrición; respetar archivo y cuentas.|
+|13|Hora del día|Preferencia|Solo fila Ahora contextual configurable; no mover módulos ni convertir el día en cerrado antes de medianoche. No aplicar cortes 11/20 como regla rígida sin validación.|
+|14|Tipo de día en /home|Contrato|Campo aditivo con estado/procedencia verificable, sin GET adicional; comprobar gasto servidor y fuente; desconocido no descanso.|
+|15|Tu semana pasada|Visual según informe|Reclasificar como dependiente de lectura confirmada; no calcular desde semana actual. Descartable, no nuevo GET inicial sin decisión.|
+|16|Balance energético|Preferencia|Desactivado por defecto, estimación explícita y datos suficientes; no predicción de peso.|
+|17|Suplementos|Contrato/F1|Inicio B ya aprobado, módulo optativo según F1, no hacer editor genérico requisito previo.|
+|18|Comidas previstas|Contrato/Nutrición 2.0|Plan separado, solo confirmado suma.|
+|19|Pasos/sueño Salud|Contrato/Apple Salud|Importación aparte, opt-in, manual prioritario, procedencia y ausencia.|
+|20|Widget Tu día|Preferencia/F3|Selección propia por instancia, privacidad y actualización independiente, no duplicar F3.|
+
+## Nueve decisiones recomendadas de Dirección (pendientes PO)
+
+| ID | Decisión |
+|---|---|
+|D1|A editorial, adoptar personalización útil de B; C permanece en investigación.|
+|D2|Exponer tipo de día efectivo y fuente en /home tras verificar upstream, EXPAND compatible y sin consulta adicional; desconocido explícito.|
+|D3|Solo fila Ahora cambia automáticamente, desactivable; orden de módulos decidido por usuario. Resumen de noche no sustituye módulos ni afirma día cerrado.|
+|D4|Widget Tu día selección independiente por instancia según F3; no replicar preferencias sensibles automáticamente.|
+|D5|Modo privado voluntario apagado inicialmente: peso/medidas, calorías opcionales; reocultar al perder foco/background/cambio cuenta, no exponer en accesibilidad; gate de fugas.|
+|D6|Cómoda por defecto y Compacta opcional, tamaño del sistema manda.|
+|D7|Balance estimado opcional, apagado inicialmente; nunca sumar al gasto ni valorar como mejor/peor.|
+|D8|Sustituir tira por /home únicamente con paridad comprobada y sin perder everTrained/Última vez/detalle, mantener lectura si necesaria.|
+|D9|Selección y orden de métricas de Inicio independientes de Nutrición, mismos IDs y registro canónico, respetar activas/archivadas. Inicializar desde selección vigente para no perder accesos.|
+
+## Cinco bocetos y secuencia candidata
+
+P7 Ajustes Inicio: lista ordenable con acciones accesibles subir/bajar, toggles, contexto, densidad y privacidad. P8 Ahora: sesión activa, completada, planificada, descanso, genérica, peso opcional; corregir prioridad del informe para no ofrecer plan pendiente tras finalizar; no duplicar tarjeta Entrenamiento ni perder acceso a reanudar cuando se oculta módulo. P9 mañana/noche: conservar layout; «Hasta ahora» en lugar de «Así cerró hoy» mientras fecha abierta, solo contextualizar Ahora, no cambiar todo Inicio. P10 primer uso y privado: ejemplos claramente etiquetados, acción única, no sustituir error por cero; ocultar cifras y derivados. P11 semana pasada y módulos futuros: exigir rango confirmado, no agregar automáticamente; integrar solo al activarse fases autorizadas. Claro/oscuro, SF Pro, champagne discreto, degradados #727 limitados, Liquid Glass controles; no tarjetas pesadas, no colores moralizantes. Bocetos no prueban rendimiento ni VoiceOver.
+
+Paso 1: datos existentes y estados, agua/grupos musculares, Ahora solo con fuentes acreditadas, optimización tira condicional; no nuevos GET iniciales. Paso 2: preferencias locales por cuenta y gating de lecturas exclusivas, reset, densidad, privacidad, métricas propias; medir cold/warm, foco, escritura, reactivación y cachés compartidas. Paso 3: contrato tipo de día aditivo, verificar coste backend; después módulos por sus fases. Secuencia candidata, no fase nueva ni modificación de F0–F5. Ninguna idea autoriza código, migraciones, nuevas dependencias o build. Pruebas focalizadas de datos/estado/caché/privacidad y navegación, typecheck/lint al activar, QA física diferida. Codex continúa #714 T1 por separado.
