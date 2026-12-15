@@ -65,6 +65,7 @@ describe('Qué influye', () => {
   it('lists only questions received, showing ok and insufficient states, and navigates with the definition', async () => {
     const view = wrap(InfluenceScreen); await flush();
     expect(view.getByText(QUESTIONS.carbs_sets.title)).toBeTruthy();
+    expect(view.getByTestId('influence-period')).toHaveTextContent(/01\/10\/2026 – 15\/10\/2026/);
     expect(view.getByText('300 g o más: 26 series · el resto: 21 series')).toBeTruthy();
     expect(view.getByText('Todavía no alcanza: 6 de 14 días')).toBeTruthy();
     expect(view.queryByText(QUESTIONS.sleep_sets.title)).toBeNull();
@@ -86,6 +87,7 @@ describe('Qué influye', () => {
   });
   it('ok shows the phrase, two scaled bars, training qualifier and evidence without a reference when comparison is off', async () => {
     const view = wrap(InfluenceAnswerScreen); await flush();
+    expect(view.getByTestId('influence-answer-period')).toHaveTextContent(/01\/10\/2026 – 15\/10\/2026/);
     expect(view.getByTestId('influence-answer-text').props.children).toContain('hiciste en promedio 26 series. Los demás días, 21 series.');
     expect(view.getByText('sobre días que entrenaste')).toBeTruthy();
     expect(view.getByTestId('influence-bar-0').props.style.width).toBe('100%');

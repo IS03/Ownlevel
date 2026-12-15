@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
+import { exactPeriodRange } from '@/insights/period-model';
 import { progressRequestKey } from '@/api/progress';
 import { fetchProgressInfluenceSuggested } from '@/api/progress-influence';
 import { AppIcon, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
@@ -27,6 +28,7 @@ export function InfluenceScreen() {
     </ProgressRow>
     {state.status === 'loading' ? <SkeletonBlock height={240} /> : data ? <View>
       {state.status !== 'ready' ? <InlineUnavailable message="No se pudo actualizar. Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+      <AppText muted numeric variant="footnote" testID="influence-period">Período de la pregunta · {exactPeriodRange(data.period)}. Se usan resultados de días cerrados.</AppText>
       {data.questions.length ? data.questions.map(q => <ProgressRow key={q.key} testID={`influence-question-${q.key}`} label={`${QUESTIONS[q.key].title}. ${shortAnswer(q)}`}
         onPress={() => router.push({ pathname: '/(tabs)/progress/influence/answer', params: { ...q.definition, lag: String(q.definition.lag), key: q.key } })}>
         <AppIcon name={QUESTIONS[q.key].icon} color={colors.textMuted} size={20} />

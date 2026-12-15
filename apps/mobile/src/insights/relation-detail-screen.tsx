@@ -8,15 +8,23 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsRelation, type InsightsRelationDetail } from '@/api/performance-insights';
 import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
+import { addDays } from '@/progress/progress-range';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { FactRow } from './insights-screen';
 import { InsightRow } from './insight-row';
 import { bodyWeightHref, metricTrendHref, progressOriginParams } from './navigation';
 import { exposureMeaning, LANE_TITLE, PARTIAL_LIMIT, coverageText, dayLabel, exclusionRows, exposureUnit, groupRows, relationName, relationSentence, relationState, sameRead, shareText, type Lane } from './insights-model';
 import { useInsightsRouter } from './insights-router';
+import { exactPeriodDate, exactPeriodRange } from './period-model';
+import { exploratoryChecklist } from './relation-diagnostics';
 
 type Pair = NonNullable<InsightsRelationDetail['pairs']>[number];
 const PLOT = 180, DOT = 8, LIST_STEP = 60;
+const CHECK_STATUS = { pass: 'Cumple', fail: 'No cumple', unknown: 'No comprobable' };
+const OUTCOME = {
+  strict: 'Por día, la proporción de exposiciones comparables que quedaron por debajo de su referencia. Cada día aporta un resultado.',
+  partial: 'Por día, la proporción de exposiciones comparables con un registro inferior a su referencia. Cada día aporta un resultado y la configuración del ejercicio es desconocida.',
+};
 
 /** Each point is a day. Zero and negative values keep their place: the axes span what was recorded, with no trend line or ideal range. */
 function Plot({ pairs, summary }: { pairs: readonly Pair[]; summary: string }) {
@@ -65,15 +73,37 @@ export function RelationDetailScreen() {
   const some = pairs.length < data.pairsTotal;
   const scope = some ? `Los últimos ${pairs.length} de ${data.pairsTotal} días. ` : '';
   const groups = groupRows(lane, item, unit);
+  const checklist = exploratoryChecklist(data);
+  const pairedRange = pairs.length ? exactPeriodRange({ start: pairs[0]!.date, end: pairs.at(-1)!.date }) : null;
   return scroll(<>
     {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     <View style={styles.block}>
       <Heading level={2}>{name}</Heading>
       <AppText muted variant="footnote" testID="relation-lane">{relationState(item)} · {LANE_TITLE[lane]}</AppText>
       <AppText>{relationSentence(lane, item, data.metrics)}</AppText>
+      {item.state === 'exploratory' ? <AppText muted variant="footnote">Es una señal exploratoria. No permite saber qué causó el resultado.</AppText> : null}
       {exposureMeaning(item) ? <AppText muted variant="footnote" testID="relation-exposure-meaning">{exposureMeaning(item)}</AppText> : null}
       {lane === 'partial' ? <AppText muted variant="footnote" testID="relation-partial-limit">{PARTIAL_LIMIT}</AppText> : null}
     </View>
+    <View style={styles.block}>
+      <Heading level={2}>Qué mide el resultado</Heading>
+      <AppText>{OUTCOME[lane]}</AppText>
+      <AppText muted numeric variant="footnote">Se consideran los días cerrados del historial hasta el {exactPeriodDate(addDays(data.today, -1))}.</AppText>
+      {pairedRange ? <AppText muted numeric variant="footnote" testID="relation-pair-period">
+        {some ? 'Últimos días con ambos datos' : 'Días con ambos datos'} · {pairedRange}
+      </AppText> : null}
+    </View>
+    {item.state === 'no_clear_signal' ? <View style={styles.block}>
+      <Heading level={2}>Condiciones de la señal</Heading>
+      {checklist ? <View style={styles.block} testID="relation-checklist">
+        <AppText muted variant="footnote">El ajuste local descuenta el nivel habitual de los días cercanos. La prueba de permutación estima con qué frecuencia aparecería una señal al menos igual al reordenar bloques de días. Es exploratoria y su valor p se usa sin ajuste por las otras relaciones. Los criterios se comprueban con valores sin redondear.</AppText>
+        {checklist.map(check => <View key={check.id} style={[styles.condition, { borderTopColor: colors.border }]}>
+          <AppText variant="headline">{check.label}</AppText>
+          <AppText variant="subheadline">{CHECK_STATUS[check.status]}</AppText>
+          <AppText muted numeric variant="footnote">{check.detail}</AppText>
+        </View>)}
+      </View> : <AppText muted variant="footnote">Esta lectura no permite comprobar las condiciones una por una.</AppText>}
+    </View> : null}
     {pairs.length >= 2 ? <View style={styles.block}>
       <Plot pairs={pairs} summary={`${scope || `${pairs.length} días. `}A la derecha, más ${name}. Arriba, más ejercicios ${lane === 'strict' ? 'por debajo' : 'con registro inferior'}. La lista de abajo tiene los mismos días.`} />
       <AppText muted numeric variant="caption">{scope}Cada punto es un día. No marca un rango ideal.</AppText>
@@ -85,7 +115,8 @@ export function RelationDetailScreen() {
       ? <InsightRow label="Ver tendencias de esta métrica" spoken={`Ver tendencias de ${data.metrics.find(metric => metric.id === item.definition.subject)!.name}`}
         onPress={() => router.push(metricTrendHref(item.definition.subject, newestFirst[0]?.date ?? null, { ...progressOriginParams(params), relation }))} /> : null}
     {groups.length ? <View>
-      <AppText muted variant="footnote" style={styles.section} accessibilityRole="header">Comparación de los días</AppText>
+      <AppText muted variant="footnote" style={styles.section} accessibilityRole="header">Comparación descriptiva de los días</AppText>
+      <AppText muted variant="footnote">Estos grupos resumen los registros. La conclusión estadística usa la prueba de asociación.</AppText>
       {groups.map(group => <FactRow key={group.label} label={`${group.label} · ${group.days}`} value={group.value} />)}
     </View> : null}
     <View>
@@ -111,6 +142,7 @@ export function RelationDetailScreen() {
 const styles = StyleSheet.create({
   scroll: { alignSelf: 'center', flexGrow: 1, gap: spacing.xl, maxWidth: 720, padding: brandTokens.layout.screenPadding, paddingBottom: 120, width: '100%' },
   block: { gap: spacing.sm },
+  condition: { gap: spacing.xs, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth },
   section: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
   plot: { height: PLOT, borderBottomWidth: StyleSheet.hairlineWidth, borderLeftWidth: StyleSheet.hairlineWidth },
 });
