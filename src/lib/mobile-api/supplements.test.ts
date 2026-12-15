@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MobileApiUnauthorizedError } from "./auth";
-import { parseSupplementDate, supplementCatalogIntent, supplementEventsIntent, SUPPLEMENT_CONFLICT_CODES } from "./supplements-contract";
+import { parseSupplementDate, supplementCatalogIntent, supplementEventsIntent, supplementValidationMessage, SUPPLEMENT_CONFLICT_CODES } from "./supplements-contract";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./supabase", () => ({ authenticateMobileMutationAccessToken: vi.fn(), authenticateMobileAccessToken: vi.fn() }));
@@ -32,6 +32,13 @@ describe("Suplementos — contrato", () => {
   });
   it.each(["2026-02-30", "2026-1-01", "hoy", ""])("rechaza la fecha %j", value => expect(() => parseSupplementDate(value)).toThrow());
   it("declara los siete conflictos de Suplementos", () => expect(SUPPLEMENT_CONFLICT_CODES).toHaveLength(7));
+  it("traduce los motivos nutricionales de F1.1b sin culpa ni exclamaciones", () => {
+    for (const reason of ["INVALID_NUTRITION", "NUTRITION_GROUP_NOT_ALLOWED", "NUTRITION_NOT_CONFIGURED", "NUTRITION_WITHOUT_CALORIES",
+      "NUTRITION_OUT_OF_RANGE", "FOOD_UNAVAILABLE", "FOOD_CHANGED", "FOOD_WITHOUT_CALORIES", "NUTRITION_DECISION_REQUIRED", "NUTRITION_UNIT_CHANGED"]) {
+      const message = supplementValidationMessage(reason);
+      expect(message).not.toBe(supplementValidationMessage(undefined)); expect(message).not.toMatch(/!/);
+    }
+  });
 });
 
 describe("Suplementos — adaptador HTTP autenticado", () => {
@@ -49,7 +56,7 @@ describe("Suplementos — adaptador HTTP autenticado", () => {
     expect(rpc).toHaveBeenCalledWith("mobile_register_supplement_events", { p_intent: { idempotencyKey: "k", items: [item], date } });
     expect(await response.json()).toEqual({ ...body, replayed: true });
   });
-  it.each([...SUPPLEMENT_CONFLICT_CODES, "IDEMPOTENCY_KEY_REUSED"])("conserva el conflicto explícito %s", async error => {
+  it.each([...SUPPLEMENT_CONFLICT_CODES, "IDEMPOTENCY_KEY_REUSED", "DAY_HAS_HISTORICAL_SUMMARY"])("conserva el conflicto explícito %s", async error => {
     rpc.mockResolvedValueOnce({ data: [{ response_status: 409, response_body: { error, message: "m" }, replayed: false }], error: null });
     const response = await register({ idempotencyKey: "k", items: [item] });
     expect(response.status).toBe(409); expect(await response.json()).toEqual({ error, message: "m" });

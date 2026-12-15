@@ -1,6 +1,6 @@
-# Mobile API v1 — Suplementos (F1.1a, #774)
+# Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776)
 
-Estado: implementado en el PR de F1.1a y validado solo en Supabase local descartable. Sin migración remota, sin despliegue y sin cliente iOS (F1.2). Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
+Estado: F1.1a integrada en `main` (#775). F1.1b (integración nutricional) implementada en su PR borrador. Ambas validadas solo en Supabase local descartable. Sin migración remota, sin despliegue y sin cliente iOS (F1.2). Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
 
 ## Reglas comunes
 
@@ -21,7 +21,8 @@ Estado: implementado en el PR de F1.1a y validado solo en Supabase local descart
 | `SUPPLEMENT_CONTEXT_CHANGED` | CAS del contexto manual. Incluye el contexto vigente. |
 | `SUPPLEMENT_SCHEDULE_DAY_OBSERVED` | La pauta empieza hoy y hoy ya tiene eventos del suplemento, también anulados por Deshacer (conservan su trazabilidad). Incluye `suggestedEffectiveFrom` (mañana). |
 | `SUPPLEMENT_DELETED` | Es terminal: el recibo pertenece a un suplemento eliminado, o un Deshacer apunta a una operación de la que falta una parte. Hay que refrescar y no reenviar con otra clave. |
-| `SUPPLEMENT_NUTRITION_CHANGED` | Reservado para F1.1b (efectos nutricionales). F1.1a no lo emite. |
+| `SUPPLEMENT_NUTRITION_CHANGED` | F1.1b: la comida a vincular no es propia, activa ni del día; o la comida propia fue editada en Nutrición antes de corregir o deshacer. Nada cambia. Incluye `date`. |
+| `DAY_HAS_HISTORICAL_SUMMARY` | F1.1b: el día tiene un resumen histórico importado y no admite comidas detalladas (mismo código y criterio que Nutrición). |
 
 ## Lecturas
 
@@ -59,16 +60,66 @@ Es una sola lectura por día, sin consultas por fila. Combina los hechos de la R
 
 `schedule = {frequency, weekdays, unit, customUnitLabel, equivalence: null|{quantity, unit}, slots:[{slotKey|null, moment, localTime|null, dose}]}`. Requiere entre 1 y 12 tomas, salvo `occasional`, que admite 0 (sus tomas son solo sugerencias). Un `slotKey` de cualquier versión del suplemento previa al cambio, incluidas la que empieza hoy sin eventos y las futuras que este cambio reemplaza, continúa esa toma; `null` crea una toma nueva.
 
+`schedule.nutrition` (F1.1b) es `null` (solo suplemento), `{foodId, foodVersion, quantityPerUnit}` o `{keep: true}`. Al crear, ausente = `null`. En `POST /supplements/{id}/schedule` de un suplemento cuya última versión tiene alimento, omitirlo responde 400 `NUTRITION_DECISION_REQUIRED`: hay que decidir conservar, reemplazar o quitar. Ver [Integración nutricional](#integración-nutricional-f11b).
+
 Ítem de registro: `{supplementId, kind: consume|skip_slot|skip_remainder, slotKey|null, quantity|null, unit|null, customUnitLabel|null, declaredTime|null, revision}`.
 - `revision` es la de la ocurrencia leída. Para un adicional (`slotKey: null`) es la `scheduleRevision`.
 - Con slot, la unidad tiene que ser la de la versión del día.
 - `skip_*` lleva `quantity`, `unit` y `declaredTime` en `null`.
 - `skip_slot` se rechaza si ya hay consumo: en ese caso corresponde `skip_remainder`, que exige 0 < consumido < dosis.
 - Sin hora declarada, `timeSource` queda `registered_at` para hoy y `unknown` para días anteriores.
+- `nutrition` (F1.1b, opcional; ausente = `{mode: "none"}`, con el mismo hash que F1.1a): `{mode: "none"}`, `{mode: "create"}` o `{mode: "link", mealId}`.
+
+## Integración nutricional (F1.1b)
+
+**Configuración versionada.** `schedule.nutrition = {foodId, foodVersion, quantityPerUnit}`:
+- `foodId` es un alimento propio y activo de la biblioteca de Nutrición.
+- `foodVersion` es la versión que el cliente vio: la misma de las opciones rápidas, `sha256` del alimento.
+- `quantityPerUnit` es la cantidad del alimento, en su `servingUnit`, que equivale a 1 unidad del suplemento. Por ejemplo, 1 scoop = 30 g. El valor es explícito: no hay conversión automática de unidades ni coincidencia por nombre.
+- El servidor congela un snapshot del alimento en la versión de la pauta. Si el alimento se edita después, la pauta y la historia no cambian.
+- Errores 400:
+  - `FOOD_UNAVAILABLE`: alimento ajeno, inexistente o inactivo.
+  - `FOOD_CHANGED`: la versión vista quedó vieja.
+  - `FOOD_WITHOUT_CALORIES`: el alimento tiene 0 kcal.
+- La versión expone `nutrition: {food, quantityPerUnit}` o `null`.
+- **Cambio de pauta (revisión Duet):** omitir `nutrition` nunca quita el vínculo por accidente (400 `NUTRITION_DECISION_REQUIRED`). `{keep: true}` conserva el snapshot y el factor de la versión vigente en `effectiveFrom` (la que el cambio reemplaza; nunca una futura distinta) sin releer el alimento: no hay `FOOD_CHANGED` aunque el alimento haya cambiado o se haya desactivado. Solo es válido con la misma unidad y la misma etiqueta personalizada normalizada: el factor significa «alimento por 1 unidad», así que con otra unidad responde 400 `NUTRITION_UNIT_CHANGED` y no escribe nada (ni recibo); hay que quitar el vínculo (`null`) o configurar un factor nuevo. Dosis, frecuencia y momento pueden cambiar. Sin vínculo previo responde `NUTRITION_NOT_CONFIGURED`. `null` lo quita y un objeto completo lo reemplaza con validación de versión. Sin vínculo previo, omitirlo sigue significando solo suplemento.
+- **`FOOD_CHANGED` es conservador:** la versión es el hash de la fila completa del alimento, así que cualquier cambio, incluso un backfill de columnas que no afectan los valores, invalida la versión vista. El cliente relee las opciones y reintenta con la versión nueva; no hay escritura parcial.
+
+**Tres modos por registro**, siempre en una sola transacción y un solo recibo:
+
+| Modo | Efecto |
+| --- | --- |
+| `none` (o ausente) | Solo el evento de Suplementos. |
+| `create` | Evento más una comida propia (`meal_entry`) con el snapshot escalado: cantidad × `quantityPerUnit`, con el mismo redondeo que Nutrición. Se guarda como `source_type: "manual"` con `source_note: "supplement"`, porque los lectores Mobile instalados rechazan un `source_type` nuevo. Usa `idempotency_key = "supp:<operationId>:<n>"` (índice único existente) y `meal_label` derivado del momento: mañana → desayuno, mediodía → almuerzo, tarde → merienda, cena → cena, el resto → extra. Hora: sigue la procedencia del evento. Declarada → esa hora (`user_declared`); registrado «ahora» → el instante del registro (`registration_now`); sin hora → 12:00 de ese día como hora técnica, con procedencia `null` (desconocida, el lector de Nutrición la muestra como hora no conocida). Nunca se usa el reloj de una edición. Los totales los recalcula el trigger existente de Nutrición. |
+| `link` | Evento más un vínculo a una comida propia, activa y del mismo día, elegida por ID. La comida nunca se modifica ni se suma de nuevo. |
+
+Reglas:
+- Solo para `consume`. Un grupo de 2 o más ítems solo admite `none` (`NUTRITION_GROUP_NOT_ALLOWED`).
+- `create` exige configuración en la versión vigente ese día (`NUTRITION_NOT_CONFIGURED`) y la unidad de esa versión.
+- Una cantidad que redondea a 0 kcal se rechaza (`NUTRITION_WITHOUT_CALORIES`): sin calorías no hay comida.
+
+**Lectura.** Cada evento trae `nutrition: null | {mode, mealId, mealAvailable, mealChangedElsewhere, values}`:
+- `values` (solo `created`) son los valores escritos en la comida propia.
+- `mealAvailable` es `true` solo si la comida es propia del usuario, está activa y está en el mismo día del evento. Borrada o movida a otro día: `false`, «comida no disponible». El vínculo histórico (`mealId`) se conserva; nada se duplica, mueve ni recrea. Si vuelve al día, vuelve a estar disponible.
+- `mealChangedElsewhere: true` significa que la comida propia fue editada, movida o restaurada fuera de Suplementos.
+
+**Corrección.** `PATCH /events/{id}`:
+- `linked`: solo cambia el evento.
+- `created` con la comida intacta (mismo `updatedAt` que el efecto y en el día del evento): reescala la comida con el snapshot congelado del efecto, no con el alimento actual, y deja su hora igual a la del evento corregido. Quitar la hora declarada quita también `user_declared`: 12:00 técnica y procedencia `null`. Volver a declararla la restablece.
+- `created` editada, movida o restaurada fuera de Suplementos (Web directo o Nutrición Mobile): 409 `SUPPLEMENT_NUTRITION_CHANGED` y nada cambia.
+- `created` borrada en Nutrición: corrige el evento y no recrea la comida.
+
+**Deshacer.**
+- La comida propia intacta se borra lógicamente, igual que en Nutrición, y vuelve en `removedMealIds`.
+- Si la comida propia fue editada, movida a otro día o restaurada: 409 y no se deshace nada.
+- Si la comida ya estaba borrada, no se recrea.
+- Una comida vinculada nunca se toca.
+
+**Eliminación definitiva (E2=A).** Borra en cascada los efectos con los eventos; las comidas creadas y vinculadas quedan como comidas comunes, con totales idénticos. El replay de un registro con comida devuelve `SUPPLEMENT_DELETED` y no crea otra comida.
 
 ## Garantías verificadas (Supabase local, datos sintéticos)
 
-Prueba: `src/lib/mobile-api/supplements.local.test.ts`, 16 casos sobre Auth, PostgREST y rutas HTTP reales.
+Pruebas: `src/lib/mobile-api/supplements.local.test.ts` (16 casos, F1.1a) y `src/lib/mobile-api/supplements-nutrition.local.test.ts` (13 casos, F1.1b con la revisión Duet). Correr con `--no-file-parallelism`: el caso del apagado cambia permisos globales. Corren sobre Auth, PostgREST y rutas HTTP reales, con la migración F1.1b aplicada.
 
 - **Revisión por ocurrencia, recalculada bajo el lock 412:** de dos parciales concurrentes, uno se confirma y el otro recibe `SUPPLEMENT_DAY_CHANGED`. Un grupo con un ítem desactualizado no escribe nada. El replay devuelve el recibo original aunque el día haya cambiado.
 - **`gym_override` desde Web:** Web lo escribe sin el lock 412, y solo como UPDATE de un día que ya existe. El registro comparte la fila del día (`FOR SHARE`); si el día apareció durante la escritura, la vuelve a bloquear y recalcula el contexto. Una actualización concurrente de un día existente se serializa y se detecta como conflicto.
@@ -86,10 +137,31 @@ Prueba: `src/lib/mobile-api/supplements.local.test.ts`, 16 casos sobre Auth, Pos
   - Redacta a `SUPPLEMENT_DELETED` todos los recibos que la tocaron (creación, grupos multi-suplemento, correcciones, Deshacer), sin nombre ni cantidades, y no borra filas del ledger.
   - Las comidas y los totales de `day_logs` quedan idénticos.
 - **Borrado de cuenta:** elimina Suplementos antes que `meal_entries`. Un registro concurrente falla limpio, sin datos parciales.
+- **F1.1b, todo en una transacción:**
+  - El evento, el efecto, la comida propia y el recibo se escriben bajo el lock 412.
+  - Con comida propia, la fila del día se toma `FOR UPDATE` desde el inicio, sin pasar de `SHARE` a `UPDATE`.
+  - **Orden de filas (R1):** comida → día, el mismo que el trigger `meal_entries_enforce_day_composition` que usan Web directo y Nutrición. Corregir y Deshacer bloquean primero la comida propia y después su día; vincular comparte la comida antes del día. Web escribe `meal_entries` bajo RLS sin el lock 412, así que el orden anterior (día → comida) podía formar un ciclo con un UPDATE directo de Web.
+  - **Probado con sesiones Web reales bajo RLS** que sostienen el bloqueo de la comida (editar, borrar lógicamente, mover) mientras se corrige, deshace o vincula: la RPC espera, ve la edición y responde 409 `SUPPLEMENT_NUTRITION_CHANGED` sin pisarla; el vínculo se confirma sin modificar la comida; totales = suma de comidas.
+  - **Bloqueo más largo que `lock_timeout` o deadlock (`55P03`/`40P01`):** la transacción entera se revierte, sin recibo; la API responde 503 `DATA_UNAVAILABLE` (incierto, nunca éxito ni conflicto terminal) y el reenvío de la misma clave se evalúa una vez y luego hace replay. Probado con `55P03`. No se certifica la ausencia universal de deadlocks.
+  - Probados:
+    - Respuesta perdida: el replay no crea otra comida, y el índice único rechaza la misma clave.
+    - Corrección y Deshacer con la comida intacta, editada o borrada.
+    - Vínculo con comida ajena, de otro día o inexistente.
+    - Grupo, 0 kcal, unidad y día con resumen histórico, sin escribir nada.
+    - Eliminación con comidas conservadas y totales idénticos.
+    - Seis registros con comida en paralelo a seis comidas de Nutrición, sin deadlock y con totales iguales a la suma de comidas.
+    - Borrado de cuenta y lectura de la API Mobile de Nutrición con su contrato estricto.
 - **Concurrencia sin deadlocks en la prueba:** las comidas y los registros en paralelo se serializan sin deadlock. Esto no certifica la ausencia general de deadlocks ni la serialización con Entrenar, que usa su propio lock y no se serializa.
 
-## Fuera de F1.1a
+## Apagado (rollback) de F1
 
-- Efectos nutricionales («crear alimento», «vincular comida») y `SUPPLEMENT_NUTRITION_CHANGED` quedan para F1.1b.
+La unidad de desactivación es F1 completa (decisión de Dirección, revisión Duet D3); no hay bandera ni apagado parcial de la integración nutricional. `supabase/rollbacks/supplements_nutrition_disable.sql` es autocontenido y atómico:
+- Revoca `EXECUTE` de las siete RPC (dos lecturas, cinco escrituras) y `SELECT` directo de las tablas propias para `authenticated`; `anon` y `public` ya no tienen permisos.
+- Sin `DROP`, sin revertir funciones, sin tocar comidas, días, totales ni el ledger. Las comidas creadas siguen siendo comidas comunes de Nutrición.
+- La API de Suplementos responde 503 `DATA_UNAVAILABLE`. Reactivar es volver a otorgar los mismos permisos en una transacción (procedimiento en el archivo); las intenciones inciertas se recuperan reenviando la misma clave.
+- Después de F1.1b reemplaza a `supplements_expand_disable.sql`, que no cubre `supplement_nutrition_effects`.
+
+## Fuera de F1.1
+
 - Los códigos de error en el cliente Mobile, la caché, la UI y la adopción quedan para F1.2.
 - El historial por período (`GET /supplements/{id}/history`) queda para F1.3.

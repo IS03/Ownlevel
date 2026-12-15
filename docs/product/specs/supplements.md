@@ -267,7 +267,9 @@ Evidencia de cierre: issue/body y spec con decisiones y SHA/PR, tests ejecutados
 - 2026-12-03 — PO aprobó consolidar el diseño en documento y actualizar roadmap. Las tres últimas opciones recomendadas se tomaron como aprobación general, con salvedad registrada en §1.
 - Pendientes del PM: contrato efectivo de contexto/fecha, precisión/versiones, definición exacta de cobertura por múltiples tomas, recuperación de mutación conjunta, semántica segura de corrección y eliminación definitiva, paridad y estrategia de rollout, layout sobre componentes actuales. No son autorización para reducir requisitos ni para iniciar F2.
 - 2026-12-15 — Preflight técnico F1.0 registrado en [§14](#14-preflight-técnico-f10--15122026). Resuelve los pendientes anteriores salvo el layout fino (F1.2, sobre componentes reales) y eleva dos decisiones (§14.11). No autoriza F1.1.
-- 2026-12-15 — F1.1a (#774) implementado en PR borrador: ver [§14.14](#1414-implementación-f11a--15122026). Validado solo en Supabase local descartable; sin migración remota ni despliegue.
+- 2026-12-15 — F1.1a (#774) integrada vía #775 (`002d6e8`): ver [§14.14](#1414-implementación-f11a--15122026). Validada solo en Supabase local descartable; sin migración remota ni despliegue.
+- 2026-12-15 — F1.1b (#776) implementada en PR borrador: ver [§14.15](#1415-implementación-f11b--15122026).
+- 2026-12-15 — Revisión Duet de F1.1b (D1, D2, D3, R1, configuración) resuelta en el mismo PR: ver [§14.16](#1416-revisión-duet-de-f11b--15122026).
 
 ## 13. Investigación anticipada Duet — 13/12/2026 (insumos F1.0)
 
@@ -594,6 +596,66 @@ Casos candidatos explícitos para C1–C5 (a implementar en F1.1/F1.2; ninguno e
 Evidencia: el mismo stack descartable, reanudado sobre sus volúmenes y con la migración reaplicada, pasa `supplements.local.test.ts` 16/16 (4 casos nuevos, uno por punto) y los 32 tests de CI.
 
 **Casos de §14.13 para fases siguientes:**
-- **F1.1b:** «crear alimento» con respuesta perdida, comida editada antes del Deshacer, día con resumen histórico, alimento con 0 kcal, índice único de `meal_entries` frente a la comida de Suplementos y `source_type` en lectores Web.
+- **F1.1b:** ejecutados en §14.15.
 - **F1.2:** controlador Mobile y cambio de fecha/cuenta con intención pendiente.
+
+### 14.15 Implementación F1.1b — 15/12/2026
+
+**Estado:** implementado en PR borrador de #776 sobre `main` `002d6e8` (F1.1a integrada vía #775). No está integrado, ni aplicado en remoto, ni desplegado. Sin iOS, build, instalación ni QA física. El contrato está en [supplements-api.md](../../mobile/supplements-api.md#integración-nutricional-f11b).
+
+**Entregado:**
+- **Migración nueva** `supabase/migrations/20261215180000_supplements_nutrition_expand.sql`. Es aditiva; la migración F1.1a integrada no se modifica.
+  - Configuración nutricional por versión de pauta: `nutrition_food_id`, `nutrition_food_snapshot` y `nutrition_quantity_per_unit`, todos o ninguno.
+  - Tabla `supplement_nutrition_effects` (`created|linked`, `unique(event_id)`, FK compuesta al evento con cascada, comida con `on delete set null`, trigger de dueño, RLS de solo lectura propia).
+  - Helpers privados de escalado, hora y etiqueta.
+  - Reemplazo con firma idéntica de las RPC de registro, corrección y Deshacer y de los helpers de pauta y lectura.
+- **Apagado:** `supabase/rollbacks/supplements_nutrition_disable.sql`, apagado combinado de F1 (ver §14.16, D3).
+- **TS:** tipos de efecto y configuración en la derivación, mensajes de validación nuevos y prueba de transmisión de `DAY_HAS_HISTORICAL_SUMMARY`. Las rutas no cambian: el servidor transmite el recibo de la RPC.
+
+**Decisiones técnicas tomadas sin elevar (ninguna cambia tablas compartidas ni contratos existentes):**
+1. **`source_type`:** `nutrition-day-contract.ts`, compartido por el cliente Mobile instalado, rechaza valores desconocidos. Por eso la comida propia es `manual` con `source_note = 'supplement'`, sin tocar el CHECK. Consecuencia aceptada: Nutrición la ve y la edita como una comida manual más, y Suplementos lo detecta por CAS (`meal_updated_at`).
+2. **Factor explícito:** `quantityPerUnit` es la cantidad del alimento, en su `servingUnit`, por 1 unidad del suplemento. Se valida contra la versión del alimento que vio el cliente (`mobile_quick_source_version`) y se congela como snapshot. No se usa la `equivalence` de F1.1a para no inferir conversiones entre unidades de texto libre.
+3. **Redondeo:** es el mismo de Nutrición para alimento por cantidad. Una toma que redondea a 0 kcal no crea comida (400), porque Nutrición exige `calories > 0`. Un alimento con 0 kcal no se puede vincular en la pauta.
+4. **Hora de la comida:**
+   - Declarada: `user_declared`.
+   - Hoy sin hora: ahora, `registration_now`.
+   - Día anterior sin hora: 12:00 de ese día. Reemplazado en §14.16 (D1): procedencia `null`.
+   - Etiqueta derivada del momento; adicional = `extra`.
+5. **Grupos:** un registro de 2 o más ítems solo admite «solo suplemento» (400 `NUTRITION_GROUP_NOT_ALLOWED`), como pide §14.6. La UI de F1.2 decide cómo informarlo.
+6. **Comida faltante:**
+   - Deshacer o corregir con la comida propia borrada en Nutrición anula o corrige el evento sin recrearla.
+   - Con la comida editada: 409 `SUPPLEMENT_NUTRITION_CHANGED` y no cambia nada.
+   - La comida vinculada nunca se toca.
+7. **Locks:** todo ocurre bajo 412. Con comida propia, el `day_log` se toma `FOR UPDATE` desde el inicio, sin pasar de `SHARE` a `UPDATE`. El orden de filas es día → suplemento → evento → efecto → comida, igual que Nutrición. La corrección y Deshacer también bloquean primero el día de la comida propia.
+
+**Evidencia:** el mismo stack sintético descartable (`ownlevel-receipt-95b6f608`, sin reconstruir) reaplicando F1.1a y después F1.1b.
+- `supplements.local.test.ts`: 16/16, regresión de F1.1a sin cambios.
+- `supplements-nutrition.local.test.ts`: 8/8:
+  - Configuración: snapshot congelado, `FOOD_CHANGED`, 0 kcal, alimento ajeno y ACL.
+  - Crear: escalado, metadatos, respuesta perdida, índice único, totales y lectura por la API Mobile de Nutrición con su contrato estricto.
+  - Validaciones sin escritura: grupo, Hoy no, sin configurar, unidad, 0 kcal, `mealId` inválido y resumen histórico.
+  - Vincular: comida ajena, de otro día o inexistente rechazada; comida intacta tras corrección y Deshacer; comida borrada se muestra como no disponible.
+  - Corrección y Deshacer de la comida propia: reescalado con el snapshot, CAS contra edición en Nutrición, borrado lógico y sin recrear la faltante.
+  - Eliminación (E2): comidas y totales idénticos, replay `SUPPLEMENT_DELETED` sin comida nueva.
+  - Concurrencia: seis registros con comida en paralelo a seis comidas de Nutrición, sin deadlock y con totales iguales a la suma de comidas.
+  - Borrado de cuenta.
+- CI: `supplements.test.ts` y `derive.test.ts` pasan 34/34, y `tsc` y eslint quedan limpios.
+- La suite raíz completa no se repitió: sus dos fallos preexistentes están en #777.
+
+**No certificado:** ausencia general de deadlocks; comportamiento en remoto o con volumen real; QA física; UI de F1.2.
+
+### 14.16 Revisión Duet de F1.1b — 15/12/2026
+
+**Origen:** auditoría Duet de Dirección sobre HEAD `6ba899f` ([comentario en #778](https://github.com/IS03/Ownlevel/pull/778#issuecomment-7742002706), [artefacto](https://claude.ai/artifact/Jx4XaKNSEA5r2yZB7Uuyjj)). Dirección no ejecutó SQL ni validó runtime. Resuelta en el mismo PR borrador, en la misma migración F1.1b no integrada; la migración F1.1a integrada no cambia.
+
+| Punto | Decisión | Evidencia (stack sintético) |
+| --- | --- | --- |
+| **D1** hora de la comida propia | La comida sigue la procedencia del evento: declarada → `user_declared`; registrada ahora → instante del registro (`created_at`), `registration_now`; sin hora → 12:00 del mismo día como hora técnica (`consumed_at` es NOT NULL) y `consumed_at_source = null` (permitido por el CHECK; el lector de Nutrición la trata como desconocida). Nunca el reloj de la edición. Comidas vinculadas o editadas fuera no se tocan. | Caso D1: declarar → quitar → redeclarar, hoy y día anterior; cantidades, calorías, hora en Córdoba, totales, CAS siguiente y lectura Mobile de Nutrición. |
+| **D2** `mealAvailable` | Comida propia, activa y en el mismo día del evento (join con `day_logs` y dueño). El vínculo histórico se conserva sin duplicar, mover ni recrear. Una comida propia movida o restaurada queda protegida: corregir y Deshacer responden 409. | Caso D2: mover por Web directo bajo RLS y por la RPC Mobile de Nutrición, volver al día, borrar y restaurar, en `created` y `linked`; totales de ambos días. |
+| **D3** desactivación | Sin bandera ni apagado parcial: `supplements_nutrition_disable.sql` es el apagado combinado de F1 (siete RPC, tablas propias; sin `DROP`; no toca comidas, ledger ni totales), con reactivación documentada. `supplements_expand_disable.sql` queda como antecedente de F1.1a. | Caso D3: con clientes `authenticated` reales todas las RPC y tablas dan `42501`, ninguna función de Suplementos ejecutable por `anon`/`authenticated`, la ruta Mobile da 503, Nutrición crea y edita (incluida la comida creada), datos y totales intactos; reactivación verificada. |
+| **R1** Web directo concurrente | Orden de filas comida → día en corregir, Deshacer y vincular, igual al trigger de composición del día que usan Web y Nutrición: elimina el ciclo identificado sin tocar Web ni infraestructura. `55P03`/`40P01` siguen siendo resultado incierto: rollback completo, sin recibo, 503 y reintento con la misma clave. | Caso R1: sesiones Web bajo RLS sosteniendo el bloqueo de la comida mientras se corrige, deshace y vincula: espera, 409 sin pisar la edición, vínculo sin modificar la comida; `lock_timeout` → `55P03` sin recibo, reintento único y replay; totales coherentes. No certifica ausencia universal de deadlocks. |
+| **Configuración** | En un cambio de pauta de un suplemento con alimento, omitir `nutrition` → 400 `NUTRITION_DECISION_REQUIRED`. `{keep: true}` conserva snapshot y factor; `null` quita; objeto reemplaza. Al crear o sin vínculo previo, ausente = solo suplemento (compatible con F1.1a). `FOOD_CHANGED` es conservador (hash de la fila completa: un backfill también invalida la versión vista) y el CAS de la comida también (cualquier `updated_at` distinto es conflicto). | Caso de configuración: omisión rechazada, conservar con el alimento cambiado y desactivado, quitar, omitir sin vínculo, `keep` sin vínculo rechazado. |
+| **Equivalencia al cambiar unidad** (revisión focalizada, [comentario](https://github.com/IS03/Ownlevel/pull/778#issuecomment-7744076252)) | `{keep: true}` copiaba el factor sin mirar la unidad: 1 scoop = 30 g pasaba a 30 g de suplemento = 900 g de alimento. Ahora `keep` solo vale con `unit` y `customUnitLabel` idénticos a los de la versión vigente en `effectiveFrom` (la que el cambio reemplaza; la fuente es inequívoca y no se toma una futura); si no, 400 `NUTRITION_UNIT_CHANGED` sin escrituras ni recibo, y hay que quitar o configurar un factor nuevo. Dosis, frecuencia y momento no lo afectan. La omisión también exige decisión si una versión futura que el cambio reemplaza tenía alimento. Sin cambio de contrato material. | Caso nuevo: scoop→g rechazado sin escrituras ni recibo; custom→custom distinto y custom→scoop rechazados; misma etiqueta con espacios normalizada y misma unidad con otra dosis (alimento modificado) válidos; factor nuevo con calorías y macros correctos en una toma de 30 g. |
+
+**Validación:** `supplements.local.test.ts` 16/16 y `supplements-nutrition.local.test.ts` 14/14 (8 previos, uno con la expectativa D1 actualizada, y 6 nuevos), en serie (`--no-file-parallelism`); `supplements.test.ts` + `derive.test.ts` 34/34; `tsc` y eslint limpios. Sin migración remota, despliegue, build, instalación ni QA física. F1.2 no iniciada; #777 sigue separado.
 
