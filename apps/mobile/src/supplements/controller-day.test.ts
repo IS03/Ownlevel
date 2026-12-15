@@ -17,7 +17,7 @@ const afterRegister = dayOf({
 const created = { mode: 'created', mealId, mealAvailable: true, mealChangedElsewhere: false, values: { foodQuantity: 3, foodUnit: 'g', calories: 12, proteinG: null, carbsG: null, fatG: null } } as const;
 const deferred = <T,>() => { let resolve!: (v: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; };
 
-function fixture(userId = 'owner') {
+function fixture(userId = 'owner', external?: () => number) {
   const map = new Map<string, string>();
   const storage = { getItem: async (k: string) => map.get(k) ?? null, setItem: async (k: string, v: string) => { map.set(k, v); }, removeItem: async (k: string) => { map.delete(k); } };
   const api = {
@@ -27,7 +27,7 @@ function fixture(userId = 'owner') {
   };
   let n = 0, now = 1_000_000;
   const repository = new SupplementIntentRepository(storage, userId);
-  const controller = new SupplementController(api, repository, () => `supplement:${++n}`, () => now);
+  const controller = new SupplementController(api, repository, () => `supplement:${++n}`, () => now, external);
   return { api, controller, repository, map, storage, advance: (ms: number) => { now += ms; } };
 }
 const ready = async (f = fixture()) => { await f.controller.initializeJournal(); await f.controller.loadDay(DAY); return f; };
@@ -136,8 +136,8 @@ describe('writing a day', () => {
   });
   it('undo that removed a meal also touches Nutrición', async () => {
     const f = await ready();
-    f.api.write.mockResolvedValueOnce({ status: 'ok', data: { operation: 'undo', operationId, date: DAY, events: [eventOf({ voidedAt: '2026-12-15T12:00:00Z' })], removedMealIds: [mealId] }, meta });
-    await f.controller.submit({ operation: 'undo', date: DAY, operationId, events: [{ id: eventId, updatedAt: '2026-12-15T11:00:00.000001Z' }] });
+    f.api.write.mockResolvedValueOnce({ status: 'ok', data: { operation: 'undo', operationId, date: DAY, events: [{ id: eventId, updatedAt: '2026-12-15T12:00:00.000001Z', voidedAt: '2026-12-15T12:00:00.000001Z' }], removedMealIds: [mealId] }, meta });
+    await f.controller.submit({ operation: 'undo', date: DAY, operationId, events: [{ id: eventId, updatedAt: '2026-12-15T11:00:00.000001Z' }], mealIds: [mealId] });
     expect(f.controller.getSnapshot().completed).toMatchObject({ operation: 'undo', nutritionTouched: true, operationId: null });
   });
   it.each([
@@ -310,5 +310,228 @@ describe('catalogue and day share the same queue', () => {
     expect(f.api.write).not.toHaveBeenCalled();
     await f.controller.submit(register);
     expect(f.api.write).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('catalogue → day synchronisation', () => {
+  const OTHER = '2026-12-14';
+  const archive = { operation: 'archive', supplementId, expectedUpdatedAt: supplement.updatedAt } as const;
+  const archived = { status: 'ok', data: { operation: 'archive', supplement: { ...supplement, archivedAt: '2026-12-15T10:00:00Z' } }, meta } as const;
+  const emptied = dayOf({ supplements: [] });
+
+  it('a day read that started BEFORE a confirmed catalogue change and ends after it never clears «outdated» nor wins', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    const late = deferred<Awaited<ReturnType<SupplementApi['readDay']>>>();
+    f.api.readDay.mockImplementationOnce(() => late.promise);
+    f.advance(DAY_REUSE_MS + 1000);
+    const slow = f.controller.refreshDay(DAY);
+    f.api.readDay.mockResolvedValueOnce({ status: 'ok', data: emptied, meta });
+    f.api.write.mockResolvedValueOnce(archived);
+    await f.controller.submit(archive);
+    // Resolved after the write confirmed: it carries the old truth.
+    late.resolve({ status: 'ok', data: dayOf(), meta });
+    await slow;
+    await settle();
+    expect(f.controller.getSnapshot().days[DAY]).toEqual({ load: 'ready', day: emptied, outdated: false });
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', completed: { operation: 'archive' } });
+  });
+  it('…not even in the window while the catalogue is being read again: the old answer cannot clear «outdated» (writes stay blocked)', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    const late = deferred<Awaited<ReturnType<SupplementApi['readDay']>>>();
+    f.api.readDay.mockImplementationOnce(() => late.promise);
+    f.advance(DAY_REUSE_MS + 1000);
+    const slow = f.controller.refreshDay(DAY);
+    const catalogue = deferred<Awaited<ReturnType<SupplementApi['read']>>>();
+    f.api.read.mockImplementationOnce(() => catalogue.promise);
+    f.api.write.mockResolvedValueOnce(archived);
+    const writing = f.controller.submit(archive);
+    await settle();
+    late.resolve({ status: 'ok', data: dayOf(), meta });
+    await slow;
+    await settle();
+    expect(f.controller.getSnapshot().days[DAY].outdated).toBe(true);
+    f.api.readDay.mockResolvedValueOnce({ status: 'ok', data: emptied, meta });
+    catalogue.resolve({ status: 'ok', data: catalog, meta });
+    await writing;
+    expect(f.controller.getSnapshot().days[DAY]).toEqual({ load: 'ready', day: emptied, outdated: false });
+  });
+  it('a read in flight is not joined by the one that follows the change (each gets its own request)', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    const late = deferred<Awaited<ReturnType<SupplementApi['readDay']>>>();
+    f.api.readDay.mockImplementationOnce(() => late.promise);
+    f.advance(DAY_REUSE_MS + 1000);
+    void f.controller.refreshDay(DAY);
+    f.api.write.mockResolvedValueOnce(archived);
+    f.api.readDay.mockResolvedValueOnce({ status: 'ok', data: emptied, meta });
+    await f.controller.submit(archive);
+    expect(f.api.readDay).toHaveBeenCalledTimes(3);
+    late.resolve({ status: 'ok', data: dayOf(), meta });
+  });
+  it('only the days a screen shows (or was being read) are read again after the change; the rest wait outdated, and two watchers cost one read', async () => {
+    const f = await ready();
+    await f.controller.loadDay(OTHER);
+    await f.controller.load();
+    f.controller.watchDay(DAY); f.controller.watchDay(DAY);
+    f.api.write.mockResolvedValueOnce(archived);
+    const before = f.api.readDay.mock.calls.length;
+    await f.controller.submit(archive);
+    expect(f.api.readDay.mock.calls.slice(before).map(call => call[0])).toEqual([DAY]);
+    expect(f.controller.getSnapshot().days[OTHER].outdated).toBe(true);
+    expect(f.controller.getSnapshot().days[DAY].outdated).toBe(false);
+  });
+  it('creating the first supplement is visible on the day that is on screen with no further action', async () => {
+    const f = fixture();
+    await f.controller.initializeJournal();
+    f.api.readDay.mockResolvedValueOnce({ status: 'ok', data: emptied, meta });
+    await f.controller.loadDay(DAY);
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    f.api.write.mockResolvedValueOnce({ status: 'ok', data: { operation: 'restore', supplement }, meta });
+    await f.controller.submit({ operation: 'restore', supplementId, expectedUpdatedAt: supplement.updatedAt });
+    expect(f.controller.getSnapshot().days[DAY].day).toEqual(dayOf());
+  });
+  it('a failed re-read after the change keeps the confirmation (not a failure), marks the day not current and recovers on the next refresh', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    f.api.write.mockResolvedValueOnce(archived);
+    f.api.readDay.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive);
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', notice: null, completed: { operation: 'archive' } });
+    expect(f.controller.getSnapshot().days[DAY]).toMatchObject({ load: 'error', outdated: true });
+    f.advance(2000);
+    await f.controller.refreshDay(DAY);
+    expect(f.controller.getSnapshot().days[DAY]).toMatchObject({ load: 'ready', outdated: false });
+  });
+  it('a recovery (same key) that finally confirms goes through the same invalidation', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.controller.watchDay(DAY);
+    f.api.write.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive);
+    expect(f.controller.getSnapshot().write).toBe('uncertain');
+    f.api.write.mockResolvedValueOnce(archived);
+    f.api.readDay.mockResolvedValueOnce({ status: 'ok', data: emptied, meta });
+    await f.controller.recover();
+    expect(f.controller.getSnapshot().days[DAY]).toEqual({ load: 'ready', day: emptied, outdated: false });
+  });
+
+  it('a surface that gains focus while a write settles is refreshed when the write is free (not forgotten), and only if it is still shown', async () => {
+    const f = await ready();
+    await f.controller.loadDay(OTHER);
+    f.controller.watchDay(OTHER);
+    f.advance(DAY_REUSE_MS + 1000);
+    const slow = deferred<Awaited<ReturnType<SupplementApi['write']>>>();
+    f.api.write.mockImplementationOnce(() => slow.promise);
+    const writing = f.controller.submit(register);
+    await settle();
+    const before = f.api.readDay.mock.calls.length;
+    await f.controller.refreshDay(OTHER);
+    expect(f.api.readDay.mock.calls.length).toBe(before);
+    slow.resolve({ status: 'ok', data: registeredOf(), meta });
+    await writing;
+    await settle();
+    expect(f.api.readDay.mock.calls.map(call => call[0]).slice(before)).toEqual([DAY, OTHER]);
+  });
+  it('a deferred refresh of a day nobody shows anymore is dropped', async () => {
+    const f = await ready();
+    await f.controller.loadDay(OTHER);
+    const stop = f.controller.watchDay(OTHER);
+    f.advance(DAY_REUSE_MS + 1000);
+    const slow = deferred<Awaited<ReturnType<SupplementApi['write']>>>();
+    f.api.write.mockImplementationOnce(() => slow.promise);
+    const writing = f.controller.submit(register);
+    await settle();
+    await f.controller.refreshDay(OTHER);
+    stop();
+    const before = f.api.readDay.mock.calls.length;
+    slow.resolve({ status: 'ok', data: registeredOf(), meta });
+    await writing;
+    await settle();
+    expect(f.api.readDay.mock.calls.map(call => call[0]).slice(before)).toEqual([DAY]);
+  });
+
+  it('a day write that ends because the supplement is gone makes the retained catalogue known-obsolete: shown, blocked and re-read', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.api.write.mockResolvedValueOnce({ status: 'conflict', code: 'SUPPLEMENT_DELETED', message: 'x', meta } as never);
+    const reads = f.api.read.mock.calls.length;
+    const catalogue = deferred<Awaited<ReturnType<SupplementApi['read']>>>();
+    f.api.read.mockImplementationOnce(() => catalogue.promise);
+    const writing = f.controller.submit(register);
+    await settle();
+    // While the catalogue is re-read it is retained but not trustworthy: no catalogue write.
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'loading', write: 'pending' });
+    expect(f.controller.getSnapshot().catalog).not.toBeNull();
+    catalogue.resolve({ status: 'ok', data: catalog, meta });
+    await writing;
+    expect(f.api.read.mock.calls.length).toBe(reads + 1);
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'ready', write: 'idle', notice: { kind: 'terminal', date: DAY } });
+  });
+  it('…and stays blocked, marked stale, when that re-read fails (until a read confirms it)', async () => {
+    const f = await ready();
+    await f.controller.load();
+    f.api.write.mockResolvedValueOnce({ status: 'conflict', code: 'SUPPLEMENT_DELETED', message: 'x', meta } as never);
+    f.api.read.mockResolvedValueOnce(failure);
+    await f.controller.submit(register);
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'error', write: 'idle' });
+    const writes = f.api.write.mock.calls.length;
+    await f.controller.submit(archive);
+    expect(f.api.write.mock.calls.length).toBe(writes);
+    expect(f.controller.getSnapshot().notice?.kind).toBe('error');
+  });
+  it('with no catalogue ever read, a deleted supplement on a day triggers no catalogue read', async () => {
+    const f = await ready();
+    f.api.write.mockResolvedValueOnce({ status: 'conflict', code: 'SUPPLEMENT_DELETED', message: 'x', meta } as never);
+    await f.controller.submit(register);
+    expect(f.api.read).not.toHaveBeenCalled();
+  });
+  it('notices of a day write carry the day they refer to (so they survive a closed sheet), a confirmation clears them', async () => {
+    const f = await ready();
+    f.api.write.mockResolvedValueOnce({ status: 'conflict', code: 'SUPPLEMENT_DAY_CHANGED', message: 'x', meta } as never);
+    await f.controller.submit(register);
+    expect(f.controller.getSnapshot().notice).toMatchObject({ kind: 'conflict', code: 'SUPPLEMENT_DAY_CHANGED', date: DAY });
+    await f.controller.submit(register);
+    expect(f.controller.getSnapshot().notice).toBeNull();
+    f.controller.dismissNotice();
+    const g = fixture();
+    await g.controller.initializeJournal();
+    await g.controller.submit(register);
+    expect(g.controller.getSnapshot().notice).toMatchObject({ kind: 'error', date: DAY });
+  });
+});
+
+describe('context changed elsewhere (a session, a Nutrición mark)', () => {
+  it('a reading older than the last such write is read again even inside the reuse window; one read per day, never polling', async () => {
+    let external = 0;
+    const f = fixture('owner', () => external);
+    await f.controller.initializeJournal();
+    await f.controller.loadDay(DAY);
+    await f.controller.refreshDay(DAY);
+    expect(f.api.readDay).toHaveBeenCalledTimes(1);
+    external = 1;
+    await f.controller.refreshDay(DAY);
+    await f.controller.refreshDay(DAY);
+    expect(f.api.readDay).toHaveBeenCalledTimes(2);
+  });
+  it('our own meal invalidation does not make the day we just read look stale', async () => {
+    let external = 0;
+    const f = fixture('owner', () => external);
+    await f.controller.initializeJournal();
+    await f.controller.loadDay(DAY);
+    external = 1;
+    f.controller.absorbExternal(0, 1);
+    await f.controller.refreshDay(DAY);
+    expect(f.api.readDay).toHaveBeenCalledTimes(1);
+    // A real change after that still counts; a day read at another value is not absorbed.
+    external = 2;
+    await f.controller.refreshDay(DAY);
+    expect(f.api.readDay).toHaveBeenCalledTimes(2);
   });
 });

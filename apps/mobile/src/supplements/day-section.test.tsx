@@ -9,16 +9,18 @@ import { NutritionSupplements } from './nutrition-section';
 import type { SupplementSurface } from './use-day';
 import { DAY, dayOf, daySupplementOf, eventId, eventOf, foodId, mealId, occRevision, occurrenceOf, operationId, revision, slotKey, supplementId, version } from './fixture.test-helper';
 
-const mockController = { submit: jest.fn(), recover: jest.fn(), loadDay: jest.fn(), dismissNotice: jest.fn(), load: jest.fn(), refreshDay: jest.fn() };
+const mockController = { submit: jest.fn(), recover: jest.fn(), loadDay: jest.fn(), dismissNotice: jest.fn(), load: jest.fn(), refreshDay: jest.fn(), watchDay: jest.fn(() => jest.fn()) };
 const controller = mockController as unknown as SupplementController;
 let mockMeals: { id: string; title: string | null; description: string | null; calories: number | null; entryKind: 'meal' | 'legacy_daily_summary' }[] = [];
-let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' = 'ready';
+let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' | 'stale' = 'ready';
+const mockRetry = jest.fn();
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
 jest.mock('@/nutrition/day-resource', () => ({
   useNutritionDayResource: () => {
     const current = { data: { date: '2026-12-15', today: '2026-12-15', nutrition: { status: 'ok', data: { dayState: 'recorded', meals: mockMeals } }, activity: { status: 'unavailable' } } };
-    return { date: '2026-12-15', refresh: jest.fn(), reload: jest.fn(),
-      state: mockNutritionStatus === 'ready' ? { status: 'ready', current } : mockNutritionStatus === 'loading' ? { status: 'loading' } : { status: 'unavailable', previous: undefined } };
+    return { date: '2026-12-15', refresh: mockRetry, reload: jest.fn(),
+      state: mockNutritionStatus === 'ready' ? { status: 'ready', current } : mockNutritionStatus === 'loading' ? { status: 'loading' }
+        : mockNutritionStatus === 'stale' ? { status: 'unavailable', previous: current } : { status: 'unavailable', previous: undefined } };
   },
 }));
 jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
@@ -67,7 +69,7 @@ describe('Inicio block', () => {
   it('summarises the tomas (no rows per supplement, no 0/0) and opens the quick register', () => {
     const view = show(<HomeSupplements surface={surface(entryOf(twoDay()))} />);
     expect(view.getByText('0 de 2 tomas registradas')).toBeTruthy();
-    expect(view.getByText('2 pendientes')).toBeTruthy();
+    expect(view.getByText('2 sin registrar')).toBeTruthy();
     expect(view.queryByText('Magnesio')).toBeNull();
     expect(view.getByTestId('supplement-ring', { includeHiddenElements: true })).toBeTruthy();
     expect(view.queryByTestId('supplement-ring-arc', { includeHiddenElements: true })).toBeNull();
@@ -103,7 +105,7 @@ describe('Inicio block', () => {
   });
   it('accessible summary: one control with the figures in its label', () => {
     const view = show(<HomeSupplements surface={surface(entryOf(twoDay()))} />);
-    expect(view.getByLabelText(/Suplementos de hoy\. 0 de 2 tomas registradas\. 2 pendientes/)).toBeTruthy();
+    expect(view.getByLabelText(/Suplementos de hoy\. 0 de 2 tomas registradas\. 2 sin registrar/)).toBeTruthy();
   });
 });
 
@@ -155,7 +157,7 @@ describe('quick registration', () => {
   it('«registrar también como comida» previews the contribution from the frozen snapshot and asks for create', () => {
     const view = show(sheet(entryOf(linkedDay())));
     fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
-    expect(view.getByText(/Suma 8 kcal · 0 g prot\./)).toBeTruthy();
+    expect(view.getByText(/Suma aprox\. 8 kcal · 0 g prot\./)).toBeTruthy();
     fireEvent.press(view.getByTestId('supplement-choice-create'));
     fireEvent.press(view.getByTestId('supplement-consume-save'));
     const [request] = mockController.submit.mock.calls[0] as [{ items: { nutrition?: unknown; quantity: number }[] }];
@@ -194,24 +196,53 @@ describe('quick registration', () => {
     fireEvent.press(view.getByTestId('supplement-consume-save'));
     expect(mockController.submit).toHaveBeenCalledTimes(1);
   });
-  it('meal list states: loading, unavailable and none are not an empty list', () => {
+  it('meal list states: loading and unavailable are not an apt day (create/link stay off, supplement only stays on); none is a real empty list', () => {
+    const open = () => {
+      const view = show(sheet(entryOf(linkedDay())));
+      fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+      return view;
+    };
     mockNutritionStatus = 'loading';
-    let view = show(sheet(entryOf(linkedDay())));
-    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
-    fireEvent.press(view.getByTestId('supplement-choice-link'));
-    expect(view.getByText(/Cargando tus comidas/)).toBeTruthy();
+    let view = open();
+    expect(view.getByText(/Revisando tus comidas/)).toBeTruthy();
+    for (const id of ['supplement-choice-create', 'supplement-choice-link']) expect(view.getByTestId(id).props.accessibilityState?.disabled).toBe(true);
     view.unmount();
-    mockNutritionStatus = 'unavailable';
-    view = show(sheet(entryOf(linkedDay())));
-    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
-    fireEvent.press(view.getByTestId('supplement-choice-link'));
-    expect(view.getByText(/No pudimos cargar tus comidas/)).toBeTruthy();
-    view.unmount();
+    // A failed refresh that still holds an old reading is NOT a confirmed day either.
+    for (const status of ['unavailable', 'stale'] as const) {
+      mockNutritionStatus = status;
+      view = open();
+      expect(view.getByText(/No pudimos leer tus comidas de ese día/)).toBeTruthy();
+      for (const id of ['supplement-choice-create', 'supplement-choice-link']) expect(view.getByTestId(id).props.accessibilityState?.disabled).toBe(true);
+      fireEvent.press(view.getByTestId('supplement-nutrition-retry'));
+      expect(mockRetry).toHaveBeenCalled();
+      fireEvent.press(view.getByTestId('supplement-choice-none'));
+      fireEvent.press(view.getByTestId('supplement-consume-save'));
+      expect(mockController.submit).toHaveBeenCalledTimes(1);
+      mockController.submit.mockClear(); mockRetry.mockClear();
+      view.unmount();
+    }
     mockNutritionStatus = 'ready'; mockMeals = [];
-    view = show(sheet(entryOf(linkedDay())));
-    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    view = open();
     fireEvent.press(view.getByTestId('supplement-choice-link'));
     expect(view.getByText(/no tiene comidas tuyas para vincular/)).toBeTruthy();
+  });
+  it('a choice made on a reading that is gone (or a meal no longer in it) does not stand and cannot be sent', () => {
+    mockNutritionStatus = 'ready';
+    const view = show(sheet(entryOf(linkedDay())));
+    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    fireEvent.press(view.getByTestId('supplement-choice-link'));
+    fireEvent.press(view.getByTestId(`supplement-meal-${mealId}`));
+    mockNutritionStatus = 'unavailable';
+    view.rerender(wrap(sheet(entryOf(linkedDay()))));
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit).not.toHaveBeenCalled();
+    expect(view.getByText('Elegí una opción antes de registrar.')).toBeTruthy();
+    // The reading comes back with the meal moved away: the old pick is not sent either.
+    mockNutritionStatus = 'ready'; mockMeals = [];
+    view.rerender(wrap(sheet(entryOf(linkedDay()))));
+    fireEvent.press(view.getByTestId('supplement-choice-link'));
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit).not.toHaveBeenCalled();
   });
   it('a different quantity and a declared time are validated before anything is sent', () => {
     const view = show(sheet(entryOf(linkedDay())));
@@ -281,7 +312,7 @@ describe('states, corrections and undo', () => {
     fireEvent.press(view.getByTestId(`supplement-more-${supplementId}-${slotKey}`));
     expect(view.queryByTestId('supplement-action-skip')).toBeNull();
     fireEvent.press(view.getByTestId(`supplement-action-undo-${operationId}`));
-    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'undo', date: DAY, operationId, events: [{ id: eventId, updatedAt: eventOf().updatedAt }] });
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'undo', date: DAY, operationId, events: [{ id: eventId, updatedAt: eventOf().updatedAt }], mealIds: [] });
   });
   it('correction sends the quantity and time with the event revision it was opened on', () => {
     const day = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ state: 'registered', consumed: 2, remaining: 0, events: [eventOf()] })] })] });
@@ -291,7 +322,8 @@ describe('states, corrections and undo', () => {
     fireEvent.changeText(view.getByLabelText('Cantidad'), '1');
     fireEvent.changeText(view.getByLabelText('Hora (opcional)'), '09:15');
     fireEvent.press(view.getByTestId('supplement-correct-save'));
-    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'correct', date: DAY, eventId, expectedUpdatedAt: eventOf().updatedAt, quantity: 1, declaredTime: '09:15' });
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'correct', date: DAY, eventId, expectedUpdatedAt: eventOf().updatedAt, quantity: 1, declaredTime: '09:15',
+      target: { supplementId, slotKey, unit: 'capsule', customUnitLabel: null } });
   });
   it('a correction opened on an event that changed meanwhile cannot be saved: the user is told', () => {
     const open = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ state: 'registered', consumed: 2, remaining: 0, events: [eventOf()] })] })] });
@@ -408,6 +440,237 @@ describe('barriers in the UI', () => {
     const view = show(sheet(entryOf(linkedDay()), idle({ completed: old })));
     fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
     expect(view.getByTestId('supplement-consume-save')).toBeTruthy();
+  });
+});
+
+
+const PAST = '2026-12-14';
+const created = { mode: 'created', mealId, mealAvailable: true, mealChangedElsewhere: false, values: { foodQuantity: 2, foodUnit: 'g', calories: 8, proteinG: 0, carbsG: null, fatG: null } } as const;
+
+describe('extra and retroactive takes', () => {
+  const extra = (patch = {}) => eventOf({ slotKey: null, ...patch });
+  const withExtra = (e = extra(), patch = {}) => dayOf({ supplements: [daySupplementOf({ occurrences: [], additional: [e], ...patch })] });
+  it('an extra take can be corrected from the list, with the supplement and unit it was read with', () => {
+    const view = show(sheet(entryOf(withExtra())));
+    fireEvent.press(view.getByTestId(`supplement-extra-${eventId}`));
+    fireEvent.press(view.getByTestId(`supplement-action-correct-${eventId}`));
+    expect(view.getByText(/15\/12\/2026/)).toBeTruthy();
+    fireEvent.changeText(view.getByLabelText('Cantidad'), '3');
+    fireEvent.press(view.getByTestId('supplement-correct-save'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'correct', date: DAY, eventId, expectedUpdatedAt: eventOf().updatedAt, quantity: 3, declaredTime: null,
+      target: { supplementId, slotKey: null, unit: 'capsule', customUnitLabel: null } });
+  });
+  it('an extra take can be undone as its exact operation, with the meals it created', () => {
+    const view = show(sheet(entryOf(withExtra(extra({ nutrition: created })))));
+    fireEvent.press(view.getByTestId(`supplement-extra-${eventId}`));
+    fireEvent.press(view.getByTestId(`supplement-action-undo-${operationId}`));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'undo', date: DAY, operationId, events: [{ id: eventId, updatedAt: eventOf().updatedAt }], mealIds: [mealId] });
+  });
+  it('undo of a take whose created meal was edited elsewhere is not offered (the server would refuse the whole operation)', () => {
+    const changed = { ...created, mealChangedElsewhere: true };
+    const view = show(sheet(entryOf(withExtra(extra({ nutrition: changed })))));
+    fireEvent.press(view.getByTestId(`supplement-extra-${eventId}`));
+    expect(view.getByText(/cambió en Nutrición: no se puede deshacer desde acá/)).toBeTruthy();
+    fireEvent.press(view.getByTestId(`supplement-action-undo-${operationId}`));
+    expect(mockController.submit).not.toHaveBeenCalled();
+  });
+  it('an extra take stays barred like any write: not while the day is outdated', () => {
+    const view = show(sheet(entryOf(withExtra(), { outdated: true })));
+    fireEvent.press(view.getByTestId(`supplement-extra-${eventId}`));
+    fireEvent.press(view.getByTestId(`supplement-action-undo-${operationId}`));
+    expect(mockController.submit).not.toHaveBeenCalled();
+  });
+  it('before the first schedule an extra take needs an explicit unit: nothing from a future schedule travels, and no obligation is created', () => {
+    const day = dayOf({ date: PAST, supplements: [daySupplementOf({ version: null, occurrences: [] })], summary: { scheduled: null, resolved: null, registered: null, partialOpen: null, skipped: null, unregistered: null, pendingContext: 0 } });
+    const view = show(sheet(entryOf(day), idle(), PAST));
+    expect(view.getByText(/14\/12\/2026/)).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-additional'));
+    expect(view.getByText('Sin pauta ese día')).toBeTruthy();
+    fireEvent.press(view.getByTestId(`supplement-pick-${supplementId}`));
+    expect(view.getByText('Antes de tu primera pauta', { exact: false })).toBeTruthy();
+    fireEvent.press(view.getByText('Scoops'));
+    fireEvent.changeText(view.getByLabelText('Cantidad'), '1');
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'register', date: PAST, items: [{ supplementId, kind: 'consume', slotKey: null, quantity: 1, unit: 'scoop', customUnitLabel: null, declaredTime: null, revision }] });
+    expect(JSON.stringify(mockController.submit.mock.calls[0][0])).not.toMatch(/nutrition/);
+  });
+  it('a custom unit needs its name (1 to 24 characters) and is sent normalised', () => {
+    const day = dayOf({ date: PAST, supplements: [daySupplementOf({ version: null, occurrences: [] })] });
+    const view = show(sheet(entryOf(day), idle(), PAST));
+    fireEvent.press(view.getByTestId('supplement-additional'));
+    fireEvent.press(view.getByTestId(`supplement-pick-${supplementId}`));
+    fireEvent.press(view.getByText('Otra'));
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit).not.toHaveBeenCalled();
+    expect(view.getByText('Escribí la unidad, hasta 24 caracteres.')).toBeTruthy();
+    fireEvent.changeText(view.getByLabelText('Nombre de la unidad'), '  medida   chica ');
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ items: [{ unit: 'custom', customUnitLabel: 'medida chica', slotKey: null }] });
+  });
+  it('the catalogue, when it is already read, only suggests the unit (never a dose, equivalence or food)', () => {
+    const day = dayOf({ date: PAST, supplements: [daySupplementOf({ version: null, occurrences: [] })] });
+    const catalog = { today: DAY, orderRevision: revision, supplements: [{ id: supplementId, name: 'Magnesio', iconKey: 'capsule', sortOrder: 0, archivedAt: null, createdAt: 'x', updatedAt: 'x', versions: [{ ...version, unit: 'scoop' as const }] }] };
+    const view = show(sheet(entryOf(day), idle({ catalog: catalog as never }), PAST));
+    fireEvent.press(view.getByTestId('supplement-additional'));
+    fireEvent.press(view.getByTestId(`supplement-pick-${supplementId}`));
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ items: [{ unit: 'scoop' }] });
+    expect(view.queryByTestId('supplement-choice-none')).toBeNull();
+    expect(mockController.load).not.toHaveBeenCalled();
+  });
+  it('an archived supplement is offered only where it had a schedule or the day already passed', () => {
+    const archived = daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z', version: null, occurrences: [] });
+    const today = show(sheet(entryOf(dayOf({ supplements: [archived] }))));
+    expect(today.queryByTestId('supplement-additional')).toBeNull();
+    today.unmount();
+    const past = show(sheet(entryOf(dayOf({ date: PAST, supplements: [archived] })), idle(), PAST));
+    fireEvent.press(past.getByTestId('supplement-additional'));
+    expect(past.getByText('Archivado')).toBeTruthy();
+  });
+  it('a supplement archived today still registers a take that was scheduled on that past day, and joins its group', () => {
+    const archived = (id: string, slot: string) => daySupplementOf({ id, archivedAt: '2026-12-15T09:00:00Z', occurrences: [occurrenceOf({ slotKey: slot })] });
+    const day = dayOf({ date: PAST, supplements: [archived(supplementId, slotKey), archived(second, slot2)], summary: { scheduled: 2, resolved: 0, registered: 0, partialOpen: 0, skipped: 0, unregistered: 2, pendingContext: 0 } });
+    const view = show(sheet(entryOf(day), idle(), PAST));
+    expect(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`)).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-group-morning'));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'register', date: PAST });
+    expect((mockController.submit.mock.calls[0][0] as { items: unknown[] }).items).toHaveLength(2);
+  });
+});
+
+describe('the day of the sheet', () => {
+  it('shows the day unmistakably and keeps it if the screen moves on (midnight): nothing is sent to the new day', () => {
+    const view = show(sheet(entryOf(twoDay())));
+    expect(view.getByText(/Hoy · 15\/12\/2026/)).toBeTruthy();
+    const next = '2026-12-16';
+    view.rerender(wrap(<DayRegisterSheet controller={controller} date={next} entry={entryOf(dayOf({ date: next, today: next }))} onClose={jest.fn()} state={idle({ days: { [DAY]: entryOf(twoDay()) } })} />));
+    expect(view.getByText(/La pantalla ya cambió de día/)).toBeTruthy();
+    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'register', date: DAY });
+    expect(mockController.watchDay).toHaveBeenCalledWith(DAY);
+  });
+  it('a draft in progress keeps its own day when the screen moves on', () => {
+    const view = show(sheet(entryOf(linkedDay())));
+    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    fireEvent.press(view.getByTestId('supplement-choice-none'));
+    const next = '2026-12-16';
+    view.rerender(wrap(<DayRegisterSheet controller={controller} date={next} entry={entryOf(dayOf({ date: next, today: next }))} onClose={jest.fn()} state={idle({ days: { [DAY]: entryOf(linkedDay()) } })} />));
+    fireEvent.press(view.getByTestId('supplement-consume-save'));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ date: DAY });
+  });
+});
+
+describe('groups and summary', () => {
+  const many = (n: number) => dayOf({
+    supplements: Array.from({ length: n }, (_, i) => daySupplementOf({ id: `52200000-0000-4000-8000-${String(i + 100).padStart(12, '0')}`, name: `S${i}`, sortOrder: i, occurrences: [occurrenceOf({ slotKey: `52200000-0000-4000-8000-${String(i + 500).padStart(12, '0')}` })] })),
+    summary: { scheduled: n, resolved: 0, registered: 0, partialOpen: 0, skipped: 0, unregistered: n, pendingContext: 0 },
+  });
+  it('with more than 20 pending takes it says exactly what goes now and what stays, and sends 20 in one atomic operation', () => {
+    const view = show(sheet(entryOf(many(21))));
+    expect(view.getByText('Registrar 20 de 21 pendientes')).toBeTruthy();
+    expect(view.getByText(/Se registran 20 juntas; las otras 1 quedan pendientes/)).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-group-morning'));
+    expect((mockController.submit.mock.calls[0][0] as { items: unknown[] }).items).toHaveLength(20);
+    expect(mockController.submit).toHaveBeenCalledTimes(1);
+  });
+  it('with 20 or fewer the button promises exactly what it sends', () => {
+    const view = show(sheet(entryOf(many(20))));
+    expect(view.getByText('Registrar 20 pendientes')).toBeTruthy();
+    expect(view.queryByText(/quedan pendientes/)).toBeNull();
+  });
+  it('a partial take is shown as partial, not as nothing, and never as «sin pendientes»', () => {
+    const day = dayOf({ summary: { scheduled: 3, resolved: 1, registered: 1, partialOpen: 1, skipped: 0, unregistered: 1, pendingContext: 0 } });
+    const view = show(<HomeSupplements surface={surface(entryOf(day))} />);
+    expect(view.getByText('1 de 3 tomas completas')).toBeTruthy();
+    expect(view.getByText('1 parcial por completar · 1 sin registrar')).toBeTruthy();
+    const open = dayOf({ summary: { scheduled: 2, resolved: 1, registered: 1, partialOpen: 1, skipped: 0, unregistered: 0, pendingContext: 0 } });
+    const second = show(<HomeSupplements surface={surface(entryOf(open))} />);
+    expect(second.getByText('1 parcial por completar')).toBeTruthy();
+    expect(second.queryByText(/Sin pendientes/)).toBeNull();
+  });
+  it('a take whose remainder was skipped counts as a partial with consumption, not as skipped', () => {
+    const day = dayOf({ summary: { scheduled: 2, resolved: 2, registered: 1, partialOpen: 0, skipped: 0, unregistered: 0, pendingContext: 0 } });
+    const view = show(<HomeSupplements surface={surface(entryOf(day))} />);
+    expect(view.getByText('1 parcial con el resto omitido · Sin pendientes')).toBeTruthy();
+    expect(view.queryByText(/omitida entera/)).toBeNull();
+  });
+});
+
+describe('context over a Nutrición mark', () => {
+  const gymDay = (patch = {}) => dayOf({
+    supplements: [daySupplementOf({ occurrences: [occurrenceOf({ eligible: true })], version: { ...version, frequency: 'training' } })],
+    context: { value: 'training', source: 'nutrition', manual: null, revision: 'c'.repeat(64) }, ...patch,
+  });
+  it('shows the effective source and lets a manual choice take priority; going back removes only that choice', () => {
+    const conditional = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ eligible: true, conditional: null }), occurrenceOf({ slotKey: slot2, position: 1, eligible: false, conditional: 'not_applicable' })] })], context: { value: 'training', source: 'nutrition', manual: null, revision: 'c'.repeat(64) } });
+    const view = show(sheet(entryOf(conditional)));
+    expect(view.getByText('Tu día · Día de entrenamiento · marcado en Nutrición')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Descanso'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'context', date: DAY, context: 'rest', expectedUpdatedAt: null });
+    mockController.submit.mockClear();
+    const manual = { ...conditional, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'd'.repeat(64) } };
+    const again = show(sheet(entryOf(manual)));
+    expect(again.getByText('Tu día · Día de descanso · lo marcaste vos')).toBeTruthy();
+    fireEvent.press(again.getByLabelText('Sin definir'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'context', date: DAY, context: null, expectedUpdatedAt: '2026-12-15T11:00:00.000001Z' });
+    void gymDay;
+  });
+});
+
+describe('notices that outlive the sheet', () => {
+  const noticed = (patch = {}) => idle({ notice: { kind: 'conflict', code: 'SUPPLEMENT_DAY_CHANGED', message: 'Esa toma cambió mientras la registrabas.', date: DAY }, ...patch });
+  it('a conflict stays visible in Inicio and Nutrición with its day, a refresh and a way to dismiss it', () => {
+    const home = show(<HomeSupplements surface={surface(entryOf(twoDay()), noticed())} />);
+    expect(home.getByText(/15\/12\/2026 · Esa toma cambió/)).toBeTruthy();
+    fireEvent.press(home.getByTestId('supplement-notice-refresh'));
+    expect(mockController.loadDay).toHaveBeenCalledWith(DAY);
+    fireEvent.press(home.getByTestId('supplement-notice-dismiss'));
+    expect(mockController.dismissNotice).toHaveBeenCalledTimes(1);
+    home.unmount();
+    const nutrition = show(<NutritionSupplements surface={surface(entryOf(twoDay()), noticed())} />);
+    expect(nutrition.getByText(/Esa toma cambió/)).toBeTruthy();
+  });
+  it('shows nothing without a notice, and a write that was confirmed (notice cleared) is not presented as a problem', () => {
+    const view = show(<HomeSupplements surface={surface(entryOf(twoDay()), idle({ completed: { seq: 1, operation: 'register', supplementId, origin: null, date: DAY, nutritionTouched: false, operationId } }))} />);
+    expect(view.queryByTestId('supplement-notice-refresh')).toBeNull();
+  });
+  it('a notice without a day (catalogue) is left to the administration screens', () => {
+    const view = show(<HomeSupplements surface={surface(entryOf(twoDay()), idle({ notice: { kind: 'error', message: 'Sin día.' } }))} />);
+    expect(view.queryByText('Sin día.')).toBeNull();
+  });
+});
+
+describe('failures are not absence', () => {
+  it('an empty reading that could not be refreshed says so in Inicio and Nutrición instead of hiding the block', () => {
+    const stale = entryOf(dayOf({ supplements: [] }), { load: 'error' });
+    const home = show(<HomeSupplements surface={surface(stale)} />);
+    expect(home.getByText(/No pudimos cargar tus suplementos/)).toBeTruthy();
+    home.unmount();
+    const nutrition = show(<NutritionSupplements surface={surface(stale)} />);
+    expect(nutrition.getByTestId('nutrition-supplements-retry')).toBeTruthy();
+  });
+});
+
+describe('correcting a take whose meal is not available', () => {
+  it('does not promise what the server decides: it is tried, and a meal edited in its day is not rescaled from here', () => {
+    const gone = { ...created, mealAvailable: false, mealChangedElsewhere: true };
+    const view = show(sheet(entryOf(dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ state: 'registered', consumed: 2, remaining: 0, events: [eventOf({ nutrition: gone })] })] })] }))));
+    fireEvent.press(view.getByTestId(`supplement-more-${supplementId}-${slotKey}`));
+    fireEvent.press(view.getByTestId(`supplement-action-correct-${eventId}`));
+    expect(view.getByText(/Probamos corregir el registro: si la comida está en otro día, no se cambia nada/)).toBeTruthy();
+    expect(view.queryByText(/se corrige solo el registro/)).toBeNull();
+    fireEvent.changeText(view.getByLabelText('Cantidad'), '1');
+    fireEvent.press(view.getByTestId('supplement-correct-save'));
+    expect(mockController.submit).toHaveBeenCalledTimes(1);
+    mockController.submit.mockClear();
+    view.unmount();
+    const edited = { ...created, mealChangedElsewhere: true };
+    const blocked = show(sheet(entryOf(dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ state: 'registered', consumed: 2, remaining: 0, events: [eventOf({ nutrition: edited })] })] })] }))));
+    fireEvent.press(blocked.getByTestId(`supplement-more-${supplementId}-${slotKey}`));
+    fireEvent.press(blocked.getByTestId(`supplement-action-correct-${eventId}`));
+    expect(blocked.getByText(/cambió en Nutrición, así que no se puede corregir desde acá/)).toBeTruthy();
+    fireEvent.press(blocked.getByTestId('supplement-correct-save'));
+    expect(mockController.submit).not.toHaveBeenCalled();
   });
 });
 

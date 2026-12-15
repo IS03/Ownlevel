@@ -12,7 +12,8 @@ export type SupplementApi = {
   readDay: (date: string) => Promise<MobileApiReadResult<SupplementDay>>;
   write: (intent: SupplementWriteIntent) => Promise<MobileApiRequestResult<SupplementWriteReceipt>>;
 };
-export type SupplementNotice = { kind: 'conflict' | 'invalid' | 'terminal' | 'info' | 'error'; message: string; code?: string };
+/** `date` marks a notice of a day write: it stays visible where the day is shown, with the day it refers to, until it is dismissed. */
+export type SupplementNotice = { kind: 'conflict' | 'invalid' | 'terminal' | 'info' | 'error'; message: string; code?: string; date?: string };
 /** One retained reading of a day. `outdated` = something confirmed since (a schedule change) may have moved it: it is shown, but not written from. */
 export type DayEntry = { load: 'loading' | 'ready' | 'error' | 'denied'; day: SupplementDay | null; outdated: boolean };
 export type SupplementCompleted = {
@@ -63,7 +64,8 @@ function touchesNutrition(receipt: SupplementWriteReceipt): boolean {
   switch (receipt.operation) {
     case 'register': return receipt.events.some(event => event.nutrition !== null);
     case 'correct': return receipt.event.nutrition !== null;
-    case 'undo': return receipt.removedMealIds.length > 0 || receipt.events.some(event => event.nutrition !== null);
+    // Undo returns only {id, updatedAt, voidedAt} per event: a meal moved only if the server says it removed one.
+    case 'undo': return receipt.removedMealIds.length > 0;
     default: return false;
   }
 }
@@ -84,11 +86,18 @@ export class SupplementController {
   private dayLoadedAt = new Map<string, number>();
   /** Days a mounted screen is showing: the ones refreshed when the app comes back to the foreground. */
   private watched = new Map<string, number>();
+  /** The external write counter (training, Nutrición) each day was read at: it decides whether a recent reading still holds. */
+  private dayRevision = new Map<string, number>();
+  /** Focus/foreground refreshes asked while a write was settling: they run once it is free. */
+  private deferredDays = new Set<string>();
+  private deferredCatalog = false;
 
   constructor(
     private api: SupplementApi, private repository: SupplementIntentRepository,
     private key: () => string = () => `supplement:${Date.now()}:${Math.random().toString(36).slice(2, 12)}`,
     private now: () => number = Date.now,
+    /** Settled writes elsewhere that can move a day (a session, a Nutrición mark): a reading older than the last one is read again. */
+    private externalRevision: () => number = () => 0,
   ) {}
 
   getSnapshot = () => this.state;
@@ -142,7 +151,9 @@ export class SupplementController {
 
   /** Revalidates on focus; never while a write is settling and not twice in a burst. */
   refresh() {
-    if (this.disposed || this.busy || this.now() - this.lastLoadAt < REFRESH_MIN_MS) return Promise.resolve();
+    if (this.disposed) return Promise.resolve();
+    if (this.busy) { this.deferredCatalog = true; return Promise.resolve(); }
+    if (this.now() - this.lastLoadAt < REFRESH_MIN_MS) return Promise.resolve();
     return this.load();
   }
 
@@ -158,6 +169,7 @@ export class SupplementController {
     const generation = (this.dayGeneration.get(date) ?? 0) + 1;
     this.dayGeneration.set(date, generation);
     this.dayLoadedAt.set(date, this.now());
+    this.dayRevision.set(date, this.externalRevision());
     const previous = this.state.days[date];
     if (!previous) this.setDay(date, { load: 'loading', day: null, outdated: false });
     const run = (async () => {
@@ -174,9 +186,12 @@ export class SupplementController {
 
   /** Focus/foreground revalidation: reuses a recent confirmed read; retries a failed or outdated one. */
   refreshDay(date: string): Promise<void> {
-    if (this.disposed || this.busy) return Promise.resolve();
+    if (this.disposed) return Promise.resolve();
+    // A surface that gains focus while a write settles is not forgotten: the refresh runs when the write is free.
+    if (this.busy) { this.deferredDays.add(date); return Promise.resolve(); }
     const entry = this.state.days[date];
-    if (entry && entry.load === 'ready' && !entry.outdated && this.now() - (this.dayLoadedAt.get(date) ?? 0) < DAY_REUSE_MS) return Promise.resolve();
+    const external = this.externalRevision() !== this.dayRevision.get(date);
+    if (entry && entry.load === 'ready' && !entry.outdated && !external && this.now() - (this.dayLoadedAt.get(date) ?? 0) < DAY_REUSE_MS) return Promise.resolve();
     if (entry && entry.load !== 'ready' && this.now() - (this.dayLoadedAt.get(date) ?? 0) < REFRESH_MIN_MS) return Promise.resolve();
     return this.loadDay(date);
   }
@@ -212,10 +227,33 @@ export class SupplementController {
     this.update({ days });
   }
 
-  private markDaysOutdated() {
+  /**
+   * A confirmed catalogue change moves what every retained day shows. Readings in flight may carry the old truth, so they are
+   * dropped (their generation is superseded) and nothing joins them; every cached day is marked outdated. Returns the days to read
+   * again now: the ones a screen shows plus the ones that were being read, never the whole history.
+   */
+  private invalidateDays(): string[] {
+    const affected = new Set<string>([...this.watched.keys(), ...this.dayInflight.keys()]);
     const days: Record<string, DayEntry> = {};
-    for (const [date, entry] of Object.entries(this.state.days)) days[date] = { ...entry, outdated: true };
+    for (const [date, entry] of Object.entries(this.state.days)) {
+      days[date] = { ...entry, outdated: true };
+      this.dayGeneration.set(date, (this.dayGeneration.get(date) ?? 0) + 1);
+    }
+    this.dayInflight.clear();
     this.update({ days });
+    return [...affected];
+  }
+
+  /** The provider invalidated the shared reads because of our own write: days read at `from` were not moved by it, so they stay current. */
+  absorbExternal(from: number, to: number) {
+    this.dayRevision.forEach((value, date) => { if (value === from) this.dayRevision.set(date, to); });
+  }
+
+  private flushDeferred() {
+    if (this.disposed) return;
+    const dates = [...this.deferredDays]; this.deferredDays.clear();
+    dates.forEach(date => { if (this.watched.has(date)) void this.refreshDay(date); });
+    if (this.deferredCatalog) { this.deferredCatalog = false; void this.refresh(); }
   }
 
   dismissNotice() { if (this.state.notice) this.update({ notice: null }); }
@@ -229,7 +267,7 @@ export class SupplementController {
     // The write barrier lives here, not only in the UI: a callback kept from before a failed refresh or a denied session
     // (an open confirmation, say) must not send from data that is no longer confirmed. Recovering the SAME stored intent
     // (`recover`) stays allowed with the read down.
-    const stale = (message: string) => { this.update({ notice: { kind: 'error', message } }); };
+    const stale = (message: string) => { this.update({ notice: { kind: 'error', message, ...('date' in request ? { date: request.date } : {}) } }); };
     if ('date' in request) {
       const entry = this.state.days[request.date];
       if (!entry || entry.load !== 'ready' || !entry.day || entry.outdated) return stale('Tus datos de ese día no están actualizados, así que no guardamos el cambio. Actualizá y volvé a intentar.');
@@ -249,7 +287,7 @@ export class SupplementController {
       this.origins.set(stored.intent.idempotencyKey, origin);
       this.update({ intent: stored });
       await this.send(stored);
-    } finally { this.busy = false; }
+    } finally { this.busy = false; this.flushDeferred(); }
   }
 
   /**
@@ -268,7 +306,7 @@ export class SupplementController {
       }
       this.update({ write: 'pending', notice: null });
       await this.send(this.state.intent);
-    } finally { this.busy = false; }
+    } finally { this.busy = false; this.flushDeferred(); }
   }
 
   private async send(stored: StoredSupplementIntent) {
@@ -289,7 +327,7 @@ export class SupplementController {
       // Still «pending» until the confirmed truth is read back: no write may start from the old reading.
       const reload = async () => {
         if (date) await this.loadDay(date, false);
-        else { await this.load(); this.markDaysOutdated(); }
+        else { const affected = this.invalidateDays(); await this.load(); await Promise.all(affected.map(day => this.loadDay(day, false))); }
       };
       if (result.status === 'ok') {
         const receipt = result.data;
@@ -305,10 +343,10 @@ export class SupplementController {
       const code = result.status === 'conflict' ? result.code : undefined;
       const terminal = code === 'SUPPLEMENT_DELETED' || result.status === 'not_found';
       const message = code && CONFLICT_MESSAGES[code] ? CONFLICT_MESSAGES[code] : result.message;
-      this.update({ intent: null, notice: { kind: result.status === 'validation' ? 'invalid' : terminal ? 'terminal' : 'conflict', message, ...(code ? { code } : {}) } });
+      this.update({ intent: null, notice: { kind: result.status === 'validation' ? 'invalid' : terminal ? 'terminal' : 'conflict', message, ...(code ? { code } : {}), ...(date ? { date } : {}) } });
       await reload();
       // A deleted or missing target also moves the other reading (the day lists the supplement, the catalogue its row).
-      if (date && terminal) this.markCatalogStale();
+      if (date && terminal) await this.reconcileCatalog();
       this.update({ write: 'idle' });
       return;
     }
@@ -316,5 +354,14 @@ export class SupplementController {
       ? 'No sabemos si se guardó. Comprobar reenvía el mismo cambio, sin duplicarlo.' : 'Tu sesión necesita revalidarse. El cambio sigue guardado: comprobalo cuando vuelva.' } });
   }
 
-  private markCatalogStale() { this.lastLoadAt = 0; }
+  /**
+   * What the day just learned (a supplement deleted elsewhere) makes the retained catalogue known-obsolete: it stays visible but
+   * marked, catalogue writes are blocked until a read confirms it, and that read starts now. With no catalogue ever read there is
+   * nothing stale to protect.
+   */
+  private async reconcileCatalog() {
+    if (!this.state.catalog) { this.lastLoadAt = 0; return; }
+    this.update({ load: 'loading' });
+    await this.load();
+  }
 }

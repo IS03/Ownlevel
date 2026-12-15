@@ -1,8 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import type { SupplementFoodSnapshot } from '@/api/supplements';
 import {
-  additionalItem, consumeItem, contextText, dayRows, groupByMoment, groupItems, homeBlock, occurrenceStatus, operationEvents, parseTimeInput, pendingOf, previewMealValues,
-  showContextSelector, skipItem, summaryView,
+  additionalItem, additionalOptions, consumeItem, contextChoices, contextText, dayRows, groupByMoment, groupItems, groupPlan, homeBlock, manualChoice, occurrenceStatus, operationEvents,
+  parseTimeInput, pendingOf, previewMealValues, showContextSelector, skipItem, summaryView, undoPlan,
 } from './day-model';
 import {
   DAY, dayOf, daySupplementOf, eventOf, foodId, mealId, occRevision, occurrenceOf, operationId, revision, supplementId, version,
@@ -32,14 +32,24 @@ describe('rows and groups', () => {
     const day = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ moment: 'night' }), occurrenceOf({ slotKey: slot2, moment: 'morning', position: 1 })] })] });
     expect(groupByMoment(dayRows(day)).map(g => g.moment)).toEqual(['morning', 'night']);
   });
-  it('a group only has eligible pending takes: partial, skipped, conditional, ineligible and archived ones never join', () => {
+  it('a group only has eligible pending takes: partial, skipped, conditional and ineligible ones never join (eligibility is the server\'s for that day)', () => {
     const day = dayOf({ supplements: [
       daySupplementOf({ occurrences: [occurrenceOf(), occurrenceOf({ slotKey: slot2, position: 1, state: 'partial', consumed: 1, remaining: 1, events: [eventOf({ quantity: 1 })] }),
         occurrenceOf({ slotKey: '52200000-0000-4000-8000-0000000000a3', position: 2, state: 'skipped', skipEventId: eventOf().id }),
         occurrenceOf({ slotKey: '52200000-0000-4000-8000-0000000000a4', position: 3, eligible: false, conditional: 'pending_context' })] }),
       daySupplementOf({ id: second, archivedAt: '2026-12-10T00:00:00Z', sortOrder: 1, occurrences: [occurrenceOf({ slotKey: '52200000-0000-4000-8000-0000000000a5' })] }),
     ] });
-    expect(pendingOf(dayRows(day)).map(r => r.occurrence.slotKey)).toEqual([occurrenceOf().slotKey]);
+    // The archived supplement still had its schedule on this day (the server derived it eligible): archiving today does not rewrite the past.
+    expect(pendingOf(dayRows(day)).map(r => r.occurrence.slotKey)).toEqual([occurrenceOf().slotKey, '52200000-0000-4000-8000-0000000000a5']);
+    const gone = dayOf({ supplements: [daySupplementOf({ id: second, archivedAt: '2026-12-10T00:00:00Z', occurrences: [occurrenceOf({ eligible: false })] })] });
+    expect(pendingOf(dayRows(gone))).toEqual([]);
+  });
+  it('more than 20 pending takes are never split silently: the plan says what goes now and what stays', () => {
+    const many = dayOf({ supplements: Array.from({ length: 21 }, (_, n) => daySupplementOf({ id: `52200000-0000-4000-8000-${String(n + 100).padStart(12, '0')}`, sortOrder: n })) });
+    const plan = groupPlan(dayRows(many));
+    expect(plan).toMatchObject({ total: 21, remaining: 1 });
+    expect(plan.items).toHaveLength(20);
+    expect(groupPlan(rowsOf())).toMatchObject({ total: 2, remaining: 0 });
   });
   it('a group registers each take at its own dose, with no nutrition and its own revision (never more than 20)', () => {
     const items = groupItems(rowsOf());
@@ -67,10 +77,29 @@ describe('items', () => {
     expect(skipItem({ ...row, occurrence: occurrenceOf({ state: 'registered', consumed: 2, remaining: 0 }) })).toBeNull();
     expect(skipItem({ ...row, occurrence: occurrenceOf({ state: 'skipped' }) })).toBeNull();
   });
-  it('an additional take uses the supplement revision and the unit of the version, and never exists for an archived or unconfigured one', () => {
+  it('an additional take uses the supplement revision and the unit of the version; with no version in force it needs an explicit unit', () => {
     expect(additionalItem(daySupplementOf(), 1, null)).toMatchObject({ slotKey: null, unit: 'capsule', revision, quantity: 1 });
-    expect(additionalItem(daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z' }), 1, null)).toBeNull();
+    // A schedule archived today still counts for a day it was in force.
+    expect(additionalItem(daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z' }), 1, null)).toMatchObject({ unit: 'capsule' });
     expect(additionalItem(daySupplementOf({ version: null }), 1, null)).toBeNull();
+    expect(additionalItem(daySupplementOf({ version: null }), 1, '08:00', undefined, { unit: 'scoop', customUnitLabel: null }))
+      .toEqual({ supplementId, kind: 'consume', slotKey: null, quantity: 1, unit: 'scoop', customUnitLabel: null, declaredTime: '08:00', revision });
+    // The version of the day wins over a suggestion; a linked food of a future schedule never travels with the item.
+    expect(additionalItem(daySupplementOf(), 1, null, undefined, { unit: 'mg', customUnitLabel: null })?.unit).toBe('capsule');
+  });
+  it('an extra take is offered for active supplements (even before their first schedule) and for archived ones only where they had a schedule or the day passed', () => {
+    const active = daySupplementOf({ version: null }), archivedWithPlan = daySupplementOf({ id: second, archivedAt: '2026-12-10T00:00:00Z' });
+    const archivedNoPlan = daySupplementOf({ id: '52200000-0000-4000-8000-000000000003', archivedAt: '2026-12-10T00:00:00Z', version: null });
+    const day = dayOf({ supplements: [active, archivedWithPlan, archivedNoPlan] });
+    expect(additionalOptions(day, DAY).map(s => s.id)).toEqual([supplementId, second]);
+    expect(additionalOptions(day, '2026-12-14').map(s => s.id)).toEqual([supplementId, second, archivedNoPlan.id]);
+  });
+  it('undo plans the whole operation, the meals it created, and flags a created meal edited elsewhere (the server refuses it)', () => {
+    const created = { mode: 'created' as const, mealId, mealAvailable: true, mealChangedElsewhere: false, values: { foodQuantity: 1, foodUnit: 'g', calories: 5, proteinG: null, carbsG: null, fatG: null } };
+    const day = (nutrition: typeof created) => dayOf({ supplements: [daySupplementOf({ occurrences: [], additional: [eventOf({ slotKey: null, nutrition })] })] });
+    expect(undoPlan(day(created), operationId)).toMatchObject({ events: [{ id: eventOf().id }], mealIds: [mealId], mealChanged: false });
+    expect(undoPlan(day({ ...created, mealChangedElsewhere: true }), operationId).mealChanged).toBe(true);
+    expect(undoPlan(day({ ...created, mealAvailable: false, mealChangedElsewhere: true }), operationId).mealChanged).toBe(false);
   });
   it('undo collects every active event of the original operation, each with its revision, across supplements', () => {
     const a = eventOf(), b = eventOf({ id: '52200000-0000-4000-8000-0000000000e2', supplementId: second, updatedAt: '2026-12-15T11:00:00.000002Z' });
@@ -83,13 +112,19 @@ describe('items', () => {
 describe('summary: registered, partial, skipped and pending stay apart', () => {
   it('reads the counters; pending is not «total minus taken»', () => {
     const view = summaryView({ scheduled: 4, resolved: 3, registered: 2, partialOpen: 1, skipped: 1, unregistered: 0, pendingContext: 0 });
-    expect(view.headline).toBe('2 de 4 tomas registradas');
-    expect(view.details).toEqual(['1 parcial', '1 omitida', 'Sin pendientes']);
+    // A partial take is neither zero nor complete: the headline counts the complete ones and says so, and an open partial is never «no pending».
+    expect(view.headline).toBe('2 de 4 tomas completas');
+    expect(view.details).toEqual(['1 parcial por completar', '1 omitida entera']);
+    expect(view.details.join(' ')).not.toMatch(/Sin pendientes/);
     expect(view.fraction).toBe(0.5);
   });
-  it('counts a take with its remainder omitted as omitted, and says pending plainly', () => {
+  it('a take with its remainder omitted is not a skipped take: it has consumption', () => {
     const view = summaryView({ scheduled: 3, resolved: 2, registered: 1, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 });
-    expect(view.details).toEqual(['1 omitida', '1 pendiente']);
+    expect(view.details).toEqual(['1 parcial con el resto omitido', '1 sin registrar']);
+    expect(view.headline).toBe('1 de 3 tomas completas');
+    const all = summaryView({ scheduled: 2, resolved: 2, registered: 1, partialOpen: 0, skipped: 1, unregistered: 0, pendingContext: 0 });
+    expect(all.details).toEqual(['1 omitida entera', 'Sin pendientes']);
+    expect(all.headline).toBe('1 de 2 tomas registradas');
   });
   it('a single take uses the singular, and takes waiting on the day context are neutral, not pending', () => {
     const view = summaryView({ scheduled: 1, resolved: 1, registered: 1, partialOpen: 0, skipped: 0, unregistered: 0, pendingContext: 2 });
@@ -129,6 +164,10 @@ describe('Inicio block', () => {
     expect(homeBlock({ load: 'error', day: null, outdated: false })).toEqual({ kind: 'unavailable' });
     expect(homeBlock({ load: 'denied', day: null, outdated: false })).toEqual({ kind: 'unavailable' });
     expect(homeBlock(entry({ load: 'error' }))).toMatchObject({ kind: 'summary', stale: true });
+    // A retained EMPTY reading that could not be refreshed is not the absence of supplements.
+    expect(homeBlock(entry({ load: 'error', day: dayOf({ supplements: [] }) }))).toEqual({ kind: 'unavailable' });
+    expect(homeBlock(entry({ load: 'denied', day: dayOf({ supplements: [] }) }))).toEqual({ kind: 'unavailable' });
+    expect(homeBlock(entry({ outdated: true, day: dayOf({ supplements: [] }) }))).toEqual({ kind: 'hidden' });
     expect(homeBlock(entry({ outdated: true }))).toMatchObject({ kind: 'summary', stale: true });
   });
 });
@@ -145,6 +184,22 @@ describe('context, statuses and previews', () => {
     const manual = { ...conditional, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'c'.repeat(64) } };
     expect(showContextSelector(manual)).toBe(true);
   });
+  it('a Nutrición mark does not take the choice away: priority is session > manual > Nutrición, and the effective source is shown', () => {
+    const conditional = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ eligible: false, conditional: 'not_applicable' })] })] });
+    const gym = { ...conditional, context: { value: 'training' as const, source: 'nutrition' as const, manual: null, revision: 'c'.repeat(64) } };
+    expect(showContextSelector(gym)).toBe(true);
+    expect(contextText(gym.context)).toBe('Día de entrenamiento · marcado en Nutrición');
+    expect(manualChoice(gym)).toBe('none');
+    expect(contextChoices(gym)[0].label).toBe('Como en Nutrición');
+    // A manual rest beats the Nutrición mark; going back removes only the manual choice.
+    const manualRest = { ...gym, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'd'.repeat(64) } };
+    expect(manualChoice(manualRest)).toBe('rest');
+    expect(contextText(manualRest.context)).toBe('Día de descanso · lo marcaste vos');
+    expect(contextChoices(manualRest)[0]).toEqual({ value: 'none', label: 'Sin definir' });
+    // With a real session the day is decided by it, and nothing is labelled rest without evidence.
+    expect(showContextSelector({ ...gym, context: { ...gym.context, source: 'session' as const } })).toBe(false);
+    expect(contextText({ value: null, source: null, manual: null, revision: 'c'.repeat(64) })).toBe('Sin definir');
+  });
   it('states are readable in text', () => {
     expect(occurrenceStatus(occurrenceOf())).toBe('2 cápsulas');
     expect(occurrenceStatus(occurrenceOf({ eligible: false, conditional: 'pending_context' }))).toBe('2 cápsulas · según tu día');
@@ -160,7 +215,7 @@ describe('context, statuses and previews', () => {
     for (const bad of ['24:00', '8', '08:60', 'ab:cd', '8:5']) expect(parseTimeInput(bad)).toBeUndefined();
   });
   const food: SupplementFoodSnapshot = { foodId, name: 'Creatina', servingQuantity: 5, servingUnit: 'g', calories: 20, proteinG: null, carbsG: 0, fatG: 0.123, precision: 'label', version: 'b'.repeat(64) };
-  it('the contribution preview scales the frozen snapshot with the server rounding and never invents what the food does not declare', () => {
+  it('the contribution preview is an estimate with the server formula over the frozen snapshot and never invents what the food does not declare', () => {
     const values = previewMealValues(food, 2.5, 2)!;
     expect(values).toMatchObject({ foodQuantity: 5, foodUnit: 'g', calories: 20, proteinG: null, carbsG: 0, fatG: 0.12 });
     expect(previewMealValues(food, 1, 0)).toBeNull();

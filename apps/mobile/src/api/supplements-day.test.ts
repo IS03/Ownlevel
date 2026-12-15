@@ -10,6 +10,7 @@ import {
 
 const wire = <T,>(value: T): unknown => JSON.parse(JSON.stringify(value));
 const item: DayItem = { supplementId, kind: 'consume', slotKey, quantity: 2, unit: 'capsule', customUnitLabel: null, declaredTime: null, revision: occRevision };
+const target = { supplementId, slotKey, unit: 'capsule', customUnitLabel: null } as const;
 const register: DayIntent = { operation: 'register', idempotencyKey: 'supplement:1', date: DAY, items: [item] };
 const created = { mode: 'created', mealId, mealAvailable: true, mealChangedElsewhere: false,
   values: { foodQuantity: 3, foodUnit: 'g', calories: 12, proteinG: null, carbsG: 0, fatG: 0.5 } } as const;
@@ -86,19 +87,66 @@ describe('day receipts answer what was sent', () => {
     expect(parseDayReceipt(registered([eventOf({ nutrition: { mode: 'linked', mealId, mealAvailable: true, mealChangedElsewhere: false, values: null } })]), withLink)).toBeTruthy();
     expect(parseDayReceipt(registered([eventOf({ nutrition: created })]), withLink)).toBeUndefined();
   });
-  it('correct, undo and context validate their own shape', () => {
-    const correct: DayIntent = { operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: 't', quantity: 1, declaredTime: '09:00' };
-    const saved = (event = eventOf({ quantity: 1, declaredTime: '09:00', timeSource: 'declared' })) => ({ status: 'saved', event: wire(event) });
+  it('register: the consumption that came back is the one sent (unit, label, declared time) and a linked meal is the one picked', () => {
+    expect(parseDayReceipt(registered([eventOf({ unit: 'mg' })]), register)).toBeUndefined();
+    expect(parseDayReceipt(registered([eventOf({ customUnitLabel: 'sobre' })]), register)).toBeUndefined();
+    // Sent with no time: a «declared» one never comes back; sent with one: exactly that one.
+    expect(parseDayReceipt(registered([eventOf({ declaredTime: '08:30', timeSource: 'declared' })]), register)).toBeUndefined();
+    const declared: DayIntent = { ...register, items: [{ ...item, declaredTime: '08:30' }] };
+    expect(parseDayReceipt(registered([eventOf({ declaredTime: '08:30', timeSource: 'declared' })]), declared)).toBeTruthy();
+    expect(parseDayReceipt(registered([eventOf({ declaredTime: '09:30', timeSource: 'declared' })]), declared)).toBeUndefined();
+    expect(parseDayReceipt(registered([eventOf()]), declared)).toBeUndefined();
+    const withLink: DayIntent = { ...register, items: [{ ...item, nutrition: { mode: 'link', mealId } }] };
+    const other = '77777777-7777-4777-8777-777777777777';
+    expect(parseDayReceipt(registered([eventOf({ nutrition: { mode: 'linked', mealId: other, mealAvailable: true, mealChangedElsewhere: false, values: null } })]), withLink)).toBeUndefined();
+    const withCreate: DayIntent = { ...register, items: [{ ...item, nutrition: { mode: 'create' } }] };
+    expect(parseDayReceipt(registered([eventOf({ nutrition: { ...created, mealId: null } })]), withCreate)).toBeUndefined();
+  });
+  it('register: an event of another day or the same event twice is not this answer', () => {
+    expect(parseDayReceipt(registered([eventOf({ date: '2026-12-14' })]), register)).toBeUndefined();
+    const two: DayIntent = { ...register, items: [item, { ...item, slotKey: null, revision }] };
+    expect(parseDayReceipt(registered([eventOf(), eventOf({ slotKey: null })]), two)).toBeUndefined();
+    const same: DayIntent = { ...register, items: [{ ...item, slotKey: null, revision }, { ...item, slotKey: null, revision }] };
+    expect(parseDayReceipt(registered([eventOf({ slotKey: null }), eventOf({ slotKey: null })]), same)).toBeUndefined();
+    expect(parseDayReceipt(registered([eventOf({ slotKey: null }), eventOf({ id: mealId, slotKey: null })]), same)).toBeTruthy();
+  });
+  const correct: DayIntent = { operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: 't', quantity: 1, declaredTime: '09:00', target };
+  const saved = (event = eventOf({ quantity: 1, declaredTime: '09:00', timeSource: 'declared' })) => ({ status: 'saved', event: wire(event) });
+  it('correct: the same event, the same day, the same supplement, take and unit, with what was asked', () => {
     expect(parseDayReceipt(saved(), correct)).toMatchObject({ operation: 'correct' });
     expect(parseDayReceipt(saved(eventOf({ quantity: 2 })), correct)).toBeUndefined();
     expect(parseDayReceipt(saved(eventOf({ id: mealId, quantity: 1, declaredTime: '09:00', timeSource: 'declared' })), correct)).toBeUndefined();
-    const undo: DayIntent = { operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: 't' }] };
-    const undone = (events = [eventOf({ voidedAt: '2026-12-15T12:00:00Z' })], removedMealIds: string[] = []) => ({ status: 'undone', operationId, date: DAY, events: wire(events), removedMealIds });
-    expect(parseDayReceipt(undone(), undo)).toMatchObject({ operation: 'undo', removedMealIds: [] });
-    expect(parseDayReceipt(undone([eventOf()]), undo)).toBeUndefined();
-    expect(parseDayReceipt(undone([eventOf({ id: mealId, voidedAt: '2026-12-15T12:00:00Z' })]), undo)).toBeUndefined();
-    expect(parseDayReceipt(undone(undefined, ['nope']), undo)).toBeUndefined();
-    expect(parseDayReceipt(undone(undefined, [mealId]), undo)).toMatchObject({ removedMealIds: [mealId] });
+    const base = { quantity: 1, declaredTime: '09:00', timeSource: 'declared' } as const;
+    expect(parseDayReceipt(saved(eventOf({ ...base, date: '2026-12-14' })), correct)).toBeUndefined();
+    expect(parseDayReceipt(saved(eventOf({ ...base, supplementId: mealId })), correct)).toBeUndefined();
+    expect(parseDayReceipt(saved(eventOf({ ...base, slotKey: null })), correct)).toBeUndefined();
+    expect(parseDayReceipt(saved(eventOf({ ...base, unit: 'mg' })), correct)).toBeUndefined();
+    expect(parseDayReceipt(saved(eventOf({ ...base, voidedAt: '2026-12-15T12:00:00Z' })), correct)).toBeUndefined();
+  });
+  // The server answers an undo with {id, updatedAt, voidedAt} per event, not the whole event.
+  const undo: DayIntent = { operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: 't' }], mealIds: [mealId] };
+  const gone = { id: eventId, updatedAt: '2026-12-15T12:00:00.000001Z', voidedAt: '2026-12-15T12:00:00.000001Z' };
+  const undone = (events: unknown[] = [gone], removedMealIds: string[] = [], patch = {}) => ({ status: 'undone', operationId, date: DAY, events, removedMealIds, ...patch });
+  it('undo: accepts the minimal events the server returns, exactly the ones asked for', () => {
+    expect(parseDayReceipt(undone(), undo)).toMatchObject({ operation: 'undo', removedMealIds: [], events: [{ id: eventId, voidedAt: gone.voidedAt }] });
+    expect(parseDayReceipt(undone([gone], [mealId]), undo)).toMatchObject({ removedMealIds: [mealId] });
+    expect(parseDayReceipt(undone([{ ...gone, voidedAt: null }]), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([{ ...gone, id: mealId }]), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([]), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([gone], ['nope']), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([gone], [], { date: '2026-12-14' }), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([gone], [], { operationId: mealId }), undo)).toBeUndefined();
+  });
+  it('undo: no id twice (a duplicate cannot stand in for a missing one) and no meal that this operation did not create', () => {
+    const two: DayIntent = { ...undo, events: [{ id: eventId, updatedAt: 't' }, { id: mealId, updatedAt: 't' }] } as DayIntent;
+    expect(parseDayReceipt(undone([gone, gone]), two)).toBeUndefined();
+    expect(parseDayReceipt(undone([gone, { ...gone, id: mealId }]), two)).toBeTruthy();
+    expect(parseDayReceipt(undone([gone], [mealId, mealId]), undo)).toBeUndefined();
+    const stranger = '88888888-8888-4888-8888-888888888888';
+    expect(parseDayReceipt(undone([gone], [stranger]), undo)).toBeUndefined();
+    expect(parseDayReceipt(undone([gone], [mealId]), { ...undo, mealIds: [] } as DayIntent)).toBeUndefined();
+  });
+  it('context: the manual choice that was asked comes back', () => {
     const context: DayIntent = { operation: 'context', idempotencyKey: 'k', date: DAY, context: 'rest', expectedUpdatedAt: null };
     const answered = (manual: unknown) => ({ status: 'saved', date: DAY, context: { value: 'rest', source: 'manual', manual, revision: 'c'.repeat(64) } });
     expect(parseDayReceipt(answered({ context: 'rest', updatedAt: '2026-12-15T11:00:00.000001Z' }), context)).toMatchObject({ operation: 'context' });
@@ -111,8 +159,8 @@ describe('day receipts answer what was sent', () => {
 describe('persisted day intents', () => {
   const stamp = '2026-12-15T11:00:00.000001Z';
   const others: DayIntent[] = [
-    { operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: stamp, quantity: 1.5, declaredTime: null },
-    { operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: stamp }] },
+    { operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: stamp, quantity: 1.5, declaredTime: null, target },
+    { operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: stamp }], mealIds: [mealId] },
     { operation: 'context', idempotencyKey: 'k', date: DAY, context: null, expectedUpdatedAt: stamp },
   ];
   it('round-trips through JSON, keeping the day it was created for', () => {
@@ -127,6 +175,13 @@ describe('persisted day intents', () => {
     ['revision not a hash', { items: [{ ...item, revision: 'abc' }] }],
   ])('refuses %s', (_name, patch) => {
     expect(parseDayIntent(wire({ ...register, ...patch }))).toBeUndefined();
+  });
+  it.each([
+    ['correct without its target', { ...others[0], target: undefined }],
+    ['undo with the same event twice', { ...others[1], events: [{ id: eventId, updatedAt: stamp }, { id: eventId, updatedAt: stamp }] }],
+    ['undo with a bad meal id', { ...others[1], mealIds: ['nope'] }],
+  ])('refuses %s', (_name, intent) => {
+    expect(parseDayIntent(wire(intent))).toBeUndefined();
   });
   it('catalogue intents still parse through the shared entry point', () => {
     const archive = { operation: 'archive', idempotencyKey: 'k', supplementId, expectedUpdatedAt: '2026-12-01T10:00:00.123456Z' };
@@ -150,8 +205,8 @@ describe('day adapter', () => {
   });
   it.each([
     [register, 'POST', `/api/mobile/v1/supplements/days/${DAY}/events`, ['idempotencyKey', 'items']],
-    [{ operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: 't', quantity: 1, declaredTime: null }, 'PATCH', `/api/mobile/v1/supplements/events/${eventId}`, ['idempotencyKey', 'expectedUpdatedAt', 'quantity', 'declaredTime']],
-    [{ operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: 't' }] }, 'POST', `/api/mobile/v1/supplements/operations/${operationId}/undo`, ['idempotencyKey', 'events']],
+    [{ operation: 'correct', idempotencyKey: 'k', date: DAY, eventId, expectedUpdatedAt: 't', quantity: 1, declaredTime: null, target }, 'PATCH', `/api/mobile/v1/supplements/events/${eventId}`, ['idempotencyKey', 'expectedUpdatedAt', 'quantity', 'declaredTime']],
+    [{ operation: 'undo', idempotencyKey: 'k', date: DAY, operationId, events: [{ id: eventId, updatedAt: 't' }], mealIds: [] }, 'POST', `/api/mobile/v1/supplements/operations/${operationId}/undo`, ['idempotencyKey', 'events']],
     [{ operation: 'context', idempotencyKey: 'k', date: DAY, context: 'rest', expectedUpdatedAt: null }, 'PUT', `/api/mobile/v1/supplements/days/${DAY}/context`, ['idempotencyKey', 'context', 'expectedUpdatedAt']],
   ] as unknown as [DayIntent, string, string, string[]][])('%#: routes %s and sends only what the contract accepts (the day of correct/undo stays local)', async (intent, method, path, keys) => {
     const c = client();

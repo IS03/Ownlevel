@@ -30,8 +30,12 @@ export function groupByMoment(rows: readonly DayRow[]): { moment: SupplementMome
   return MOMENT_ORDER.map(moment => ({ moment, rows: rows.filter(row => row.occurrence.moment === moment) })).filter(group => group.rows.length > 0);
 }
 
-/** Only occurrences that are due, with no consumption and no decision: partial, skipped, conditional and out-of-schedule ones never join a group. */
-export const isPendingEligible = (row: DayRow) => row.occurrence.eligible && row.occurrence.state === 'unregistered' && row.supplement.archivedAt === null;
+/**
+ * Only occurrences that are due, with no consumption and no decision: partial, skipped, conditional and out-of-schedule ones never join a
+ * group. Eligibility is the server's, for THAT day: a supplement archived today still had its schedule on a past day (the archive only
+ * ends the schedule from its cut-off on), so `archivedAt` never decides it.
+ */
+export const isPendingEligible = (row: DayRow) => row.occurrence.eligible && row.occurrence.state === 'unregistered';
 export const pendingOf = (rows: readonly DayRow[]) => rows.filter(isPendingEligible);
 /** A linked supplement offers a nutritional decision on its own; inside a group it is registered as supplement only. */
 export const hasLink = (row: DayRow) => row.supplement.version?.nutrition != null;
@@ -49,26 +53,57 @@ export function skipItem(row: DayRow): DayItem | null {
   const kind = occurrence.state === 'unregistered' ? 'skip_slot' : occurrence.state === 'partial' ? 'skip_remainder' : null;
   return kind ? { supplementId: supplement.id, kind, slotKey: occurrence.slotKey, quantity: null, unit: null, customUnitLabel: null, declaredTime: null, revision: occurrence.revision } : null;
 }
-/** An extra take outside the schedule: the revision is the supplement's `scheduleRevision`, the unit the one of the day's version. */
-export function additionalItem(supplement: DaySupplement, quantity: number, declaredTime: string | null, nutrition?: DayItem['nutrition']): DayItem | null {
-  const version = supplement.version;
-  if (!version || supplement.archivedAt) return null;
-  return { supplementId: supplement.id, kind: 'consume', slotKey: null, quantity, unit: version.unit, customUnitLabel: version.customUnitLabel, declaredTime,
+export type ExplicitUnit = { unit: SupplementUnit; customUnitLabel: string | null };
+/**
+ * An extra take outside the schedule: the revision is the supplement's `scheduleRevision`. The unit is the one of the day's version;
+ * with no version in force that day (before the first schedule) it is the one the user chose, explicit and never taken from a future
+ * schedule. null when there is neither.
+ */
+export function additionalItem(supplement: DaySupplement, quantity: number, declaredTime: string | null, nutrition?: DayItem['nutrition'], explicit?: ExplicitUnit | null): DayItem | null {
+  const unit = supplement.version ? { unit: supplement.version.unit, customUnitLabel: supplement.version.customUnitLabel } : explicit ?? null;
+  if (!unit) return null;
+  return { supplementId: supplement.id, kind: 'consume', slotKey: null, quantity, unit: unit.unit, customUnitLabel: unit.customUnitLabel, declaredTime,
     revision: supplement.scheduleRevision, ...(nutrition && nutrition.mode !== 'none' ? { nutrition } : {}) };
 }
-export function groupItems(rows: readonly DayRow[]): DayItem[] {
-  return pendingOf(rows).slice(0, MAX_GROUP).map(row => consumeItem(row, row.occurrence.dose, null));
+
+/**
+ * The supplements offered for an extra take on `date`: the active ones (even before their first schedule: C3), and an archived one only
+ * for a day where it still had its schedule or that already passed. Never a supplement archived for today and later.
+ */
+export function additionalOptions(day: SupplementDay, date: string): DaySupplement[] {
+  return day.supplements.filter(s => s.archivedAt === null || s.version !== null || date < day.today);
 }
 
-/** Every active event of an operation, each with its revision: Deshacer reverts the whole operation or nothing. */
-export function operationEvents(day: SupplementDay, operationId: string): { id: string; updatedAt: string }[] {
-  const seen = new Map<string, string>();
+/** What a group registers at once: the server's atomic limit is 20, so more pending takes are never split silently. */
+export function groupPlan(rows: readonly DayRow[]): { items: DayItem[]; total: number; remaining: number } {
+  const pending = pendingOf(rows);
+  const taken = pending.slice(0, MAX_GROUP);
+  return { items: taken.map(row => consumeItem(row, row.occurrence.dose, null)), total: pending.length, remaining: pending.length - taken.length };
+}
+export const groupItems = (rows: readonly DayRow[]): DayItem[] => groupPlan(rows).items;
+
+function activeEvents(day: SupplementDay, operationId: string): SupplementEvent[] {
+  const seen = new Map<string, SupplementEvent>();
   for (const supplement of day.supplements) {
     for (const event of [...supplement.occurrences.flatMap(o => o.events), ...supplement.additional]) {
-      if (event.operationId === operationId && event.voidedAt === null) seen.set(event.id, event.updatedAt);
+      if (event.operationId === operationId && event.voidedAt === null) seen.set(event.id, event);
     }
   }
-  return [...seen].map(([id, updatedAt]) => ({ id, updatedAt }));
+  return [...seen.values()];
+}
+/** Every active event of an operation, each with its revision: Deshacer reverts the whole operation or nothing. */
+export function operationEvents(day: SupplementDay, operationId: string): { id: string; updatedAt: string }[] {
+  return activeEvents(day, operationId).map(({ id, updatedAt }) => ({ id, updatedAt }));
+}
+/** What Deshacer asks for, plus the meals this operation created (the only ones the server may report as removed). */
+export function undoPlan(day: SupplementDay, operationId: string): { events: { id: string; updatedAt: string }[]; mealIds: string[]; mealChanged: boolean } {
+  const events = activeEvents(day, operationId);
+  const created = events.flatMap(e => (e.nutrition?.mode === 'created' && e.nutrition.mealId ? [e.nutrition] : []));
+  return {
+    events: events.map(({ id, updatedAt }) => ({ id, updatedAt })), mealIds: created.map(n => n.mealId as string),
+    // A meal this operation created that was edited elsewhere: the server refuses the whole undo (nothing changes).
+    mealChanged: created.some(n => n.mealAvailable && n.mealChangedElsewhere),
+  };
 }
 export function findEvent(day: SupplementDay, eventId: string): SupplementEvent | null {
   for (const supplement of day.supplements) {
@@ -112,14 +147,21 @@ export function contextText(context: DayContext): string {
   const source = context.source === 'session' ? 'por tu sesión' : context.source === 'manual' ? 'lo marcaste vos' : context.source === 'nutrition' ? 'marcado en Nutrición' : null;
   return source ? `${value} · ${source}` : value;
 }
-/** The manual selector only when it matters (a conditional schedule exists or one was set) and no real session/Nutrición mark decides the day. */
+/**
+ * The manual selector when it matters (a conditional schedule exists or one was set) and no real session decides the day. Priority is
+ * session > manual > Nutrición's mark: a manual choice therefore beats a Nutrición mark, so the selector stays available over it.
+ */
 export function showContextSelector(day: SupplementDay): boolean {
-  if (day.context.source === 'session' || day.context.source === 'nutrition') return false;
-  return day.context.source === 'manual' || day.supplements.some(s => s.archivedAt === null && s.occurrences.some(o => o.conditional !== null));
+  if (day.context.source === 'session') return false;
+  return day.context.manual !== null || day.supplements.some(s => s.occurrences.some(o => o.conditional !== null));
 }
-export const contextChoices: { value: SupplementContextValue | null; label: string }[] = [
-  { value: null, label: 'Sin definir' }, { value: 'training', label: 'Entreno' }, { value: 'rest', label: 'Descanso' },
-];
+/** The manual choice (what the selector writes), apart from the effective value shown in the text. */
+export const manualChoice = (day: SupplementDay): 'training' | 'rest' | 'none' => day.context.manual?.context ?? 'none';
+export function contextChoices(day: SupplementDay): { value: SupplementContextValue | 'none'; label: string }[] {
+  // «Sin definir» only removes the manual choice: with a Nutrición mark the day still resolves from it.
+  return [{ value: 'none', label: day.context.source === 'nutrition' ? 'Como en Nutrición' : 'Sin definir' },
+    { value: 'training', label: 'Entreno' }, { value: 'rest', label: 'Descanso' }];
+}
 
 export type SummaryView = {
   /** Fraction of the scheduled takes registered in full (null when nothing is scheduled: never 0/0). */
@@ -128,7 +170,10 @@ export type SummaryView = {
   details: string[];
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** Registered, partial, skipped and pending stay apart: pending is not «total minus taken». */
+/**
+ * Complete, partial (open or with the remainder skipped), skipped as a whole and not registered stay apart: pending is not «total minus
+ * taken», a partial take is neither zero nor complete, and «resolved» (complete + skipped + remainder skipped) is not «consumed».
+ */
 export function summaryView(summary: DaySummary): SummaryView {
   const { scheduled, registered, partialOpen, skipped, unregistered, resolved, pendingContext } = summary;
   const context = pendingContext > 0 ? [`${plural(pendingContext, 'toma según tu día', 'tomas según tu día')}`] : [];
@@ -136,13 +181,17 @@ export function summaryView(summary: DaySummary): SummaryView {
     return { fraction: null, headline: 'Sin tomas programadas', details: context };
   }
   const remainderSkipped = Math.max(resolved - registered - skipped, 0);
+  const withConsumption = partialOpen + remainderSkipped;
   const details = [
-    ...(partialOpen > 0 ? [plural(partialOpen, 'parcial', 'parciales')] : []),
-    ...(skipped + remainderSkipped > 0 ? [plural(skipped + remainderSkipped, 'omitida', 'omitidas')] : []),
-    ...(unregistered > 0 ? [plural(unregistered, 'pendiente', 'pendientes')] : ['Sin pendientes']),
+    ...(partialOpen > 0 ? [plural(partialOpen, 'parcial por completar', 'parciales por completar')] : []),
+    ...(remainderSkipped > 0 ? [plural(remainderSkipped, 'parcial con el resto omitido', 'parciales con el resto omitido')] : []),
+    ...(skipped > 0 ? [plural(skipped, 'omitida entera', 'omitidas enteras')] : []),
+    ...(unregistered > 0 ? [plural(unregistered, 'sin registrar', 'sin registrar')] : partialOpen === 0 ? ['Sin pendientes'] : []),
     ...context,
   ];
-  return { fraction: registered / scheduled, headline: `${registered} de ${scheduled} ${scheduled === 1 ? 'toma registrada' : 'tomas registradas'}`, details };
+  // With partial takes «registradas» would read as if they counted for nothing: the headline then counts the complete ones.
+  const noun = withConsumption > 0 ? (scheduled === 1 ? 'toma completa' : 'tomas completas') : (scheduled === 1 ? 'toma registrada' : 'tomas registradas');
+  return { fraction: registered / scheduled, headline: `${registered} de ${scheduled} ${noun}`, details };
 }
 
 // ----------------------------------------------------------------------------------------------------------- Inicio
@@ -162,7 +211,8 @@ export function homeBlock(entry: DayEntry | undefined): HomeBlock {
   if (!day) return entry.load === 'error' || entry.load === 'denied' ? { kind: 'unavailable' } : { kind: 'hidden' };
   const active = day.supplements.some(s => s.archivedAt === null);
   const facts = day.supplements.some(s => s.additional.length > 0 || s.occurrences.some(o => o.events.length > 0)) || day.context.manual !== null;
-  if (!active && !facts) return { kind: 'hidden' };
+  // A retained reading that could not be refreshed is not the absence of supplements: an «empty» day that is stale says so.
+  if (!active && !facts) return entry.load === 'error' || entry.load === 'denied' ? { kind: 'unavailable' } : { kind: 'hidden' };
   return { kind: 'summary', day, view: summaryView(day.summary), stale: entry.load !== 'ready' || entry.outdated };
 }
 
@@ -183,17 +233,19 @@ export { parseAmount };
 export const amountInput = (value: number) => String(value).replace('.', ',');
 
 /**
- * The meal a `create` would write, with the server's scaling (same formula and rounding as a food by quantity in Nutrición) over the
- * frozen snapshot of the version in force. null when it cannot be computed or would not carry calories: no estimate is invented.
+ * An estimate of the meal a `create` would write: the server's formula and rounding over the frozen snapshot of the version in force.
+ * null when it cannot be computed or would not carry calories. It is shown as an estimate, never as the final figure.
  */
 export function previewMealValues(food: SupplementFoodSnapshot, quantityPerUnit: number, quantity: number): MealValues | null {
   if (!(food.servingQuantity > 0) || !(quantity > 0) || !(quantityPerUnit > 0)) return null;
-  const foodQuantity = Math.round(quantity * quantityPerUnit * 10000) / 10000;
+  const foodQuantity = quantity * quantityPerUnit;
   const factor = foodQuantity / food.servingQuantity;
   const macro = (value: number | null) => value === null ? null : Math.floor((value * factor + 2.220446049250313e-16) * 100 + 0.5) / 100;
   const calories = Math.floor(food.calories * factor + 0.5);
   if (calories <= 0) return null;
-  return { foodQuantity, foodUnit: food.servingUnit, calories, proteinG: macro(food.proteinG), carbsG: macro(food.carbsG), fatG: macro(food.fatG) };
+  // Only an estimate for the screen: the server scales with exact decimals, so a value on a rounding edge can differ by one unit. The meal
+  // that is created carries the server's figures, shown as confirmed once it exists.
+  return { foodQuantity: Math.round(foodQuantity * 1e6) / 1e6, foodUnit: food.servingUnit, calories, proteinG: macro(food.proteinG), carbsG: macro(food.carbsG), fatG: macro(food.fatG) };
 }
 
 export function mealValuesText(values: MealValues): string {

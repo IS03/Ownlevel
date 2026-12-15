@@ -168,17 +168,21 @@ export type DayItem = {
  */
 export type DayIntent =
   | { operation: 'register'; idempotencyKey: string; date: string; items: DayItem[] }
-  | { operation: 'correct'; idempotencyKey: string; date: string; eventId: string; expectedUpdatedAt: string; quantity: number; declaredTime: string | null }
-  | { operation: 'undo'; idempotencyKey: string; date: string; operationId: string; events: { id: string; updatedAt: string }[] }
+  | { operation: 'correct'; idempotencyKey: string; date: string; eventId: string; expectedUpdatedAt: string; quantity: number; declaredTime: string | null; target: CorrectTarget }
+  | { operation: 'undo'; idempotencyKey: string; date: string; operationId: string; events: { id: string; updatedAt: string }[]; mealIds: string[] }
   | { operation: 'context'; idempotencyKey: string; date: string; context: SupplementContextValue | null; expectedUpdatedAt: string | null };
 export type DayOperation = DayIntent['operation'];
+/** What the event being corrected was when it was read (local only, never sent): the receipt must be that same event. */
+export type CorrectTarget = { supplementId: string; slotKey: string | null; unit: SupplementUnit | null; customUnitLabel: string | null };
+/** What the server returns for each event of an undone operation (not the full event). */
+export type UndoneEvent = { id: string; updatedAt: string; voidedAt: string };
 export type SupplementWriteIntent = SupplementIntent | DayIntent;
 export type SupplementWriteOperation = SupplementWriteIntent['operation'];
 
 export type DayReceipt =
   | { operation: 'register'; operationId: string; date: string; events: SupplementEvent[] }
   | { operation: 'correct'; event: SupplementEvent }
-  | { operation: 'undo'; operationId: string; date: string; events: SupplementEvent[]; removedMealIds: string[] }
+  | { operation: 'undo'; operationId: string; date: string; events: UndoneEvent[]; removedMealIds: string[] }
   | { operation: 'context'; date: string; context: DayContext };
 export type SupplementWriteReceipt = SupplementReceipt | DayReceipt;
 
@@ -187,7 +191,7 @@ export const isDayIntent = (intent: SupplementWriteIntent): intent is DayIntent 
 
 const itemKey = (i: { supplementId: string; kind: string; slotKey: string | null }) => `${i.supplementId}|${i.kind}|${i.slotKey ?? ''}`;
 
-/** A receipt must answer exactly what was sent: same day, same operation, the events that were asked for. */
+/** A receipt must answer exactly what was sent: same day, same operation, the events that were asked for, with what was asked. */
 export function parseDayReceipt(v: unknown, intent: DayIntent): DayReceipt | undefined {
   if (!record(v)) return undefined;
   switch (intent.operation) {
@@ -196,29 +200,47 @@ export function parseDayReceipt(v: unknown, intent: DayIntent): DayReceipt | und
       if (v.status !== 'registered' || !isUuid(v.operationId) || v.date !== intent.date || !events || events.length !== intent.items.length) return undefined;
       const pending = new Map<string, DayItem[]>();
       for (const item of intent.items) pending.set(itemKey(item), [...(pending.get(itemKey(item)) ?? []), item]);
+      const ids = new Set<string>();
       for (const event of events) {
         const candidates = pending.get(itemKey(event));
         const match = candidates?.shift();
-        if (!match || event.date !== intent.date || event.operationId !== v.operationId || event.voidedAt !== null
-          || (event.kind === 'consume' && event.quantity !== match.quantity)) return undefined;
-        // The mode asked for is the mode that came back: a meal is never claimed that was not requested.
+        if (!match || ids.has(event.id) || event.date !== intent.date || event.operationId !== v.operationId || event.voidedAt !== null) return undefined;
+        ids.add(event.id);
+        if (event.kind === 'consume') {
+          // The consumption that came back is the one that was sent: quantity, unit, label and declared time (no time = never «declared»).
+          if (event.quantity !== match.quantity || event.unit !== match.unit || event.customUnitLabel !== match.customUnitLabel) return undefined;
+          if (match.declaredTime === null ? event.timeSource === 'declared' : event.declaredTime !== match.declaredTime) return undefined;
+        } else if (event.quantity !== null || event.declaredTime !== null) return undefined;
+        // The mode asked for is the mode that came back: a meal is never claimed that was not requested, nor another one linked.
         const asked = match.nutrition?.mode ?? 'none';
         const got = event.nutrition?.mode === 'created' ? 'create' : event.nutrition?.mode === 'linked' ? 'link' : 'none';
         if (asked !== got) return undefined;
+        if (match.nutrition?.mode === 'link' && event.nutrition?.mealId !== match.nutrition.mealId) return undefined;
+        if (match.nutrition?.mode === 'create' && event.nutrition?.mealId == null) return undefined;
       }
       return { operation: 'register', operationId: v.operationId, date: intent.date, events };
     }
     case 'correct': {
       const event = parseSupplementEvent(v.event);
-      return v.status === 'saved' && event && event.id === intent.eventId && event.kind === 'consume' && event.quantity === intent.quantity
-        && event.declaredTime === intent.declaredTime ? { operation: 'correct', event } : undefined;
+      const { target } = intent;
+      return v.status === 'saved' && event && event.id === intent.eventId && event.date === intent.date && event.kind === 'consume' && event.voidedAt === null
+        && event.quantity === intent.quantity && event.declaredTime === intent.declaredTime && event.supplementId === target.supplementId && event.slotKey === target.slotKey
+        && event.unit === target.unit && event.customUnitLabel === target.customUnitLabel ? { operation: 'correct', event } : undefined;
     }
     case 'undo': {
-      const events = parseEvents(v.events);
-      if (v.status !== 'undone' || v.operationId !== intent.operationId || v.date !== intent.date || !events || !Array.isArray(v.removedMealIds) || !v.removedMealIds.every(isUuid)) return undefined;
-      const asked = new Set(intent.events.map(e => e.id));
-      if (events.length !== asked.size || !events.every(e => asked.has(e.id) && e.voidedAt !== null && e.operationId === intent.operationId)) return undefined;
-      return { operation: 'undo', operationId: intent.operationId, date: intent.date, events, removedMealIds: v.removedMealIds as string[] };
+      // The server answers an undo with {id, updatedAt, voidedAt} per event: the same ones that were asked for, each exactly once.
+      if (v.status !== 'undone' || v.operationId !== intent.operationId || v.date !== intent.date || !Array.isArray(v.events) || !Array.isArray(v.removedMealIds)) return undefined;
+      const events: UndoneEvent[] = [];
+      for (const e of v.events) {
+        if (!record(e) || !isUuid(e.id) || !stamp(e.updatedAt) || !stamp(e.voidedAt)) return undefined;
+        events.push({ id: e.id, updatedAt: e.updatedAt, voidedAt: e.voidedAt });
+      }
+      const asked = new Set(intent.events.map(e => e.id)), got = new Set(events.map(e => e.id));
+      if (events.length !== asked.size || got.size !== asked.size || !events.every(e => asked.has(e.id))) return undefined;
+      // A removed meal is one this operation created: never another one, never twice.
+      const removed = v.removedMealIds;
+      if (!removed.every(isUuid) || new Set(removed).size !== removed.length || !removed.every(id => intent.mealIds.includes(id))) return undefined;
+      return { operation: 'undo', operationId: intent.operationId, date: intent.date, events, removedMealIds: removed as string[] };
     }
     case 'context': {
       const context = parseDayContext(v.context);
@@ -250,13 +272,18 @@ export function parseDayIntent(v: unknown): DayIntent | undefined {
       const items = v.items.map(parseItem);
       return items.some(i => !i) ? undefined : { operation: 'register', idempotencyKey: key, date, items: items as DayItem[] };
     }
-    case 'correct':
-      return isUuid(v.eventId) && stamp(v.expectedUpdatedAt) && num(v.quantity) && nullable(v.declaredTime, isTime)
-        ? { operation: 'correct', idempotencyKey: key, date, eventId: v.eventId, expectedUpdatedAt: v.expectedUpdatedAt, quantity: v.quantity, declaredTime: v.declaredTime } : undefined;
+    case 'correct': {
+      const t = v.target;
+      if (!isUuid(v.eventId) || !stamp(v.expectedUpdatedAt) || !num(v.quantity) || !nullable(v.declaredTime, isTime) || !record(t) || !isUuid(t.supplementId) || !nullable(t.slotKey, isUuid)
+        || !nullable(t.unit, (u): u is SupplementUnit => oneOf(SUPPLEMENT_UNITS, u)) || !nullable(t.customUnitLabel, text)) return undefined;
+      return { operation: 'correct', idempotencyKey: key, date, eventId: v.eventId, expectedUpdatedAt: v.expectedUpdatedAt, quantity: v.quantity, declaredTime: v.declaredTime,
+        target: { supplementId: t.supplementId, slotKey: t.slotKey, unit: t.unit, customUnitLabel: t.customUnitLabel } };
+    }
     case 'undo': {
-      if (!isUuid(v.operationId) || !Array.isArray(v.events) || v.events.length < 1 || v.events.length > 20) return undefined;
+      if (!isUuid(v.operationId) || !Array.isArray(v.events) || v.events.length < 1 || v.events.length > 20 || !Array.isArray(v.mealIds) || !v.mealIds.every(isUuid)) return undefined;
       const events = v.events.map(e => record(e) && isUuid(e.id) && stamp(e.updatedAt) ? { id: e.id, updatedAt: e.updatedAt } : undefined);
-      return events.some(e => !e) ? undefined : { operation: 'undo', idempotencyKey: key, date, operationId: v.operationId, events: events as { id: string; updatedAt: string }[] };
+      if (events.some(e => !e) || new Set(events.map(e => e!.id)).size !== events.length) return undefined;
+      return { operation: 'undo', idempotencyKey: key, date, operationId: v.operationId, events: events as { id: string; updatedAt: string }[], mealIds: v.mealIds as string[] };
     }
     case 'context':
       return nullable(v.context, (x): x is SupplementContextValue => oneOf(SUPPLEMENT_CONTEXT_VALUES, x)) && nullable(v.expectedUpdatedAt, stamp)
@@ -279,7 +306,7 @@ export function mutateSupplementDay(client: MobileApiClient, intent: DayIntent, 
     }
     case 'correct':
       return client.request({ method: 'PATCH', path: `${SUPPLEMENTS_API_PATH}/events/${intent.eventId}`, signal, parse,
-        body: { idempotencyKey: intent.idempotencyKey, expectedUpdatedAt: intent.expectedUpdatedAt, quantity: intent.quantity, declaredTime: intent.declaredTime } });
+        body: { idempotencyKey: intent.idempotencyKey, expectedUpdatedAt: intent.expectedUpdatedAt, quantity: intent.quantity, declaredTime: intent.declaredTime } });  // target: local only
     case 'undo':
       return client.request({ method: 'POST', path: `${SUPPLEMENTS_API_PATH}/operations/${intent.operationId}/undo`, signal, parse, body: { idempotencyKey: intent.idempotencyKey, events: intent.events } });
     case 'context':

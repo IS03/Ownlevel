@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { useMobileApi } from '@/api';
 import { createMobileApiClient, type MobileApiClient } from '@/api/client';
 import { bindAuthToOwner } from '@/api/owner-auth';
-import { invalidateConfirmedReads } from '@/api/confirmed-read-cache';
+import { invalidateConfirmedReads, settledWritesFor } from '@/api/confirmed-read-cache';
 import { shouldRefreshOnForeground } from '@/api/resource';
 import { fetchSupplementCatalog } from '@/api/supplements';
 import { fetchSupplementDay, writeSupplement } from '@/api/supplements-day';
@@ -46,6 +46,9 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
     const controller = new SupplementController(
       { read: () => fetchSupplementCatalog(client, life.signal), readDay: date => fetchSupplementDay(client, date, life.signal), write: intent => writeSupplement(client, intent, life.signal) },
       new SupplementIntentRepository(AsyncStorage, userId),
+      undefined, undefined,
+      // Settled writes elsewhere that can move a day (a finished session, a Nutrición mark or meal): the app client's own counter.
+      () => settledWritesFor(appClient, ['training', 'nutrition']),
     );
     setCurrent({ userId, controller });
     // Only the journal at start: the catalogue is read by the administration screens and the day by whoever shows it.
@@ -58,7 +61,10 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       if (!completed || completed.seq <= seen) return;
       seen = completed.seq;
       if (completed.nutritionTouched && appClient) {
+        const before = settledWritesFor(appClient, ['training', 'nutrition']);
         try { invalidateConfirmedReads(appClient, `/api/mobile/v1/nutrition/days/${completed.date ?? 'x'}`); } catch { /* a later focus read still revalidates */ }
+        // This invalidation is our own write's: the days read up to now were not moved by it, so they do not read again for it.
+        controller.absorbExternal(before, settledWritesFor(appClient, ['training', 'nutrition']));
       }
     });
     let previous = AppState.currentState;

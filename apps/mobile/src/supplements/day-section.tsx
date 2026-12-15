@@ -3,15 +3,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
+import type { SupplementCatalog } from '@/api/supplements';
 import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import {
-  contextChoices, contextText, consumeItem, dayRows, groupByMoment, groupItems, occurrenceStatus, operationEvents, pendingOf, showContextSelector, skipItem, summaryView, eventNutritionText,
-  eventTimeText, hasLink, findEvent, type DayRow, type SummaryView,
+  additionalOptions, contextChoices, contextText, consumeItem, dayRows, groupByMoment, groupPlan, manualChoice, occurrenceStatus, pendingOf, showContextSelector, skipItem, summaryView,
+  eventNutritionText, eventTimeText, hasLink, findEvent, undoPlan, type DayRow, type ExplicitUnit, type SummaryView,
 } from './day-model';
 import { ActionsBody, AdditionalBody, ConsumeBody, CorrectBody, type ConsumeTarget, type RowAction } from './day-sheets';
-import { doseText, momentLabels, supplementIcon } from './model';
+import { doseText, formatDisplayDate, momentLabels, supplementIcon } from './model';
 import { WriteStatus } from './shared';
 
 const RING = 44;
@@ -54,10 +55,25 @@ export function SupplementSummary({ view, stale, onPress, testID, title }: { vie
   );
 }
 
-/** A write that is not settled is shown wherever the supplements are, with its own recovery (the same journal, one queue). */
+/**
+ * A write that is not settled is shown wherever the supplements are, with its own recovery (the same journal, one queue). A settled
+ * one that ended in a conflict or an error keeps its notice here too, with the day it refers to and a way to refresh: closing the
+ * sheet or settling it from another surface never turns it into silence, and a confirmation never shows a notice.
+ */
 export function PendingWrite({ controller, state }: { controller: SupplementController | null; state: SupplementState }) {
-  if (!controller || state.write === 'idle') return null;
-  return <WriteStatus controller={controller} state={state} />;
+  if (!controller) return null;
+  if (state.write !== 'idle') return <WriteStatus controller={controller} state={state} />;
+  const { notice } = state;
+  if (!notice?.date) return null;
+  const date = notice.date;
+  return (
+    <InlineNotice message={`${formatDisplayDate(date)} · ${notice.message}`} tone={notice.kind === 'error' ? 'error' : 'neutral'}>
+      <View style={styles.noticeActions}>
+        <Button label="Actualizar" onPress={() => void controller.loadDay(date)} testID="supplement-notice-refresh" variant="quiet" />
+        <Button label="Entendido" onPress={() => controller.dismissNotice()} testID="supplement-notice-dismiss" variant="quiet" />
+      </View>
+    </InlineNotice>
+  );
 }
 
 // ----------------------------------------------------------------------------------------------------------------
@@ -67,14 +83,30 @@ type View_ =
   | { k: 'consume'; supplementId: string; slotKey: string | null; quantity: number; revision: string }
   | { k: 'correct'; supplementId: string; eventId: string; updatedAt: string }
   | { k: 'actions'; supplementId: string; slotKey: string | null }
+  | { k: 'extra'; supplementId: string; eventId: string }
   | { k: 'additional' };
 
 const rowKey = (row: DayRow) => `${row.supplement.id}:${row.occurrence.slotKey}`;
+const dayText = (date: string, today: string | null) => `${date === today ? 'Hoy · ' : ''}${formatDisplayDate(date)}`;
 
-/** The one sheet where the day is logged: list by moment, quick actions, group, extras, context. Each step is a view inside it. */
-export function DayRegisterSheet({ date, entry, controller, state, onClose }: { date: string; entry: DayEntry | undefined; controller: SupplementController | null; state: SupplementState; onClose: () => void }) {
+/** The unit a supplement was last configured with: only a starting point for a take before its first schedule (never dose, equivalence or food). */
+function suggestedUnit(catalog: SupplementCatalog | null, supplementId: string): ExplicitUnit | null {
+  const versions = catalog?.supplements.find(s => s.id === supplementId)?.versions;
+  const first = versions && versions.length > 0 ? [...versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom))[0] : null;
+  return first ? { unit: first.unit, customUnitLabel: first.customUnitLabel } : null;
+}
+
+/**
+ * The one sheet where the day is logged: list by moment, quick actions, group, extras, context. Each step is a view inside it. The day is
+ * fixed when the sheet opens: if the screen moves on to another day (midnight) this one keeps its own day, shown in the header, and never
+ * sends a take to the new one from retained state.
+ */
+export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, controller, state, onClose }: { date: string; entry: DayEntry | undefined; controller: SupplementController | null; state: SupplementState; onClose: () => void }) {
   const { colors } = useOwnlevelTheme();
   const origin = useId();
+  const [date] = useState(surfaceDate);
+  const entry = date === surfaceDate ? surfaceEntry : state.days[date];
+  useEffect(() => controller?.watchDay(date), [controller, date]);
   // Each step remembers the last confirmation it started after: a write of this sheet that settles later returns it to the list
   // (what the server answered), without any state set from an effect.
   const [step, setStep] = useState<{ view: View_; since: number }>({ view: { k: 'list' }, since: state.completed?.seq ?? 0 });
@@ -97,8 +129,10 @@ export function DayRegisterSheet({ date, entry, controller, state, onClose }: { 
   const usable = fresh && !future;
   const rows = day ? dayRows(day) : [];
   const find = (supplementId: string, slotKey: string | null) => rows.find(r => r.supplement.id === supplementId && r.occurrence.slotKey === slotKey) ?? null;
+  const dateText = dayText(date, day?.today ?? null);
+  const moved = date !== surfaceDate;
 
-  const register = (items: ReturnType<typeof groupItems>) => { if (usable && items.length > 0) void controller?.submit({ operation: 'register', date, items }, origin); };
+  const register = (items: ReturnType<typeof groupPlan>['items']) => { if (usable && items.length > 0) void controller?.submit({ operation: 'register', date, items }, origin); };
   const quick = (row: DayRow, quantity: number) => register([consumeItem(row, quantity, null)]);
   const back = () => setView({ k: 'list' });
   const past = day !== null && date < day.today;
@@ -110,23 +144,31 @@ export function DayRegisterSheet({ date, entry, controller, state, onClose }: { 
     const changed = !supplement || (view.slotKey === null ? supplement.scheduleRevision !== view.revision : !row || row.occurrence.revision !== view.revision);
     const target: ConsumeTarget | null = supplement ? { supplement, row, quantity: view.quantity } : null;
     body = supplement && target ? (
-      <ConsumeBody changed={changed} controller={controller} date={date} onBack={back} onReview={back} origin={origin} past={past} row={row} state={state} supplement={supplement} target={target} />
+      <ConsumeBody changed={changed} controller={controller} date={date} dateText={dateText} onBack={back} onReview={back} origin={origin} past={past} row={row} state={state}
+        suggestedUnit={supplement.version === null ? suggestedUnit(state.catalog, supplement.id) : null} supplement={supplement} target={target} />
     ) : null;
   } else if (view.k === 'correct' && day) {
     const supplement = day.supplements.find(s => s.id === view.supplementId);
     const event = findEvent(day, view.eventId);
     body = supplement && event ? (
-      <CorrectBody changed={event.updatedAt !== view.updatedAt || event.voidedAt !== null} controller={controller} date={date} event={event} onBack={back} onReview={back} origin={origin} state={state} supplement={supplement} />
+      <CorrectBody changed={event.updatedAt !== view.updatedAt || event.voidedAt !== null} controller={controller} date={date} dateText={dateText} event={event} onBack={back} onReview={back} origin={origin} state={state} supplement={supplement} />
     ) : null;
   } else if (view.k === 'actions' && day) {
     const row = find(view.supplementId, view.slotKey);
     body = row ? (
       <ActionsBody actions={actionsFor(row, day, { setView, register, usable, date, controller, origin })} controller={controller} onBack={back} state={state}
-        subtitle={occurrenceStatus(row.occurrence)} title={row.supplement.name} />
+        subtitle={`${dateText} · ${occurrenceStatus(row.occurrence)}`} title={row.supplement.name} />
+    ) : null;
+  } else if (view.k === 'extra' && day) {
+    const supplement = day.supplements.find(s => s.id === view.supplementId);
+    const event = findEvent(day, view.eventId);
+    body = supplement && event && event.voidedAt === null ? (
+      <ActionsBody actions={eventActions([event], supplement, day, { setView, register, usable, date, controller, origin })} controller={controller} onBack={back} state={state}
+        subtitle={`${dateText} · ${doseText(event.quantity ?? 0, event.unit ?? 'serving', event.customUnitLabel)} · ${eventTimeText(event)}`} title={supplement.name} />
     ) : null;
   } else if (view.k === 'additional' && day) {
-    const options = day.supplements.filter(s => s.archivedAt === null && s.version !== null);
-    body = <AdditionalBody onBack={back} onPick={s => setView({ k: 'consume', supplementId: s.id, slotKey: null, quantity: s.version?.slots[0]?.dose ?? 1, revision: s.scheduleRevision })} supplements={options} />;
+    body = <AdditionalBody dateText={dateText} onBack={back} supplements={additionalOptions(day, date)}
+      onPick={s => setView({ k: 'consume', supplementId: s.id, slotKey: null, quantity: s.version?.slots[0]?.dose ?? 1, revision: s.scheduleRevision })} />;
   }
 
   // A step whose subject is gone (the day changed under it) shows the list, which holds the current truth.
@@ -134,18 +176,40 @@ export function DayRegisterSheet({ date, entry, controller, state, onClose }: { 
   return (
     <AppSheet closeLabel="Cerrar suplementos" dismissKeyboardOnClose locked={state.write === 'pending'} onClose={onClose} style={{ backgroundColor: colors.background, maxHeight: '92%' }} testID="supplement-day-sheet">
       {view.k === 'list' || !body ? (
-        <ListBody busy={busy} controller={controller} date={date} day={day} entry={entry} future={future} fresh={fresh} onAdditional={() => setView({ k: 'additional' })} onClose={onClose}
+        <ListBody busy={busy} controller={controller} date={date} dateText={dateText} day={day} entry={entry} future={future} fresh={fresh} moved={moved} onAdditional={() => setView({ k: 'additional' })} onClose={onClose}
+          onExtra={(supplement, event) => setView({ k: 'extra', supplementId: supplement.id, eventId: event.id })}
           onMore={row => setView({ k: 'actions', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey })}
           onConsume={(row, quantity) => setView({ k: 'consume', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey, quantity, revision: row.occurrence.revision })}
-          onGroup={moment => register(groupItems(moment))} onQuick={quick} state={state} usable={usable} origin={origin} />
+          onGroup={moment => register(groupPlan(moment).items)} onQuick={quick} state={state} usable={usable} origin={origin} />
       ) : body}
     </AppSheet>
   );
 }
 
 type ActionContext = {
-  setView: (view: View_) => void; register: (items: ReturnType<typeof groupItems>) => void; usable: boolean; date: string; controller: SupplementController | null; origin: string;
+  setView: (view: View_) => void; register: (items: ReturnType<typeof groupPlan>['items']) => void; usable: boolean; date: string; controller: SupplementController | null; origin: string;
 };
+
+/** Correct and Deshacer of the events a take (or an extra take) holds: each Deshacer reverts its whole operation, with its nutritional effects. */
+function eventActions(events: SupplementEvent[], supplement: DaySupplement, day: NonNullable<DayEntry['day']>, ctx: ActionContext): RowAction[] {
+  const actions: RowAction[] = [];
+  const unitOf = (e: SupplementEvent) => doseText(e.quantity ?? 0, e.unit ?? 'serving', e.customUnitLabel);
+  for (const event of events.filter(e => e.kind === 'consume')) {
+    actions.push({ key: `correct-${event.id}`, label: `Corregir ${unitOf(event)}`, subtitle: eventTimeText(event),
+      onPress: () => ctx.setView({ k: 'correct', supplementId: supplement.id, eventId: event.id, updatedAt: event.updatedAt }) });
+  }
+  const undoable = new Map<string, SupplementEvent>();
+  for (const event of events) undoable.set(event.operationId, event);
+  for (const [operationId, event] of undoable) {
+    const plan = undoPlan(day, operationId);
+    const together = plan.events.length > 1;
+    actions.push({ key: `undo-${operationId}`, label: event.kind === 'consume' ? 'Deshacer este registro' : 'Deshacer', disabled: !ctx.usable || plan.events.length === 0 || plan.mealChanged,
+      subtitle: plan.mealChanged ? 'La comida que creó cambió en Nutrición: no se puede deshacer desde acá.'
+        : together ? `Deshace las ${plan.events.length} tomas que registraste juntas.` : (eventNutritionText(event.nutrition) ?? undefined),
+      onPress: () => { void ctx.controller?.submit({ operation: 'undo', date: ctx.date, operationId, events: plan.events, mealIds: plan.mealIds }, ctx.origin); } });
+  }
+  return actions;
+}
 
 /** What can be done to one take. A take with consumption never offers «Hoy no» over it: only the remainder can be skipped. */
 function actionsFor(row: DayRow, day: NonNullable<DayEntry['day']>, ctx: ActionContext): RowAction[] {
@@ -158,33 +222,24 @@ function actionsFor(row: DayRow, day: NonNullable<DayEntry['day']>, ctx: ActionC
   if (occurrence.state === 'partial') actions.push({ key: 'complete', label: 'Completar lo que falta', subtitle: doseOf(occurrence.remaining), onPress: () => consume(occurrence.remaining) });
   if (occurrence.state === 'unregistered' || occurrence.state === 'partial') actions.push({ key: 'other', label: 'Registrar otra cantidad', onPress: () => consume(occurrence.dose) });
   if (skip) actions.push({ key: 'skip', label: skip.kind === 'skip_slot' ? 'Hoy no' : 'Omitir el resto', subtitle: skip.kind === 'skip_slot' ? 'Queda como omitida, no como pendiente.' : 'Lo que ya tomaste queda registrado.', disabled: !ctx.usable, onPress: () => ctx.register([skip]) });
-  for (const event of events.filter(e => e.kind === 'consume')) {
-    actions.push({ key: `correct-${event.id}`, label: `Corregir ${doseOf(event.quantity ?? 0)}`, subtitle: eventTimeText(event), onPress: () => ctx.setView({ k: 'correct', supplementId: supplement.id, eventId: event.id, updatedAt: event.updatedAt }) });
-  }
-  const undoable = new Map<string, SupplementEvent>();
-  for (const event of events) undoable.set(event.operationId, event);
-  for (const [operationId, event] of undoable) {
-    const all = operationEvents(day, operationId);
-    actions.push({ key: `undo-${operationId}`, label: event.kind === 'consume' ? 'Deshacer este registro' : 'Deshacer', disabled: !ctx.usable || all.length === 0,
-      subtitle: all.length > 1 ? `Deshace las ${all.length} tomas que registraste juntas.` : (eventNutritionText(event.nutrition) ?? undefined),
-      onPress: () => { void ctx.controller?.submit({ operation: 'undo', date: ctx.date, operationId, events: all }, ctx.origin); } });
-  }
-  return actions;
+  return [...actions, ...eventActions(events, supplement, day, ctx)];
 }
 
-function ListBody({ busy, controller, date, day, entry, future, fresh, onAdditional, onClose, onMore, onConsume, onGroup, onQuick, state, usable, origin }: {
-  busy: boolean; controller: SupplementController | null; date: string; day: NonNullable<DayEntry['day']> | null; entry: DayEntry | undefined; future: boolean; fresh: boolean; onAdditional: () => void; onClose: () => void;
+function ListBody({ busy, controller, date, dateText, day, entry, future, fresh, moved, onAdditional, onClose, onExtra, onMore, onConsume, onGroup, onQuick, state, usable, origin }: {
+  busy: boolean; controller: SupplementController | null; date: string; dateText: string; day: NonNullable<DayEntry['day']> | null; entry: DayEntry | undefined; future: boolean; fresh: boolean; moved: boolean;
+  onAdditional: () => void; onClose: () => void; onExtra: (supplement: DaySupplement, event: SupplementEvent) => void;
   onMore: (row: DayRow) => void; onConsume: (row: DayRow, quantity: number) => void; onGroup: (rows: DayRow[]) => void; onQuick: (row: DayRow, quantity: number) => void;
   state: SupplementState; usable: boolean; origin: string;
 }) {
   const view = day ? summaryView(day.summary) : null;
   const rows = day ? dayRows(day) : [];
   const moments = groupByMoment(rows);
-  const canAdd = day?.supplements.some(s => s.archivedAt === null && s.version !== null) ?? false;
+  const canAdd = day ? additionalOptions(day, date).length > 0 : false;
   return (
     <View style={styles.sheet}>
-      <SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? view.headline : undefined} title="Suplementos" />
+      <SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? `${dateText} · ${view.headline}` : dateText} title="Suplementos" />
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
+      {moved ? <AppText muted variant="footnote">La pantalla ya cambió de día. Esta hoja sigue en el {dateText}: cerrala para ver el día nuevo.</AppText> : null}
       {!day ? (
         entry?.load === 'loading' || !entry ? <AppText muted variant="subheadline">Cargando tus tomas…</AppText> : (
           <InlineNotice message="No pudimos cargar tus tomas. Lo que registraste sigue guardado." tone="error">
@@ -204,28 +259,30 @@ function ListBody({ busy, controller, date, day, entry, future, fresh, onAdditio
               <AppText variant="subheadline">{`Tu día · ${contextText(day.context)}`}</AppText>
               <SegmentedControl accessibilityLabel="Tipo de día" disabled={busy || !usable}
                 onChange={value => { const next = value === 'training' || value === 'rest' ? value : null; void controller?.submit({ operation: 'context', date, context: next, expectedUpdatedAt: day.context.manual?.updatedAt ?? null }, origin); }}
-                options={contextChoices.map(c => ({ value: c.value ?? 'none', label: c.label }))} value={day.context.source === 'manual' ? (day.context.value ?? 'none') : 'none'} />
+                options={contextChoices(day)} value={manualChoice(day)} />
             </View>
           ) : <AppText muted variant="footnote">{contextText(day.context)}</AppText>}
           {moments.length === 0 ? <AppText muted variant="subheadline">No tenés tomas previstas para este día.</AppText> : null}
           {moments.map(group => {
-            const pending = pendingOf(group.rows);
+            const plan = groupPlan(group.rows);
             return (
               <View key={group.moment} style={{ gap: spacing.sm }}>
                 <View style={styles.momentHeader}>
                   <AppText accessibilityRole="header" style={styles.flex} variant="headline">{momentLabels[group.moment]}</AppText>
-                  {pending.length >= 2 ? (
-                    <Button disabled={busy || !usable} label={`Registrar ${pending.length} pendientes`} numeric onPress={() => onGroup(group.rows)} testID={`supplement-group-${group.moment}`} variant="secondary" />
+                  {plan.total >= 2 ? (
+                    <Button disabled={busy || !usable} label={plan.remaining > 0 ? `Registrar ${plan.items.length} de ${plan.total} pendientes` : `Registrar ${plan.items.length} pendientes`} numeric
+                      onPress={() => onGroup(group.rows)} testID={`supplement-group-${group.moment}`} variant="secondary" />
                   ) : null}
                 </View>
-                {pending.length >= 2 && pending.some(hasLink) ? <AppText muted variant="footnote">En grupo se registra solo el suplemento: no suma comidas ni macros.</AppText> : null}
+                {plan.remaining > 0 ? <AppText muted numeric variant="footnote">{`Se registran ${plan.items.length} juntas; las otras ${plan.remaining} quedan pendientes para un segundo registro.`}</AppText> : null}
+                {plan.total >= 2 && pendingOf(group.rows).some(hasLink) ? <AppText muted variant="footnote">En grupo se registra solo el suplemento: no suma comidas ni macros.</AppText> : null}
                 <ListGroup>
                   {group.rows.map(row => <OccurrenceRow busy={busy || !usable} key={rowKey(row)} onConsume={onConsume} onMore={onMore} onQuick={onQuick} row={row} />)}
                 </ListGroup>
               </View>
             );
           })}
-          <AdditionalRows day={day} />
+          <AdditionalRows day={day} onPress={onExtra} />
           {canAdd ? <Button disabled={busy || !usable} icon="plus" label="Registrar otra toma" onPress={onAdditional} testID="supplement-additional" variant="quiet" /> : null}
         </>
       )}
@@ -233,7 +290,8 @@ function ListBody({ busy, controller, date, day, entry, future, fresh, onAdditio
   );
 }
 
-function AdditionalRows({ day }: { day: NonNullable<DayEntry['day']> }) {
+/** The takes outside the schedule: each one can be corrected or undone, like any other. */
+function AdditionalRows({ day, onPress }: { day: NonNullable<DayEntry['day']>; onPress: (supplement: DaySupplement, event: SupplementEvent) => void }) {
   const extras = day.supplements.flatMap(s => s.additional.filter(e => e.voidedAt === null).map(e => ({ supplement: s, event: e })));
   if (extras.length === 0) return null;
   return (
@@ -241,7 +299,8 @@ function AdditionalRows({ day }: { day: NonNullable<DayEntry['day']> }) {
       <AppText accessibilityRole="header" variant="headline">Otras tomas</AppText>
       <ListGroup>
         {extras.map(({ supplement, event }) => (
-          <ListRow key={event.id} chevron={false} icon={supplementIcon(supplement.iconKey)} subtitle={[eventTimeText(event), eventNutritionText(event.nutrition)].filter(Boolean).join(' · ')}
+          <ListRow key={event.id} accessibilityHint="Corregir o deshacer esta toma" icon={supplementIcon(supplement.iconKey)} onPress={() => onPress(supplement, event)} testID={`supplement-extra-${event.id}`}
+            subtitle={[eventTimeText(event), eventNutritionText(event.nutrition)].filter(Boolean).join(' · ')}
             title={`${supplement.name} · ${doseText(event.quantity ?? 0, event.unit ?? 'serving', event.customUnitLabel)}`} />
         ))}
       </ListGroup>
@@ -284,6 +343,7 @@ export type { DaySupplement };
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  noticeActions: { flexDirection: 'row', gap: spacing.sm },
   momentHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   occurrence: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md },
   occurrenceMain: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.md, minHeight: 56, minWidth: 0 },
