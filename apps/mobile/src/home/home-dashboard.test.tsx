@@ -10,6 +10,7 @@ import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
 import type { HomeTrainingWeek } from './home-data';
 import { calorieSplit } from './home-nutrition';
+import { registerMetrics } from './home-register';
 import type { HomeResource } from './home-resource';
 import { homeProgressHabits, homeProgressBody, homeProgressRecords } from './home-test-fixtures';
 
@@ -410,7 +411,10 @@ describe('Métricas', () => {
     expect(within(register).getByRole('button', { name: 'Energía, Cargar' }).props.accessibilityState).toMatchObject({ checked: false });
     fireEvent.press(within(register).getByRole('button', { name: 'Sueño, 7,5' }));
     fireEvent.press(within(register).getByRole('button', { name: 'Más, Métricas' }));
-    expect(view.onRegister.mock.calls).toEqual([[{ kind: 'metric', metricId: 'm-sleep' }], [{ kind: 'more' }]]);
+    // Opening is immediate and carries the confirmed metric and the effective date; no quick tap without a definition.
+    const sleep = registerMetrics(todayDay()).find(item => item.id === 'm-sleep');
+    expect(sleep).toMatchObject({ id: 'm-sleep', label: 'Sueño', value: 7.5 });
+    expect(view.onRegister.mock.calls).toEqual([[{ kind: 'metric', metric: sleep, date: TODAY }], [{ kind: 'more' }]]);
   });
 
   it('an unavailable, stale or previous-day read never claims "Cargar" nor a check', () => {
