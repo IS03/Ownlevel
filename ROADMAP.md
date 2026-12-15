@@ -161,7 +161,7 @@ La evolución visual y funcional de OWNLEVEL se limita a la aplicación iOS. La 
 - **R2:** Primera evolución del banco después de F1–F5: Entrenamiento 2.0 + Lugares de entrenamiento. Preparar alcance y dependencias antes de abrir issues; no equivale a ejecutar las 19 ideas ni el laboratorio completo.
 - **R3:** Continuar investigaciones pendientes exclusivamente iOS con Duet, en paralelo al único frente de código.
 
-F0 cuenta con 20/20 implementaciones integradas al corte `d8aa974`; #761, #765, #766 y #767 integrados. Cierre documentado y QA física diferida. Siguiente candidato F1.0 de solo lectura; no iniciar F1.1 sin autorización. Las 17 decisiones restantes (S1–S3, N1–N3, B1–B4, I1–I7) están en el [registro íntegro](docs/product/decisions-2026-12-14.md) y las especificaciones de cada fase. F1–F5 se mantienen, con preflight y autorización al activar. No se asigna una nueva fase ejecutable al banco.
+F0 cuenta con 20/20 implementaciones integradas al corte `d8aa974`; #761, #765, #766 y #767 integrados. Cierre documentado y QA física diferida. F1.0 (preflight técnico de Suplementos) integrado mediante #770 (6ded23a, spec §14, E1/E2 aprobadas, C1–C5 resueltos). Corrección residual #769 (recorte lateral del carrusel de métricas de Inicio, QA física 15/12) previa a F1.1a, en PR propio; no bloquea el diseño. F1.1a no está autorizado ni iniciado. Las 17 decisiones restantes (S1–S3, N1–N3, B1–B4, I1–I7) están en el [registro íntegro](docs/product/decisions-2026-12-14.md) y las especificaciones de cada fase. F1–F5 se mantienen, con preflight y autorización al activar. No se asigna una nueva fase ejecutable al banco.
 
 ### Banco de investigación de producto — primera evolución elegida, sin ejecución autorizada
 

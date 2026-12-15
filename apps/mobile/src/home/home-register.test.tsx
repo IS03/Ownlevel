@@ -1,3 +1,4 @@
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AccessibilityInfo, Platform, StyleSheet } from 'react-native';
@@ -85,7 +86,10 @@ describe('Home metric controls', () => {
     expect(StyleSheet.flatten(scroller.props.contentContainerStyle).paddingTop).toBe(20);
     expect(scroller.props.removeClippedSubviews).toBe(false);
     expect(StyleSheet.flatten(scroller.props.contentContainerStyle).paddingBottom).toBe(8);
-    expect(StyleSheet.flatten(view.getByTestId('home-register-row').props.style).marginRight).toBe(-16);
+    const row = StyleSheet.flatten(view.getByTestId('home-register-row').props.style);
+    expect(row.marginLeft).toBe(-16);
+    expect(row.marginRight).toBe(-16);
+    expect(StyleSheet.flatten(scroller.props.contentContainerStyle)).toMatchObject({ paddingLeft: 16, paddingRight: 16 });
     expect(view.getByTestId('home-register-metric-m0-glass').props.isInteractive).toBe(true);
     fireEvent(view.getByTestId('home-register-metric-m0'), 'pressIn');
     expect(StyleSheet.flatten(view.getByTestId('home-register-metric-m0').props.style).transform).toBeUndefined();
@@ -122,9 +126,24 @@ describe('Home metric controls', () => {
     mockSupported = false;
     const view = render(<OwnlevelThemeProvider initialMode="light"><HomeRegister date={day.date} onRegister={() => undefined}
       today={{ status: 'ready', confirmedAt: 1, data: { ...day, metrics: { status: 'ok', data: { metrics: day.metrics.status === 'ok' ? day.metrics.data.metrics.slice(0, 2) : [] } } } }} /></OwnlevelThemeProvider>);
-    fireEvent(view.getByTestId('home-register-row'), 'layout', { nativeEvent: { layout: { width: 376 } } });
+    fireEvent(view.getByTestId('home-register-row'), 'layout', { nativeEvent: { layout: { width: 392 } } });
     expect(StyleSheet.flatten(view.getByTestId('home-register-more').props.style).width).toBe(120);
     expect(StyleSheet.flatten(view.getByTestId('home-register-metric-m0').props.style).width).toBe(120);
+  });
+
+  it('bleeds symmetrically past both gutters with side insets and sizes columns from the usable width', () => {
+    mockSupported = false;
+    const view = render(<SafeAreaInsetsContext.Provider value={{ top: 0, bottom: 0, left: 47, right: 47 }}><OwnlevelThemeProvider initialMode="light">
+      <HomeRegister date={day.date} onRegister={() => undefined} today={{ status: 'ready', confirmedAt: 1, data: day }} /></OwnlevelThemeProvider></SafeAreaInsetsContext.Provider>);
+    const row = StyleSheet.flatten(view.getByTestId('home-register-row').props.style);
+    const content = StyleSheet.flatten(view.getByTestId('home-register-scroll').props.contentContainerStyle);
+    expect(row.marginLeft).toBe(-63);
+    expect(row.marginRight).toBe(-63);
+    expect(content.paddingLeft).toBe(63);
+    expect(content.paddingRight).toBe(63);
+    // Row spans the full screen (393); usable width = 393 - 2 * 63 = 267 → three columns of 89.
+    fireEvent(view.getByTestId('home-register-row'), 'layout', { nativeEvent: { layout: { width: 393 } } });
+    expect(StyleSheet.flatten(view.getByTestId('home-register-more').props.style).width).toBe(89);
   });
 
   it('larger type widens every item, including Más', async () => {

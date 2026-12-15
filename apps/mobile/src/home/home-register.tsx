@@ -118,8 +118,8 @@ export function HomeRegister({ date, onRegister, today,metricDefinitions=[],metr
   const itemWidth = Math.max(width / 3, brandTokens.space.xxxl * 2 * Math.max(1, window.fontScale));
   return (
     <HomeSection testID="home-register" title="Métricas">
-      <View onLayout={event => { const next = event.nativeEvent.layout.width - gutter.paddingRight; if (next > 0) setWidth(next); }} style={[styles.row, { marginRight: -gutter.paddingRight }]} testID="home-register-row">
-        <ScrollView showsVerticalScrollIndicator={false} accessibilityHint="Deslizá para ver más métricas" contentContainerStyle={[styles.scrollContent, { paddingRight: gutter.paddingRight }]} decelerationRate="fast"
+      <View onLayout={event => { const next = event.nativeEvent.layout.width - gutter.paddingLeft - gutter.paddingRight; if (next > 0) setWidth(next); }} style={[styles.row, { marginLeft: -gutter.paddingLeft, marginRight: -gutter.paddingRight }]} testID="home-register-row">
+        <ScrollView showsVerticalScrollIndicator={false} accessibilityHint="Deslizá para ver más métricas" contentContainerStyle={[styles.scrollContent, { paddingLeft: gutter.paddingLeft, paddingRight: gutter.paddingRight }]} decelerationRate="fast"
           directionalLockEnabled horizontal nestedScrollEnabled removeClippedSubviews={false} showsHorizontalScrollIndicator={false}
           style={styles.scroll} testID="home-register-scroll">
         {loading
