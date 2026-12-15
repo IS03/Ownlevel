@@ -659,3 +659,36 @@ Evidencia: el mismo stack descartable, reanudado sobre sus volúmenes y con la m
 
 **Validación:** `supplements.local.test.ts` 16/16 y `supplements-nutrition.local.test.ts` 14/14 (8 previos, uno con la expectativa D1 actualizada, y 6 nuevos), en serie (`--no-file-parallelism`); `supplements.test.ts` + `derive.test.ts` 34/34; `tsc` y eslint limpios. Sin migración remota, despliegue, build, instalación ni QA física. F1.2 no iniciada; #777 sigue separado.
 
+
+### 14.17 Activación remota del backend F1.1a/F1.1b — 15/12/2026 (#780, Paso B)
+
+Autorización de Dirección: [#780 (comentario)](https://github.com/IS03/Ownlevel/issues/780#issuecomment-7744974363). Solo backend: sin F1.2, build, instalación, QA física ni cambios de producto. No se usó `db push`, no se reparó el historial y no se modificó ningún registro real.
+
+**Estado previo (solo lectura, proyecto `vtxacamtayeqnogxyapd`, PostgreSQL 17.6):**
+- main `7b922367`; producción Vercel `gymapp` READY en el mismo SHA (`dpl_58cwcVAShddgy6inPsrGLCe7cNhJ`).
+- Sin tablas, funciones ni RPC de Suplementos. `delete_account` con md5 de `prosrc` `752d4ceb0ee5e16d7054d6c664c762bc` (preimagen de F1.1a).
+- Historial: **87** migraciones, última `20261127091954`. Corrección: el informe del Paso A decía 88; fue un error de conteo mío, no deriva (87 en `list_migrations`, en `schema_migrations` y en la lista local; 87 versiones únicas).
+- Dependencias verificadas compatibles: ledger `mobile_idempotency_keys`, `meal_entries` (columnas, CHECK, índice único, triggers, ACL), `foods`, `day_logs`, `workout_sessions`, `get_or_create_day_log`, `mobile_quick_source_version`, esquema `ownlevel_private`, `pgcrypto`.
+- Conteos agregados previos (sin filas de usuario): `meal_entries` 1182, `day_logs` 178, `mobile_idempotency_keys` 1486, `auth.users` 2.
+- Respaldo/PITR: **no verificado** por esta vía ni acreditado; no se presenta como existente.
+
+**Aplicación (`apply_migration`, en orden, cada una verificada antes de seguir):**
+
+| Migración local | Versión remota real | Nombre |
+|---|---|---|
+| `20261215120000_supplements_expand.sql` (F1.1a) | `20261215181257` | `supplements_expand` |
+| `20261215180000_supplements_nutrition_expand.sql` (F1.1b) | `20261215181557` | `supplements_nutrition_expand` |
+
+La versión remota la estampa `apply_migration` con la hora de aplicación; difiere del prefijo local igual que las demás migraciones aplicadas por esta vía (práctica previa, no deriva). Ambas respondieron `success`, sin error ni reintento. Historial posterior: 89 migraciones, última `20261215181557`.
+
+**Verificación posterior (solo metadatos, sin escrituras):**
+- Siete tablas con RLS activo: `supplements`, `supplement_schedule_versions`, `supplement_slots`, `supplement_events`, `supplement_day_contexts`, `supplement_nutrition_effects` (SELECT propio para `authenticated`, política `*_select_own`) y `supplement_operation_resources` (RLS sin política y sin grants a clientes: acceso solo por RPC). Ningún `INSERT/UPDATE/DELETE` para `anon` ni `authenticated`.
+- Siete RPC `SECURITY DEFINER` con `EXECUTE` solo para `authenticated` (y `service_role`/`postgres`); `anon` y `public` sin acceso.
+- 34 funciones privadas (`ownlevel_private.supp_*`, `supplement_*`): 0 ejecutables por `anon` o `authenticated`.
+- Triggers `supplement_versions_no_overlap` y `supplement_nutrition_effects_owner`; columnas `nutrition_*` en versiones.
+- Exactitud de la transcripción: `md5(prosrc)` remoto idéntico al cuerpo extraído de los archivos locales en las 34 funciones de F1.1a (todas) y las 16 de F1.1b (las que esta migración crea o reemplaza). `delete_account` ahora `8b63e33460e6feb580dac100b3fa8790` (incluye la limpieza explícita de `supplements` y `supplement_day_contexts`; coincide con el cuerpo local).
+- Datos intactos: las tablas de Suplementos tienen 0 filas; `meal_entries` 1182, `day_logs` 178, `mobile_idempotency_keys` 1486, `auth.users` 2 (iguales al estado previo).
+- Advisors de seguridad: sin hallazgos nuevos distintos del patrón vigente: `authenticated_security_definer_function_executable` (WARN) para las siete RPC nuevas, igual que las RPC Mobile existentes y deliberado (identidad por `auth.uid()`); `rls_enabled_no_policy` (INFO) para `supplement_operation_resources`, intencional. `auth_leaked_password_protection` es preexistente y ajeno.
+- Vercel: producción READY en `7b922367`; no se desplegó nada manualmente. Humo anónimo sin escrituras: `GET /api/mobile/v1/supplements` y `GET /api/mobile/v1/supplements/days/2026-12-15` en `www.ownlevel.fit` responden 401 `UNAUTHORIZED` (la ruta está desplegada).
+
+**No verificado / límites:** un 401 anónimo no prueba RLS ni RPC con sesión; no hubo prueba autenticada ni escrituras de ejemplo en producción (no se crearon datos). Respaldo/PITR no acreditado. Sin QA física, build ni instalación. F1.2 no iniciada. Apagado disponible y no destructivo: `supabase/rollbacks/supplements_nutrition_disable.sql` (F1 completa); `delete_account` no debe volver a la preimagen mientras existan tablas o datos de F1.
