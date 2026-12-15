@@ -1,17 +1,19 @@
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { exactPeriodRange } from '@/insights/period-model';
 import { progressRequestKey } from '@/api/progress';
 import type { InfluenceViewDefinition } from '@/api/progress-views';
-import { fetchProgressInfluence, influenceDefinitionKey, validInfluenceDefinition, type InfluenceDefinition, type InfluenceReading, type InfluenceSuggestedKey } from '@/api/progress-influence';
+import { fetchProgressInfluence, influenceDefinitionKey, validInfluenceDefinition, type InfluenceDefinition, type InfluenceReading, type ProgressInfluence } from '@/api/progress-influence';
 import { AppIcon, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { ProgressRow } from './progress-row';
 import { ProgressRangeProvider, useProgressRange } from './progress-range-context';
 import { useProgressResource } from './use-progress-resource';
-import { CAUTION, LAG_LABELS, QUESTIONS, answerText, groupLabels, questionText, shortAnswer, valueText } from './influence-model';
+import { CAUTION, LAG_LABELS, OWN_STRENGTH, WEIGHT_WINDOWS, answerText, groupDifference, groupLabels, insufficientText, meanText, questionText, shortAnswer } from './influence-model';
+import { INFLUENCE_TEMPLATES } from './influence-catalog';
+import { InfluenceCoverage } from './influence-coverage';
 import { PinViewSheet } from './pin-view-sheet';
 
 function Detail({ title, detail, icon, onPress, testID }: { title: string; detail?: string; icon: AppIconName; onPress?: () => void; testID?: string }) {
@@ -20,53 +22,60 @@ function Detail({ title, detail, icon, onPress, testID }: { title: string; detai
     <AppIcon name={icon} color={colors.textMuted} size={20} /><View style={styles.grow}><AppText variant="headline">{title}</AppText>{detail ? <AppText muted numeric variant="footnote">{detail}</AppText> : null}</View>
   </ProgressRow>;
 }
-function Answer({ data }: { data: InfluenceReading }) {
+const daysText = (count: number) => `${count} ${count === 1 ? 'día' : 'días'}`;
+
+function Answer({ data }: { data: ProgressInfluence }) {
   const { colors } = useOwnlevelTheme(), { state, setState, today } = useProgressRange();
+  const { width, fontScale } = useWindowDimensions();
   const r = data.current;
   const labels = groupLabels(data);
-  return <>
-    {r.status === 'ok' ? <View style={styles.section}>
-      <AppText variant="headline" testID="influence-answer-text">{answerText(data)}</AppText>
-      {data.definition.outcome.startsWith('training.') ? <AppText muted variant="footnote">sobre días que entrenaste</AppText> : null}
-      <View style={styles.section} testID="influence-bars">{[r.high, r.low].map((group, i) => {
-        const text = `${valueText(group.average, data.measure.outcome)} · ${group.days.length} días`;
-        return <View key={i} accessible accessibilityLabel={`${labels[i]}: ${text}`} style={{ gap: spacing.xs }}>
-          <View style={styles.barLabel}><AppText variant="headline" style={styles.grow}>{labels[i]}</AppText><AppText muted numeric variant="footnote">{text}</AppText></View>
-          <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}><View testID={`influence-bar-${i}`} style={{ height: '100%', backgroundColor: colors.primary, opacity: i ? 0.4 : 1,
-            width: `${Math.max(0, group.average) / Math.max(0, r.high.average, r.low.average, 1e-9) * 100}%`, borderRadius: 10 }} /></View>
-          {group.average < 0 ? <AppText muted variant="caption">Valor negativo: se muestra en el número, sin barra.</AppText> : null}
+  const stacked = width < 375 || fontScale > 1.3;
+  const visibleBars = r.status === 'ok' && r.low.average >= 0 && r.high.average >= 0;
+  const difference = groupDifference(data);
+  return <View style={styles.section}>
+    <Heading level={2}>{r.status === 'ok' ? 'Comparación descriptiva' : 'Datos insuficientes'}</Heading>
+    {r.status === 'ok' ? <AppText variant="headline" testID="influence-answer-text">{answerText(data)}</AppText> : null}
+    {data.definition.outcome.startsWith('training.') ? <AppText muted variant="footnote">El resultado se suma por día y solo incluye días con entrenamiento.</AppText> : null}
+    <View style={styles.section} testID={visibleBars ? 'influence-bars' : undefined}>
+      {([r.high, r.low] as const).map((group, i) => {
+        const count = daysText(group.days.length);
+        const average = 'average' in group ? meanText(group.average, data.measure.outcome) : null;
+        return <View key={i} accessible accessibilityLabel={`${labels[i]}. ${count}${average === null ? '' : `. Media ${average}`}`} style={styles.group}>
+          <View style={[styles.barLabel, stacked && styles.stacked]}>
+            <View style={stacked ? undefined : styles.grow}>
+              <AppText variant="headline">{labels[i]}</AppText>
+              <AppText muted numeric variant="footnote">{count}</AppText>
+            </View>
+            {average !== null ? <AppText numeric variant="subheadline">Media {average}</AppText> : null}
+          </View>
+          {visibleBars && r.status === 'ok' && 'average' in group ? <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+            <View testID={`influence-bar-${i}`} style={{ height: '100%', backgroundColor: colors.primary, opacity: i ? 0.4 : 1,
+              width: `${group.average / Math.max(r.high.average, r.low.average, 1e-9) * 100}%` }} />
+          </View> : null}
         </View>;
-      })}</View>
-      <Evidence data={data} />
-    </View> : <View style={styles.section} testID="influence-insufficient">
-      <Heading level={2}>Todavía no alcanza</Heading>
-      <AppText muted numeric>Hay {r.pairs} de los 14 días con los dos datos que hacen falta, con al menos 5 en cada grupo. Lo que más falta registrar: {data.measure[r.missing].label.toLocaleLowerCase('es-AR')}.</AppText>
-      <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 14, now: Math.min(r.pairs, 14), text: `${r.pairs} de 14 días` }} style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-        <View style={{ width: `${Math.min(r.pairs / 14, 1) * 100}%`, backgroundColor: colors.primary, opacity: 0.4, height: '100%', borderRadius: 10 }} />
-      </View>
+      })}
+    </View>
+    {difference !== null ? <View style={[styles.description, { borderTopColor: colors.border }]} testID="influence-description">
+      <AppText muted variant="footnote">Diferencia del primer grupo respecto del segundo</AppText>
+      <AppText numeric variant="title2" testID="influence-evidence">{difference}</AppText>
+    </View> : null}
+    <InfluenceCoverage reading={data} period={data.period} today={data.today} />
+    {r.status === 'insufficient' ? <View style={styles.section} testID="influence-insufficient">
+      <AppText muted numeric>{insufficientText(r)}</AppText>
       {state.unit !== '3m' && state.unit !== '6m' && state.unit !== 'year'
-        ? <Detail title="Ver 3 meses" detail="Con un período más largo hay más días para comparar" icon="calendar" testID="influence-longer" onPress={() => setState({ ...state, unit: '3m', anchor: today, custom: null })} /> : null}
-    </View>}
-    {r.status === 'ok' ? null : <AppText muted variant="footnote" testID="influence-caution">{CAUTION}</AppText>}
-  </>;
-}
-const EVIDENCE = { low: 'Poca evidencia', moderate: 'Evidencia moderada', clear: 'Evidencia clara' } as const;
-/**
- * The difference between the groups, how much the days support it and, right with it, that it is an association:
- * one block under the bars and one VoiceOver stop. Same values and classification as the reading.
- */
-function Evidence({ data }: { data: InfluenceReading }) {
-  const { colors } = useOwnlevelTheme();
-  const r = data.current; if (r.status !== 'ok') return null;
-  const difference = r.difference === 0 ? 'Sin diferencia' : `${valueText(Math.abs(r.difference), { ...data.measure.outcome, key: 'difference' })} ${r.difference < 0 ? 'menos' : 'más'}${r.differencePercent !== null && !['strength.own', 'body.weight_change'].includes(data.measure.outcome.key) ? ` (${Math.round(Math.abs(r.differencePercent))}\u00A0%)` : ''}`;
-  const support = `${EVIDENCE[r.evidence]} · ${r.pairs} días con los dos datos`;
-  return <View style={[styles.evidence, { borderColor: colors.border }]} testID="influence-evidence-block" accessible
-    accessibilityLabel={`Diferencia entre los grupos: ${difference}. ${support.replace(' · ', ', ')}. ${CAUTION}`}>
-    <AppText muted variant="footnote">Diferencia entre los grupos</AppText>
-    <AppText numeric variant="title2" testID="influence-evidence">{difference}</AppText>
-    <AppText numeric variant="footnote" testID="influence-support">{support}</AppText>
+        ? <Detail title="Ver 3 meses" detail="Probá otro período" icon="calendar" testID="influence-longer" onPress={() => setState({ ...state, unit: '3m', anchor: today, custom: null })} /> : null}
+    </View> : null}
     <AppText muted variant="footnote" testID="influence-caution">{CAUTION}</AppText>
+    {data.definition.outcome === 'strength.own' ? <AppText muted variant="footnote">{OWN_STRENGTH}</AppText> : null}
+    {data.definition.outcome === 'body.weight_change' ? <AppText muted numeric variant="footnote" testID="influence-weight-windows">{WEIGHT_WINDOWS}</AppText> : null}
   </View>;
+}
+
+function CutDescription({ data }: { data: InfluenceReading }) {
+  const { cut } = data.definition;
+  if (cut === 'yes') return null;
+  if (cut === 'median') return <AppText muted variant="footnote">Corte por mediana de los días con ambos datos. Los valores iguales a la mediana quedan en el primer grupo.</AppText>;
+  return <AppText muted variant="footnote" testID="influence-manual-cut">Corte manual · {groupLabels(data)[0]}</AppText>;
 }
 function Reading({ definition, questionKey }: { definition: InfluenceDefinition; questionKey?: string }) {
   const { colors } = useOwnlevelTheme();
@@ -75,14 +84,17 @@ function Reading({ definition, questionKey }: { definition: InfluenceDefinition;
   const { client } = useMobileApi(), { query } = useProgressRange();
   const { state, data, refresh } = useProgressResource(client, `influence|${progressRequestKey(query)}|${influenceDefinitionKey(definition)}`,
     useCallback((c, s) => fetchProgressInfluence(c, query, definition, s), [query, definition]));
-  const title = questionKey && Object.hasOwn(QUESTIONS, questionKey) ? QUESTIONS[questionKey as InfluenceSuggestedKey].title
-    : data ? questionText(definition, data.measure.split, data.measure.outcome) : 'Tu pregunta';
+  const template = INFLUENCE_TEMPLATES.find(row => row.id === questionKey);
+  const title = template?.title ?? (data ? questionText(definition, data.measure.split, data.measure.outcome) : 'Tu pregunta');
   return <ProgressScroll comparisonControls={false} title={title} multilineTitle compactTitle="Qué influye" testID="influence-answer-screen">
     {state.status === 'loading' ? <SkeletonBlock height={240} /> : data ? <>
       {state.status !== 'ready' ? <InlineUnavailable message="No se pudo actualizar. Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
       <AppText muted numeric variant="footnote" testID="influence-answer-period">Período de la pregunta · {exactPeriodRange(data.period)}. Se usan resultados de días cerrados.</AppText>
-      <AppText muted>{definition.split === 'day.training' ? 'Días con y sin entrenamiento' : definition.split === 'day.work' ? 'Días laborales y no laborales'
-        : `${data.measure.split.label} ${LAG_LABELS[definition.lag]}`}{definition.split.startsWith('day.') && definition.lag ? (definition.lag === 1 ? ', el día siguiente' : ', 2 días después') : ''} · {data.measure.outcome.label.toLocaleLowerCase('es-AR')} del día</AppText>
+      <View style={styles.group}>
+        <AppText muted>{data.measure.split.label} · {data.measure.outcome.label}</AppText>
+        <AppText muted variant="footnote">Fecha del resultado · {LAG_LABELS[definition.lag]}</AppText>
+        <CutDescription data={data} />
+      </View>
       <Answer data={data} />
       {pinned === definitionKey ? <View style={styles.pinned} testID="influence-pinned"><AppIcon name="check" color={colors.primary} size={20} /><AppText variant="headline" style={{ color: colors.primary }}>Fijada en Mis vistas</AppText></View>
         : <ProgressRow label="Fijar en Mis vistas" testID="influence-pin" onPress={() => setPinOpen(true)}><AppIcon name="pin" color={colors.primary} size={20} /><AppText variant="headline" style={{ flex: 1, color: colors.primary }}>Fijar en Mis vistas</AppText></ProgressRow>}
@@ -103,11 +115,20 @@ function InsightWindow({ children }: { children: React.ReactNode }) {
   return <ProgressRangeProvider initialToday={today} initialState={initial}>{children}</ProgressRangeProvider>;
 }
 export function InfluenceAnswerScreen() {
-  const params = useLocalSearchParams<{ split?: string; cut?: string; lag?: string; outcome?: string; key?: string; window?: string }>();
+  const params = useLocalSearchParams<{ split?: string; cut?: string; lag?: string; outcome?: string; key?: string; template?: string; window?: string }>();
   const definition = { split: params.split, cut: params.cut, lag: Number(params.lag), outcome: params.outcome } as InfluenceDefinition;
   if (typeof definition.split !== 'string' || typeof definition.cut !== 'string' || typeof definition.outcome !== 'string' || !['0', '1', '2'].includes(params.lag ?? '') || !validInfluenceDefinition(definition))
     return <ProgressScroll comparisonControls={false} title="Tu pregunta" testID="influence-answer-screen"><AppText muted>Esta pregunta no es válida. Volvé a armarla.</AppText></ProgressScroll>;
-  const reading = <Reading definition={definition} questionKey={params.key} />;
+  const reading = <Reading definition={definition} questionKey={params.key ?? params.template} />;
   return params.window === '3m' ? <InsightWindow>{reading}</InsightWindow> : reading;
 }
-const styles = StyleSheet.create({ section: { gap: spacing.md }, evidence: { gap: spacing.xs, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth }, grow: { flex: 1 }, barLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' }, track: { height: 8, borderRadius: 10, overflow: 'hidden' }, pinned: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 } });
+const styles = StyleSheet.create({
+  section: { gap: spacing.md },
+  group: { gap: spacing.xs },
+  description: { gap: spacing.xs, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
+  grow: { flex: 1 },
+  barLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  track: { height: spacing.sm, borderRadius: spacing.sm, overflow: 'hidden' },
+  pinned: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 },
+});

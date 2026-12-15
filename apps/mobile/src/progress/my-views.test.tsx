@@ -74,8 +74,8 @@ describe('Mis vistas', () => {
     ] };
     expect(parseProgressViewsRead(payload)).toBeDefined(); mockViews.mockResolvedValue(ok(payload));
     const view = wrap(<MyViews />); await flush();
-    expect(view.getByText('5 series más')).toBeTruthy(); expect(view.getByText('300 g o más: 26 series · el resto: 21 series')).toBeTruthy();
-    expect(view.getByText('Todavía no alcanza: 6 de 14 días')).toBeTruthy();
+    expect(view.getByText('5 series más')).toBeTruthy(); expect(view.getByText('300 g o más: 26 series · Menos de 300 g: 21 series')).toBeTruthy();
+    expect(view.getByText('Datos insuficientes · 6 días con ambos datos')).toBeTruthy();
     fireEvent.press(view.getByTestId(`my-view-${A}`));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/influence/answer', params: { split: 'nutrition.carbs', cut: 'median', lag: '0', outcome: 'training.sets' } });
     view.unmount(); const edit = wrap(<ViewsEditScreen />); await flush();

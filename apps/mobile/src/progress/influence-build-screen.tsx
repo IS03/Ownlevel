@@ -16,7 +16,7 @@ function CutSheet({ cut, measure, onChange, onClose }: { cut: string; measure: I
   const [custom, setCustom] = useState(() => influenceCutValue(cut) ?? (measure.unit === 'g' ? 300 : measure.unit === 'kcal' ? 2000 : measure.valueType === 'duration' ? 420 : 1));
   const change = (delta: number) => { const n = Math.max(0, custom + delta); setCustom(n); onChange(`gte:${n}`); triggerHaptic('stepperChange'); };
   return <OptionSheet title="Cómo separar los días" selected={cut === 'median' ? 'median' : 'custom'} onClose={onClose} closeOnPick={false}
-    options={[{ key: 'median', label: 'Arriba / abajo de tu mediana', detail: 'Grupos parejos' }, { key: 'custom', label: 'Un corte propio', detail: '' }]}
+    options={[{ key: 'median', label: 'Arriba / abajo de tu mediana', detail: 'Los valores iguales a la mediana quedan arriba' }, { key: 'custom', label: 'Un corte propio', detail: '' }]}
     onPick={key => onChange(key === 'median' ? 'median' : `gte:${custom}`)}>
     {cut !== 'median' ? <GlassSurface style={styles.stepper}>
       <Pressable accessibilityRole="button" accessibilityLabel="Bajar corte" accessibilityState={{ disabled: custom === 0 }} disabled={custom === 0} onPress={() => change(-step)} style={styles.minus}><AppText>−</AppText></Pressable>
@@ -55,7 +55,7 @@ export function InfluenceBuildScreen() {
     <View style={styles.section}>
       <AppText muted>Tu pregunta</AppText>
       {splitInfo && outcomeInfo ? <AppText variant="headline">{questionText(definition, splitInfo, outcomeInfo)}</AppText> : <AppText muted>Elegí qué separa tus días y qué querés mirar.</AppText>}
-      {splitInfo && cut === 'median' ? <AppText muted variant="footnote">Se comparan los días por encima y por debajo de tu mediana del período.</AppText> : null}
+      {splitInfo && cut === 'median' ? <AppText muted variant="footnote">Se comparan los días con un valor igual o mayor a la mediana y los días por debajo.</AppText> : null}
       {split && outcome && !valid ? <AppText muted variant="footnote">Para mirar la misma medida, elegí otro día.</AppText> : null}
     </View>
     <Button label="Ver respuesta" testID="influence-see-answer" disabled={!valid} onPress={() => { if (valid) router.push({ pathname: '/(tabs)/progress/influence/answer', params: { ...definition, lag: String(lag) } }); }} />

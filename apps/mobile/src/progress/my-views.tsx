@@ -10,7 +10,7 @@ import { AppIcon, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing, u
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
-import { shortAnswer, valueText as influenceValueText } from './influence-model';
+import { groupDifference, shortAnswer } from './influence-model';
 import { MiniChart } from './mini-chart';
 import { progressStateForRange } from './progress-range';
 import { useProgressRange } from './progress-range-context';
@@ -31,8 +31,8 @@ function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onP
     <AppText muted variant="footnote">{r.reason === 'invalid_definition' ? 'Esta medida ya no existe. Podés sacarla en Editar.' : 'No pudimos cargarla.'}</AppText>
   </Pressable>;
   if (r.kind === 'influence') {
-    const data = r.data, c = data.current;
-    const difference = c.status === 'ok' ? `${influenceValueText(Math.abs(c.difference), data.measure.outcome)} ${c.difference > 0 ? 'más' : c.difference < 0 ? 'menos' : 'de diferencia'}` : null;
+    const data = r.data;
+    const difference = groupDifference(data);
     const summary = shortAnswer(data);
     return <Pressable accessibilityRole="button" accessibilityLabel={`${view.name}. ${difference ? `${difference}. ` : ''}${summary}`} accessibilityHint="Abre la respuesta en Qué influye" onPress={onPress}
       testID={`my-view-${view.id}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.6 }]}>
@@ -80,7 +80,7 @@ function BreakdownBars({ groups, top, ordered }: { groups: { key: string; value:
 function tileFigure(view: ProgressViewsRead['views'][number]): string {
   const r = view.result;
   if (r.status === 'unavailable') return ''; // a headline, not the big figure
-  if (r.kind === 'influence') { const c = r.data.current; return c.status === 'ok' ? `${influenceValueText(Math.abs(c.difference), r.data.measure.outcome)} más` : ''; }
+  if (r.kind === 'influence') return groupDifference(r.data) ?? '';
   return r.data.current.value === null ? '—' : valueText(r.data, r.data.current.value);
 }
 
