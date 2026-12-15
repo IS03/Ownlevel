@@ -9,16 +9,16 @@ import {
   TextField,
 } from '@/design-system';
 import {
-  frequencyHints, frequencyLabels, momentLabels, newSlotId, toggleWeekday, unitOptionLabel, unitText, weekdayLabels,
+  addDays, formatDisplayDate, parseDisplayDate, frequencyHints, frequencyLabels, momentLabels, newSlotId, toggleWeekday, unitOptionLabel, unitText, weekdayLabels,
   type NutritionDraft, type ScheduleDraft, type ScheduleErrors,
 } from './model';
 
-type Props = { draft: ScheduleDraft; errors: ScheduleErrors; disabled: boolean; onChange: (draft: ScheduleDraft) => void };
+type Props = { draft: ScheduleDraft; errors: ScheduleErrors; disabled: boolean; onChange: (draft: ScheduleDraft) => void; replacedNote?: string | null };
 
 const options = <T extends string>(list: readonly T[], label: (v: T) => string) => list.map(value => ({ value, label: label(value) }));
 
 /** Schedule editor shared by creation and «Cambiar pauta»: frequency, unit, takes, equivalence and the linked own food. */
-export function ScheduleForm({ draft, errors, disabled, onChange }: Props) {
+export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote = null }: Props) {
   const set = (patch: Partial<ScheduleDraft>) => onChange({ ...draft, ...patch });
   const customLabel = draft.customUnitLabel.trim() || null;
   const occasional = draft.frequency === 'occasional';
@@ -79,7 +79,7 @@ export function ScheduleForm({ draft, errors, disabled, onChange }: Props) {
         ) : null}
       </View>
 
-      <NutritionSection disabled={disabled} draft={draft} error={errors.nutrition} onChange={nutrition => set({ nutrition })} />
+      <NutritionSection disabled={disabled} draft={draft} error={errors.nutrition} note={replacedNote} onChange={nutrition => set({ nutrition })} />
     </View>
   );
 }
@@ -88,7 +88,7 @@ export function ScheduleForm({ draft, errors, disabled, onChange }: Props) {
  * Optional link to an own food of the Nutrition library (calories and macros from that food, with an explicit factor).
  * Keep needs the same unit and label; replacing or removing is an explicit choice.
  */
-function NutritionSection({ draft, error, disabled, onChange }: { draft: ScheduleDraft; error?: string; disabled: boolean; onChange: (n: NutritionDraft) => void }) {
+function NutritionSection({ draft, error, disabled, note, onChange }: { draft: ScheduleDraft; error?: string; disabled: boolean; note: string | null; onChange: (n: NutritionDraft) => void }) {
   const n = draft.nutrition;
   const [picking, setPicking] = useState(false);
   const customLabel = draft.customUnitLabel.trim() || null;
@@ -99,14 +99,15 @@ function NutritionSection({ draft, error, disabled, onChange }: { draft: Schedul
   ];
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title="Alimento vinculado" subtitle="Opcional: suma sus calorías y macros cuando registrás una toma." />
+      <SectionHeader title="Alimento vinculado" subtitle="Opcional: al registrar una toma vas a poder elegir si aporta calorías y macros a tu día." />
+      {note ? <AppText muted variant="footnote">{note}</AppText> : null}
       <SegmentedControl accessibilityLabel="Alimento vinculado" disabled={disabled} options={modes} value={n.mode}
         onChange={mode => {
           if (mode === 'none') { setPicking(false); onChange({ mode: 'none' }); }
           else if (mode === 'food') { setPicking(true); if (n.mode !== 'food') onChange({ mode: 'food', food: { foodId: '', name: '', servingUnit: '', version: '' }, quantityPerUnit: '' }); }
         }} />
       {n.mode === 'keep' ? (
-        <ListGroup><ListRow subtitle="Se mantiene el mismo alimento y la misma equivalencia." title={n.food.name} /></ListGroup>
+        <ListGroup><ListRow subtitle={`${n.quantityPerUnit} ${n.food.servingUnit} por 1 ${unitText(draft.unit, customLabel, 1) || 'unidad'} · el mismo que tenía esa pauta`} title={n.food.name} /></ListGroup>
       ) : null}
       {n.mode === 'food' && n.food.foodId ? (
         <View style={{ gap: spacing.sm }}>
@@ -148,6 +149,34 @@ function FoodPicker({ onPick }: { onPick: (food: PersonalFood) => void }) {
       {foods.length === 0
         ? <AppText muted variant="subheadline">{state.foods.length === 0 ? 'Todavía no tenés alimentos propios. Podés crearlos desde Nutrición.' : 'No hay alimentos con ese nombre.'}</AppText>
         : <ListGroup>{foods.map(food => <ListRow key={food.id} chevron onPress={() => onPick(food)} subtitle={`${food.servingQuantity} ${food.servingUnit}`} title={food.name} />)}</ListGroup>}
+    </View>
+  );
+}
+
+const DAY_OPTIONS = [{ value: 'today' as const, label: 'Hoy' }, { value: 'tomorrow' as const, label: 'Mañana' }, { value: 'other' as const, label: 'Otra fecha' }];
+
+/**
+ * Effective date of a schedule: today, tomorrow or a later date. The date is an absolute civil date chosen once: it never
+ * slides when midnight passes (a stale one is reported by validation instead of silently moved).
+ */
+export function EffectiveDateField({ today, value, disabled, error, onChange }: { today: string; value: string; disabled: boolean; error?: string; onChange: (date: string) => void }) {
+  const tomorrow = addDays(today, 1);
+  const [other, setOther] = useState(value !== today && value !== tomorrow);
+  const [text, setText] = useState(formatDisplayDate(value));
+  const mode = other ? 'other' : value === today ? 'today' : 'tomorrow';
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title="Empieza" subtitle="Lo ya registrado no cambia." />
+      <SegmentedControl accessibilityLabel="Empieza" disabled={disabled} options={DAY_OPTIONS} value={mode}
+        onChange={next => {
+          setOther(next === 'other');
+          if (next === 'today') onChange(today); else if (next === 'tomorrow') onChange(tomorrow);
+          else { setText(formatDisplayDate(value)); }
+        }} />
+      {mode === 'other' ? (
+        <TextField disabled={disabled} error={error} hint="Día/mes/año" keyboardType="numbers-and-punctuation" label="Fecha de inicio" maxLength={10} numeric placeholder="DD/MM/AAAA"
+          onChangeText={next => { setText(next); const iso = parseDisplayDate(next); if (iso) onChange(iso); else onChange(''); }} value={text} />
+      ) : error ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
     </View>
   );
 }

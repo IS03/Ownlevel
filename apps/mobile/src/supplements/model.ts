@@ -59,6 +59,33 @@ export function currentVersion(supplement: Supplement, today: string): Supplemen
   return sorted.find(v => v.effectiveFrom <= today && (v.effectiveTo === null || v.effectiveTo > today))
     ?? sorted.find(v => v.effectiveFrom > today) ?? sorted[sorted.length - 1] ?? null;
 }
+/**
+ * The version the backend resolves for a schedule change that starts on `date` (and so the one «Conservar» refers to):
+ * the one in force that day, which may be a scheduled future one. Not `currentVersion(today)`.
+ */
+export function versionAt(supplement: Supplement, date: string): SupplementVersion | null {
+  return supplement.versions.find(v => v.effectiveFrom <= date && (v.effectiveTo === null || v.effectiveTo > date)) ?? null;
+}
+/** Scheduled versions that a change starting on `date` replaces (they start after it). */
+export const replacedVersions = (supplement: Supplement, date: string) =>
+  supplement.versions.filter(v => v.effectiveFrom > date).sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+/** Base of the draft for a change on `date`: the version in force that day, else the current one without its food link. */
+export function baseVersionFor(supplement: Supplement, date: string, today: string): SupplementVersion | null {
+  return versionAt(supplement, date) ?? currentVersion(supplement, today);
+}
+
+export const addDays = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+/** `DD/MM/AAAA` as typed by the user, to an ISO civil date (null if it is not a real date). */
+export function parseDisplayDate(input: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(input.trim());
+  if (!m) return null;
+  const iso = `${m[3]}-${m[2]}-${m[1]}`, d = new Date(`${iso}T12:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === iso ? iso : null;
+}
+export const formatDisplayDate = (iso: string) => iso.split('-').reverse().join('/');
+/** Same draft content (ids of new slots are not compared): used to know whether the user changed anything. */
+export const sameSchedule = (a: ScheduleDraft, b: ScheduleDraft) => JSON.stringify(a) === JSON.stringify(b);
+
 /** The version that starts later than today, if the user already scheduled a change. */
 export const upcomingVersion = (supplement: Supplement, today: string) => supplement.versions.find(v => v.effectiveFrom > today) ?? null;
 

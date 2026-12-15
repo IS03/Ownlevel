@@ -11,9 +11,6 @@ describe('supplements parsers (synthetic fixtures)', () => {
     expect(parseSupplementCatalog(catalog)).toEqual(catalog);
     const parsed = parseSupplementCatalog(withFood)!;
     expect(parsed.supplements[0].versions[0].nutrition?.food).toMatchObject({ proteinG: null, fatG: 0, calories: 0.1 });
-    // Servers older than F1.1b omit `nutrition`: it reads as «no linked food», not as an error.
-    const { nutrition: _omitted, ...legacy } = catalog.supplements[0].versions[0];
-    expect(parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [legacy] }] })?.supplements[0].versions[0].nutrition).toBeNull();
   });
   it.each([
     ['unknown frequency', { frequency: 'monthly' }], ['weekdays with another frequency', { weekdays: 3 }], ['custom unit without label', { unit: 'custom' }],
@@ -22,6 +19,18 @@ describe('supplements parsers (synthetic fixtures)', () => {
     ['bad equivalence unit', { equivalence: { quantity: 1, unit: 'capsule' } }],
   ])('rejects %s: unavailable, never an empty catalogue', (_name, patch) => {
     expect(parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [{ ...supplement.versions[0], ...patch }] }] })).toBeUndefined();
+  });
+  it('a version without `nutrition` is not an answer: F1.1b is active and an absent link must not read as «none»', () => {
+    const { nutrition: _omitted, ...legacy } = catalog.supplements[0].versions[0];
+    expect(parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [legacy] }] })).toBeUndefined();
+    expect(parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [{ ...legacy, nutrition: undefined }] }] })).toBeUndefined();
+  });
+  it.each(['2026-99-99', '2026-02-30', '9999-13-45', '0000-00-00', '2026-1-1', 'not a date', 20261215])('an impossible date (%s) is refused without throwing', bad => {
+    expect(() => parseSupplementCatalog({ ...catalog, today: bad })).not.toThrow();
+    expect(parseSupplementCatalog({ ...catalog, today: bad })).toBeUndefined();
+    expect(() => parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [{ ...supplement.versions[0], effectiveFrom: bad }] }] })).not.toThrow();
+    expect(parseSupplementCatalog({ ...catalog, supplements: [{ ...supplement, versions: [{ ...supplement.versions[0], effectiveTo: bad }] }] })).toBeUndefined();
+    expect(parseSupplementIntent({ operation: 'create', idempotencyKey: 'k', name: 'A', iconKey: 'pill', effectiveFrom: bad, schedule: { frequency: 'daily', weekdays: null, unit: 'g', customUnitLabel: null, equivalence: null, slots: [] } })).toBeUndefined();
   });
   it('rejects malformed catalogues', () => {
     for (const bad of [null, [], { ...catalog, today: '2026-02-30' }, { ...catalog, orderRevision: 'short' }, { ...catalog, supplements: [supplement, supplement] },

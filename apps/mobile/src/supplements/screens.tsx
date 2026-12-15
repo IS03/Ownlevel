@@ -1,58 +1,68 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import {
-  AppIcon, AppText, Button, EmptyState, Heading, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, SegmentedControl, spacing,
+  AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, spacing,
   TextField, useOwnlevelTheme,
 } from '@/design-system';
 import type { Supplement, SupplementOperation } from '@/api/supplements';
 import type { SupplementController, SupplementState } from './controller';
 import { IconPicker } from './icon-picker';
 import {
-  activeSupplements, archivedSupplements, currentVersion, doseText, dailyTotalText, equivalenceText, momentLabels, newSupplementDraft, scheduleDraftFrom,
-  scheduleSummary, supplementIcon, upcomingVersion, validateScheduleDraft, validateSupplementDraft, type SupplementDraft,
+  activeSupplements, addDays, archivedSupplements, baseVersionFor, currentVersion, doseText, dailyTotalText, equivalenceText, formatDisplayDate, momentLabels,
+  newSupplementDraft, replacedVersions, sameSchedule, scheduleDraftFrom, scheduleSummary, supplementIcon, unitText, upcomingVersion, validateScheduleDraft,
+  validateSupplementDraft, type SupplementDraft,
 } from './model';
 import { useSupplements } from './provider';
-import { ScheduleForm } from './schedule-form';
-import { CatalogGate, WriteStatus } from './shared';
+import { EffectiveDateField, ScheduleForm } from './schedule-form';
+import { canSave, CatalogGate, useOrigin, WriteStatus } from './shared';
 
 const base = '/nutrition/supplements';
 const one = (v: string | string[] | undefined) => Array.isArray(v) ? v[0] : v;
 const displayDate = (date: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', day: 'numeric', month: 'long' }).format(new Date(`${date}T12:00:00Z`));
-const addDay = (date: string) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); };
 
-/** Runs `onDone` once when a write of `operation` confirms after this screen mounted (never for an older confirmation). */
-function useWhenConfirmed(state: SupplementState, operation: SupplementOperation, onDone: (supplementId: string | null) => void) {
+/**
+ * Runs `onDone` once, when the write THIS screen asked for (same origin, same operation and, when known, same supplement)
+ * settles after the screen mounted. A confirmation caused by another screen or an older attempt never navigates.
+ */
+function useWhenConfirmed(state: SupplementState, origin: string, operation: SupplementOperation, onDone: (supplementId: string | null) => void, supplementId?: string) {
   const seen = useRef(state.completed?.seq ?? 0);
   const callback = useRef(onDone);
   useEffect(() => { callback.current = onDone; });
   const completed = state.completed;
   useEffect(() => {
-    if (completed && completed.seq > seen.current && completed.operation === operation) {
-      seen.current = completed.seq;
-      callback.current(completed.supplementId);
-    }
-  }, [completed, operation]);
+    if (!completed || completed.seq <= seen.current) return;
+    seen.current = completed.seq;
+    if (completed.origin === origin && completed.operation === operation && (supplementId === undefined || completed.supplementId === supplementId)) callback.current(completed.supplementId);
+  }, [completed, origin, operation, supplementId]);
 }
 
+const startError = (date: string, today: string) => date === '' ? 'Escribí una fecha válida, con día/mes/año.' : date < today ? 'La pauta puede empezar hoy o más adelante.' : undefined;
+
 // ------------------------------------------------------------------ «Mis suplementos»
+
+/** Order being edited: the precondition (revision and ids) is frozen when the user starts, never taken from a later read. */
+type Reorder = { order: string[]; all: string[]; revision: string };
 
 export function SupplementsListScreen() {
   const { controller, state } = useSupplements();
   const router = useRouter();
-  const [order, setOrder] = useState<string[] | null>(null);
-  const busy = state.write !== 'idle';
-  useWhenConfirmed(state, 'reorder', () => setOrder(null));
+  const origin = useOrigin();
+  const [reorder, setReorder] = useState<Reorder | null>(null);
+  const writable = canSave(state);
+  useWhenConfirmed(state, origin, 'reorder', () => setReorder(null));
   const catalog = state.catalog;
   const active = catalog ? activeSupplements(catalog) : [];
   const archived = catalog ? archivedSupplements(catalog) : [];
-  const shown = order ? order.map(id => active.find(s => s.id === id)).filter((s): s is Supplement => Boolean(s)) : active;
+  const changed = Boolean(reorder && catalog && catalog.orderRevision !== reorder.revision);
+  const shown = reorder ? reorder.order.map(id => catalog?.supplements.find(s => s.id === id)).filter((s): s is Supplement => Boolean(s)) : active;
   const move = (index: number, delta: number) => {
-    const ids = shown.map(s => s.id), target = index + delta;
+    if (!reorder) return;
+    const ids = [...reorder.order], target = index + delta;
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target], ids[index]];
-    setOrder(ids);
+    setReorder({ ...reorder, order: ids });
   };
   return (
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplements-list">
@@ -61,9 +71,14 @@ export function SupplementsListScreen() {
       <CatalogGate controller={controller} state={state}>
         {catalog && catalog.supplements.length === 0 ? (
           <EmptyState title="Todavía no cargaste suplementos" description="Creá el primero con su pauta y después lo registrás desde el día."
-            action={<Button icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" />} />
+            action={<Button disabled={!writable} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" />} />
         ) : catalog ? (
           <>
+            {changed ? (
+              <InlineNotice message="La lista cambió mientras la ordenabas. Revisala antes de guardar el orden.">
+                <Button label="Revisar lista actual" onPress={() => setReorder(null)} testID="supplement-review-order" variant="quiet" />
+              </InlineNotice>
+            ) : null}
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Activos" />
               {shown.length === 0 ? <AppText muted variant="subheadline">No tenés suplementos activos.</AppText> : (
@@ -71,27 +86,30 @@ export function SupplementsListScreen() {
                   {shown.map((s, index) => {
                     const version = currentVersion(s, catalog.today);
                     return (
-                      <ListRow key={s.id} icon={supplementIcon(s.iconKey)} onPress={order ? undefined : () => router.push({ pathname: `${base}/[id]`, params: { id: s.id } } as never)}
-                        chevron={!order} subtitle={version ? scheduleSummary(version) : undefined} title={s.name}
-                        trailing={order ? (
+                      <ListRow key={s.id} icon={supplementIcon(s.iconKey)} onPress={reorder ? undefined : () => router.push({ pathname: `${base}/[id]`, params: { id: s.id } } as never)}
+                        chevron={!reorder} subtitle={version ? scheduleSummary(version) : undefined} title={s.name}
+                        trailing={reorder ? (
                           <View style={{ flexDirection: 'row' }}>
-                            <Button disabled={index === 0 || busy} label="Subir" onPress={() => move(index, -1)} variant="quiet" accessibilityLabel={`Subir ${s.name}`} />
-                            <Button disabled={index === shown.length - 1 || busy} label="Bajar" onPress={() => move(index, 1)} variant="quiet" accessibilityLabel={`Bajar ${s.name}`} />
+                            <Button disabled={index === 0 || !writable} label="Subir" onPress={() => move(index, -1)} variant="quiet" accessibilityLabel={`Subir ${s.name}`} />
+                            <Button disabled={index === shown.length - 1 || !writable} label="Bajar" onPress={() => move(index, 1)} variant="quiet" accessibilityLabel={`Bajar ${s.name}`} />
                           </View>
                         ) : undefined} />
                     );
                   })}
                 </ListGroup>
               )}
-              {shown.length > 1 && !order ? <LinkRow disabled={busy} label="Cambiar el orden" onPress={() => setOrder(shown.map(s => s.id))} /> : null}
-              {order ? (
+              {shown.length > 1 && !reorder ? (
+                <LinkRow disabled={!writable} label="Cambiar el orden"
+                  onPress={() => setReorder({ order: active.map(s => s.id), all: [...catalog.supplements].sort((a, b) => a.sortOrder - b.sortOrder).map(s => s.id), revision: catalog.orderRevision })} />
+              ) : null}
+              {reorder ? (
                 <View style={{ flexDirection: 'row', gap: spacing.md }}>
-                  <Button disabled={busy} label="Cancelar" onPress={() => setOrder(null)} variant="secondary" />
-                  <Button disabled={busy} label="Guardar orden" loading={state.write === 'pending'} testID="supplement-save-order"
+                  <Button disabled={state.write === 'pending'} label="Cancelar" onPress={() => setReorder(null)} variant="secondary" />
+                  <Button disabled={!writable || changed} label="Guardar orden" loading={state.write === 'pending'} testID="supplement-save-order"
                     onPress={() => {
-                      // The order must list every supplement (archived ones keep their place after the active ones).
-                      const all = [...order, ...catalog.supplements.filter(s => !order.includes(s.id)).sort((a, b) => a.sortOrder - b.sortOrder).map(s => s.id)];
-                      void controller?.submit({ operation: 'reorder', order: all, expectedOrderRevision: catalog.orderRevision });
+                      // The order lists every supplement of the frozen list (archived ones keep their place after the active ones).
+                      const order = [...reorder.order, ...reorder.all.filter(id => !reorder.order.includes(id))];
+                      void controller?.submit({ operation: 'reorder', order, expectedOrderRevision: reorder.revision }, origin);
                     }} />
                 </View>
               ) : null}
@@ -104,7 +122,7 @@ export function SupplementsListScreen() {
                 </ListGroup>
               </View>
             ) : null}
-            {!order ? <Button disabled={busy} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" variant="secondary" /> : null}
+            {!reorder ? <Button disabled={!writable} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" variant="secondary" /> : null}
           </>
         ) : null}
       </CatalogGate>
@@ -114,41 +132,37 @@ export function SupplementsListScreen() {
 
 // ------------------------------------------------------------------ crear
 
-const startOptions = [{ value: 'today' as const, label: 'Hoy' }, { value: 'tomorrow' as const, label: 'Mañana' }];
-
 export function SupplementCreateScreen() {
   const { controller, state } = useSupplements();
   const router = useRouter();
+  const origin = useOrigin();
   const today = state.catalog?.today ?? null;
-  const initial = useMemo(() => today ? newSupplementDraft(today) : null, [today]);
   const [edited, setDraft] = useState<SupplementDraft | null>(null);
+  // The initial draft is created once for the first confirmed day; a later midnight never rewrites what is being typed.
+  const [initial, setInitial] = useState<SupplementDraft | null>(null);
+  if (today && !initial) setInitial(newSupplementDraft(today));
   const draft = edited ?? initial;
-  const [start, setStart] = useState<'today' | 'tomorrow'>('today');
   const [submitted, setSubmitted] = useState(false);
-  useWhenConfirmed(state, 'create', id => { if (id) router.replace({ pathname: `${base}/[id]`, params: { id } } as never); else router.back(); });
-  const busy = state.write !== 'idle';
-  const effectiveFrom = today ? (start === 'today' ? today : addDay(today)) : '';
-  const result = draft && today ? validateSupplementDraft({ ...draft, effectiveFrom }, today) : null;
+  useWhenConfirmed(state, origin, 'create', id => { if (id) router.replace({ pathname: `${base}/[id]`, params: { id } } as never); else router.back(); });
+  const fieldsBusy = state.write !== 'idle';
+  const result = draft && today ? validateSupplementDraft(draft, today) : null;
   return (
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-create-screen">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {draft && today ? (
           <>
-            <TextField disabled={busy} error={submitted ? result?.errors.name : undefined} label="Nombre" maxLength={80} onChangeText={name => setDraft({ ...draft, name })} placeholder="Ej.: Creatina" value={draft.name} />
+            <TextField disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} label="Nombre" maxLength={80} onChangeText={name => setDraft({ ...draft, name })} placeholder="Ej.: Creatina" value={draft.name} />
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Ícono" />
-              <IconPicker disabled={busy} onChange={iconKey => setDraft({ ...draft, iconKey })} value={draft.iconKey} />
+              <IconPicker disabled={fieldsBusy} onChange={iconKey => setDraft({ ...draft, iconKey })} value={draft.iconKey} />
             </View>
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="Empieza" />
-              <SegmentedControl accessibilityLabel="Empieza" disabled={busy} onChange={setStart} options={startOptions} value={start} />
-            </View>
-            <ScheduleForm disabled={busy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
-            <Button disabled={busy} label="Guardar suplemento" loading={state.write === 'pending'} testID="supplement-save"
+            <EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />
+            <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
+            <Button disabled={!canSave(state)} label="Guardar suplemento" loading={state.write === 'pending'} testID="supplement-save"
               onPress={() => {
                 setSubmitted(true);
-                if (result?.fields) void controller?.submit({ operation: 'create', ...result.fields });
+                if (result?.fields) void controller?.submit({ operation: 'create', ...result.fields }, origin);
               }} />
           </>
         ) : null}
@@ -167,12 +181,13 @@ function useSupplementParam() {
 }
 
 export function SupplementDetailScreen() {
-  const { controller, state, supplement } = useSupplementParam();
+  const { controller, state, id, supplement } = useSupplementParam();
   const router = useRouter();
+  const origin = useOrigin();
   const { colors } = useOwnlevelTheme();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  useWhenConfirmed(state, 'delete', () => router.replace(base as never));
-  const busy = state.write !== 'idle';
+  useWhenConfirmed(state, origin, 'delete', () => router.replace(base as never), id);
+  const writable = canSave(state);
   const catalog = state.catalog;
   const version = supplement && catalog ? currentVersion(supplement, catalog.today) : null;
   const upcoming = supplement && catalog ? upcomingVersion(supplement, catalog.today) : null;
@@ -207,33 +222,40 @@ export function SupplementDetailScreen() {
                 )}
                 {dailyTotalText(version) ? <AppText muted numeric variant="footnote">{dailyTotalText(version)}</AppText> : null}
                 {version.equivalence ? <AppText muted variant="footnote">{equivalenceText(version.equivalence, version.unit, version.customUnitLabel)}</AppText> : null}
-                {version.nutrition ? <AppText muted variant="footnote">{`Suma ${version.nutrition.food.name} a tu día cuando lo registrás.`}</AppText> : null}
+                {version.nutrition ? (
+                  <AppText muted variant="footnote">{`Alimento vinculado: ${version.nutrition.food.name}, ${version.nutrition.quantityPerUnit} ${version.nutrition.food.servingUnit} por 1 ${unitText(version.unit, version.customUnitLabel, 1)}. Al registrar una toma elegís si aporta a tu día.`}</AppText>
+                ) : null}
               </View>
             ) : null}
             {upcoming && upcoming.id !== version?.id ? (
               <View style={{ gap: spacing.sm }}>
                 <SectionHeader title="Pauta programada" subtitle={`Desde el ${displayDate(upcoming.effectiveFrom)}`} />
                 <AppText muted variant="subheadline">{scheduleSummary(upcoming)}</AppText>
+                {upcoming.nutrition ? <AppText muted variant="footnote">{`Alimento vinculado: ${upcoming.nutrition.food.name}.`}</AppText> : null}
               </View>
             ) : null}
             <View>
-              <LinkRow disabled={busy} label="Nombre e ícono" onPress={() => goto('/edit')} />
-              {!archived ? <LinkRow disabled={busy} label="Cambiar pauta" onPress={() => goto('/schedule')} testID="supplement-change-schedule" /> : null}
+              <LinkRow disabled={!writable} label="Nombre e ícono" onPress={() => goto('/edit')} />
+              {!archived ? <LinkRow disabled={!writable} label="Cambiar pauta" onPress={() => goto('/schedule')} testID="supplement-change-schedule" /> : null}
             </View>
-            <Button disabled={busy} icon="archive" label={archived ? 'Restaurar' : 'Archivar'} loading={state.write === 'pending'} testID="supplement-archive"
-              onPress={() => void controller?.submit({ operation: archived ? 'restore' : 'archive', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt })} variant="secondary" />
+            <Button disabled={!writable} icon="archive" label={archived ? 'Restaurar' : 'Archivar'} loading={state.write === 'pending'} testID="supplement-archive"
+              onPress={() => void controller?.submit({ operation: archived ? 'restore' : 'archive', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt }, origin)} variant="secondary" />
             {archived ? <AppText muted variant="footnote">Al restaurarlo vuelve con su última pauta, desde hoy.</AppText> : <AppText muted variant="footnote">Archivar lo saca de tu día y conserva todo su historial.</AppText>}
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Eliminar definitivamente" subtitle="Borra el suplemento y su historial. Las comidas ya registradas se conservan." />
               {confirmingDelete ? (
                 <View style={{ gap: spacing.sm }}>
-                  <Button disabled={busy} label="Sí, eliminar definitivamente" onPress={() => Alert.alert(`¿Eliminar ${supplement.name}?`, 'No se puede deshacer. Tus comidas registradas se conservan.', [
-                    { text: 'Cancelar', style: 'cancel' },
-                    { text: 'Eliminar', style: 'destructive', onPress: () => void controller?.submit({ operation: 'delete', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, confirmation: supplement.name }) },
-                  ])} testID="supplement-delete-confirm" variant="destructive" />
-                  <Button disabled={busy} label="Cancelar" onPress={() => setConfirmingDelete(false)} variant="quiet" />
+                  <Button disabled={!writable} label="Sí, eliminar definitivamente" onPress={() => {
+                    // The confirmation freezes what the user is looking at: a rename or edit in between makes the server refuse it (CAS).
+                    const target = { id: supplement.id, name: supplement.name, updatedAt: supplement.updatedAt };
+                    Alert.alert(`¿Eliminar ${target.name}?`, 'No se puede deshacer. Tus comidas registradas se conservan.', [
+                      { text: 'Cancelar', style: 'cancel' },
+                      { text: 'Eliminar', style: 'destructive', onPress: () => void controller?.submit({ operation: 'delete', supplementId: target.id, expectedUpdatedAt: target.updatedAt, confirmation: target.name }, origin) },
+                    ]);
+                  }} testID="supplement-delete-confirm" variant="destructive" />
+                  <Button disabled={state.write === 'pending'} label="Cancelar" onPress={() => setConfirmingDelete(false)} variant="quiet" />
                 </View>
-              ) : <Button disabled={busy} label="Eliminar…" onPress={() => setConfirmingDelete(true)} testID="supplement-delete" variant="quiet" />}
+              ) : <Button disabled={!writable} label="Eliminar…" onPress={() => setConfirmingDelete(true)} testID="supplement-delete" variant="quiet" />}
             </View>
           </>
         )}
@@ -247,33 +269,50 @@ export function SupplementDetailScreen() {
 export function SupplementEditScreen() {
   const { controller, state, supplement } = useSupplementParam();
   const router = useRouter();
-  const [edited, setForm] = useState<{ name: string; iconKey: Supplement['iconKey'] } | null>(null);
-  const form = edited ?? (supplement ? { name: supplement.name, iconKey: supplement.iconKey } : null);
-  const [submitted, setSubmitted] = useState(false);
-  useWhenConfirmed(state, 'edit', () => router.back());
-  const busy = state.write !== 'idle';
-  const name = form ? form.name.replace(/\s+/g, ' ').trim() : '';
-  const error = submitted && (name.length < 1 || name.length > 80) ? 'El nombre tiene que tener entre 1 y 80 caracteres.' : undefined;
+  const [snapshot, setSnapshot] = useState<Supplement | null>(null);
+  if (supplement && !snapshot) setSnapshot(supplement);
+  const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.updatedAt);
   return (
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-edit">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
-        {!supplement ? <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió." action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} /> : form ? (
+        {!supplement ? <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió." action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} /> : snapshot ? (
           <>
-            <TextField disabled={busy} error={error} label="Nombre" maxLength={80} onChangeText={n => setForm({ ...form, name: n })} value={form.name} />
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="Ícono" />
-              <IconPicker disabled={busy} onChange={iconKey => setForm({ ...form, iconKey })} value={form.iconKey} />
-            </View>
-            <Button disabled={busy} label="Guardar" loading={state.write === 'pending'} testID="supplement-save"
-              onPress={() => {
-                setSubmitted(true);
-                if (name.length >= 1 && name.length <= 80) void controller?.submit({ operation: 'edit', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, name, iconKey: form.iconKey });
-              }} />
+            {changed ? (
+              <InlineNotice message="Este suplemento cambió mientras lo editabas. Revisá los datos actuales antes de guardar.">
+                <Button label="Revisar datos actuales" onPress={() => setSnapshot(supplement)} testID="supplement-review" variant="quiet" />
+              </InlineNotice>
+            ) : null}
+            <EditForm key={snapshot.updatedAt} blocked={changed} controller={controller} snapshot={snapshot} state={state} />
           </>
         ) : null}
       </CatalogGate>
     </ScrollScreen>
+  );
+}
+
+/** Starts from the snapshot the user saw and saves against ITS revision, never against a later read. */
+function EditForm({ snapshot, controller, state, blocked }: { snapshot: Supplement; controller: SupplementController | null; state: SupplementState; blocked: boolean }) {
+  const router = useRouter();
+  const origin = useOrigin();
+  const [form, setForm] = useState({ name: snapshot.name, iconKey: snapshot.iconKey });
+  const [submitted, setSubmitted] = useState(false);
+  useWhenConfirmed(state, origin, 'edit', () => router.back(), snapshot.id);
+  const name = form.name.replace(/\s+/g, ' ').trim();
+  const error = submitted && (name.length < 1 || name.length > 80) ? 'El nombre tiene que tener entre 1 y 80 caracteres.' : undefined;
+  return (
+    <>
+      <TextField disabled={state.write !== 'idle'} error={error} label="Nombre" maxLength={80} onChangeText={n => setForm({ ...form, name: n })} value={form.name} />
+      <View style={{ gap: spacing.sm }}>
+        <SectionHeader title="Ícono" />
+        <IconPicker disabled={state.write !== 'idle'} onChange={iconKey => setForm({ ...form, iconKey })} value={form.iconKey} />
+      </View>
+      <Button disabled={!canSave(state) || blocked} label="Guardar" loading={state.write === 'pending'} testID="supplement-save"
+        onPress={() => {
+          setSubmitted(true);
+          if (name.length >= 1 && name.length <= 80) void controller?.submit({ operation: 'edit', supplementId: snapshot.id, expectedUpdatedAt: snapshot.updatedAt, name, iconKey: form.iconKey }, origin);
+        }} />
+    </>
   );
 }
 
@@ -282,41 +321,71 @@ export function SupplementEditScreen() {
 export function SupplementScheduleScreen() {
   const { controller, state, supplement } = useSupplementParam();
   const router = useRouter();
-  useWhenConfirmed(state, 'schedule', () => router.back());
+  const [snapshot, setSnapshot] = useState<{ supplement: Supplement; today: string } | null>(null);
+  const today = state.catalog?.today ?? null;
+  if (supplement && today && !supplement.archivedAt && !snapshot) setSnapshot({ supplement, today });
+  const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.supplement.updatedAt);
   return (
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-schedule">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
-        {!supplement || supplement.archivedAt || !state.catalog ? (
+        {!supplement || supplement.archivedAt || !today ? (
           <EmptyState title="No se puede cambiar la pauta" description="Este suplemento ya no existe o está archivado. Restauralo primero." action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} />
-        ) : <ScheduleEditor controller={controller} state={state} supplement={supplement} today={state.catalog.today} />}
+        ) : snapshot ? (
+          <>
+            {changed ? (
+              <InlineNotice message="Este suplemento cambió mientras editabas la pauta. Para guardar tenés que revisar los datos actuales; se descarta este borrador.">
+                <Button label="Revisar datos actuales" onPress={() => setSnapshot({ supplement, today })} testID="supplement-review" variant="quiet" />
+              </InlineNotice>
+            ) : null}
+            <ScheduleEditor key={snapshot.supplement.updatedAt} blocked={changed} controller={controller} liveToday={today} snapshot={snapshot} state={state} />
+          </>
+        ) : null}
       </CatalogGate>
     </ScrollScreen>
   );
 }
 
-/** Mounted once the catalogue is confirmed: the draft starts from the schedule in force and a later refresh never overwrites it. */
-function ScheduleEditor({ controller, state, supplement, today }: { controller: SupplementController | null; state: SupplementState; supplement: Supplement; today: string }) {
-  const [draft, setDraft] = useState(() => scheduleDraftFrom(currentVersion(supplement, today)));
-  const [chosenStart, setStart] = useState<'today' | 'tomorrow'>('tomorrow');
+/**
+ * The draft starts from the version in force on the chosen effective date (the one «Conservar» refers to) and saves against
+ * the revision of the snapshot the user saw. Changing the date to one with another base asks before discarding edits.
+ */
+function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
+  controller: SupplementController | null; state: SupplementState; snapshot: { supplement: Supplement; today: string }; liveToday: string; blocked: boolean;
+}) {
+  const router = useRouter();
+  const origin = useOrigin();
+  const { supplement } = snapshot;
+  const firstDate = addDays(snapshot.today, 1);
+  const [date, setDate] = useState(firstDate);
+  const [base, setBase] = useState(() => baseVersionFor(supplement, firstDate, snapshot.today));
+  const [draft, setDraft] = useState(() => scheduleDraftFrom(base));
   const [submitted, setSubmitted] = useState(false);
-  // The server said that today already has registered takes: the change can only start tomorrow.
-  const start = state.notice?.code === 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED' ? 'tomorrow' : chosenStart;
-  const busy = state.write !== 'idle';
-  const effectiveFrom = start === 'today' ? today : addDay(today);
+  useWhenConfirmed(state, origin, 'schedule', () => router.back(), supplement.id);
+  const changeDate = (next: string) => {
+    if (next === '' || next < liveToday) { setDate(next); return; }
+    const nextBase = baseVersionFor(supplement, next, snapshot.today);
+    if (nextBase?.id === base?.id) { setDate(next); return; }
+    const apply = () => { setDate(next); setBase(nextBase); setDraft(scheduleDraftFrom(nextBase)); };
+    if (sameSchedule(draft, scheduleDraftFrom(base))) { apply(); return; }
+    Alert.alert('¿Cambiar la fecha?', 'Ese día está vigente otra pauta, con otras tomas y otro alimento. Si seguís, el borrador se reinicia con esa pauta.', [
+      { text: 'Seguir editando', style: 'cancel' }, { text: 'Reiniciar borrador', style: 'destructive', onPress: apply },
+    ]);
+  };
+  const observed = state.notice?.code === 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED';
+  const dateError = observed && date === liveToday ? 'Hoy ya tiene tomas registradas: elegí mañana o una fecha posterior.' : startError(date, liveToday);
   const result = validateScheduleDraft(draft);
+  const replaced = replacedVersions(supplement, date).find(v => v.nutrition);
+  const replacedNote = replaced?.nutrition ? `La pauta programada desde el ${formatDisplayDate(replaced.effectiveFrom)} tiene ${replaced.nutrition.food.name}: al guardar la reemplazás.` : null;
   return (
     <>
       <Heading level={2}>{supplement.name}</Heading>
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Empieza" subtitle="Lo ya registrado no cambia." />
-        <SegmentedControl accessibilityLabel="Empieza" disabled={busy} onChange={setStart} options={startOptions} value={start} />
-      </View>
-      <ScheduleForm disabled={busy} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} />
-      <Button disabled={busy} label="Guardar pauta" loading={state.write === 'pending'} testID="supplement-save"
+      <EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />
+      <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote} />
+      <Button disabled={!canSave(state) || blocked} label="Guardar pauta" loading={state.write === 'pending'} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);
-          if (result.schedule) void controller?.submit({ operation: 'schedule', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, effectiveFrom, schedule: result.schedule });
+          if (result.schedule && !dateError) void controller?.submit({ operation: 'schedule', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, effectiveFrom: date, schedule: result.schedule }, origin);
         }} />
     </>
   );

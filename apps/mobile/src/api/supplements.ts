@@ -62,7 +62,12 @@ const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinit
 const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => text(v) && (list as readonly string[]).includes(v);
 const stamp = (v: unknown): v is string => text(v) && !Number.isNaN(Date.parse(v));
 const nullable = <T>(v: unknown, ok: (x: unknown) => x is T): v is T | null => v === null || ok(v);
-const isDate = (v: unknown): v is string => text(v) && DATE.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+// A well-formed string can still be an impossible date (2026-99-99): Date#toISOString throws on it, so check the value first.
+const isDate = (v: unknown): v is string => {
+  if (!text(v) || !DATE.test(v)) return false;
+  const time = new Date(`${v}T00:00:00Z`).getTime();
+  return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === v;
+};
 const isUuid = (v: unknown): v is string => text(v) && UUID.test(v);
 const isTime = (v: unknown): v is string => text(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -90,9 +95,11 @@ function parseVersion(v: unknown): SupplementVersion | undefined {
     if (!record(e) || !num(e.quantity) || e.quantity <= 0 || !oneOf(EQUIVALENCE_UNITS, e.unit)) return undefined;
     equivalence = { quantity: e.quantity, unit: e.unit };
   }
-  // `nutrition` is absent only from servers older than F1.1b: it reads as «no linked food».
+  // The F1.1b backend is active: `nutrition` is always present (null or an object). Reading an absent key as «no linked
+  // food» could make a later schedule change drop a link that exists, so a version without it is not a valid answer.
   let nutrition: SupplementNutrition | null = null;
-  if (v.nutrition !== undefined && v.nutrition !== null) {
+  if (!('nutrition' in v)) return undefined;
+  if (v.nutrition !== null) {
     const n = v.nutrition, food = record(n) ? parseFood(n.food) : undefined;
     if (!record(n) || !food || !num(n.quantityPerUnit) || n.quantityPerUnit <= 0) return undefined;
     nutrition = { food, quantityPerUnit: n.quantityPerUnit };

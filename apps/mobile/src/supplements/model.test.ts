@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
-  activeSupplements, archivedSupplements, currentVersion, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
+  activeSupplements, addDays, archivedSupplements, baseVersionFor, currentVersion, formatDisplayDate, parseDisplayDate, replacedVersions, sameSchedule, versionAt, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
   scheduleDraftFrom, scheduleSummary, toggleWeekday, validateScheduleDraft, validateSupplementDraft, weekdaysText,
 } from './model';
 import { catalog, foodId, supplement, version } from './fixture.test-helper';
@@ -88,3 +88,32 @@ describe('supplement form model', () => {
     expect(currentVersion({ ...supplement, versions: [future] }, today)?.id).toBe(future.id);
   });
 });
+
+describe('versions by effective date', () => {
+  const future = { ...version, id: '52200000-0000-4000-8000-0000000000b2', effectiveFrom: '2026-12-20', unit: 'scoop' as const };
+  const s = { ...supplement, versions: [{ ...version, effectiveTo: '2026-12-20' }, future] };
+  it('resolves the version in force on the date, including scheduled ones', () => {
+    expect(versionAt(s, '2026-12-16')?.id).toBe(version.id);
+    expect(versionAt(s, '2026-12-19')?.id).toBe(version.id);
+    expect(versionAt(s, '2026-12-20')?.id).toBe(future.id);
+    expect(versionAt(s, '2027-03-01')?.id).toBe(future.id);
+    expect(versionAt(s, '2026-11-01')).toBeNull();
+    expect(baseVersionFor(s, '2026-12-25', today)?.unit).toBe('scoop');
+    expect(baseVersionFor(s, '2026-11-01', today)?.id).toBe(version.id);
+  });
+  it('lists the scheduled versions a change would replace', () => {
+    expect(replacedVersions(s, '2026-12-16').map(v => v.id)).toEqual([future.id]);
+    expect(replacedVersions(s, '2026-12-20')).toEqual([]);
+  });
+  it('parses typed dates strictly and never throws', () => {
+    expect(parseDisplayDate('20/12/2026')).toBe('2026-12-20');
+    for (const bad of ['', '31/02/2026', '2026-12-20', '1/1/2026', '99/99/9999', 'ab/cd/efgh']) expect(parseDisplayDate(bad)).toBeNull();
+    expect(formatDisplayDate('2026-12-20')).toBe('20/12/2026');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+  it('detects an untouched draft', () => {
+    expect(sameSchedule(scheduleDraftFrom(version), scheduleDraftFrom(version))).toBe(true);
+    expect(sameSchedule(scheduleDraftFrom(version), { ...scheduleDraftFrom(version), unit: 'g' })).toBe(false);
+  });
+});
+

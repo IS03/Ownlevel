@@ -170,3 +170,227 @@ describe('SupplementController', () => {
     expect(f.controller.getSnapshot().catalog).toEqual(catalog);
   });
 });
+
+// ---------------------------------------------------------------- durable recovery (review of #783, point 1)
+
+/** Storage whose operations can be made to fail, or to fail *after* they took effect, or to wait. */
+function flaky(userId = 'owner') {
+  const map = new Map<string, string>();
+  const fail = { get: false, set: false, setAfterCommit: false, remove: false };
+  const gate: { set: Promise<void> | null; get: Promise<void> | null } = { set: null, get: null };
+  const storage = {
+    getItem: async (k: string) => { if (gate.get) await gate.get; if (fail.get) throw new Error('read'); return map.get(k) ?? null; },
+    setItem: async (k: string, v: string) => {
+      if (gate.set) await gate.set;
+      if (fail.set) throw new Error('write');
+      map.set(k, v);
+      if (fail.setAfterCommit) throw new Error('write after commit');
+    },
+    removeItem: async (k: string) => { if (fail.remove) throw new Error('remove'); map.delete(k); },
+  };
+  const api = {
+    read: jest.fn<SupplementApi['read']>().mockResolvedValue({ status: 'ok', data: catalog, meta }),
+    write: jest.fn<SupplementApi['write']>().mockResolvedValue({ status: 'ok', data: receipt, meta }),
+  };
+  let n = 0;
+  const make = (user = userId) => new SupplementController(api, new SupplementIntentRepository(storage, user), () => `k${++n}`);
+  return { map, fail, gate, storage, api, make, controller: make() };
+}
+
+describe('SupplementController durable recovery', () => {
+  it('nothing can be written before the journal has been read', async () => {
+    const f = flaky();
+    let open!: () => void;
+    f.gate.get = new Promise<void>(r => { open = r; });
+    const init = f.controller.initialize();
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect(f.map.size).toBe(0);
+    open();
+    await init;
+    await f.controller.submit(archive);
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+  });
+  it('an unreadable journal blocks writes visibly and «Comprobar» re-reads the storage before unlocking', async () => {
+    const f = flaky();
+    f.fail.get = true;
+    await f.controller.initialize();
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'blocked', notice: { kind: 'error' } });
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+    await f.controller.recover();
+    expect(f.controller.getSnapshot().write).toBe('blocked');
+    f.fail.get = false;
+    await f.controller.recover();
+    expect(f.controller.getSnapshot().write).toBe('idle');
+    await f.controller.submit(archive);
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+  });
+  it('a stored intent found while recovering a blocked journal becomes the pending one (same key), not a new write', async () => {
+    const f = flaky();
+    f.fail.get = true;
+    await f.controller.initialize();
+    f.map.set('ownlevel.supplements.catalog.v1.owner', JSON.stringify({ version: 1, intent: { ...archive, idempotencyKey: 'old-key' } }));
+    f.fail.get = false;
+    await f.controller.recover();
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'uncertain', intent: { intent: { idempotencyKey: 'old-key' } } });
+    await f.controller.recover();
+    expect(f.api.write.mock.calls[0][0].idempotencyKey).toBe('old-key');
+  });
+  it('setItem failing BEFORE commit: nothing was sent, the error says so and the next attempt is clean', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.fail.set = true;
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'blocked', intent: null, notice: { message: expect.stringContaining('no lo enviamos') } });
+    f.fail.set = false;
+    await f.controller.recover();
+    expect(f.controller.getSnapshot().write).toBe('idle');
+    await f.controller.submit(archive);
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+  });
+  it('setItem failing AFTER commit: the intent on disk is found again, never dropped, and is sent once with its key', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.fail.setAfterCommit = true;
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect(f.map.size).toBe(1);
+    f.fail.setAfterCommit = false;
+    await f.controller.recover();
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'uncertain', intent: { intent: { idempotencyKey: 'k1' } } });
+    await f.controller.recover();
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+    expect(f.api.write.mock.calls[0][0].idempotencyKey).toBe('k1');
+    expect(f.map.size).toBe(0);
+  });
+  it.each([
+    ['confirmed', { status: 'ok', data: receipt, meta }],
+    ['conflict', { status: 'conflict', code: 'SUPPLEMENT_CHANGED', message: 'x', meta }],
+    ['validation', { status: 'validation', message: 'x', meta }],
+  ] as unknown as [string, Awaited<ReturnType<SupplementApi['write']>>][])('removeItem failing after the server answered (%s): the intent and the answer are kept, uncertain, and replayed with the same key', async (_name, answer) => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.fail.remove = true;
+    f.api.write.mockResolvedValueOnce(answer);
+    await f.controller.submit(archive);
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'uncertain', completed: null, intent: { intent: { idempotencyKey: 'k1' } } });
+    expect(f.map.size).toBe(1);
+    // A restart still finds it, and a second action while it is unresolved starts nothing new.
+    const restarted = f.make();
+    await restarted.initialize();
+    expect(restarted.getSnapshot().write).toBe('uncertain');
+    await f.controller.submit({ ...archive, operation: 'restore' });
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+    f.fail.remove = false;
+    f.api.write.mockResolvedValueOnce(answer);
+    await f.controller.recover();
+    expect(f.api.write).toHaveBeenCalledTimes(2);
+    expect(f.api.write.mock.calls[1][0].idempotencyKey).toBe('k1');
+    expect(f.map.size).toBe(0);
+    expect(f.controller.getSnapshot().write).toBe('idle');
+    if (answer.status === 'ok') expect(f.controller.getSnapshot().completed).toMatchObject({ seq: 1, operation: 'archive' });
+  });
+  it('double «Comprobar» sends once', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.api.write.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive);
+    let release!: (v: Awaited<ReturnType<SupplementApi['write']>>) => void;
+    f.api.write.mockImplementationOnce(() => new Promise(r => { release = r; }));
+    const first = f.controller.recover();
+    await settle();
+    await f.controller.recover();
+    expect(f.api.write).toHaveBeenCalledTimes(2);
+    release({ status: 'ok', data: receipt, meta });
+    await first;
+  });
+  it('dispose while persisting: nothing is sent, the intent stays in its own journal and only the same account recovers it', async () => {
+    const f = flaky('account-a');
+    await f.controller.initialize();
+    let open!: () => void;
+    f.gate.set = new Promise<void>(r => { open = r; });
+    const pending = f.controller.submit(archive);
+    await settle();
+    f.controller.dispose();
+    open();
+    await pending;
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect([...f.map.keys()]).toEqual(['ownlevel.supplements.catalog.v1.account-a']);
+    f.gate.set = null;
+    const other = f.make('account-b');
+    await other.initialize();
+    expect(other.getSnapshot()).toMatchObject({ write: 'idle', intent: null });
+    const again = f.make('account-a');
+    await again.initialize();
+    expect(again.getSnapshot()).toMatchObject({ write: 'uncertain', intent: { intent: { idempotencyKey: 'k1' } } });
+  });
+  it('the write is not free again until the confirmed truth has been read back', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    let release!: (v: Awaited<ReturnType<SupplementApi['read']>>) => void;
+    f.api.read.mockImplementationOnce(() => new Promise(r => { release = r; }));
+    const pending = f.controller.submit(archive);
+    await settle();
+    expect(f.controller.getSnapshot().write).toBe('pending');
+    expect(f.controller.getSnapshot().completed).toBeNull();
+    release({ status: 'ok', data: { ...catalog, orderRevision: 'c'.repeat(64) }, meta });
+    await pending;
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', catalog: { orderRevision: 'c'.repeat(64) }, completed: { seq: 1 } });
+  });
+  it('a failed read after a confirmed write keeps the confirmation and marks the catalogue stale instead of hiding it', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.api.read.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive);
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', load: 'error', catalog, completed: { seq: 1 } });
+  });
+  it('after a conflict the old catalogue is not writable until the reload ends, and the same payload is never resent', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.api.write.mockResolvedValueOnce({ status: 'conflict', code: 'SUPPLEMENT_CHANGED', message: 'x', meta });
+    let release!: (v: Awaited<ReturnType<SupplementApi['read']>>) => void;
+    f.api.read.mockImplementationOnce(() => new Promise(r => { release = r; }));
+    const pending = f.controller.submit(archive);
+    await settle();
+    expect(f.controller.getSnapshot().write).toBe('pending');
+    await f.controller.submit(archive);
+    expect(f.api.write).toHaveBeenCalledTimes(1);
+    release({ status: 'ok', data: catalog, meta });
+    await pending;
+    expect(f.controller.getSnapshot().write).toBe('idle');
+  });
+  it('only the screen that asked is told about the confirmation (origin)', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    await f.controller.submit(archive, 'screen-a');
+    expect(f.controller.getSnapshot().completed).toMatchObject({ origin: 'screen-a', supplementId });
+    f.api.write.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive, 'screen-b');
+    f.api.write.mockResolvedValueOnce({ status: 'ok', data: receipt, meta });
+    await f.controller.recover();
+    expect(f.controller.getSnapshot().completed).toMatchObject({ seq: 2, origin: 'screen-b' });
+    // After a restart the origin is gone: nobody navigates for a recovered write.
+    const again = flaky();
+    await again.controller.initialize();
+    again.api.write.mockResolvedValueOnce(failure);
+    await again.controller.submit(archive, 'gone');
+    const restarted = again.make();
+    await restarted.initialize();
+    await restarted.recover();
+    expect(restarted.getSnapshot().completed).toMatchObject({ origin: null });
+  });
+  it('refresh revalidates but not twice in a burst, nor while a write is settling', async () => {
+    let t = 10_000;
+    const f = flaky();
+    const c = new SupplementController(f.api, new SupplementIntentRepository(f.storage, 'owner'), () => 'k', () => t);
+    await c.initialize();
+    expect(f.api.read).toHaveBeenCalledTimes(1);
+    await c.refresh();
+    expect(f.api.read).toHaveBeenCalledTimes(1);
+    t += 2000;
+    await c.refresh();
+    expect(f.api.read).toHaveBeenCalledTimes(2);
+  });
+});
