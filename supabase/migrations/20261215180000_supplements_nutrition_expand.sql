@@ -3,7 +3,8 @@
 -- versionada, efectos created|linked y las mismas RPC reemplazadas con firma idéntica. No altera meal_entries, day_logs,
 -- foods ni sus triggers: la comida propia es una meal_entry `manual` con source_note `supplement` (los lectores Mobile
 -- instalados rechazan un source_type nuevo), escrita bajo el lock 412 y la fila del día FOR UPDATE, como Nutrición.
--- Rollback conservador: supabase/rollbacks/supplements_nutrition_disable.sql (revoca lectura de efectos; datos intactos).
+-- Apagado: supabase/rollbacks/supplements_nutrition_disable.sql, apagado combinado y atómico de F1 completa (siete RPC y
+-- tablas propias; sin DROP; comidas, ledger y totales intactos). No hay apagado parcial de F1.1b.
 begin;
 
 -- ---------------------------------------------------------------- configuración nutricional por versión (inmutable)
@@ -112,20 +113,27 @@ language sql immutable set search_path = '' as $$
 $$;
 
 -- Cambio de pauta de un suplemento con alimento vinculado: omitir `nutrition` no quita el vínculo por accidente.
--- Ausente → 400 NUTRITION_DECISION_REQUIRED; {"keep": true} → conserva snapshot y factor de la última versión; null → quita;
--- objeto completo → nuevo alimento validado. Sin vínculo previo, ausente sigue significando «solo suplemento» (F1.1a).
-create function ownlevel_private.supp_resolve_nutrition(p_user uuid, p_supplement uuid, p_sched jsonb, p_raw jsonb) returns jsonb
+-- Fuente inequívoca de «conservar»: la versión vigente en la fecha efectiva del cambio, es decir, la que esta versión
+-- reemplaza (nunca una futura distinta). Ausente → 400 NUTRITION_DECISION_REQUIRED si esa versión (o una futura que el
+-- cambio reemplaza) tiene alimento; {"keep": true} → snapshot y factor de esa versión, solo con unidad y etiqueta
+-- idénticas (el factor es «alimento por 1 unidad»: otra unidad exige quitar o una equivalencia nueva, NUTRITION_UNIT_CHANGED);
+-- null → quita; objeto completo → nuevo alimento validado. Sin vínculo previo, ausente = «solo suplemento» (F1.1a).
+create function ownlevel_private.supp_resolve_nutrition(p_user uuid, p_supplement uuid, p_eff date, p_sched jsonb, p_raw jsonb) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare last public.supplement_schedule_versions;
+declare cur public.supplement_schedule_versions;
 begin
-  select * into last from public.supplement_schedule_versions v where v.user_id = p_user and v.supplement_id = p_supplement
-   order by v.effective_from desc, v.created_at desc limit 1;
+  cur := ownlevel_private.supp_version_at(p_user, p_supplement, p_eff);
   if p_sched->'nutrition' ? 'keep' then
-    if last.nutrition_food_snapshot is null then raise exception using errcode = '22023', message = 'NUTRITION_NOT_CONFIGURED'; end if;
-    return jsonb_set(p_sched, '{nutrition}', jsonb_build_object('snapshot', last.nutrition_food_snapshot,
-      'quantityPerUnit', last.nutrition_quantity_per_unit));
+    if cur.nutrition_food_snapshot is null then raise exception using errcode = '22023', message = 'NUTRITION_NOT_CONFIGURED'; end if;
+    if cur.unit is distinct from p_sched->>'unit' or cur.custom_unit_label is distinct from p_sched->>'customUnitLabel' then
+      raise exception using errcode = '22023', message = 'NUTRITION_UNIT_CHANGED';
+    end if;
+    return jsonb_set(p_sched, '{nutrition}', jsonb_build_object('snapshot', cur.nutrition_food_snapshot,
+      'quantityPerUnit', cur.nutrition_quantity_per_unit));
   end if;
-  if not p_raw ? 'nutrition' and last.nutrition_food_snapshot is not null then
+  if not p_raw ? 'nutrition' and (cur.nutrition_food_snapshot is not null or exists (
+      select 1 from public.supplement_schedule_versions v where v.user_id = p_user and v.supplement_id = p_supplement
+         and v.effective_from > p_eff and v.nutrition_food_snapshot is not null)) then
     raise exception using errcode = '22023', message = 'NUTRITION_DECISION_REQUIRED';
   end if;
   return p_sched;
@@ -395,7 +403,7 @@ begin
         code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_SCHEDULE_DAY_OBSERVED',
           'Hoy ya tiene registros con la pauta actual. El cambio puede empezar mañana.', jsonb_build_object('suggestedEffectiveFrom', today + 1));
       else
-        sched := ownlevel_private.supp_resolve_nutrition(u, sid, sched, p_intent->'schedule');
+        sched := ownlevel_private.supp_resolve_nutrition(u, sid, eff, sched, p_intent->'schedule');
         select coalesce(array_agg(distinct sl.slot_key), '{}') into keys from public.supplement_slots sl
           join public.supplement_schedule_versions v on v.id = sl.schedule_version_id
          where v.user_id = u and v.supplement_id = sid and sl.user_id = u;
@@ -816,7 +824,7 @@ begin
     'ownlevel_private.supplement_nutrition_effects_owner()', 'ownlevel_private.supp_food_values(jsonb,numeric)',
     'ownlevel_private.supp_meal_description(jsonb,jsonb)', 'ownlevel_private.supp_meal_label(uuid,public.supplement_events)',
     'ownlevel_private.supp_meal_time(public.supplement_events)', 'ownlevel_private.supp_meal_time_source(public.supplement_events)',
-    'ownlevel_private.supp_resolve_nutrition(uuid,uuid,jsonb,jsonb)',
+    'ownlevel_private.supp_resolve_nutrition(uuid,uuid,date,jsonb,jsonb)',
     'ownlevel_private.supp_event_json(public.supplement_events)', 'ownlevel_private.supp_version_json(uuid,public.supplement_schedule_versions)',
     'ownlevel_private.supp_schedule_input(jsonb)', 'ownlevel_private.supp_insert_version(uuid,uuid,date,jsonb,uuid[])',
     'ownlevel_private.supp_copy_version(uuid,uuid,uuid,date,boolean)'] loop

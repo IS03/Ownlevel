@@ -34,7 +34,7 @@ describe("Suplementos — contrato", () => {
   it("declara los siete conflictos de Suplementos", () => expect(SUPPLEMENT_CONFLICT_CODES).toHaveLength(7));
   it("traduce los motivos nutricionales de F1.1b sin culpa ni exclamaciones", () => {
     for (const reason of ["INVALID_NUTRITION", "NUTRITION_GROUP_NOT_ALLOWED", "NUTRITION_NOT_CONFIGURED", "NUTRITION_WITHOUT_CALORIES",
-      "NUTRITION_OUT_OF_RANGE", "FOOD_UNAVAILABLE", "FOOD_CHANGED", "FOOD_WITHOUT_CALORIES", "NUTRITION_DECISION_REQUIRED"]) {
+      "NUTRITION_OUT_OF_RANGE", "FOOD_UNAVAILABLE", "FOOD_CHANGED", "FOOD_WITHOUT_CALORIES", "NUTRITION_DECISION_REQUIRED", "NUTRITION_UNIT_CHANGED"]) {
       const message = supplementValidationMessage(reason);
       expect(message).not.toBe(supplementValidationMessage(undefined)); expect(message).not.toMatch(/!/);
     }

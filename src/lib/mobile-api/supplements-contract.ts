@@ -100,6 +100,7 @@ const VALIDATION_MESSAGES: Record<string, string> = {
   FOOD_UNAVAILABLE: "Ese alimento ya no está disponible.",
   FOOD_CHANGED: "El alimento cambió. Volvé a elegirlo.",
   FOOD_WITHOUT_CALORIES: "Un alimento sin calorías no se puede registrar como comida.",
+  NUTRITION_UNIT_CHANGED: "Cambiaste la unidad: quitá el alimento o configurá cuánto equivale una unidad nueva.",
   NUTRITION_DECISION_REQUIRED: "Elegí si querés conservar, cambiar o quitar el alimento vinculado.",
 };
 

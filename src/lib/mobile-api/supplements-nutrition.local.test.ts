@@ -466,6 +466,47 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
     expect(plain.versions[0].nutrition).toBeNull();
   });
 
+  it("conservar el vínculo exige misma unidad y etiqueta; otra unidad pide quitar o un factor nuevo; macros con el factor nuevo", async () => {
+    const whey = food(ownerId, "Whey unidad", 120);
+    const custom = (label: string, nutrition?: unknown) => ({ ...schedule(null, "custom"), customUnitLabel: label, ...(nutrition === undefined ? {} : { nutrition }) });
+    const mk = async (unit: string, label: string | null) => {
+      const r = await call(owner, "mobile_mutate_supplement", { idempotencyKey: randomUUID(), operation: "create", name: `U ${unit}${label ?? ""}`, iconKey: "powder", effectiveFrom: today,
+        schedule: { ...schedule(null, unit), customUnitLabel: label, nutrition: { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 } } });
+      expect(r.status, JSON.stringify(r)).toBe(201);
+      return r.body.supplement as { id: string; updatedAt: string; versions: { nutrition: unknown }[] };
+    };
+    const change = (s: { id: string; updatedAt: string }, schedulePayload: unknown, from = shift(today, 1), key = randomUUID()) => call(owner, "mobile_mutate_supplement", {
+      idempotencyKey: key, operation: "schedule", supplementId: s.id, expectedUpdatedAt: s.updatedAt, effectiveFrom: from, schedule: schedulePayload });
+    const state = (id: string) => sql(`select (select count(*) from public.supplement_schedule_versions where supplement_id='${id}') || '|' ||
+      (select updated_at from public.supplements where id='${id}') || '|' || (select count(*) from public.mobile_idempotency_keys where user_id='${ownerId}');`);
+    // scoop → g con keep: 30 g de suplemento NO se convierten en 900 g de alimento; nada se escribe, ni siquiera un recibo.
+    const scoop = await mk("scoop", null);
+    const before = state(scoop.id), key = randomUUID();
+    const rejected = await change(scoop, { ...schedule(null, "g"), nutrition: { keep: true } }, shift(today, 1), key);
+    expect(rejected.error?.message).toBe("NUTRITION_UNIT_CHANGED");
+    expect(state(scoop.id)).toBe(before);
+    // custom → custom distinto: también rechazado. La normalización de espacios no cuenta como cambio.
+    const cA = await mk("custom", "Cuchara");
+    expect((await change(cA, custom("Medida", { keep: true }))).error?.message).toBe("NUTRITION_UNIT_CHANGED");
+    expect((await change(cA, { ...schedule(null, "scoop"), nutrition: { keep: true } })).error?.message).toBe("NUTRITION_UNIT_CHANGED");
+    const same = await change(cA, custom("  Cuchara ", { keep: true }));
+    expect(same.status, JSON.stringify(same)).toBe(200);
+    // misma unidad con otra dosis: keep válido aunque el alimento original cambió; mismo factor y snapshot.
+    sql(`update public.foods set calories=5 where id='${whey.id}';`);
+    const doseOnly = await change(scoop, { ...schedule(null, "scoop", 3), nutrition: { keep: true } });
+    expect(doseOnly.status, JSON.stringify(doseOnly)).toBe(200);
+    expect(doseOnly.body.supplement.versions.at(-1).nutrition).toEqual(scoop.versions[0].nutrition);
+    // la alternativa a rechazar: configurar un factor nuevo con la unidad nueva; los macros salen del factor y alimento nuevos.
+    const g = await create("Whey sin vínculo previo", null);
+    const fresh = food(ownerId, "Whey nuevo", 200, 1);
+    const reconfigured = await change(g, { ...schedule(null, "g", 1), nutrition: { foodId: fresh.id, foodVersion: fresh.version, quantityPerUnit: 1 } }, today);
+    expect(reconfigured.status, JSON.stringify(reconfigured)).toBe(200);
+    const version = reconfigured.body.supplement.versions.at(-1);
+    const made = await register(today, [{ ...(await item(today, g.id, version.slots[0].slotKey, 30, { mode: "create" })), unit: "g" }]);
+    expect(made.status, JSON.stringify(made)).toBe(201);
+    expect(mealRow(made.body.events[0].nutrition.mealId)).toMatchObject({ final_calories: 6000, final_protein_g: 720 });
+  });
+
   it("D3: apagado combinado de F1 bloquea lecturas y escrituras de Suplementos; Nutrición y datos intactos; reactivación", async () => {
     const whey = food(ownerId, "Whey apagado", 120);
     const s = await create("Whey apagado", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
