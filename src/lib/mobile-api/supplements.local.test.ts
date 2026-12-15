@@ -348,6 +348,100 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1a contra Postgres l
     expect(sql(`select count(*) from pg_stat_database where datname='postgres' and deadlocks>0;`)).toBe("0");
   });
 
+  it("revisión #1: un slotKey de la versión reemplazada (hoy sin eventos o futura) sigue siendo válido", async () => {
+    const s = await create("Taurina", daily([1]));
+    const slot = s.versions[0].slots[0].slotKey;
+    const same = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: s.updatedAt, effectiveFrom: today,
+      schedule: { ...daily([2]), slots: [{ slotKey: slot, moment: "morning", localTime: null, dose: 2 }] } });
+    expect(same.status).toBe(200);
+    expect(same.body.supplement.versions).toHaveLength(1);
+    expect(same.body.supplement.versions[0].slots).toEqual([expect.objectContaining({ slotKey: slot, dose: 2 })]);
+    // Toma nueva que existe solo en una versión futura; un reemplazo posterior la conserva.
+    const future = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: same.body.supplement.updatedAt, effectiveFrom: shift(today, 3),
+      schedule: { ...daily([2, 1]), slots: [{ slotKey: slot, moment: "morning", localTime: null, dose: 2 }, { slotKey: null, moment: "night", localTime: null, dose: 1 }] } });
+    expect(future.status).toBe(200);
+    const futureKey = future.body.supplement.versions.at(-1).slots[1].slotKey;
+    const replace = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: future.body.supplement.updatedAt, effectiveFrom: shift(today, 2),
+      schedule: { ...daily([1]), slots: [{ slotKey: futureKey, moment: "night", localTime: null, dose: 1 }] } });
+    expect(replace.status).toBe(200);
+    expect(replace.body.supplement.versions.at(-1)).toMatchObject({ effectiveFrom: shift(today, 2), slots: [{ slotKey: futureKey }] });
+    // Una clave ajena sigue rechazada.
+    const foreign = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: replace.body.supplement.updatedAt, effectiveFrom: shift(today, 4),
+      schedule: { ...daily([1]), slots: [{ slotKey: randomUUID(), moment: "night", localTime: null, dose: 1 }] } });
+    expect(foreign.error?.message).toBe("INVALID_SLOT_KEY");
+  });
+
+  it("revisión #2: registro → Deshacer → cambio/archivo/restauración responden con dominio y conservan lo anulado", async () => {
+    const s = await create("Melatonina", daily([1]));
+    const slot = s.versions[0].slots[0].slotKey;
+    const done = await register(today, [await consume(today, s.id, slot, 1)]);
+    const undo = await call(owner, "mobile_undo_supplement_operation", { idempotencyKey: randomUUID(), operationId: done.body.operationId,
+      events: done.body.events.map((e: { id: string; updatedAt: string }) => ({ id: e.id, updatedAt: e.updatedAt })) });
+    expect(undo.status).toBe(200);
+    let current = (await supp(today, s.id)).updatedAt;
+    const keep = { ...daily([2]), slots: [{ slotKey: slot, moment: "night", localTime: null, dose: 2 }] };
+    const observed = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: current, effectiveFrom: today, schedule: keep });
+    expect(observed.body).toMatchObject({ error: "SUPPLEMENT_SCHEDULE_DAY_OBSERVED", suggestedEffectiveFrom: tomorrow });
+    const moved = await mutate({ operation: "schedule", supplementId: s.id, expectedUpdatedAt: current, effectiveFrom: tomorrow, schedule: keep });
+    expect(moved.status).toBe(200); current = moved.body.supplement.updatedAt;
+    const archived = await mutate({ operation: "archive", supplementId: s.id, expectedUpdatedAt: current });
+    expect(archived.status).toBe(200);
+    expect((await supp(today, s.id)).version!.id).toBe(s.versions[0].id);
+    const restored = await mutate({ operation: "restore", supplementId: s.id, expectedUpdatedAt: archived.body.supplement.updatedAt });
+    expect(restored.status).toBe(200);
+    expect(restored.body.supplement.versions.at(-1)).toMatchObject({ effectiveFrom: tomorrow, slots: [{ slotKey: slot, dose: 2 }] });
+    expect(count("supplement_events", `supplement_id='${s.id}' and voided_at is not null and schedule_version_id='${s.versions[0].id}'`)).toBe(1);
+  });
+
+  it("revisión #3: orden con precondición; concurrente sin pisarse; replay tras eliminar es terminal", async () => {
+    const catalog = async () => (await owner.rpc("mobile_read_supplements")).data as { orderRevision: string; supplements: { id: string; updatedAt: string; name: string }[] };
+    const before = await catalog();
+    const ids = before.supplements.map(x => x.id);
+    const reversed = [...ids].reverse(), rotated = [...ids.slice(1), ids[0]];
+    const [a, b] = await Promise.all([
+      mutate({ operation: "reorder", order: reversed, expectedOrderRevision: before.orderRevision }),
+      mutate({ operation: "reorder", order: rotated, expectedOrderRevision: before.orderRevision })]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect(loser.body).toMatchObject({ error: "SUPPLEMENT_CHANGED", orderRevision: (await catalog()).orderRevision });
+    const winner = a.status === 200 ? a : b, winnerOrder = a.status === 200 ? reversed : rotated;
+    expect((await catalog()).supplements.map(x => x.id)).toEqual(winnerOrder);
+    const key = randomUUID(), fresh = await catalog();
+    const intent = { operation: "reorder", order: ids, expectedOrderRevision: fresh.orderRevision, idempotencyKey: key };
+    expect((await call(owner, "mobile_mutate_supplement", intent)).status).toBe(200);
+    expect(winner.body.orderRevision).toMatch(/^[0-9a-f]{64}$/);
+    const victim = (await catalog()).supplements[0];
+    expect((await mutate({ operation: "delete", supplementId: victim.id, expectedUpdatedAt: victim.updatedAt, confirmation: victim.name })).status).toBe(200);
+    expect(await call(owner, "mobile_mutate_supplement", intent)).toMatchObject({ status: 409, replayed: true, body: { error: "SUPPLEMENT_DELETED" } });
+    expect(sql(`select count(*) from public.mobile_idempotency_keys where user_id='${ownerId}' and response_body::text like '%${victim.id}%';`)).toBe("1");
+  });
+
+  it("revisión #4: un día creado durante el registro no se serializa; el hecho conserva su snapshot y la elegibilidad se recalcula", async () => {
+    const s = await create("Cafeína pre", conditional("training", 2));
+    const slot = s.versions[0].slots[0].slotKey;
+    sql(`update public.supplement_schedule_versions set effective_from='${shift(today, -20)}' where id='${s.versions[0].id}';`);
+    const date = shift(today, -15);
+    expect(count("day_logs", `user_id='${ownerId}' and log_date='${date}'`)).toBe(0);
+    const item = await consume(date, s.id, slot, 2, "g");
+    // Peor caso sintético: otra transacción crea el día ya con gym_override (Web solo actualiza días existentes).
+    const creator = spawn("docker", ["exec", "-i", container!, "psql", "-X", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+      `begin; insert into public.day_logs(user_id,log_date,gym_override,gym_override_source,gym_override_reason) values('${ownerId}','${date}',true,'manual_web','sintético'); select pg_sleep(2); commit;`]);
+    const created = new Promise<number | null>(resolve => creator.on("exit", resolve));
+    for (let i = 0; i < 100 && sql("select count(*) from pg_stat_activity where state='active' and query like '%pg_sleep(2)%' and pid<>pg_backend_pid();") === "0"; i++) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    const started = Date.now();
+    const result = await register(date, [item]);
+    expect(Date.now() - started).toBeLessThan(1500);
+    expect(await created).toBe(0);
+    expect(result.status).toBe(201);
+    expect(result.body.events[0].context).toEqual({ value: null, source: null });
+    const after = await supp(date, s.id);
+    expect((await day(date)).context).toMatchObject({ value: "training", source: "nutrition" });
+    expect(after.events[0].context).toEqual({ value: null, source: null });
+    expect(after.slotRevisions[slot]).not.toBe(item.revision);
+  }, 20_000);
+
   it("API HTTP v1: rutas reales con bearer, recibos, replay, conflicto, Deshacer y eliminación", async () => {
     const token = (await owner.auth.getSession()).data.session!.access_token, strangerToken = (await stranger.auth.getSession()).data.session!.access_token;
     const send = async (module: Promise<Record<string, unknown>>, method: string, path: string, body?: unknown, params: Record<string, string> = {}, bearer: string | null = token) => {

@@ -552,7 +552,7 @@ Casos candidatos explícitos para C1–C5 (a implementar en F1.1/F1.2; ninguno e
 
 **Evidencia (Supabase local descartable `ownlevel-receipt-*`, CLI 3.0.0, PostgreSQL 17.11):**
 - Se aplicaron las 102 migraciones de `main` sobre una base nueva y después esta. Solo datos sintéticos, sin URLs remotas.
-- `src/lib/mobile-api/supplements.local.test.ts`: 12/12 casos sobre Auth, PostgREST y rutas HTTP reales.
+- `src/lib/mobile-api/supplements.local.test.ts`: 12/12 casos en `1dbf9bc` (16/16 tras la revisión) sobre Auth, PostgREST y rutas HTTP reales.
 - Cobertura de esos 12 casos:
   - ACL/RLS, separación de cuentas y FK cruzada rechazada.
   - C3, C2 (incluidos versiones futuras, solapamiento, slot retirado y corrección de ayer) y C1 (incluidos sesión, descarte, manual, `gym_override` y ninguna escritura en `day_logs`/Entrenar).
@@ -578,6 +578,20 @@ Casos candidatos explícitos para C1–C5 (a implementar en F1.1/F1.2; ninguno e
 **Condición de §14.8 verificada:** ningún lector general del ledger depende del `response_body`. Todas las RPC existentes leen su propia `operation` exacta y ningún código TS consulta `mobile_idempotency_keys`. La eliminación definitiva queda habilitada en la API.
 
 **No certificado:** ausencia general de deadlocks; serialización con Entrenar (no ocurre, por diseño); comportamiento en remoto o con volumen real; QA física.
+
+**Correcciones de la revisión de Dirección (HEAD `1dbf9bc`, mismo PR):**
+1. **Claves de toma:** se validan contra las tomas del suplemento previas al cambio, antes de reemplazar versiones. Siguen siendo válidas la toma de una pauta que empezó hoy sin eventos y la de una versión futura que el cambio reemplaza. Una clave ajena sigue rechazada (`INVALID_SLOT_KEY`).
+2. **Día observado:** cualquier evento del suplemento ese día, también anulado. El anulado conserva versión y slot como trazabilidad, así que la pauta de ese día no se reemplaza y el corte pasa a mañana (`SUPPLEMENT_SCHEDULE_DAY_OBSERVED` en cambios; archivo y restauración cortan desde mañana). Esto ajusta C2 de §14.5, donde decía «eventos activos». La secuencia registrar → deshacer → cambiar, archivar o restaurar ya no llega a `SUPPLEMENT_SCHEDULE_INVARIANT`.
+3. **Orden:**
+   - Tiene precondición `expectedOrderRevision`: hash de `(id, sort_order)` de todos los suplementos, devuelto por el catálogo y por el orden.
+   - De dos reordenamientos desde la misma lista, uno recibe `SUPPLEMENT_CHANGED`.
+   - Todo recibo, de éxito o de conflicto, indexa los suplementos existentes que menciona o intentó tocar, incluido el orden. Por eso el replay de un orden tras eliminar uno de sus suplementos devuelve `SUPPLEMENT_DELETED`.
+   - La protección idempotente no se elimina.
+4. **`gym_override` y la creación del día:** `FOR SHARE` solo bloquea un `day_log` existente. Si el día aparece durante el registro, la RPC lo bloquea y recalcula el contexto antes de validar. Web solo activa `gym_override` actualizando un día existente, nunca al crearlo.
+   - Límite: un día creado por otra transacción dentro de la ventana del registro no se serializa. El registro se confirma con el contexto que veía, conserva ese snapshot y la elegibilidad y la revisión se recalculan al leer; no se pierde ningún hecho. No se promete serialización universal y no hubo que tocar Web ni el contrato.
+5. **Fallos de la suite raíz:** `brand-tokens.test.ts` y `pr73.test.ts` fallan igual en `main` `6938089` limpio (cambio de rama seguro en el checkout único, sin stash, copias ni worktrees). No tienen relación con este PR y no se corrigen acá.
+
+Evidencia: el mismo stack descartable, reanudado sobre sus volúmenes y con la migración reaplicada, pasa `supplements.local.test.ts` 16/16 (4 casos nuevos, uno por punto) y los 32 tests de CI.
 
 **Casos de §14.13 para fases siguientes:**
 - **F1.1b:** «crear alimento» con respuesta perdida, comida editada antes del Deshacer, día con resumen histórico, alimento con 0 kcal, índice único de `meal_entries` frente a la comida de Suplementos y `source_type` en lectores Web.

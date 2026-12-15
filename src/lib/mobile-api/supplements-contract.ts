@@ -19,7 +19,7 @@ export type SupplementCatalogOperation = "create" | "edit" | "reorder" | "schedu
 const CATALOG_FIELDS: Record<SupplementCatalogOperation, readonly string[]> = {
   create: ["name", "iconKey", "effectiveFrom", "schedule"],
   edit: ["expectedUpdatedAt", "name", "iconKey"],
-  reorder: ["order"],
+  reorder: ["order", "expectedOrderRevision"],
   schedule: ["expectedUpdatedAt", "effectiveFrom", "schedule"],
   archive: ["expectedUpdatedAt"],
   restore: ["expectedUpdatedAt"],

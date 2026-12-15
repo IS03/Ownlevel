@@ -294,10 +294,19 @@ returns text language sql stable security definer set search_path = '' as $$
     (select s.archived_at is not null from public.supplements s where s.id = p_supplement and s.user_id = p_user)))
 $$;
 
+-- Día observado: cualquier evento del suplemento ese día, también anulado. Lo anulado conserva su trazabilidad
+-- (versión y slot), así que la pauta de ese día no se reemplaza: el corte pasa a mañana.
 create function ownlevel_private.supp_has_events(p_user uuid, p_supplement uuid, p_date date) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.supplement_events e where e.user_id = p_user and e.supplement_id = p_supplement
-    and e.log_date = p_date and e.voided_at is null)
+    and e.log_date = p_date)
+$$;
+
+-- Precondición del orden: el conjunto y la posición vigentes de todos los suplementos de la cuenta.
+create function ownlevel_private.supp_order_revision(p_user uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select ownlevel_private.supp_hash(coalesce((select jsonb_agg(jsonb_build_array(s.id, s.sort_order) order by s.id)
+    from public.supplements s where s.user_id = p_user), '[]'::jsonb))
 $$;
 
 create function ownlevel_private.supp_event_json(e public.supplement_events) returns jsonb
@@ -415,8 +424,8 @@ begin
    where user_id = p_user and supplement_id = p_supplement and effective_from < p_cut and (effective_to is null or effective_to > p_cut);
 end $$;
 
--- Inserta una versión normalizada. Un slotKey enviado continúa una toma existente del mismo suplemento.
-create function ownlevel_private.supp_insert_version(p_user uuid, p_supplement uuid, p_from date, p jsonb) returns uuid
+-- Inserta una versión normalizada. Un slotKey enviado continúa una toma del mismo suplemento (lista previa al cambio).
+create function ownlevel_private.supp_insert_version(p_user uuid, p_supplement uuid, p_from date, p jsonb, p_allowed uuid[]) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare vid uuid; slot jsonb; i integer := 0;
 begin
@@ -426,9 +435,8 @@ begin
     (p->'equivalence'->>'quantity')::numeric, p->'equivalence'->>'unit')
   returning id into vid;
   for slot in select value from jsonb_array_elements(p->'slots') loop
-    if slot->'slotKey' <> 'null'::jsonb and not exists (select 1 from public.supplement_slots s
-        join public.supplement_schedule_versions v on v.id = s.schedule_version_id
-       where v.user_id = p_user and v.supplement_id = p_supplement and s.slot_key = (slot->>'slotKey')::uuid) then
+    -- p_allowed se toma antes de reemplazar versiones: una toma de una versión que este cambio reemplaza sigue siendo válida.
+    if slot->'slotKey' <> 'null'::jsonb and not ((slot->>'slotKey')::uuid = any(p_allowed)) then
       raise exception using errcode = '22023', message = 'INVALID_SLOT_KEY';
     end if;
     insert into public.supplement_slots(user_id, schedule_version_id, slot_key, moment, local_time, dose, position)
@@ -477,11 +485,12 @@ begin
   update public.mobile_idempotency_keys set state = 'completed', response_status = p_status, response_body = p_body,
     resource_type = 'supplement', completed_at = clock_timestamp()
    where user_id = p_user and operation = p_operation and idempotency_key = p_key;
-  if p_status < 300 then
-    insert into public.supplement_operation_resources(user_id, operation, idempotency_key, supplement_id)
-    select distinct p_user, p_operation, p_key, x from unnest(p_supplements) x where x is not null
-    on conflict do nothing;
-  end if;
+  -- Todo recibo (éxito o conflicto) indexa los suplementos existentes que menciona o intentó tocar, para poder redactarlo.
+  -- Un 404 sobre un ID inexistente no guarda datos del suplemento: no hace falta indexarlo.
+  insert into public.supplement_operation_resources(user_id, operation, idempotency_key, supplement_id)
+  select distinct p_user, p_operation, p_key, x from unnest(p_supplements) x
+   where exists (select 1 from public.supplements s where s.id = x and s.user_id = p_user)
+  on conflict do nothing;
 end $$;
 
 create function ownlevel_private.supp_key(p jsonb) returns text language plpgsql immutable set search_path = '' as $$
@@ -504,7 +513,7 @@ language plpgsql stable security definer set search_path = '' set statement_time
 declare u uuid := (select auth.uid());
 begin
   if u is null then raise exception using errcode = 'PT401', message = 'UNAUTHORIZED'; end if;
-  return jsonb_build_object('today', ownlevel_private.supp_today(),
+  return jsonb_build_object('today', ownlevel_private.supp_today(), 'orderRevision', ownlevel_private.supp_order_revision(u),
     'supplements', (select coalesce(jsonb_agg(ownlevel_private.supp_supplement_json(u, s.id) order by s.sort_order, s.created_at, s.id), '[]'::jsonb)
       from public.supplements s where s.user_id = u));
 end $$;
@@ -545,7 +554,7 @@ declare
   u uuid := (select auth.uid()); op text; key text; hash text; ledger public.mobile_idempotency_keys;
   sid uuid; expected timestamptz; nm text; icon text; sched jsonb; eff date; ids uuid[]; s public.supplements;
   today date; code smallint := 200; result jsonb; touched uuid[] := '{}'; last_version public.supplement_schedule_versions;
-  allowed text[];
+  allowed text[]; keys uuid[];
 begin
   if u is null then raise exception using errcode = 'PT401', message = 'UNAUTHORIZED'; end if;
   if p_intent is null or jsonb_typeof(p_intent) <> 'object' then perform ownlevel_private.supp_invalid('INVALID_SUPPLEMENT'); end if;
@@ -554,7 +563,7 @@ begin
   allowed := case op
     when 'create' then array['operation','idempotencyKey','name','iconKey','effectiveFrom','schedule']
     when 'edit' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt','name','iconKey']
-    when 'reorder' then array['operation','idempotencyKey','order']
+    when 'reorder' then array['operation','idempotencyKey','order','expectedOrderRevision']
     when 'schedule' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt','effectiveFrom','schedule']
     when 'archive' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt']
     when 'restore' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt']
@@ -584,6 +593,9 @@ begin
     select array_agg(ownlevel_private.supp_uuid(x.value) order by x.ordinality) into ids from jsonb_array_elements(p_intent->'order') with ordinality x;
     if (select count(distinct x) from unnest(ids) x) <> cardinality(ids) then perform ownlevel_private.supp_invalid('INVALID_ORDER'); end if;
   end if;
+  if op = 'reorder' and (jsonb_typeof(p_intent->'expectedOrderRevision') <> 'string' or p_intent->>'expectedOrderRevision' !~ '^[0-9a-f]{64}$') then
+    perform ownlevel_private.supp_invalid('INVALID_ORDER');
+  end if;
   if op = 'delete' and jsonb_typeof(p_intent->'confirmation') <> 'string' then perform ownlevel_private.supp_invalid('INVALID_CONFIRMATION'); end if;
 
   hash := ownlevel_private.supp_hash(p_intent - 'idempotencyKey');
@@ -601,21 +613,25 @@ begin
     insert into public.supplements(user_id, name, icon_key, sort_order)
     values (u, nm, icon, coalesce((select max(sort_order) + 1 from public.supplements where user_id = u), 0))
     returning * into s;
-    perform ownlevel_private.supp_insert_version(u, s.id, eff, sched);
+    perform ownlevel_private.supp_insert_version(u, s.id, eff, sched, '{}');
     code := 201; touched := array[s.id];
     result := jsonb_build_object('status', 'created', 'supplement', ownlevel_private.supp_supplement_json(u, s.id));
   elsif op = 'supplements.definition.reorder.v1' then
     perform 1 from public.supplements where user_id = u order by id for update;
-    if (select coalesce(array_agg(id order by id), '{}') from public.supplements where user_id = u)
-       is distinct from (select array_agg(x order by x) from unnest(ids) x) then
-      code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_CHANGED', 'Tus suplementos cambiaron. Actualizá la lista.');
+    touched := ids;
+    if ownlevel_private.supp_order_revision(u) <> p_intent->>'expectedOrderRevision'
+       or (select coalesce(array_agg(id order by id), '{}') from public.supplements where user_id = u)
+          is distinct from (select array_agg(x order by x) from unnest(ids) x) then
+      code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_CHANGED', 'Tus suplementos cambiaron. Actualizá la lista.',
+        jsonb_build_object('orderRevision', ownlevel_private.supp_order_revision(u)));
     else
       update public.supplements t set sort_order = x.ordinality - 1 from unnest(ids) with ordinality x(id, ordinality)
        where t.user_id = u and t.id = x.id;
-      result := jsonb_build_object('status', 'saved', 'order', (select jsonb_agg(jsonb_build_object('id', id, 'sortOrder', sort_order) order by sort_order)
-        from public.supplements where user_id = u));
+      result := jsonb_build_object('status', 'saved', 'orderRevision', ownlevel_private.supp_order_revision(u),
+        'order', (select jsonb_agg(jsonb_build_object('id', id, 'sortOrder', sort_order) order by sort_order) from public.supplements where user_id = u));
     end if;
   else
+    touched := array[sid];
     select * into s from public.supplements where id = sid and user_id = u for update;
     if not found then
       code := 404; result := ownlevel_private.supp_conflict('NOT_FOUND', 'El suplemento ya no está disponible.');
@@ -631,8 +647,11 @@ begin
         code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_SCHEDULE_DAY_OBSERVED',
           'Hoy ya tiene registros con la pauta actual. El cambio puede empezar mañana.', jsonb_build_object('suggestedEffectiveFrom', today + 1));
       else
+        select coalesce(array_agg(distinct sl.slot_key), '{}') into keys from public.supplement_slots sl
+          join public.supplement_schedule_versions v on v.id = sl.schedule_version_id
+         where v.user_id = u and v.supplement_id = sid and sl.user_id = u;
         perform ownlevel_private.supp_truncate(u, sid, eff);
-        perform ownlevel_private.supp_insert_version(u, sid, eff, sched);
+        perform ownlevel_private.supp_insert_version(u, sid, eff, sched, keys);
         update public.supplements set updated_at = clock_timestamp() where id = sid and user_id = u;
       end if;
     elsif op = 'supplements.definition.archive.v1' then
@@ -676,7 +695,6 @@ begin
       result := jsonb_build_object('status', 'deleted', 'supplementId', sid);
     end if;
     if result is null then
-      touched := array[sid];
       result := jsonb_build_object('status', 'saved', 'supplement', ownlevel_private.supp_supplement_json(u, sid));
     end if;
   end if;
@@ -694,7 +712,7 @@ declare
   item jsonb; items jsonb := '[]'::jsonb; v_kind text; sid uuid; slot uuid; qty numeric; unit text; label text; dtime time;
   rev text; v public.supplement_schedule_versions; sl public.supplement_slots; consumed numeric; skip_active text;
   ctx jsonb; opid uuid := gen_random_uuid(); code smallint := 201; result jsonb; touched uuid[] := '{}'; ev public.supplement_events;
-  created jsonb := '[]'::jsonb; seen text[] := '{}'; n integer;
+  created jsonb := '[]'::jsonb; seen text[] := '{}'; n integer; day_locked boolean;
 begin
   if u is null then raise exception using errcode = 'PT401', message = 'UNAUTHORIZED'; end if;
   key := ownlevel_private.supp_key(p_intent);
@@ -752,8 +770,17 @@ begin
 
   -- gym_override se escribe desde Web sin el lock 412: la fila del día se comparte para leer contexto coherente.
   perform 1 from public.day_logs where user_id = u and log_date = d for share;
+  day_locked := found;
   perform 1 from public.supplements where user_id = u and id in (select (x->>'sid')::uuid from jsonb_array_elements(items) x) order by id for update;
+  touched := array(select distinct (x->>'sid')::uuid from jsonb_array_elements(items) x);
   ctx := ownlevel_private.supp_context(u, d);
+  -- Si el día apareció recién (creado por otra transacción), se comparte su fila y se recalcula el contexto.
+  -- Límite: un día creado y luego actualizado por otras dos transacciones después de este punto no se serializa;
+  -- equivale a un cambio posterior (el evento conserva su snapshot y la elegibilidad se recalcula al leer).
+  if not day_locked then
+    perform 1 from public.day_logs where user_id = u and log_date = d for share;
+    if found then ctx := ownlevel_private.supp_context(u, d); end if;
+  end if;
 
   -- Validar todo antes de escribir nada: el grupo es todo o nada.
   for item in select value from jsonb_array_elements(items) loop
@@ -803,7 +830,6 @@ begin
         ctx->>'value', ctx->>'source', opid, n)
       returning * into ev;
       created := created || jsonb_build_array(ownlevel_private.supp_event_json(ev));
-      touched := touched || sid;
     end loop;
     result := jsonb_build_object('status', 'registered', 'operationId', opid, 'date', d, 'events', created);
   end if;
@@ -884,6 +910,7 @@ begin
   end if;
   if ledger.state = 'completed' then return query select ledger.response_status, ledger.response_body, true; return; end if;
   perform 1 from public.supplement_events where user_id = u and operation_id = opid order by id for update;
+  touched := array(select distinct supplement_id from public.supplement_events where user_id = u and operation_id = opid);
   select min(log_date) into d from public.supplement_events where user_id = u and operation_id = opid;
   if not exists (select 1 from public.supplement_events where user_id = u and operation_id = opid) then
     code := 404; result := ownlevel_private.supp_conflict('NOT_FOUND', 'Esa acción ya no está disponible.');
@@ -910,9 +937,8 @@ begin
     with done as (
       update public.supplement_events set voided_at = clock_timestamp(), voided_by_operation = undo, updated_at = clock_timestamp()
        where user_id = u and operation_id = opid returning *)
-    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'updatedAt', updated_at, 'voidedAt', voided_at) order by id), '[]'::jsonb),
-           array_agg(distinct supplement_id)
-      into voided, touched from done;
+    select coalesce(jsonb_agg(jsonb_build_object('id', id, 'updatedAt', updated_at, 'voidedAt', voided_at) order by id), '[]'::jsonb)
+      into voided from done;
     result := jsonb_build_object('status', 'undone', 'operationId', opid, 'date', d, 'events', voided);
   end if;
   perform ownlevel_private.supp_ledger_complete(u, 'supplements.operation.undo.v1', key, code, result, touched);
@@ -976,7 +1002,7 @@ begin
     'ownlevel_private.supp_has_events(uuid,uuid,date)', 'ownlevel_private.supp_event_json(public.supplement_events)',
     'ownlevel_private.supp_version_json(uuid,public.supplement_schedule_versions)', 'ownlevel_private.supp_supplement_json(uuid,uuid)',
     'ownlevel_private.supp_schedule_input(jsonb)', 'ownlevel_private.supp_truncate(uuid,uuid,date)',
-    'ownlevel_private.supp_insert_version(uuid,uuid,date,jsonb)', 'ownlevel_private.supp_copy_version(uuid,uuid,uuid,date,boolean)', 'ownlevel_private.supp_ledger_begin(uuid,text,text,text)',
+    'ownlevel_private.supp_insert_version(uuid,uuid,date,jsonb,uuid[])', 'ownlevel_private.supp_order_revision(uuid)', 'ownlevel_private.supp_copy_version(uuid,uuid,uuid,date,boolean)', 'ownlevel_private.supp_ledger_begin(uuid,text,text,text)',
     'ownlevel_private.supp_ledger_complete(uuid,text,text,smallint,jsonb,uuid[])', 'ownlevel_private.supp_key(jsonb)',
     'ownlevel_private.supp_conflict(text,text,jsonb)'] loop
     execute format('revoke all on function %s from public, anon, authenticated', f);

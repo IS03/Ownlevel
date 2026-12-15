@@ -15,11 +15,11 @@ Estado: implementado en el PR de F1.1a y validado solo en Supabase local descart
 
 | Código | Cuándo |
 | --- | --- |
-| `SUPPLEMENT_CHANGED` | CAS del catálogo (`expectedUpdatedAt` ≠ `updatedAt`), lista de orden desactualizada, o cambiar la pauta de un archivado. |
+| `SUPPLEMENT_CHANGED` | CAS del catálogo (`expectedUpdatedAt` ≠ `updatedAt`); orden con `expectedOrderRevision` desactualizada o lista incompleta (incluye `orderRevision` vigente); cambiar la pauta de un archivado. |
 | `SUPPLEMENT_DAY_CHANGED` | La `revision` de una ocurrencia (o la `scheduleRevision` de un adicional) ya no coincide, o el estado de la toma no admite la acción. Incluye `date`. |
 | `SUPPLEMENT_EVENT_CHANGED` | Corrección o Deshacer sobre un evento ya modificado o anulado. |
 | `SUPPLEMENT_CONTEXT_CHANGED` | CAS del contexto manual. Incluye el contexto vigente. |
-| `SUPPLEMENT_SCHEDULE_DAY_OBSERVED` | La pauta empieza hoy y hoy ya tiene eventos activos. Incluye `suggestedEffectiveFrom` (mañana). |
+| `SUPPLEMENT_SCHEDULE_DAY_OBSERVED` | La pauta empieza hoy y hoy ya tiene eventos del suplemento, también anulados por Deshacer (conservan su trazabilidad). Incluye `suggestedEffectiveFrom` (mañana). |
 | `SUPPLEMENT_DELETED` | Es terminal: el recibo pertenece a un suplemento eliminado, o un Deshacer apunta a una operación de la que falta una parte. Hay que refrescar y no reenviar con otra clave. |
 | `SUPPLEMENT_NUTRITION_CHANGED` | Reservado para F1.1b (efectos nutricionales). F1.1a no lo emite. |
 
@@ -27,7 +27,7 @@ Estado: implementado en el PR de F1.1a y validado solo en Supabase local descart
 
 ### `GET /api/mobile/v1/supplements`
 
-Devuelve el catálogo: `{today, supplements:[{id, name, iconKey, sortOrder, archivedAt, createdAt, updatedAt, versions:[…]}]}`.
+Devuelve el catálogo: `{today, orderRevision, supplements:[{id, name, iconKey, sortOrder, archivedAt, createdAt, updatedAt, versions:[…]}]}`.
 - `versions` trae la versión vigente y las futuras. Si no hay ninguna (archivado), trae la última configuración para poder restaurarla.
 - Cada versión: `{id, effectiveFrom, effectiveTo, frequency, weekdays, unit, customUnitLabel, equivalence, slots:[{slotKey, moment, localTime, dose, position}]}`.
 - `weekdays` es una máscara de bits: bit 0 = lunes … bit 6 = domingo.
@@ -48,7 +48,7 @@ Es una sola lectura por día, sin consultas por fila. Combina los hechos de la R
 | --- | --- | --- |
 | `POST /supplements` | `name, iconKey, effectiveFrom (≥ hoy), schedule` | 201 `{status:"created", supplement}` |
 | `PATCH /supplements/{id}` | `expectedUpdatedAt, name, iconKey` | 200 `{status:"saved", supplement}` |
-| `POST /supplements/order` | `order: [id…]` (todos los suplementos, exactamente) | 200 `{status:"saved", order}` |
+| `POST /supplements/order` | `order: [id…]` (todos los suplementos, exactamente), `expectedOrderRevision` | 200 `{status:"saved", orderRevision, order}` |
 | `POST /supplements/{id}/schedule` | `expectedUpdatedAt, effectiveFrom (≥ hoy), schedule` | 200 |
 | `POST /supplements/{id}/archive` · `/restore` | `expectedUpdatedAt` | 200 |
 | `DELETE /supplements/{id}` | `expectedUpdatedAt, confirmation` (nombre actual) | 200 `{status:"deleted", supplementId}` |
@@ -57,7 +57,7 @@ Es una sola lectura por día, sin consultas por fila. Combina los hechos de la R
 | `POST /supplements/operations/{operationId}/undo` | `events: [{id, updatedAt}]` (todos los de la operación) | 200 `{status:"undone", …}` |
 | `PUT /supplements/days/{date}/context` | `context: training|rest|null, expectedUpdatedAt|null` | 200 `{status:"saved", date, context}` |
 
-`schedule = {frequency, weekdays, unit, customUnitLabel, equivalence: null|{quantity, unit}, slots:[{slotKey|null, moment, localTime|null, dose}]}`. Requiere entre 1 y 12 tomas, salvo `occasional`, que admite 0 (sus tomas son solo sugerencias). Un `slotKey` existente continúa esa toma en la nueva versión; `null` crea una toma nueva.
+`schedule = {frequency, weekdays, unit, customUnitLabel, equivalence: null|{quantity, unit}, slots:[{slotKey|null, moment, localTime|null, dose}]}`. Requiere entre 1 y 12 tomas, salvo `occasional`, que admite 0 (sus tomas son solo sugerencias). Un `slotKey` de cualquier versión del suplemento previa al cambio, incluidas la que empieza hoy sin eventos y las futuras que este cambio reemplaza, continúa esa toma; `null` crea una toma nueva.
 
 Ítem de registro: `{supplementId, kind: consume|skip_slot|skip_remainder, slotKey|null, quantity|null, unit|null, customUnitLabel|null, declaredTime|null, revision}`.
 - `revision` es la de la ocurrencia leída. Para un adicional (`slotKey: null`) es la `scheduleRevision`.
@@ -68,15 +68,18 @@ Es una sola lectura por día, sin consultas por fila. Combina los hechos de la R
 
 ## Garantías verificadas (Supabase local, datos sintéticos)
 
-Prueba: `src/lib/mobile-api/supplements.local.test.ts`, 12 casos sobre Auth, PostgREST y rutas HTTP reales.
+Prueba: `src/lib/mobile-api/supplements.local.test.ts`, 16 casos sobre Auth, PostgREST y rutas HTTP reales.
 
 - **Revisión por ocurrencia, recalculada bajo el lock 412:** de dos parciales concurrentes, uno se confirma y el otro recibe `SUPPLEMENT_DAY_CHANGED`. Un grupo con un ítem desactualizado no escribe nada. El replay devuelve el recibo original aunque el día haya cambiado.
-- **`gym_override` desde Web:** Web lo escribe sin el lock 412. El registro comparte la fila del día (`FOR SHARE`), así que una escritura concurrente se serializa y se detecta como conflicto.
+- **`gym_override` desde Web:** Web lo escribe sin el lock 412, y solo como UPDATE de un día que ya existe. El registro comparte la fila del día (`FOR SHARE`); si el día apareció durante la escritura, la vuelve a bloquear y recalcula el contexto. Una actualización concurrente de un día existente se serializa y se detecta como conflicto.
+  - **Límite (probado):** un día que otra transacción crea durante el registro no bloquea al registro. El registro se confirma con el contexto que veía, el evento conserva ese snapshot y, al leer, la elegibilidad y la revisión se recalculan. No se pierde ni se corrompe ningún hecho. Es la misma garantía que con Entrenar y no hay serialización universal.
 - **Pautas versionadas e inmutables:**
   - Nunca se usa una fecha pasada (C3).
-  - No puede empezar hoy si hoy tiene eventos (C2).
+  - No puede empezar hoy si hoy tiene eventos, también anulados (C2). Registrar, deshacer y luego cambiar, archivar o restaurar responde con dominio y conserva lo anulado.
+  - Las claves de toma válidas se toman antes de reemplazar versiones.
   - Las versiones futuras se reemplazan y nunca hay solapamiento (trigger de defensa).
   - Los slots retirados conservan su historia.
+- **Orden:** precondición `expectedOrderRevision`. De dos reordenamientos desde la misma lista, uno se aplica y el otro recibe conflicto. Todo recibo indexa los suplementos que menciona, así que el replay de un orden que incluía un suplemento eliminado devuelve `SUPPLEMENT_DELETED`.
 - **Deshacer por operación:** anula lógicamente todo o nada. Nunca deshace a medias una operación de la que se eliminó un suplemento (`operation_size`). Tampoco deja un «restante omitido» sin consumo.
 - **Eliminación definitiva (E2=A, C5):**
   - Borra en cascada la definición, las versiones, las tomas y los eventos.
