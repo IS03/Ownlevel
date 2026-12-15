@@ -267,6 +267,7 @@ Evidencia de cierre: issue/body y spec con decisiones y SHA/PR, tests ejecutados
 - 2026-12-03 — PO aprobó consolidar el diseño en documento y actualizar roadmap. Las tres últimas opciones recomendadas se tomaron como aprobación general, con salvedad registrada en §1.
 - Pendientes del PM: contrato efectivo de contexto/fecha, precisión/versiones, definición exacta de cobertura por múltiples tomas, recuperación de mutación conjunta, semántica segura de corrección y eliminación definitiva, paridad y estrategia de rollout, layout sobre componentes actuales. No son autorización para reducir requisitos ni para iniciar F2.
 - 2026-12-15 — Preflight técnico F1.0 registrado en [§14](#14-preflight-técnico-f10--15122026). Resuelve los pendientes anteriores salvo el layout fino (F1.2, sobre componentes reales) y eleva dos decisiones (§14.11). No autoriza F1.1.
+- 2026-12-15 — F1.1a (#774) implementado en PR borrador: ver [§14.14](#1414-implementación-f11a--15122026). Validado solo en Supabase local descartable; sin migración remota ni despliegue.
 
 ## 13. Investigación anticipada Duet — 13/12/2026 (insumos F1.0)
 
@@ -537,3 +538,48 @@ Casos candidatos explícitos para C1–C5 (a implementar en F1.1/F1.2; ninguno e
 | C5 | Reintento de eliminación con la misma clave / con clave nueva | `{status:"deleted"}` / 404 tratado como eliminado. |
 | C5 | Eliminación con comidas creadas y vinculadas | `meal_entries` y totales de `day_logs` idénticos antes y después. |
 | C5 | Inserción directa repetida de la `meal_entry` con la misma `idempotency_key` | Rechazada por el índice único existente. |
+
+### 14.14 Implementación F1.1a — 15/12/2026
+
+**Estado:** implementado en PR borrador de #774 sobre `main` `6938089`. No está integrado, ni aplicado en remoto, ni desplegado. Sin iOS, build, instalación ni QA física. El contrato está en [supplements-api.md](../../mobile/supplements-api.md).
+
+**Entregado:**
+- **Migración** `supabase/migrations/20261215120000_supplements_expand.sql` (EXPAND aditivo, sin columnas en tablas existentes ni extensiones): seis tablas, RLS de solo lectura propia, FKs compuestas con `user_id`, siete RPC `SECURITY DEFINER` con `search_path=''`, helpers privados sin `EXECUTE` para clientes y alta en `delete_account` antes de `meal_entries`.
+- **Rollback conservador:** `supabase/rollbacks/supplements_expand_disable.sql` revoca el acceso y conserva los datos.
+- **Mobile API v1:** 11 rutas bajo `src/app/api/mobile/v1/supplements/**`, con `supplements-contract.ts` y `supplements-server.ts`; el servidor transmite el recibo de la RPC.
+- **Derivación pura** compartida en `src/lib/supplements/derive.ts`.
+- **Códigos 409** agregados en `auth.ts` y `contracts.ts`.
+
+**Evidencia (Supabase local descartable `ownlevel-receipt-*`, CLI 3.0.0, PostgreSQL 17.11):**
+- Se aplicaron las 102 migraciones de `main` sobre una base nueva y después esta. Solo datos sintéticos, sin URLs remotas.
+- `src/lib/mobile-api/supplements.local.test.ts`: 12/12 casos sobre Auth, PostgREST y rutas HTTP reales.
+- Cobertura de esos 12 casos:
+  - ACL/RLS, separación de cuentas y FK cruzada rechazada.
+  - C3, C2 (incluidos versiones futuras, solapamiento, slot retirado y corrección de ayer) y C1 (incluidos sesión, descarte, manual, `gym_override` y ninguna escritura en `day_logs`/Entrenar).
+  - C4: parciales concurrentes, grupo desactualizado, replay tras cambios y `gym_override` concurrente.
+  - Hoy no, restante omitido, corrección y Deshacer; archivo y restauración.
+  - C5/E2: replays de creación y de grupo multi-suplemento, Deshacer parcial bloqueado, comidas y totales idénticos, recibos sin nombre ni cantidades.
+  - Escrituras paralelas con comidas sin deadlock, borrado de cuenta y API HTTP.
+- `src/lib/mobile-api/supplements.test.ts` y `src/lib/supplements/derive.test.ts` corren en CI: 32 tests.
+
+**Ajustes respecto del preflight, resueltos sin elevar porque ninguno cambia producto ni tablas compartidas:**
+1. **`gym_override` no se escribe bajo 412.** Web lo actualiza directo (`src/lib/nutrition/product.ts`). Para mantener el contexto coherente, cada registro toma `FOR SHARE` sobre la fila de `day_logs` del día. Probado: una escritura concurrente se serializa y se detecta como `SUPPLEMENT_DAY_CHANGED`. Además, el CHECK existente solo admite `gym_override` en `null` o `true`: el caso «false» de §14.3 no existe y se trata como desconocido.
+2. **`scheduleRevision`** = versión vigente + estado de archivo. No incluye `updated_at`, para que renombrar o reordenar no invalide un registro.
+3. **Archivo sin días vividos:** si la última configuración no tiene días vividos antes del corte, se conserva como versión inactiva de rango vacío (`effective_to = effective_from`), que nunca rige ni se solapa. La restauración la reusa con los mismos `slot_key` y la retira.
+4. **`operation_size` por evento:** Deshacer exige que existan todos los eventos de la operación. Así nunca deshace a medias un grupo del que se eliminó un suplemento: responde `SUPPLEMENT_DELETED`. Tampoco deja un `skip_remainder` sin consumo positivo.
+5. **Alcance de Deshacer en F1.1a:** operaciones de registro (consumo, Hoy no, restante, grupo). Una corrección se revierte corrigiendo otra vez.
+6. **Fuera de F1.1a:** se omiten `food_id`/`food_snapshot` y la tabla `supplement_nutrition_effects`. Llegan en F1.1b como EXPAND propio.
+7. **Detalles de contrato:**
+   - El contexto manual solo acepta fechas ≤ hoy.
+   - El orden valida la lista completa (sin CAS por ítem y sin tocar `updated_at`).
+   - Las respuestas de replay agregan `replayed: true`.
+   - Un registro concurrente con la eliminación de cuenta falla limpio (503, sin datos parciales).
+
+**Condición de §14.8 verificada:** ningún lector general del ledger depende del `response_body`. Todas las RPC existentes leen su propia `operation` exacta y ningún código TS consulta `mobile_idempotency_keys`. La eliminación definitiva queda habilitada en la API.
+
+**No certificado:** ausencia general de deadlocks; serialización con Entrenar (no ocurre, por diseño); comportamiento en remoto o con volumen real; QA física.
+
+**Casos de §14.13 para fases siguientes:**
+- **F1.1b:** «crear alimento» con respuesta perdida, comida editada antes del Deshacer, día con resumen histórico, alimento con 0 kcal, índice único de `meal_entries` frente a la comida de Suplementos y `source_type` en lectores Web.
+- **F1.2:** controlador Mobile y cambio de fecha/cuenta con intención pendiente.
+

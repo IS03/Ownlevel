@@ -52,8 +52,15 @@ export class MobileApiConflictError extends Error {
       | "SESSION_EXERCISE_ALREADY_EXISTS"
       | "NO_COMPLETED_SETS"
       | "SESSION_NOT_COMPLETED"
-      | "SESSION_DISCARDED" =
-      "IDEMPOTENCY_KEY_REUSED",
+      | "SESSION_DISCARDED"
+      | "SUPPLEMENT_CHANGED"
+      | "SUPPLEMENT_DAY_CHANGED"
+      | "SUPPLEMENT_EVENT_CHANGED"
+      | "SUPPLEMENT_CONTEXT_CHANGED"
+      | "SUPPLEMENT_NUTRITION_CHANGED"
+      | "SUPPLEMENT_SCHEDULE_DAY_OBSERVED"
+      | "SUPPLEMENT_DELETED"
+      = "IDEMPOTENCY_KEY_REUSED",
   ) {
     super(message);
     this.name = "MobileApiConflictError";
