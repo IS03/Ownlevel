@@ -15,7 +15,12 @@ describe("PR73 — actividad dinámica y correcciones diarias V2", () => {
     expect(metricServer).toContain("export async function getActiveDailyMetrics");
     expect(metricServer).toContain('.eq("is_active", true)');
     expect(metricServer).toContain('.order("sort_order").order("created_at")');
-    expect(metricServer).toContain("metric_id: item.metricId");
+    // El guardado en lote ya no hace upsert por ítem: las RPC atómicas reciben los valores indexados por metric_id
+    // (el upsert por metric_id queda en el guardado individual).
+    expect(metricServer).toContain("metricId: String(metric.id)");
+    expect(metricServer).toContain("Object.fromEntries(parsed.map((item) => [item.metricId, item.value]))");
+    expect(metricServer).toContain('supabase.rpc("save_daily_metric_values"');
+    expect(metricServer).toContain("metric_id: input.metricId");
     expect(metricServer).toContain('onConflict: "user_id,metric_date,metric_id"');
     expect(todayPage).toContain("getActiveDailyMetrics(today, auth)");
     expect(editor).toContain("metrics.map");

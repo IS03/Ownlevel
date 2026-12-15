@@ -17,7 +17,8 @@ describe("OWNLEVEL brand tokens (shared runtime entry)", () => {
 
   it("graphite neutrals for dark and light", () => {
     expect(palette.dark).toMatchObject({ bg: "#09090B", surface: "#18181B", elevated: "#27272A", text: "#F4F4F5", textMuted: "#9F9FA9" });
-    expect(palette.light).toMatchObject({ bg: "#F3F1EC", surface: "#FFFFFF", elevated: "#EAE7DF", border: "#E0DCD0", text: "#18181B", textMuted: "#62626A" });
+    // Modo claro: tarjetas arena sólido, sin superficies blancas (IDENTIDAD.md, 19/11, #592); textMuted #5A5A62 sostiene AA sobre ellas.
+    expect(palette.light).toMatchObject({ bg: "#F3F1EC", surface: "#E9E3D6", elevated: "#DFD8C8", border: "#D8D0BF", text: "#18181B", textMuted: "#5A5A62" });
     expect(palette.dark.heroFrom).toBe("#DCCBA3");
     expect(palette.dark.heroTo).toBe("#A8935F");
   });
