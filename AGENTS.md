@@ -210,6 +210,13 @@ Follow only directly relevant imports/files.
 
 Do not add unrelated features or cleanup.
 
+Do not upgrade Expo or add dependencies for convenience. Any upgrade or new dependency
+needs a technical justification in the issue/PR; escalate material changes (SDK, native
+modules, build/signing impact) to the owner before acting.
+
+Do not introduce paid services (SaaS, APIs, hosting tiers, licenses) by default; propose
+them with cost and alternatives and wait for explicit owner approval.
+
 Do not silently enlarge a milestone.
 
 If backend capability is missing:

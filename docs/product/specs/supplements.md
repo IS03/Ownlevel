@@ -266,6 +266,7 @@ Evidencia de cierre: issue/body y spec con decisiones y SHA/PR, tests ejecutados
 - 2026-12-02/03 — PO eligió Inicio B + Nutrición, frecuencias y operaciones, vínculo nutricional opcional, registro instantáneo, integración Entrenar posterior, unidades custom, pauta con fecha efectiva, Progreso ambos y descanso explícito; insistió en diseño ligero/nativo y animaciones coherentes.
 - 2026-12-03 — PO aprobó consolidar el diseño en documento y actualizar roadmap. Las tres últimas opciones recomendadas se tomaron como aprobación general, con salvedad registrada en §1.
 - Pendientes del PM: contrato efectivo de contexto/fecha, precisión/versiones, definición exacta de cobertura por múltiples tomas, recuperación de mutación conjunta, semántica segura de corrección y eliminación definitiva, paridad y estrategia de rollout, layout sobre componentes actuales. No son autorización para reducir requisitos ni para iniciar F2.
+- 2026-12-15 — Preflight técnico F1.0 registrado en [§14](#14-preflight-técnico-f10--15122026). Resuelve los pendientes anteriores salvo el layout fino (F1.2, sobre componentes reales) y eleva dos decisiones (§14.11). No autoriza F1.1.
 
 ## 13. Investigación anticipada Duet — 13/12/2026 (insumos F1.0)
 
@@ -280,3 +281,150 @@ Evidencia de cierre: issue/body y spec con decisiones y SHA/PR, tests ejecutados
 - Pruebas adicionales focalizadas: transacciones revertidas/datos sintéticos en Supabase local, ownership cruzado, replay concurrente, CAS, grupo con ítem inválido, cambio de cuenta, fecha/huso, pauta histórica, parcial + omisión restante, vínculo preexistente vs propio, agregados iguales a entradas canónicas. Reutilizar §11 y patrones existentes; no crear stack paralelo.
 
 Fuentes a contrastar: [arquitectura](../../ownlevel-architecture.md), [integración nutricional](../../integrations/chatgpt-nutrition.md), [seguridad](../../architecture/auth-security.md), migraciones y contratos reales. No se altera el producto aprobado.
+
+## 14. Preflight técnico F1.0 — 15/12/2026
+
+**Estado: propuesta técnica para aprobación de Dirección/PO. No es migración aplicada, código ni autorización de F1.1.** Base `main` `fd485a6`. Contrastado contra migraciones, Mobile API v1 y cliente Mobile reales (lectura, sin ejecutar nada, sin datos personales). Valida o corrige §13 de Duet; no repite decisiones de producto (§1–§8, S1–S3).
+
+### 14.1 Hechos del sistema actual que condicionan el diseño
+
+| Hecho verificado | Consecuencia |
+| --- | --- |
+| No hay zona horaria por cuenta: fecha civil fija `America/Argentina/Cordoba` (`src/lib/phase2/cordoba-date.ts`, `apps/mobile/src/nutrition/day-format.ts`). | Suplementos usa la misma fecha civil. Zona horaria por cuenta queda fuera de F1 (limitación global, no propia). |
+| `meal_entries` es la comida completa: sin tabla de ingredientes ni `food_id`; snapshot en `final_*`; `calories > 0` exigido por las RPC; borrado lógico `deleted_at`; totales por trigger `recalculate_day_log`. `source_type` con CHECK cerrado. | El aporte nutricional es una `meal_entry` con snapshot copiado del alimento. Vínculo a comida existente = a la `meal_entry` entera. Alimento con 0 kcal no habilita «Registrar también como alimento». |
+| Escrituras Mobile: RPC `SECURITY DEFINER`, `search_path=''`, `auth.uid()`, ledger `mobile_idempotency_keys` (`user_id, operation, idempotency_key`, `request_hash`, respuesta guardada, replay), CAS por `updated_at` → 409 `<DOMINIO>_CHANGED`. Nutrición serializa con `pg_advisory_xact_lock(hashtextextended(uid, 412))`. | Reutilizar el ledger y el patrón tal cual; las operaciones que tocan Nutrición toman el lock 412. Sin tabla de recibos nueva. |
+| Recuperación: reenviar misma intención y clave (sin GET de recibo). Cliente: `NutritionIntentRepository` + controlador pending/uncertain/conflict/confirmed; `TransientNotice` con Deshacer; `ConfirmedReadCache` por `ReadFamily`/`WriteDomain`. | Mismos patrones; agregar familia/dominio `supplements`. Sin librería nueva. |
+| Entrenamiento: `workout_sessions.status` `in_progress | completed | discarded`, varias por día. `day_logs.gym_override` (Nutrición) altera objetivos calóricos. No existe «descanso planificado» ni plan semanal. | Contexto automático = sesión real. Descanso solo explícito (manual). Ver E1. |
+| Inicio no tiene editor/orden de módulos: secciones fijas en `home-dashboard.tsx`. | El resumen B se inserta como sección fija condicional después de Nutrición (S1). Sin crear un editor de módulos. |
+| Borrado de cuenta: lista explícita ordenada en `ownlevel_private.delete_account`; lo demás cascada desde `auth.users`. No existe exportación de datos. | Tablas nuevas con cascada desde `auth.users` y alta explícita en la lista antes de `meal_entries`. Sin trabajo de exportación. |
+| Explorar: medidas como unión cerrada (`parseExploreMeasure`), cobertura `{days, eligible}`, `null` ≠ 0. | F1.3 agrega `supplement.<uuid>.<medida>` como nuevo miembro y rama; sin registro de plugins. |
+
+### 14.2 Modelo de datos candidato (EXPAND, aditivo)
+
+Todas las tablas: `user_id uuid not null references auth.users on delete cascade`, RLS solo `select` propio (`(select auth.uid())`), sin `insert/update/delete` directos (escritura únicamente por RPC), `unique (id, user_id)` y FKs compuestas `(x_id, user_id)` como en `saved_meal_items` para impedir referencias entre cuentas. Sin columnas nuevas en tablas existentes.
+
+| Tabla | Columnas clave | Reglas |
+| --- | --- | --- |
+| `supplements` | `id`, `name text` (1–80, trim), `icon_key text` (lista cerrada de SF Symbols), `sort_order int`, `archived_at timestamptz null`, `created_at`, `updated_at` (CAS del catálogo). | Identidad estable; nombre editable sin afectar historia (los eventos no copian el nombre: se resuelve por ID). Unicidad de nombre no exigida. |
+| `supplement_schedule_versions` | `id`, `supplement_id`, `effective_from date`, `effective_to date null` (exclusivo), `frequency` (`daily|weekdays|training|rest|occasional`), `weekdays smallint` (máscara 7 bits, solo `weekdays`), `unit` (`g|mg|mcg|ml|capsule|tablet|scoop|drop|serving|iu|custom`), `custom_unit_label text null`, `equivalence_quantity numeric(14,4) null`, `equivalence_unit null`, `food_id uuid null` + `food_snapshot jsonb null`, `created_at`. | **Inmutable** una vez vigente. Cambiar pauta = cerrar la versión actual (`effective_to`) e insertar otra, bajo lock de usuario y verificación de no solapamiento en la RPC (sin `btree_gist`: no se agrega extensión). Versiones futuras aún no vigentes se reemplazan, no se editan. |
+| `supplement_slots` | `id`, `schedule_version_id`, `slot_key uuid` (identidad estable de la toma entre versiones), `moment` (`morning|midday|afternoon|dinner|night|pre_workout|post_workout|flexible`), `local_time time null`, `dose numeric(14,4) > 0`, `position smallint`. | `unique (schedule_version_id, slot_key)`. Una nueva versión conserva el `slot_key` de las tomas que continúan; una toma nueva obtiene otro. Ocasional: 0 slots o slot con dosis sugerida sin obligación. |
+| `supplement_events` | `id`, `supplement_id`, `log_date date`, `kind` (`consume|skip_slot|skip_remainder`), `slot_key uuid null` (null = adicional/fuera de pauta, solo `consume`), `schedule_version_id null` (snapshot de la versión vigente al registrar), `quantity numeric(14,4) null`, `unit` + `custom_unit_label` (snapshot), `declared_time time null`, `time_source` (`declared|unknown|registered_at`), `context_snapshot` (`training|rest|unknown` + fuente), `operation_id uuid`, `voided_at timestamptz null`, `voided_by_operation uuid null`, `created_at`, `updated_at`. | `consume` ⇒ `quantity > 0` finita; `skip_*` ⇒ `quantity null` y `slot_key not null`. Índice único parcial: un `skip_*` activo por `(user_id, slot_key, log_date)`. `log_date ≤ hoy Córdoba` en la RPC (no consumos futuros). Índices `(user_id, log_date)`, `(user_id, supplement_id, log_date)`. |
+| `supplement_day_contexts` | `user_id`, `log_date`, `context` (`training|rest`), `updated_at`; PK `(user_id, log_date)`. | Solo selección manual. Ausencia de fila = sin definir. |
+| `supplement_nutrition_effects` | `id`, `event_id` (FK cascade), `mode` (`created|linked`), `meal_entry_id uuid null` (FK `on delete set null`), `meal_updated_at_snapshot timestamptz`, `created_at`. | `unique (event_id)`. `created`: la `meal_entry` la creó esta operación y es «propia». `linked`: comida preexistente, nunca modificada. Trigger: `meal_entries.user_id = user_id`. |
+
+**Precisión:** `numeric(14,4)` para dosis, cantidades y equivalencias (cubre µg con decimales y g/ml grandes sin flotantes); validación `> 0`, finita, ≤ 1.000.000 y ≤ 4 decimales en contrato. Sumas en SQL sobre `numeric`; el cliente formatea con coma local. Sin conversión entre unidades salvo equivalencia de la versión vigente del evento.
+
+**No se materializan ocurrencias.** Las ocurrencias programadas se derivan al leer: `(versión vigente en la fecha) × (slots) × (elegibilidad por frecuencia/contexto)`.
+
+### 14.3 Contexto de entrenamiento y descanso
+
+Resolución por fecha, en este orden (sin estado contradictorio posible):
+1. **Entreno (sesión):** existe `workout_session` `in_progress` o `completed` (no `discarded`) en ese `day_log`. Prevalece sobre todo. Varias sesiones = un único contexto «entreno».
+2. **Manual:** fila en `supplement_day_contexts` (`training` o `rest`).
+3. **Entreno (Nutrición):** `day_logs.gym_override = true`, solo lectura (según E1).
+4. **Sin definir.** Nunca se infiere descanso de la ausencia de sesión (S2).
+
+Si hay sesión y descanso manual, se muestra «Entreno» con fuente y el descanso manual queda inerte (no se borra). Elegibilidad: `training` exige 1 o 3; `rest` exige 2 con `rest`; sin definir ⇒ tomas condicionales disponibles, no pendientes ni en el denominador. Descartar/corregir una sesión reevalúa al leer; los eventos conservan `context_snapshot` como evidencia histórica, pero los denominadores usan el contexto vigente. El selector manual nunca escribe en Entrenar ni en `gym_override`.
+
+### 14.4 Estados de ocurrencia, múltiples tomas y cobertura
+
+Para cada ocurrencia `(slot_key, fecha)` elegible, con `C` = suma de `consume` no anulados de ese slot y fecha (unidad compatible) y `D` = dosis del slot vigente:
+
+| Condición | Estado |
+| --- | --- |
+| `skip_slot` activo y `C = 0` | Hoy no (cero conocido). |
+| `C ≥ D` | Registrado (muestra `C`, aunque supere `D`). |
+| `0 < C < D` y `skip_remainder` activo | Parcial, restante omitido. |
+| `0 < C < D` | Parcial abierto. |
+| `C = 0`, sin skip | Sin registrar (desconocido). |
+
+`skip_slot` con consumo previo se rechaza (409 `SUPPLEMENT_DAY_CHANGED`): el cliente ofrece `skip_remainder`. Unidad incompatible con la del slot (cambio sin equivalencia) ⇒ el consumo se muestra pero la ocurrencia queda «sin evaluar» y no se suma. Eventos con `slot_key null` son adicionales: suman a cantidad y «días con consumo», nunca al denominador ni a constancia.
+
+Métricas (F1.3), denominador = ocurrencias elegibles en el período:
+- **Cobertura de resolución** = (Registrado + Hoy no + Parcial con restante omitido) / elegibles. Parciales abiertos se muestran aparte.
+- **Cobertura de observación** = ocurrencias con cualquier evento / elegibles, etiquetada distinta.
+- **Constancia registrada** = días programados con ≥ 1 consumo positivo / días programados.
+- Sin elegibles ⇒ `null`, nunca 0 % ni 0/0. Días: cuenta de fechas distintas; tomas: cuenta de ocurrencias; no se intercambian.
+
+### 14.5 Fechas efectivas, precisión e historial
+
+- Alta de suplemento: `effective_from` puede ser pasado (sin generar obligaciones anteriores).
+- Cambio de pauta: `effective_from ≥ hoy` (por defecto mañana, como §3.3). **No se habilitan cambios retroactivos en F1:** evita reinterpretar denominadores ya observados; si se piden luego, requieren versionado de corrección propio.
+- Archivar: `archived_at` + cierre de la versión vigente en `hoy + 1` si hoy ya tiene eventos, o en `hoy` si no; restaurar crea una versión nueva desde hoy/mañana, sin rellenar el intervalo archivado.
+- Retroactivo de consumo: cualquier fecha ≤ hoy, usando la versión vigente en esa fecha (incluso de suplementos archivados). `time_source = registered_at` cuando el usuario no declara hora en un registro de hoy; `unknown` para fechas pasadas sin hora.
+
+### 14.6 Integración nutricional atómica
+
+Una sola RPC de registro maneja los tres modos dentro de la misma transacción y el mismo registro de ledger:
+- **Solo suplemento:** solo `supplement_events`.
+- **Registrar también como alimento:** toma el lock 412, inserta la `meal_entry` con snapshot del alimento escalado por la cantidad consumida (vía equivalencia), `consumed_at` de la hora declarada, `meal_label` derivado del momento, y el `supplement_nutrition_effects (created)`. Los totales los recalcula el trigger existente; no se toca el cálculo. `source_type`: si los lectores Web/Mobile toleran un valor nuevo se agrega `supplement` al CHECK (EXPAND); si alguno es estricto, `manual` + `source_note`. F1.1 lo verifica antes de elegir. Errores de Nutrición (p. ej. `DAY_HAS_HISTORICAL_SUMMARY`) abortan todo y se devuelven como 409.
+- **Ya lo registré en una comida:** el cliente elige la `meal_entry` del día por ID; se guarda efecto `linked`; ningún cambio de macros. Sin coincidencia por nombre.
+
+Deshacer/corregir: el efecto `created` se revierte (soft delete de la `meal_entry`) o se reescala solo si `meal_entries.updated_at = meal_updated_at_snapshot`; si otro cliente la editó ⇒ 409 `SUPPLEMENT_NUTRITION_CHANGED`, sin tocar la comida. El efecto `linked` solo se desvincula. Si la comida desapareció (`meal_entry_id null` o `deleted_at`), el vínculo se muestra como «comida no disponible» sin recrear macros. El grupo (§5.2) nunca crea aportes: los ítems vinculados en un grupo se registran como «solo suplemento» y se indica en la hoja, o se excluyen si el usuario lo configuró así; decisión de UI en F1.2.
+
+### 14.7 CAS, idempotencia, recuperación y Deshacer
+
+- Todas las escrituras: `idempotencyKey` en el cuerpo, ledger `mobile_idempotency_keys` con `expires_at = 'infinity'` (como Nutrición), `request_hash`, replay con `replayed: true`, `IDEMPOTENCY_KEY_REUSED` si cambia el cuerpo.
+- Operaciones: `supplements.definition.{create,edit,reorder,archive,restore,delete}.v1`, `supplements.schedule.change.v1`, `supplements.events.register.v1` (1..N ítems; un grupo es una sola llamada), `supplements.event.correct.v1`, `supplements.operation.undo.v1`, `supplements.context.set.v1`.
+- CAS: catálogo por `supplements.updated_at` (`SUPPLEMENT_CHANGED`); registro con precondición por ítem «estado de la ocurrencia esperado» (`expectedState` + `slot_key`, fecha) ⇒ `SUPPLEMENT_DAY_CHANGED` con la fecha para refrescar; eventos por `updated_at` (`SUPPLEMENT_EVENT_CHANGED`); contexto por `updated_at` (`SUPPLEMENT_CONTEXT_CHANGED`).
+- Grupo: todo o nada. Si un ítem dejó de estar pendiente, nada se escribe y se devuelve el conflicto; el cliente refresca y recalcula «Registrar N». Sin resultados parciales que conciliar.
+- Deshacer: por `operation_id`. Anula (`voided_at`) solo los eventos creados por esa operación que no fueron modificados después; si alguno cambió ⇒ conflicto, no se anula nada. No se borran filas (trazabilidad); revertir un «Hoy no» = anular el skip.
+- Cliente: repositorio de intención persistida + controlador con fases pending/uncertain/conflict/confirmed (copia del patrón de `meal-controller.ts`), sin reintento automático; cambiar fecha o cuenta no traslada intenciones pendientes; una intención incierta se recupera reenviando la misma clave.
+
+### 14.8 RLS, ownership, archivo, restauración y eliminación definitiva
+
+- Identidad solo de `auth.uid()`; RPCs `SECURITY DEFINER`, `search_path=''`, `grant execute` a `authenticated`, nunca `service_role` en cliente. FKs compuestas con `user_id` + trigger de dueño para `meal_entries`.
+- Archivo/restauración según §14.5; archivados visibles en historial y en fechas pasadas.
+- **Eliminación definitiva (S3), viable:** RPC con confirmación explícita (`confirmation` = nombre del suplemento) y CAS. Borra en cascada versiones, slots, eventos y efectos del suplemento, y los recibos del ledger cuyo `resource_type = 'supplement'` y `resource_id` coincidan (para no conservar el nombre en respuestas guardadas). **Nunca borra ni modifica `meal_entries`**, ni propias ni vinculadas (ver E2). `supplement_day_contexts` no depende de un suplemento y se conserva. Pruebas solo con datos sintéticos locales.
+- Borrado de cuenta: agregar las tablas a la lista explícita de `ownlevel_private.delete_account`, antes de `meal_entries`. Telemetría/logs: sin nombres ni cantidades.
+
+### 14.9 Contratos Mobile API v1 (candidatos)
+
+Bajo `src/app/api/mobile/v1/supplements/`, con `handleMobileAuthenticatedRequest`/`handleMobileMutationRequest`, envoltorio de errores existente y códigos 409 nuevos agregados en `auth.ts`, `contracts.ts` y en el cliente (`client.ts`, `results.ts`).
+
+| Método y ruta | Uso |
+| --- | --- |
+| `GET /supplements` | Catálogo (activos y archivados), versiones vigentes y futuras, slots, `updatedAt`. |
+| `POST /supplements`, `PATCH /supplements/[id]`, `POST /supplements/order` | Crear, editar metadatos, ordenar. |
+| `POST /supplements/[id]/schedule` | Nueva versión de pauta con `effectiveFrom`. |
+| `POST /supplements/[id]/archive`, `/restore`, `DELETE /supplements/[id]` | Archivo, restauración, eliminación definitiva confirmada. |
+| `GET /supplements/days/[date]` | Contexto resuelto con fuente, ocurrencias con estado, eventos, adicionales, resumen `{scheduled, resolved, consumed, partialOpen, skipped}` o `scheduled: null` sin pauta. Una sola lectura por día. |
+| `POST /supplements/days/[date]/events` | Registro 1..N (individual, grupo, adicional, skip), modo nutricional por ítem. |
+| `PATCH /supplements/events/[id]`, `POST /supplements/operations/[operationId]/undo` | Corrección y Deshacer. |
+| `PUT /supplements/days/[date]/context` | Contexto manual (`training|rest|null`). |
+| `GET /supplements/[id]/history?from&to` | F1.3: eventos y ocurrencias derivadas por período (máx. 366 días). |
+
+Rendimiento: Inicio lee `GET /supplements/days/[hoy]` como familia secundaria, sin bloquear el resto; nada se consulta por fila. La derivación de estados es una función pura compartida (`src/lib/supplements/`) usada por el servidor y probada de forma aislada.
+
+### 14.10 Reutilización y archivos afectados
+
+- **Backend (F1.1):** migración nueva `supabase/migrations/<ts>_supplements_expand.sql` (tablas, RLS, RPCs, alta en `delete_account`, CHECK de `source_type` si corresponde); `src/lib/supplements/` (contrato, parser, derivación de estados/cobertura); `src/lib/mobile-api/supplements-*.ts` (servidor y contrato); rutas en `src/app/api/mobile/v1/supplements/**`; códigos en `src/lib/mobile-api/auth.ts` y `contracts.ts`; documento `docs/mobile/supplements-api.md`.
+- **iOS (F1.2):** `apps/mobile/src/supplements/**` (repositorio de intención, controlador, hoja rápida, administración, editor de pauta), `apps/mobile/src/api/{client,results,confirmed-read-cache}.ts` (familia/dominio/códigos), `apps/mobile/src/home/home-dashboard.tsx` (sección condicional), pantalla de Nutrición (apartado y acceso), rutas Expo Router nuevas. Reutilizar `TransientNotice`, `LinkRow`, `AppText`, hojas y selector de fecha existentes; sin dependencias nuevas.
+- **F1.3:** `progress-explore-contract.ts`, `progress-explore.ts`, `apps/mobile/src/progress/explore-model.ts` y ficha individual.
+- **Web:** sin cambios de UI. Solo verificar que el valor de `source_type` y las comidas creadas por Suplementos no rompan lectores Web (regresión).
+
+### 14.11 Decisiones elevadas (requieren aprobación)
+
+- **E1 — Fuente del contexto manual.** Recomendado: contexto manual propio de Suplementos (`supplement_day_contexts`) y lectura de `gym_override = true` como evidencia de entreno, sin escribirlo nunca. Alternativa: usar `gym_override` como fuente única compartida; unifica la verdad pero marcar «Entreno/Descanso» en Suplementos cambiaría objetivos calóricos de Nutrición (efecto cruzado no aprobado).
+- **E2 — Comidas creadas al eliminar definitivamente.** Recomendado: la eliminación definitiva de un suplemento conserva las `meal_entries` creadas con «Registrar también como alimento» como comidas independientes (reflejan lo consumido; no se alteran totales históricos de Nutrición). Alternativa: ofrecer también borrar esas comidas, lo que exige una segunda confirmación y la misma verificación de edición ajena; más riesgo, sin beneficio claro.
+
+Decisiones técnicas tomadas sin elevar (dentro de la autonomía del PM, reversibles): fecha civil Córdoba; contexto por prioridad §14.3; vínculo a comida completa; grupo todo o nada; sin cambios de pauta retroactivos en F1; `numeric(14,4)`; Inicio como sección fija condicional; Deshacer por anulación lógica.
+
+### 14.12 Incrementos, dependencias y riesgos
+
+| Incremento | Contenido | Depende de |
+| --- | --- | --- |
+| F1.1a | Migración EXPAND (tablas, RLS, RPCs de catálogo/pauta/eventos/contexto/undo/eliminación), lecturas, derivación pura, pruebas SQL/API. Sin modo «crear alimento». | Aprobación de F1.1 y E1/E2. Supabase local OWNLEVEL. |
+| F1.1b | Efectos nutricionales `created|linked` en la RPC de registro + pruebas de atomicidad/replay/concurrencia con el lock 412; verificación de `source_type` en lectores Web/Mobile. | F1.1a. Puede ir en el mismo PR si el diff es revisable; separar solo por frontera transaccional real. |
+| F1.2 | ADOPT iOS: Inicio B, apartado Nutrición, hoja rápida, grupo, retroactivo, administración, pauta, archivo/restauración/eliminación, modos nutricionales. | F1.1 desplegado (Web/API) antes de usar en dispositivo. |
+| F1.3 | Ficha individual, calendario, Explorar `supplement.<uuid>`, cobertura y A/B. | F1.2. |
+
+Riesgos: (1) crecimiento del ledger con `expires_at = infinity` (ya ocurre en Nutrición; sin job de limpieza); (2) zona horaria fija Córdoba para usuarios fuera de Argentina; (3) `source_type` nuevo puede romper un lector estricto (mitigado por verificación previa); (4) contexto derivado al leer puede cambiar denominadores pasados si se descarta una sesión (comportamiento esperado, documentado en UI); (5) despliegue: la API debe estar en Vercel antes de ADOPT; clientes viejos no se ven afectados (todo aditivo).
+
+### 14.13 Plan de pruebas
+
+- **SQL/RLS (Supabase local, datos sintéticos):** lectura cruzada entre cuentas bloqueada; FKs compuestas rechazan IDs ajenos; escritura directa a tablas denegada; no solapamiento de versiones bajo concurrencia; índice único de skip; `log_date` futura rechazada; eliminación definitiva no toca `meal_entries`; `delete_account` limpia todo.
+- **Dominio (puro):** los casos mínimos de §11 (dos tomas por día, parcial + restante omitido, dosis superior, adicional, pauta vieja vs nueva, desconocido → descanso → entreno, sesión descartada, archivo/restauración, cambio de unidad sin equivalencia, período sin datos ⇒ `null`).
+- **API:** replay idéntico, clave reutilizada con otro cuerpo, grupo con un ítem ya resuelto (nada escrito), undo con evento modificado (conflicto), modo «crear alimento» con respuesta perdida (una sola comida), comida editada por otro cliente antes del undo, día con resumen histórico, 0 kcal rechazado.
+- **Regresión:** totales de `day_logs` iguales a la suma de `meal_entries` canónicas; lectores Web de comidas con el nuevo `source_type`; `npm run validate` en Mobile y validaciones Web aplicables.
+- **Mobile:** controlador (pending/uncertain/conflict), cambio de fecha/cuenta con intención pendiente, lectura de Inicio sin bloqueo. QA física diferida, no acreditada.
