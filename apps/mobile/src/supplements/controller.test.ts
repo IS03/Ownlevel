@@ -13,6 +13,7 @@ function fixture(userId = 'owner') {
   const storage = { getItem: async (k: string) => map.get(k) ?? null, setItem: async (k: string, v: string) => { map.set(k, v); }, removeItem: async (k: string) => { map.delete(k); } };
   const api = {
     read: jest.fn<SupplementApi['read']>().mockResolvedValue({ status: 'ok', data: catalog, meta }),
+    readDay: jest.fn<SupplementApi['readDay']>(),
     write: jest.fn<SupplementApi['write']>().mockResolvedValue({ status: 'ok', data: receipt, meta }),
   };
   let n = 0;
@@ -190,6 +191,7 @@ function flaky(userId = 'owner') {
   };
   const api = {
     read: jest.fn<SupplementApi['read']>().mockResolvedValue({ status: 'ok', data: catalog, meta }),
+    readDay: jest.fn<SupplementApi['readDay']>(),
     write: jest.fn<SupplementApi['write']>().mockResolvedValue({ status: 'ok', data: receipt, meta }),
   };
   let n = 0;

@@ -4,14 +4,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SupplementsProvider, useSupplements } from './provider';
 import type { SupplementController } from './controller';
-import { catalog, supplementId } from './fixture.test-helper';
+import { DAY, catalog, dayOf, eventOf, mealId, occRevision, operationId, slotKey, supplementId } from './fixture.test-helper';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const tokenFor = (sub: string) => `${b64({ alg: 'none' })}.${b64({ sub })}.sig`;
 let mockUser = 'user-a';
 const mockFetch = jest.fn<typeof fetch>();
-const mockApi = { config: { appEnv: 'development', baseUrl: 'https://api.test', host: 'api.test', timeoutMs: 5000 }, runtime: { platform: 'ios', appVersion: '1', build: '1' } };
+const mockMainClient = { id: 'app-client' };
+const mockInvalidate = jest.fn<(client: unknown, path: string) => void>();
+const mockApi = { client: mockMainClient, config: { appEnv: 'development', baseUrl: 'https://api.test', host: 'api.test', timeoutMs: 5000 }, runtime: { platform: 'ios', appVersion: '1', build: '1' } };
 jest.mock('@/api', () => ({ useMobileApi: () => mockApi }));
+jest.mock('@/api/confirmed-read-cache', () => ({
+  ...jest.requireActual<object>('@/api/confirmed-read-cache'),
+  invalidateConfirmedReads: (client: unknown, path: string) => mockInvalidate(client, path),
+}));
 jest.mock('@/auth', () => ({
   useMobileAuth: () => ({
     session: { user: { id: mockUser } },
@@ -61,13 +67,68 @@ describe('SupplementsProvider account isolation', () => {
   it('every request of the new account carries its own token; none carries the previous one', async () => {
     const view = render(tree());
     await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    // The provider only reads the journal; the catalogue and the day are read by whoever shows them.
+    await act(async () => { await probe.seen!.load(); await probe.seen!.loadDay('2026-12-15'); });
     mockUser = 'user-b';
     view.rerender(tree());
     await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    await act(async () => { await probe.seen!.load(); await probe.seen!.loadDay('2026-12-15'); });
     const headers = authorization();
     expect(headers.some(h => h.includes(tokenFor('user-a')))).toBe(true);
     const lastA = headers.lastIndexOf(`Bearer ${tokenFor('user-a')}`);
     const firstB = headers.indexOf(`Bearer ${tokenFor('user-b')}`);
     expect(firstB).toBeGreaterThan(lastA);
+  });
+});
+
+describe('SupplementsProvider shared state and the app read cache', () => {
+  const created = { mode: 'created', mealId, mealAvailable: true, mealChangedElsewhere: false, values: { foodQuantity: 3, foodUnit: 'g', calories: 12, proteinG: null, carbsG: null, fatG: null } } as const;
+  const item = { supplementId, kind: 'consume' as const, slotKey, quantity: 2, unit: 'capsule' as const, customUnitLabel: null, declaredTime: null, revision: occRevision };
+  const answer = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const route = (events: unknown[]) => mockFetch.mockImplementation(async (url, init) => {
+    const method = (init as RequestInit | undefined)?.method ?? 'GET';
+    if (method === 'GET') return answer(JSON.parse(JSON.stringify(dayOf())));
+    return answer({ status: 'registered', operationId, date: DAY, events: JSON.parse(JSON.stringify(events)) }, 201);
+  });
+  const open = async () => {
+    const view = render(<SupplementsProvider><Probe /></SupplementsProvider>);
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    await act(async () => { await probe.seen!.loadDay(DAY); });
+    return view;
+  };
+
+  it('a confirmed write that created a meal invalidates the app client Nutrición reads, once; one that did not, never', async () => {
+    mockInvalidate.mockReset();
+    route([eventOf({ nutrition: created })]);
+    await open();
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [{ ...item, nutrition: { mode: 'create' } }] }); });
+    expect(probe.seen!.getSnapshot().completed).toMatchObject({ nutritionTouched: true });
+    // (the controller's own client invalidates its own cache on every write; only the app client matters here)
+    const onApp = () => mockInvalidate.mock.calls.filter(call => call[0] === mockMainClient);
+    expect(onApp()).toHaveLength(1);
+    expect(onApp()[0][1]).toBe(`/api/mobile/v1/nutrition/days/${DAY}`);
+    mockInvalidate.mockReset();
+    route([eventOf()]);
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
+    expect(probe.seen!.getSnapshot().completed).toMatchObject({ seq: 2, nutritionTouched: false });
+    expect(onApp()).toHaveLength(0);
+  });
+  it('every consumer receives the same controller instance (one queue), and the journal is all that starts', async () => {
+    const seen: (SupplementController | null)[] = [];
+    function Two() { const a = useSupplements(), b = useSupplements(); seen.push(a.controller, b.controller); return null; }
+    mockFetch.mockClear();
+    render(<SupplementsProvider><Two /></SupplementsProvider>);
+    await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+    expect(new Set(seen.filter(Boolean)).size).toBe(1);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+  it('requests use the owner-bound token and never carry a userId', async () => {
+    route([eventOf()]);
+    await open();
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
+    const post = mockFetch.mock.calls.find(call => ((call[1] as RequestInit).method ?? 'GET') === 'POST')!;
+    expect(String(post[0])).toBe(`https://api.test/api/mobile/v1/supplements/days/${DAY}/events`);
+    expect(((post[1] as RequestInit).headers as Record<string, string>).Authorization).toBe(`Bearer ${tokenFor('user-a')}`);
+    expect(String((post[1] as RequestInit).body)).not.toMatch(/userId|user_id/);
   });
 });

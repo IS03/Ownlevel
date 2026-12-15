@@ -1,6 +1,6 @@
-# Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776)
+# Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776; cliente iOS F1.2a #782, F1.2b #784)
 
-Estado: F1.1a integrada en `main` (#775). F1.1b (integración nutricional) implementada en su PR borrador. Ambas validadas solo en Supabase local descartable. Sin migración remota, sin despliegue y sin cliente iOS (F1.2). Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
+Estado: F1.1a (#775) y F1.1b (#778) integradas en `main`; backend activado en remoto por #780/#781. El contrato no cambió desde F1.1b: el cliente iOS lo consume tal cual (F1.2a, administración del catálogo, integrada vía #783; F1.2b, registro cotidiano, ver «Cliente iOS»). Las garantías de abajo se verificaron solo en Supabase local descartable. Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
 
 ## Reglas comunes
 
@@ -119,7 +119,7 @@ Reglas:
 
 ## Garantías verificadas (Supabase local, datos sintéticos)
 
-Pruebas: `src/lib/mobile-api/supplements.local.test.ts` (16 casos, F1.1a) y `src/lib/mobile-api/supplements-nutrition.local.test.ts` (13 casos, F1.1b con la revisión Duet). Correr con `--no-file-parallelism`: el caso del apagado cambia permisos globales. Corren sobre Auth, PostgREST y rutas HTTP reales, con la migración F1.1b aplicada.
+Pruebas: `src/lib/mobile-api/supplements.local.test.ts` (16 casos, F1.1a) y `src/lib/mobile-api/supplements-nutrition.local.test.ts` (14 casos, F1.1b con la revisión Duet). Correr con `--no-file-parallelism`: el caso del apagado cambia permisos globales. Corren sobre Auth, PostgREST y rutas HTTP reales, con la migración F1.1b aplicada.
 
 - **Revisión por ocurrencia, recalculada bajo el lock 412:** de dos parciales concurrentes, uno se confirma y el otro recibe `SUPPLEMENT_DAY_CHANGED`. Un grupo con un ítem desactualizado no escribe nada. El replay devuelve el recibo original aunque el día haya cambiado.
 - **`gym_override` desde Web:** Web lo escribe sin el lock 412, y solo como UPDATE de un día que ya existe. El registro comparte la fila del día (`FOR SHARE`); si el día apareció durante la escritura, la vuelve a bloquear y recalcula el contexto. Una actualización concurrente de un día existente se serializa y se detecta como conflicto.
@@ -161,7 +161,17 @@ La unidad de desactivación es F1 completa (decisión de Dirección, revisión D
 - La API de Suplementos responde 503 `DATA_UNAVAILABLE`. Reactivar es volver a otorgar los mismos permisos en una transacción (procedimiento en el archivo); las intenciones inciertas se recuperan reenviando la misma clave.
 - Después de F1.1b reemplaza a `supplements_expand_disable.sql`, que no cubre `supplement_nutrition_effects`.
 
+## Cliente iOS (F1.2a y F1.2b)
+
+El cliente (`apps/mobile/src/api/supplements.ts` y `supplements-day.ts`) solo consume este contrato; no agrega rutas, campos ni semántica. Notas de adopción, sin cambios al contrato:
+
+- **Lecturas.** `GET /supplements` (catálogo) y `GET /supplements/days/{date}` (día derivado). Los parsers son estrictos: una respuesta que no coincide (fecha distinta de la pedida, contadores a medias, evento sin `nutrition`, hora declarada sin `timeSource: 'declared'`) es *no disponible*, nunca un día vacío. Los contadores del resumen vienen todos en `null` si no hay tomas programadas; el cliente no los convierte en 0.
+- **Escrituras de F1.2b.** `POST /supplements/days/{date}/events` (1 a 20 ítems; `nutrition` solo si el modo no es `none`), `PATCH /supplements/events/{id}`, `POST /supplements/operations/{operationId}/undo` (con **todos** los eventos de la operación y su `updatedAt`) y `PUT /supplements/days/{date}/context`. Toda escritura lleva `idempotencyKey`; la fecha de `correct` y `undo`, el destino de `correct` (suplemento, toma, unidad) y las comidas creadas por el `undo` son datos locales del intento (acotan la relectura y validan el recibo) y nunca se envían.
+- **Recibos.** Se validan contra lo enviado: misma fecha y operación, mismo multiconjunto de ítems (suplemento, tipo, toma), misma cantidad y mismo modo nutricional (no se afirma una comida que no se pidió); `undo` devuelve exactamente los eventos pedidos como **eventos mínimos** `{id, updatedAt, voidedAt}` (anulados, sin duplicados), la fecha y la operación, y `removedMealIds` únicos que el intento declara haber creado; `context` devuelve el valor manual pedido. Un recibo que no responde a la operación deja el resultado como incierto.
+- **Un solo intento durable por cuenta** (`ownlevel.supplements.catalog.v1.<userId>`) para catálogo y día; el resultado incierto (503, red, sesión) se reenvía con la misma clave. 409 `SUPPLEMENT_DAY_CHANGED`, `SUPPLEMENT_EVENT_CHANGED`, `SUPPLEMENT_CONTEXT_CHANGED`, `SUPPLEMENT_NUTRITION_CHANGED` y `DAY_HAS_HISTORICAL_SUMMARY` limpian el intento, vuelven a leer el día y muestran un mensaje explícito; no se reintenta.
+- **Caché de Nutrición.** Un registro, corrección o Deshacer cuyo recibo muestre comida creada, vinculada o quitada invalida las lecturas de Nutrición e Inicio del cliente de la app (el cliente de Suplementos tiene su propia sesión ligada a la cuenta).
+
 ## Fuera de F1.1
 
-- Los códigos de error en el cliente Mobile, la caché, la UI y la adopción quedan para F1.2.
 - El historial por período (`GET /supplements/{id}/history`) queda para F1.3.
+- La UI, la caché y la adopción por Inicio y Nutrición corresponden a F1.2a/F1.2b (ver arriba y la spec §14.18–14.20).

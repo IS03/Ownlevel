@@ -5,8 +5,10 @@ import { AppState } from 'react-native';
 import { useMobileApi } from '@/api';
 import { createMobileApiClient, type MobileApiClient } from '@/api/client';
 import { bindAuthToOwner } from '@/api/owner-auth';
+import { invalidateConfirmedReads, settledWritesFor } from '@/api/confirmed-read-cache';
 import { shouldRefreshOnForeground } from '@/api/resource';
-import { fetchSupplementCatalog, mutateSupplement } from '@/api/supplements';
+import { fetchSupplementCatalog } from '@/api/supplements';
+import { fetchSupplementDay, writeSupplement } from '@/api/supplements-day';
 import { useMobileAuth } from '@/auth';
 import { SupplementController, type SupplementState } from './controller';
 import { SupplementIntentRepository } from './storage';
@@ -20,7 +22,8 @@ const Context = createContext<SupplementController | null | undefined>(undefined
  * also aborts that work and disposes the controller; the previous account's intent stays in its own journal.
  */
 export function SupplementsProvider({ children }: PropsWithChildren) {
-  const { config, runtime } = useMobileApi();
+  // `client` is the app's shared client: its read cache is what Nutrición and Inicio show, so it is the one a nutritional effect invalidates.
+  const { client: appClient, config, runtime } = useMobileApi();
   const { getAccessTokenForApi, revalidateApiSession, session } = useMobileAuth();
   const userId = session?.user.id ?? null;
   const currentOwner = useRef<string | null>(userId);
@@ -41,24 +44,49 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       config, runtime,
     });
     const controller = new SupplementController(
-      { read: () => fetchSupplementCatalog(client, life.signal), write: intent => mutateSupplement(client, intent, life.signal) },
+      { read: () => fetchSupplementCatalog(client, life.signal), readDay: date => fetchSupplementDay(client, date, life.signal), write: intent => writeSupplement(client, intent, life.signal) },
       new SupplementIntentRepository(AsyncStorage, userId),
+      undefined, undefined,
+      // Settled writes elsewhere that can move a day (a finished session, a Nutrición mark or meal): the app client's own counter.
+      () => settledWritesFor(appClient, ['training', 'nutrition']),
     );
     setCurrent({ userId, controller });
-    void controller.initialize();
+    // Only the journal at start: the catalogue is read by the administration screens and the day by whoever shows it.
+    void controller.initializeJournal();
+    // A confirmed write that touched a meal moves what Nutrición and Inicio retain. Their reads live in the app client's cache
+    // (this controller has its own client), so it is invalidated here, once per settled write; mounted screens re-read from it.
+    let seen = 0;
+    const unsubscribe = controller.subscribe(() => {
+      const completed = controller.getSnapshot().completed;
+      if (!completed || completed.seq <= seen) return;
+      seen = completed.seq;
+      if (completed.nutritionTouched && appClient) {
+        const before = settledWritesFor(appClient, ['training', 'nutrition']);
+        try { invalidateConfirmedReads(appClient, `/api/mobile/v1/nutrition/days/${completed.date ?? 'x'}`); } catch { /* a later focus read still revalidates */ }
+        // This invalidation is our own write's: the days read up to now were not moved by it, so they do not read again for it.
+        controller.absorbExternal(before, settledWritesFor(appClient, ['training', 'nutrition']));
+      }
+    });
     let previous = AppState.currentState;
     const subscription = AppState.addEventListener('change', next => {
-      if (shouldRefreshOnForeground(previous, next)) void controller.refresh();
+      if (shouldRefreshOnForeground(previous, next)) controller.foreground();
       previous = next;
     });
-    return () => { subscription.remove(); controller.dispose(); life.abort(); };
-  }, [config, runtime, userId]);
+    return () => { subscription.remove(); unsubscribe(); controller.dispose(); life.abort(); };
+  }, [appClient, config, runtime, userId]);
   const controller = current?.userId === userId ? current.controller : null;
   return <Context.Provider value={controller}>{children}</Context.Provider>;
 }
 
-const idle: SupplementState = { load: 'loading', catalog: null, write: 'blocked', intent: null, notice: null, completed: null };
+const idle: SupplementState = { load: 'loading', catalog: null, days: {}, write: 'blocked', intent: null, notice: null, completed: null };
 const none = () => () => undefined;
+
+/** Like `useSupplements`, but outside a provider (a surface rendered on its own) the controller is simply absent. */
+export function useOptionalSupplements() {
+  const controller = useContext(Context) ?? null;
+  const state = useSyncExternalStore(controller?.subscribe ?? none, controller?.getSnapshot ?? (() => idle), controller?.getSnapshot ?? (() => idle));
+  return { controller, state };
+}
 
 /** The account's controller and its state; `controller` is null while signed out. */
 export function useSupplements() {

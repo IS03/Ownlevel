@@ -21,6 +21,7 @@ import { haptics } from '@/platform/haptics';
 import { useNewSession } from '@/training/use-new-session';
 import { useSessionStarter } from '@/training/use-session-starter';
 
+import { useSupplementNutritionSync, useSupplementSurface } from '@/supplements/use-day';
 import { HomeDashboard, type HomeNavigationTarget } from './home-dashboard';
 import { useHomeResources } from './home-data';
 import { homeDay } from './home-day';
@@ -80,6 +81,9 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
   const firstSettled = resources.home.state.status !== 'loading' && resources.today.state.status !== 'loading';
   useEffect(() => { if (firstSettled) markFirstData(); }, [firstSettled]);
   const day = homeDay(now());
+  // The supplements of today come from the one shared controller; a write that touched a meal makes Inicio read again.
+  const supplements = useSupplementSurface(day.today);
+  useSupplementNutritionSync(resources.invalidate);
 
   const navigate = useCallback((target: HomeNavigationTarget) => {
     haptics.selection();
@@ -158,6 +162,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
           calories={homeResource(resources.calories.state)}
           habits={homeResource(resources.habits.state)}
           day={day}
+          supplements={supplements}
           home={home}
           now={() => now().getTime()}
           onNavigate={navigate}

@@ -3,6 +3,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { NoticeHost, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
+import { SupplementsProvider } from '@/supplements/provider';
 import { SessionRestAccessory, SessionReturnDock } from '@/training/session-return-dock';
 import { supportsNativeSessionNavigation, useSessionNavigation } from '@/training/use-session-navigation';
 
@@ -12,7 +13,7 @@ export default function TabsLayout() {
 
   return (
     // Notices raised in a tab (Inicio, Nutrición) stay visible over the others until they end or are dismissed.
-    <View style={styles.root}><NoticeHost><NativeTabs
+    <View style={styles.root}><SupplementsProvider><NoticeHost><NativeTabs
       backgroundColor={colors.surface}
       backBehavior="history"
       blurEffect={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
@@ -66,7 +67,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'dumbbell', selected: 'dumbbell.fill' }} md="fitness_center" />
       </NativeTabs.Trigger>
       {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory><SessionRestAccessory navigation={sessionNavigation} /></NativeTabs.BottomAccessory> : null}
-    </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></View>
+    </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></SupplementsProvider></View>
   );
 }
 const styles = StyleSheet.create({ root: { flex: 1 } });

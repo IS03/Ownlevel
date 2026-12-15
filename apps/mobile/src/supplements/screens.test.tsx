@@ -25,7 +25,7 @@ jest.mock('react-native-safe-area-context', () => ({
   initialWindowMetrics: { frame: { x: 0, y: 0, width: 402, height: 874 }, insets: { top: 0, bottom: 0, left: 0, right: 0 } },
 }));
 
-const ready = (patch: Partial<SupplementState> = {}): SupplementState => ({ load: 'ready', catalog, write: 'idle', intent: null, notice: null, completed: null, ...patch });
+const ready = (patch: Partial<SupplementState> = {}): SupplementState => ({ load: 'ready', catalog, days: {}, write: 'idle', intent: null, notice: null, completed: null, ...patch });
 const show = (ui: React.ReactElement) => render(<OwnlevelThemeProvider initialMode="light">{ui}</OwnlevelThemeProvider>);
 const second = { ...supplement, id: secondId, name: 'Zinc', sortOrder: 1 };
 const archivedOne = { ...supplement, id: '52200000-0000-4000-8000-000000000003', name: 'Vieja', archivedAt: '2026-12-10T00:00:00Z' };
@@ -406,16 +406,16 @@ describe('a confirmation only moves the screen that asked for it', () => {
     fireEvent.press(view.getByTestId('supplement-save'));
     const origin = mockController.submit.mock.calls[0][1] as string;
     for (const completed of [
-      { seq: 1, operation: 'create' as const, supplementId, origin: 'someone-else' },
-      { seq: 2, operation: 'archive' as const, supplementId, origin },
-      { seq: 3, operation: 'create' as const, supplementId, origin: null },
+      { seq: 1, operation: 'create' as const, supplementId, origin: 'someone-else', date: null, nutritionTouched: false, operationId: null },
+      { seq: 2, operation: 'archive' as const, supplementId, origin, date: null, nutritionTouched: false, operationId: null },
+      { seq: 3, operation: 'create' as const, supplementId, origin: null, date: null, nutritionTouched: false, operationId: null },
     ]) {
       mockState = ready({ completed });
       view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementCreateScreen /></OwnlevelThemeProvider>);
     }
     expect(mockReplace).not.toHaveBeenCalled();
     expect(mockBack).not.toHaveBeenCalled();
-    mockState = ready({ completed: { seq: 4, operation: 'create', supplementId: secondId, origin } });
+    mockState = ready({ completed: { seq: 4, operation: 'create', supplementId: secondId, origin, date: null, nutritionTouched: false, operationId: null } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementCreateScreen /></OwnlevelThemeProvider>);
     expect(mockReplace).toHaveBeenCalledWith({ pathname: '/nutrition/supplements/[id]', params: { id: secondId } });
   });
@@ -426,10 +426,10 @@ describe('a confirmation only moves the screen that asked for it', () => {
     fireEvent.press(view.getByTestId('supplement-delete-confirm'));
     alert.mock.calls[0][2]!.find(b => b.style === 'destructive')!.onPress!();
     const origin = mockController.submit.mock.calls[0][1] as string;
-    mockState = ready({ completed: { seq: 1, operation: 'delete', supplementId: secondId, origin } });
+    mockState = ready({ completed: { seq: 1, operation: 'delete', supplementId: secondId, origin, date: null, nutritionTouched: false, operationId: null } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementDetailScreen /></OwnlevelThemeProvider>);
     expect(mockReplace).not.toHaveBeenCalled();
-    mockState = ready({ completed: { seq: 2, operation: 'delete', supplementId, origin } });
+    mockState = ready({ completed: { seq: 2, operation: 'delete', supplementId, origin, date: null, nutritionTouched: false, operationId: null } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementDetailScreen /></OwnlevelThemeProvider>);
     expect(mockReplace).toHaveBeenCalledWith('/nutrition/supplements');
     alert.mockRestore();
