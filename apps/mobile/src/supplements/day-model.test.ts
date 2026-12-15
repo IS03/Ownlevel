@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import type { SupplementFoodSnapshot } from '@/api/supplements';
 import {
   additionalItem, additionalOptions, consumeItem, contextChoices, contextText, dayRows, groupByMoment, groupItems, groupPlan, homeBlock, manualChoice, occurrenceStatus, operationEvents,
-  parseTimeInput, pendingOf, previewMealValues, showContextSelector, skipItem, summaryView, undoPlan,
+  nutritionBlock, parseTimeInput, pendingOf, previewMealValues, showContextSelector, skipItem, summaryView, undoPlan,
 } from './day-model';
 import {
   DAY, dayOf, daySupplementOf, eventOf, foodId, mealId, occRevision, occurrenceOf, operationId, revision, supplementId, version,
@@ -172,6 +172,28 @@ describe('Inicio block', () => {
   });
 });
 
+describe('Nutrición visibility (apart from Inicio)', () => {
+  const entry = (day: ReturnType<typeof dayOf>) => ({ load: 'ready' as const, day, outdated: false });
+  const archived = (patch = {}) => daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z', ...patch });
+  it('an all-archived day keeps the way into a retroactive register when a past pauta was in force, while Inicio stays hidden', () => {
+    const past = dayOf({ date: '2026-12-08', supplements: [archived()] });
+    expect(homeBlock(entry(past))).toEqual({ kind: 'hidden' });
+    expect(nutritionBlock(entry(past)).kind).toBe('summary');
+    const gone = dayOf({ date: '2026-12-08', supplements: [archived({ occurrences: [], version: null })] });
+    // A past day also admits an extra take of an archived supplement with no pauta that day.
+    expect(nutritionBlock(entry(gone)).kind).toBe('summary');
+  });
+  it('today, with everything archived and nothing registered, is empty in both (no placeholder)', () => {
+    const today = dayOf({ supplements: [archived({ occurrences: [], version: null })] });
+    expect(nutritionBlock(entry(today))).toEqual({ kind: 'hidden' });
+    expect(nutritionBlock(undefined)).toEqual({ kind: 'hidden' });
+    expect(nutritionBlock(entry(dayOf({ supplements: [] })))).toEqual({ kind: 'hidden' });
+  });
+  it('failures keep saying so', () => {
+    expect(nutritionBlock({ load: 'error', day: null, outdated: false })).toEqual({ kind: 'unavailable' });
+  });
+});
+
 describe('context, statuses and previews', () => {
   it('unknown is not rest: the selector only shows when it matters and no real session decides the day', () => {
     expect(contextText(dayOf().context)).toBe('Sin definir');
@@ -183,6 +205,23 @@ describe('context, statuses and previews', () => {
     expect(contextText(bySession.context)).toBe('Día de entrenamiento · por tu sesión');
     const manual = { ...conditional, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'c'.repeat(64) } };
     expect(showContextSelector(manual)).toBe(true);
+  });
+  it('the selector follows the EFFECTIVE frequency, not the eligibility outcome: a training-only schedule made eligible by a Nutrición mark keeps it (server answers conditional: null)', () => {
+    const trainingVersion = { ...version, frequency: 'training' as const };
+    const day = dayOf({
+      supplements: [daySupplementOf({ version: trainingVersion, occurrences: [occurrenceOf({ eligible: true, conditional: null })] })],
+      context: { value: 'training', source: 'nutrition', manual: null, revision: 'c'.repeat(64) },
+    });
+    expect(showContextSelector(day)).toBe(true);
+    // Manual rest over the mark, and removing it again.
+    const manual = { ...day, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'd'.repeat(64) } };
+    expect(showContextSelector(manual)).toBe(true);
+    expect(manualChoice(manual)).toBe('rest');
+    expect(manualChoice(day)).toBe('none');
+    expect(contextChoices(day)[0].label).toBe('Como en Nutrición');
+    // A real session still decides, and a daily/weekday schedule never needs it.
+    expect(showContextSelector({ ...day, context: { ...day.context, source: 'session' as const } })).toBe(false);
+    expect(showContextSelector(dayOf())).toBe(false);
   });
   it('a Nutrición mark does not take the choice away: priority is session > manual > Nutrición, and the effective source is shown', () => {
     const conditional = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ eligible: false, conditional: 'not_applicable' })] })] });

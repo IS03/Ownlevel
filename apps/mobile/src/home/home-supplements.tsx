@@ -18,7 +18,8 @@ export function HomeSupplements({ surface }: { surface: SupplementSurface | unde
   const { controller, state, entry, date } = surface;
   const block = homeBlock(entry);
   const pending = state.write !== 'idle';
-  if (block.kind === 'hidden' && !pending) return null;
+  // A dated notice stays until «Entendido», even when the re-read left the day empty.
+  if (block.kind === 'hidden' && !pending && !state.notice?.date) return null;
   return (
     <View style={styles.block} testID="home-supplements">
       <HomeSection action={block.kind === 'summary' ? 'Registrar' : undefined} accessibilityLabel="Registrar suplementos" onAction={() => setOpen(true)} title="Suplementos">

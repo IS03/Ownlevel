@@ -153,7 +153,10 @@ export function contextText(context: DayContext): string {
  */
 export function showContextSelector(day: SupplementDay): boolean {
   if (day.context.source === 'session') return false;
-  return day.context.manual !== null || day.supplements.some(s => s.occurrences.some(o => o.conditional !== null));
+  // By the EFFECTIVE frequency of the schedule (training/rest), not by the eligibility outcome: when the day already matches the pauta the
+  // server answers conditional: null, and the choice must still be possible (e.g. a Nutrición mark that makes every take eligible).
+  const dependsOnDay = (s: DaySupplement) => s.version?.frequency === 'training' || s.version?.frequency === 'rest' || s.occurrences.some(o => o.conditional !== null);
+  return day.context.manual !== null || day.supplements.some(dependsOnDay);
 }
 /** The manual choice (what the selector writes), apart from the effective value shown in the text. */
 export const manualChoice = (day: SupplementDay): 'training' | 'rest' | 'none' => day.context.manual?.context ?? 'none';
@@ -214,6 +217,20 @@ export function homeBlock(entry: DayEntry | undefined): HomeBlock {
   // A retained reading that could not be refreshed is not the absence of supplements: an «empty» day that is stale says so.
   if (!active && !facts) return entry.load === 'error' || entry.load === 'denied' ? { kind: 'unavailable' } : { kind: 'hidden' };
   return { kind: 'summary', day, view: summaryView(day.summary), stale: entry.load !== 'ready' || entry.outdated };
+}
+
+/**
+ * Nutrición's visibility for the chosen day. Inicio keeps its own rule (S1: hidden after the last archive); here a day that still has
+ * takes from a schedule that was in force, or a valid option for an extra take, keeps the way into the (retroactive) register.
+ */
+export function nutritionBlock(entry: DayEntry | undefined): HomeBlock {
+  const base = homeBlock(entry);
+  const day = entry?.day;
+  if (base.kind !== 'hidden' || !entry || !day) return base;
+  if (day.supplements.some(s => s.occurrences.length > 0) || additionalOptions(day, day.date).length > 0) {
+    return { kind: 'summary', day, view: summaryView(day.summary), stale: entry.load !== 'ready' || entry.outdated };
+  }
+  return base;
 }
 
 // --------------------------------------------------------------------------------------------------------- drafts

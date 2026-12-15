@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText, Button, spacing } from '@/design-system';
-import { homeBlock } from './day-model';
+import { nutritionBlock } from './day-model';
 import { DayRegisterSheet, PendingWrite, SupplementSummary } from './day-section';
 import type { SupplementSurface } from './use-day';
 
@@ -14,8 +14,9 @@ export function NutritionSupplements({ surface }: { surface: SupplementSurface }
   const [open, setOpen] = useState(false);
   const { controller, state, entry, date } = surface;
   if (!controller) return null;
-  const block = homeBlock(entry);
-  if (block.kind === 'hidden' && state.write === 'idle') return null;
+  const block = nutritionBlock(entry);
+  // A dated notice stays until «Entendido», even when the re-read left the day empty.
+  if (block.kind === 'hidden' && state.write === 'idle' && !state.notice?.date) return null;
   return (
     <View style={styles.section} testID="nutrition-supplements-section">
       <AppText accessibilityRole="header" variant="title2">Suplementos</AppText>

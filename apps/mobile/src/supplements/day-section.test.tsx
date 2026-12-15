@@ -674,4 +674,63 @@ describe('correcting a take whose meal is not available', () => {
   });
 });
 
+
+describe('visibility edges', () => {
+  const PAST_ = '2026-12-08';
+  const archivedDay = () => dayOf({ date: PAST_, supplements: [daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z' })], summary: { scheduled: 1, resolved: 0, registered: 0, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 } });
+  it('Nutrición, with only archived supplements and a past day with a pauta in force, opens the retroactive register; Inicio shows no placeholder', () => {
+    const entry = entryOf(archivedDay());
+    const nutrition = show(<NutritionSupplements surface={{ ...surface(entry), date: PAST_ }} />);
+    expect(nutrition.getByTestId('nutrition-supplements-section')).toBeTruthy();
+    fireEvent.press(nutrition.getByTestId('nutrition-supplements-register'));
+    expect(view_text(nutrition)).toBeTruthy();
+    fireEvent.press(nutrition.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'register', date: PAST_ });
+    nutrition.unmount();
+    expect(show(<HomeSupplements surface={{ ...surface(entry), date: PAST_ }} />).queryByTestId('home-supplements')).toBeNull();
+  });
+  it('Nutrición, with only archived supplements and no pauta that past day, offers the extra take', () => {
+    const day = dayOf({ date: PAST_, supplements: [daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z', version: null, occurrences: [] })] });
+    const nutrition = show(<NutritionSupplements surface={{ ...surface(entryOf(day)), date: PAST_ }} />);
+    fireEvent.press(nutrition.getByTestId('nutrition-supplements-register'));
+    expect(nutrition.getByTestId('supplement-additional')).toBeTruthy();
+  });
+  it('a dated notice survives an empty confirmed re-read in both surfaces until «Entendido», then they hide', () => {
+    const notice = { kind: 'conflict' as const, code: 'SUPPLEMENT_DELETED', message: 'Ese suplemento ya no existe.', date: DAY };
+    const empty = entryOf(dayOf({ supplements: [] }));
+    for (const ui of [
+      (st: SupplementState) => <HomeSupplements surface={surface(empty, st)} />,
+      (st: SupplementState) => <NutritionSupplements surface={surface(empty, st)} />,
+    ]) {
+      const view = show(ui(idle({ notice })));
+      expect(view.getByText(/Ese suplemento ya no existe/)).toBeTruthy();
+      fireEvent.press(view.getByTestId('supplement-notice-dismiss'));
+      expect(mockController.dismissNotice).toHaveBeenCalled();
+      mockController.dismissNotice.mockClear();
+      view.unmount();
+      expect(show(ui(idle())).queryByText(/Ese suplemento ya no existe/)).toBeNull();
+    }
+    expect(show(<HomeSupplements surface={surface(empty, idle())} />).queryByTestId('home-supplements')).toBeNull();
+    expect(show(<NutritionSupplements surface={surface(empty, idle())} />).queryByTestId('nutrition-supplements-section')).toBeNull();
+    // A notice without a day (catalogue) does not keep an empty block alive.
+    expect(show(<HomeSupplements surface={surface(empty, idle({ notice: { kind: 'error', message: 'x' } }))} />).queryByTestId('home-supplements')).toBeNull();
+  });
+  it('the selector stays when the only schedule is training and the day comes from a Nutrición mark; manual rest, then back', () => {
+    const base = dayOf({
+      supplements: [daySupplementOf({ version: { ...version, frequency: 'training' }, occurrences: [occurrenceOf({ eligible: true, conditional: null })] })],
+      context: { value: 'training', source: 'nutrition', manual: null, revision: 'c'.repeat(64) },
+    });
+    const view = show(sheet(entryOf(base)));
+    fireEvent.press(view.getByLabelText('Descanso'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'context', date: DAY, context: 'rest', expectedUpdatedAt: null });
+    mockController.submit.mockClear();
+    view.unmount();
+    const manual = { ...base, context: { value: 'rest' as const, source: 'manual' as const, manual: { context: 'rest' as const, updatedAt: '2026-12-15T11:00:00.000001Z' }, revision: 'd'.repeat(64) } };
+    const again = show(sheet(entryOf(manual)));
+    fireEvent.press(again.getByLabelText('Sin definir'));
+    expect(mockController.submit.mock.calls[0][0]).toEqual({ operation: 'context', date: DAY, context: null, expectedUpdatedAt: '2026-12-15T11:00:00.000001Z' });
+  });
+});
+const view_text = (v: { getByTestId: (id: string) => unknown }) => v.getByTestId('supplement-day-sheet');
+
 void act;
