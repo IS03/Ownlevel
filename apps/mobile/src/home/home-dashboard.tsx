@@ -22,6 +22,8 @@ import { formatInteger, profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
 import { elapsedMinutes, headerDate, readAge } from './home-day';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
+import { HomeSupplements } from './home-supplements';
+import type { SupplementSurface } from '@/supplements/use-day';
 import { HomeProgress, type HomeProgressTarget } from './home-progress';
 import { HomeRegister, type HomeRegisterTarget, type MetricPresentationProps } from './home-register';
 import type { HomeResource } from './home-resource';
@@ -37,6 +39,8 @@ export type HomeDashboardProps = MetricPresentationProps & {
   habits: HomeResource<ProgressHabitWeek>;
   onOpenHabit: (metricId: string) => void;
   day: { today: string; weekStart: string };
+  /** Today's supplements (F1.2b), from the shared controller; absent where there is none (tests, signed out). */
+  supplements?: SupplementSurface;
   home: HomeResource<MobileHomeResponse>;
   now?: () => number;
   onConfigureNutrition: () => void;
@@ -255,6 +259,7 @@ export function HomeDashboard(props: HomeDashboardProps) {
         <View style={styles.beforeBand}>
           <HomeNutrition home={home} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} today={today} />
         </View>
+        <HomeSupplements surface={props.supplements} />
         <View style={styles.afterBand}>
           <HomeWeek calories={calories} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} today={date}
             training={training} week={data?.training.week} weekStart={weekStart} />

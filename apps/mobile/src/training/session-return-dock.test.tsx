@@ -35,6 +35,8 @@ jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: mock
 jest.mock('@/platform/haptics', () => ({ triggerHaptic: (event: string) => mockTrigger(event), haptics: { selection: jest.fn() } }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ navigate: mockNavigate }), useIsFocused: () => false, Redirect: ({ href }: { href: unknown }) => { mockRedirect(href); return null; } }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+// The tabs layout now hosts the shared SupplementsProvider (F1.2b); with no API config it stays inert, but it imports the storage.
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const mockSyncLiveActivity = jest.fn((_state: unknown, _force?: boolean) => Promise.resolve());
 jest.mock('./live-activity-sync', () => ({ syncLiveActivity: (state: unknown, force?: boolean) => mockSyncLiveActivity(state, force) }));
 jest.mock('./use-session-navigation', () => ({ ...jest.requireActual<typeof import('./use-session-navigation')>('./use-session-navigation'), supportsNativeSessionNavigation: true }));

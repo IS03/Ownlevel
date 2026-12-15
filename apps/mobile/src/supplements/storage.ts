@@ -1,12 +1,12 @@
 import { NutritionIntentRepository, type NutritionStoragePort } from '@/nutrition/intent-repository';
-import { parseSupplementIntent, type SupplementIntent } from '@/api/supplements';
+import { parseWriteIntent, type SupplementWriteIntent } from '@/api/supplements-day';
 
-/** The one catalogue write waiting for a confirmed answer. No offline queue: it is only resent explicitly with the same key. */
-export type StoredSupplementIntent = { version: 1; intent: SupplementIntent };
+/** The one write (catalogue or day) waiting for a confirmed answer. No offline queue: it is only resent explicitly with the same key. */
+export type StoredSupplementIntent = { version: 1; intent: SupplementWriteIntent };
 
 function parseStored(value: unknown): StoredSupplementIntent {
   const record = typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : null;
-  const intent = record ? parseSupplementIntent(record.intent) : undefined;
+  const intent = record ? parseWriteIntent(record.intent) : undefined;
   if (!record || record.version !== 1 || !intent) throw new Error('Invalid supplement intent');
   return { version: 1, intent };
 }

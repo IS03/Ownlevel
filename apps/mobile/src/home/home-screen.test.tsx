@@ -31,6 +31,14 @@ const mockFetchProgressBody = jest.fn<(...args: unknown[]) => Promise<unknown>>(
 const mockFetchProgressWeek = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockFetchProgressRecords = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockConfigOpen = jest.fn();
+// Supplements (F1.2b): the shared controller is covered in src/supplements; here only how Inicio wires it.
+let mockSupplements: unknown = { controller: null, state: {}, entry: undefined, date: '2026-10-10' };
+let mockSupplementSync: (() => void) | null = null;
+const mockSupplementDate = jest.fn<(date: string) => void>();
+jest.mock('@/supplements/use-day', () => ({
+  useSupplementSurface: (date: string) => { mockSupplementDate(date); return mockSupplements; },
+  useSupplementNutritionSync: (callback: () => void) => { mockSupplementSync = callback; },
+}));
 const mockStartSession = jest.fn();
 let mockStarterOnSession: ((id: string) => void) | null = null;
 
@@ -668,5 +676,39 @@ describe('Home screen', () => {
     fireEvent.press(view.getByRole('button', { name: 'Reintentar' }));
     await settle();
     expect(mockFetchHome).toHaveBeenCalledTimes(2);
+  });
+
+  describe('supplements block (F1.2b)', () => {
+    const supplementsDay = {
+      date: '2026-10-10', today: '2026-10-10', context: { value: null, source: null, manual: null, revision: 'c'.repeat(64) }, supplements: [],
+      summary: { scheduled: 2, resolved: 1, registered: 1, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 },
+    };
+    const surface = (controller: unknown) => ({ controller, state: { write: 'idle', notice: null, completed: null, days: {} },
+      entry: { load: 'ready', outdated: false, day: { ...supplementsDay, supplements: [{ id: 's1', name: 'Magnesio', archivedAt: null, additional: [], occurrences: [] }] } }, date: '2026-10-10' });
+    beforeEach(() => { mockSupplements = { controller: null, state: {}, entry: undefined, date: '2026-10-10' }; mockSupplementSync = null; mockSupplementDate.mockReset(); });
+
+    it('asks the shared controller for today only, never adds a read of its own, and shows nothing without supplements', async () => {
+      const view = await renderScreen();
+      expect(mockSupplementDate).toHaveBeenCalledWith('2026-10-10');
+      expect(view.queryByTestId('home-supplements')).toBeNull();
+      expect(view.getByTestId('home-register')).toBeTruthy();
+    });
+    it('shows the compact block between Nutrición and the week once there is a supplement, with its summary', async () => {
+      mockSupplements = surface({ loadDay: jest.fn(), recover: jest.fn(), submit: jest.fn() });
+      const view = await renderScreen();
+      expect(view.getByTestId('home-supplements')).toBeTruthy();
+      expect(view.getByText('1 de 2 tomas registradas')).toBeTruthy();
+      expect(view.queryByText('Magnesio')).toBeNull();
+    });
+    it('a write that touched a meal re-reads Inicio (its Nutrición summary), once', async () => {
+      mockSupplements = surface({ loadDay: jest.fn(), recover: jest.fn(), submit: jest.fn() });
+      await renderScreen();
+      await focus();
+      const before = mockFetchHome.mock.calls.length;
+      expect(mockSupplementSync).not.toBeNull();
+      act(() => { mockSupplementSync?.(); });
+      await settle();
+      expect(mockFetchHome.mock.calls.length).toBe(before + 1);
+    });
   });
 });

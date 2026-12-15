@@ -54,22 +54,22 @@ export type SupplementReceipt =
   | { operation: 'delete'; supplementId: string }
   | { operation: 'reorder'; orderRevision: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const text = (v: unknown): v is string => typeof v === 'string';
-const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
-const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => text(v) && (list as readonly string[]).includes(v);
-const stamp = (v: unknown): v is string => text(v) && !Number.isNaN(Date.parse(v));
-const nullable = <T>(v: unknown, ok: (x: unknown) => x is T): v is T | null => v === null || ok(v);
+export const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const text = (v: unknown): v is string => typeof v === 'string';
+export const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+export const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => text(v) && (list as readonly string[]).includes(v);
+export const stamp = (v: unknown): v is string => text(v) && !Number.isNaN(Date.parse(v));
+export const nullable = <T>(v: unknown, ok: (x: unknown) => x is T): v is T | null => v === null || ok(v);
 // A well-formed string can still be an impossible date (2026-99-99): Date#toISOString throws on it, so check the value first.
-const isDate = (v: unknown): v is string => {
+export const isDate = (v: unknown): v is string => {
   if (!text(v) || !DATE.test(v)) return false;
   const time = new Date(`${v}T00:00:00Z`).getTime();
   return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === v;
 };
-const isUuid = (v: unknown): v is string => text(v) && UUID.test(v);
-const isTime = (v: unknown): v is string => text(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+export const isUuid = (v: unknown): v is string => text(v) && UUID.test(v);
+export const isTime = (v: unknown): v is string => text(v) && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 function parseFood(v: unknown): SupplementFoodSnapshot | undefined {
   if (!record(v) || !isUuid(v.foodId) || !text(v.name) || !num(v.servingQuantity) || v.servingQuantity <= 0 || !text(v.servingUnit)
@@ -85,7 +85,7 @@ function parseSlot(v: unknown): SupplementSlot | undefined {
   return { slotKey: v.slotKey, moment: v.moment, localTime: v.localTime, dose: v.dose, position: v.position };
 }
 
-function parseVersion(v: unknown): SupplementVersion | undefined {
+export function parseVersion(v: unknown): SupplementVersion | undefined {
   if (!record(v) || !isUuid(v.id) || !isDate(v.effectiveFrom) || !nullable(v.effectiveTo, isDate) || !oneOf(SUPPLEMENT_FREQUENCIES, v.frequency)
     || !nullable(v.weekdays, num) || !oneOf(SUPPLEMENT_UNITS, v.unit) || !nullable(v.customUnitLabel, text) || !Array.isArray(v.slots)) return undefined;
   if ((v.frequency === 'weekdays') !== (v.weekdays !== null) || (v.unit === 'custom') !== (v.customUnitLabel !== null)) return undefined;

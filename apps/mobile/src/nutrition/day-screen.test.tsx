@@ -48,6 +48,18 @@ jest.mock('@expo/ui/swift-ui', () => {
   return { Host: View, Picker: View, HStack: View, Spacer: () => null, Text, DatePicker: () => null, Menu: ({ label, children }: { label?: import('react').ReactNode; children: import('react').ReactNode }) => <View>{label}{children}</View>, Image: () => null, Button: ({ label, onPress }: { label: string; onPress?: () => void }) => <Pressable onPress={onPress}><Text>{label}</Text></Pressable> };
 });
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+// Supplements (F1.2b): the shared controller is covered in src/supplements; here only how the day wires it.
+let mockSupplementSurface: unknown = null;
+let mockSupplementSync: (() => void) | null = null;
+const mockSupplementDates: string[] = [];
+jest.mock('@/supplements/use-day', () => {
+  const actual = jest.requireActual<typeof import('@/supplements/use-day')>('@/supplements/use-day');
+  return {
+    ...actual,
+    useSupplementSurface: (date: string) => { mockSupplementDates.push(date); return mockSupplementSurface ?? actual.useSupplementSurface(date); },
+    useSupplementNutritionSync: (callback: () => void) => { mockSupplementSync = callback; actual.useSupplementNutritionSync(callback); },
+  };
+});
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const ok = (date: string, data = nutritionFixture(date)): MobileApiReadResult<MobileNutritionDayResponse> => ({
   status: 'ok', data, meta: { durationMs: 10, httpStatus: 200, outcome: 'ok' },
@@ -916,5 +928,40 @@ describe('Native Nutrition day', () => {
       expect(view.queryByRole('button', { name: /anterior/i })).toBeNull(); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
       expect(deletes().map(b => [b.mealId, b.expectedUpdatedAt])).toEqual([[idB, `${mockToday}T13:05:00Z`]]); expect(mockRequest).toHaveBeenCalledTimes(3);
     }, 40000);
+  });
+
+  describe('supplements section (F1.2b)', () => {
+    const day = (date: string) => ({ date, today: date, context: { value: null, source: null, manual: null, revision: 'c'.repeat(64) },
+      supplements: [{ id: 's1', name: 'Magnesio', archivedAt: null, additional: [], occurrences: [] }],
+      summary: { scheduled: 2, resolved: 1, registered: 1, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 } });
+    beforeEach(() => { mockSupplementSurface = null; mockSupplementSync = null; mockSupplementDates.length = 0; });
+    it('shows the selected day\'s summary above the administration link, which stays', async () => {
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      mockSupplementSurface = { controller: { loadDay: jest.fn(), recover: jest.fn(), submit: jest.fn() }, state: { write: 'idle', notice: null, completed: null, days: {} },
+        entry: { load: 'ready', outdated: false, day: day('2026-10-02') }, date: '2026-10-02' };
+      const view = render(element());
+      await view.findByTestId('nutrition-supplements-section');
+      expect(view.getByText('1 de 2 tomas registradas')).toBeTruthy();
+      expect(view.getByTestId('nutrition-supplements-link')).toBeTruthy();
+      expect(mockSupplementDates).toContain('2026-10-02');
+    });
+    it('without a supplement there is only the administration link, and the day asks for no supplement read of its own', async () => {
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      const view = render(element());
+      await view.findByTestId('nutrition-supplements-link');
+      expect(view.queryByTestId('nutrition-supplements-section')).toBeNull();
+      expect(mockRead.mock.calls.some(([options]) => String(options.path).includes('/supplements'))).toBe(false);
+    });
+    it('a write of Suplementos that touched a meal makes this day read again', async () => {
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      const view = render(element());
+      await view.findByTestId('nutrition-day-screen');
+      await waitFor(() => expect(mockSupplementSync).not.toBeNull());
+      const reads = () => mockRead.mock.calls.filter(([options]) => options.path === '/api/mobile/v1/nutrition/days/2026-10-02').length;
+      await waitFor(() => expect(reads()).toBeGreaterThan(0));
+      const before = reads();
+      act(() => { mockSupplementSync?.(); });
+      await waitFor(() => expect(reads()).toBeGreaterThan(before));
+    });
   });
 });

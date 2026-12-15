@@ -10,6 +10,8 @@ import {SavedEditor} from './saved-editor';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { NutritionSupplements } from '@/supplements/nutrition-section';
+import { useSupplementNutritionSync, useSupplementSurface } from '@/supplements/use-day';
 import { selectedRouteDate } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { ReturnToNutritionChart } from '@/progress/nutrition-chart-navigation';
@@ -77,6 +79,9 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
   const { client } = useMobileApi();
   const { colors } = useOwnlevelTheme();
   const { state, refresh, reload } = useNutritionDayResource(client, date);
+  // The same controller as Inicio: one read of the day, one write queue. A write that touched a meal re-reads this day.
+  const supplements = useSupplementSurface(date);
+  useSupplementNutritionSync(useCallback(() => { void reload(); }, [reload]));
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [selector, setSelector] = useState(false);
   const current = state.status === 'ready' ? state.current
@@ -131,6 +136,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         </View> : null}
         <NutritionDayContent data={current.data} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
+        <NutritionSupplements surface={supplements} />
         <LinkRow label="Suplementos" onPress={() => router.push('/nutrition/supplements' as never)} testID="nutrition-supplements-link" />
       </>}
     {!current ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
