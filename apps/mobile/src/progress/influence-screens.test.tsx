@@ -9,7 +9,7 @@ import { InfluenceAnswerScreen } from './influence-answer-screen';
 import { InfluenceBuildScreen } from './influence-build-screen';
 import { ProgressRangeProvider, useProgressRange } from './progress-range-context';
 import { initialProgressRange, progressRequest, type ProgressRangeState } from './progress-range';
-import { QUESTIONS } from './influence-model';
+import { INFLUENCE_TEMPLATES } from './influence-catalog';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 
 const mockPush = jest.fn();
@@ -17,6 +17,7 @@ let mockParams: Record<string, string> = {};
 const mockRead = jest.fn<(...args: unknown[]) => Promise<unknown>>(), mockSuggested = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockCreate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 let mockIntent = 0;
+let mockMetricPresentations: unknown[] = [];
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams, Stack: { Screen: () => null } }));
 jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
@@ -28,6 +29,7 @@ jest.mock('@/api/progress-views', () => ({ ...jest.requireActual<object>('@/api/
   createProgressView: (...args: unknown[]) => mockCreate(...args), viewIntentKey: () => `influence-key-${++mockIntent}` }));
 jest.mock('@/api/progress', () => ({ ...jest.requireActual<object>('@/api/progress'),
   fetchProgressMetrics: async () => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' }, data: { definitions: [] } }) }));
+jest.mock('@/metrics/presentation-provider', () => ({ useMetricPresentations: () => mockMetricPresentations }));
 
 const TODAY = '2026-10-15';
 const period = { preset: 'custom' as const, start: '2026-10-01', end: TODAY, days: 15, previousStart: '2026-09-01', previousEnd: '2026-09-15', bucket: 'day' as const, includesToday: true };
@@ -41,7 +43,7 @@ const flush = () => act(async () => { for (let i = 0; i < 12; i++) await Promise
 const wrap = (Screen: typeof InfluenceScreen, state?: ProgressRangeState) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
   <OwnlevelThemeProvider initialMode="light"><ProgressRangeProvider initialToday={TODAY} initialState={state}><Screen /></ProgressRangeProvider></OwnlevelThemeProvider></SafeAreaProvider>);
 beforeEach(() => { clearConfirmedReads(mockClient as never);
-  jest.clearAllMocks(); mockIntent = 0; mockParams = { ...definition, lag: '0' };
+  jest.clearAllMocks(); mockIntent = 0; mockMetricPresentations = []; mockParams = { ...definition, lag: '0' };
   mockRead.mockResolvedValue(ok({ today: TODAY, period, ...reading() }));
   mockSuggested.mockResolvedValue(ok({ today: TODAY, period, questions: [{ key: 'carbs_sets', ...reading() }, { key: 'steps_sleep', ...insufficient() }] }));
 });
@@ -62,16 +64,57 @@ describe('Qué influye', () => {
     expect(mockCreate.mock.calls[1][1]).toEqual(input);
     expect(view.getByTestId('influence-pinned')).toBeTruthy(); expect(view.queryByTestId('influence-pin')).toBeNull();
   });
-  it('lists only questions received, showing ok and insufficient states, and navigates with the definition', async () => {
+  it('groups available, insufficient and unevaluated questions and keeps navigation', async () => {
     const view = wrap(InfluenceScreen); await flush();
-    expect(view.getByText(QUESTIONS.carbs_sets.title)).toBeTruthy();
+    expect(view.getByText(INFLUENCE_TEMPLATES.find(item => item.id === 'carbs_sets')!.title)).toBeTruthy();
     expect(view.getByTestId('influence-period')).toHaveTextContent(/01\/10\/2026 – 15\/10\/2026/);
-    expect(view.getByText('300 g o más: 26 series · el resto: 21 series')).toBeTruthy();
-    expect(view.getByText('Todavía no alcanza: 6 de 14 días')).toBeTruthy();
-    expect(view.queryByText(QUESTIONS.sleep_sets.title)).toBeNull();
+    expect(view.getByText('Diferencia del primer grupo · 5 series más')).toBeTruthy();
+    expect(view.getByText('6 de 14 fechas con ambos datos')).toBeTruthy();
+    expect(view.getByTestId('influence-question-sleep_sets')).toBeTruthy();
+    expect(view.getByTestId('influence-question-training_water')).toBeTruthy();
+    expect(view.getByText('Alimentación')).toBeTruthy(); expect(view.getByText('Descanso')).toBeTruthy();
+    expect(view.getByText('Entrenamiento')).toBeTruthy(); expect(view.getByText('Cuerpo')).toBeTruthy();
+    expect(view.getByText('Hábitos y métricas')).toBeTruthy();
+    expect(mockSuggested).toHaveBeenCalledTimes(1); expect(mockRead).not.toHaveBeenCalled();
     fireEvent.press(view.getByTestId('influence-question-carbs_sets'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/progress/influence/answer', params: { ...definition, lag: '0', key: 'carbs_sets' } });
     fireEvent.press(view.getByTestId('influence-build')); expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/progress/influence/build');
+  });
+  it('preserves the five suggested keys and opens a prepared question through the existing manual answer read', async () => {
+    expect(INFLUENCE_TEMPLATES.filter(row => row.suggested).map(row => row.suggested)).toEqual([
+      'sleep_sets', 'carbs_sets', 'training_kcal', 'steps_sleep', 'training_water',
+    ]);
+    const view = wrap(InfluenceScreen); await flush();
+    expect(view.queryByTestId('influence-template-training-protein')).toBeNull();
+    fireEvent.press(view.getAllByLabelText('Preguntas preparadas')[1]!); await flush();
+    fireEvent.press(view.getByTestId('influence-template-training-protein'));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/influence/answer', params: {
+      split: 'day.training', cut: 'yes', lag: '0', outcome: 'nutrition.protein', template: 'training-protein',
+    } });
+    expect(mockSuggested).toHaveBeenCalledTimes(1);
+    expect(mockRead).not.toHaveBeenCalled();
+    mockParams = (mockPush.mock.calls.at(-1)![0] as { params: Record<string, string> }).params;
+    const prepared = reading();
+    prepared.definition = { split: 'day.training', cut: 'yes', lag: 0, outcome: 'nutrition.protein' };
+    prepared.measure = {
+      split: { key: 'day.training', label: 'Día de entrenamiento', unit: null, valueType: 'boolean' },
+      outcome: { key: 'nutrition.protein', label: 'Proteína', unit: 'g', valueType: 'decimal' },
+    };
+    if (prepared.current.status === 'ok') prepared.current.cut = null;
+    mockRead.mockResolvedValueOnce(ok({ today: TODAY, period, ...prepared }));
+    const answer = wrap(InfluenceAnswerScreen); await flush();
+    expect(answer.getByText('Comparación descriptiva')).toBeTruthy();
+    expect(mockRead).toHaveBeenCalledTimes(1);
+    expect(mockRead.mock.calls[0]?.[2]).toEqual(prepared.definition);
+  });
+  it('opens metric settings for a confirmed inactive system metric without opening the answer', async () => {
+    mockMetricPresentations = [{ id: '00000000-0000-4000-8000-000000000003', systemKey: 'water', isActive: false }];
+    const view = wrap(InfluenceScreen); await flush();
+    expect(view.getByTestId('influence-question-training_water')).toHaveTextContent(/Requiere activar Agua/);
+    fireEvent.press(view.getByTestId('influence-question-training_water'));
+    expect(mockPush).toHaveBeenLastCalledWith('/settings/metrics');
+    expect(mockRead).not.toHaveBeenCalled();
+    expect(mockSuggested).toHaveBeenCalledTimes(1);
   });
   it('sends performance against «lo tuyo» to Cómo llegaste instead of calculating it again', async () => {
     const view = wrap(InfluenceScreen); await flush();
@@ -82,21 +125,23 @@ describe('Qué influye', () => {
   it('a read error is unavailable, not the empty state', async () => {
     mockSuggested.mockResolvedValue({ status: 'unavailable', reason: 'network', meta: { ...meta, outcome: 'unavailable' } });
     const view = wrap(InfluenceScreen); await flush();
-    expect(view.getByText('No pudimos cargar las preguntas')).toBeTruthy(); expect(view.getByText('Reintentar')).toBeTruthy();
+    expect(view.getByText('No pudimos cargar las sugerencias.')).toBeTruthy(); expect(view.getByText('Reintentar')).toBeTruthy();
     expect(view.queryByText('Todavía no hay preguntas para tus datos. Podés armar la tuya.')).toBeNull();
   });
-  it('ok shows the phrase, two scaled bars, training qualifier and evidence without a reference when comparison is off', async () => {
+  it('ok shows group means, counts, descriptive difference, coverage and the closed-period caveat', async () => {
     const view = wrap(InfluenceAnswerScreen); await flush();
     expect(view.getByTestId('influence-answer-period')).toHaveTextContent(/01\/10\/2026 – 15\/10\/2026/);
     expect(view.getByTestId('influence-answer-text').props.children).toContain('hiciste en promedio 26 series. Los demás días, 21 series.');
-    expect(view.getByText('sobre días que entrenaste')).toBeTruthy();
+    expect(view.getByText('El resultado se suma por día y solo incluye días con entrenamiento.')).toBeTruthy();
+    expect(view.getByText('Comparación descriptiva')).toBeTruthy();
+    expect(view.getByLabelText('300 g o más. 7 días. Media 26 series')).toBeTruthy();
+    expect(view.getByLabelText('Menos de 300 g. 7 días. Media 21 series')).toBeTruthy();
     expect(view.getByTestId('influence-bar-0').props.style.width).toBe('100%');
     expect(view.getByTestId('influence-bar-1').props.style.width).toBe(`${21 / 26 * 100}%`);
-    expect(view.getByTestId('influence-evidence').props.children).toBe('5 series más (24\u00A0%)');
-    expect(view.getByTestId('influence-support').props.children).toBe('Evidencia moderada · 14 días con los dos datos');
-    // Difference, how much the days support it and the association caution are a single VoiceOver stop.
-    expect(view.getByTestId('influence-evidence-block').props.accessibilityLabel).toBe('Diferencia entre los grupos: 5 series más (24\u00A0%). Evidencia moderada, 14 días con los dos datos. Es una relación, no una causa: otras cosas pudieron cambiar esos días.');
-    expect(view.getAllByTestId('influence-caution')).toHaveLength(1);
+    expect(view.getByTestId('influence-description')).toBeTruthy();
+    expect(view.getByTestId('influence-evidence').props.children).toBe('5 series más');
+    expect(view.getByTestId('influence-coverage')).toHaveTextContent(/14 de 14 fechas con ambos datos/);
+    expect(view.getByTestId('influence-caution')).toBeTruthy();
     expect(view.queryByTestId('influence-comparison')).toBeNull();
     expect(view.getByText('Es una relación, no una causa: otras cosas pudieron cambiar esos días.')).toBeTruthy();
   });
@@ -115,11 +160,12 @@ describe('Qué influye', () => {
     expect(mockRead.mock.calls.at(-1)).toHaveLength(4);
     expect(view.queryByText('sobre días que entrenaste')).toBeNull();
   });
-  it('insufficient hides all averages and answer bars, and widening the period changes the shared query', async () => {
+  it('insufficient keeps coverage and missing-data requirements without showing means, and widening changes the shared query', async () => {
     mockRead.mockResolvedValue(ok({ today: TODAY, period, ...insufficient() }));
     const view = wrap(InfluenceAnswerScreen); await flush();
-    expect(view.getByText('Todavía no alcanza')).toBeTruthy(); expect(view.queryByTestId('influence-bars')).toBeNull(); expect(view.queryByTestId('influence-answer-text')).toBeNull();
-    expect(view.getByText(/Hay 6 de los 14 días .* Lo que más falta registrar: series\./)).toBeTruthy();
+    expect(view.getByText('Datos insuficientes')).toBeTruthy(); expect(view.queryByTestId('influence-bars')).toBeNull(); expect(view.queryByTestId('influence-answer-text')).toBeNull();
+    expect(view.getByText('Hacen falta al menos 14 días con ambos datos y 5 en cada grupo.')).toBeTruthy();
+    expect(view.getByTestId('influence-coverage')).toHaveTextContent(/6 de 14 fechas con ambos datos/);
     fireEvent.press(view.getByTestId('influence-longer')); await flush();
     expect(mockRead.mock.calls.at(-1)![1]).toEqual({ period: 'custom', from: '2026-08-01', to: TODAY });
   });
