@@ -17,7 +17,7 @@ import { ReturnToInsights } from '@/insights/return-to-insights';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, Button, SkeletonBlock, NoticeOutlet, ScrollScreen, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, LinkRow, SkeletonBlock, NoticeOutlet, ScrollScreen, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -115,7 +115,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
         <View style={styles.controls} testID="nutrition-day-controls">
           <NutritionGlassButton icon="calendar" label="Elegir fecha" onPress={() => setSelector(true)} />
-          <NutritionDayMenu onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} />
+          <NutritionDayMenu onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
         </View>
       </View>
     </View>
@@ -131,6 +131,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         </View> : null}
         <NutritionDayContent data={current.data} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
+        <LinkRow label="Suplementos" onPress={() => router.push('/nutrition/supplements' as never)} testID="nutrition-supplements-link" />
       </>}
     {!current ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
     {selector ? <NutritionMonthSheet date={date} today={today} onClose={() => setSelector(false)} onSelect={onSelect} /> : null}
