@@ -60,6 +60,20 @@ export function supplementCatalogIntent(operation: SupplementCatalogOperation, p
   return { ...body, operation, ...(supplementId ? { supplementId } : {}) };
 }
 
+export type SupplementHistoryQuery = { from: string; to: string };
+/** `GET /supplements/[id]/history?from&to`: ambos obligatorios, fechas civiles, `from ≤ to`, máximo 366 días inclusive; ningún otro parámetro. */
+export function parseSupplementHistoryQuery(params: URLSearchParams): SupplementHistoryQuery {
+  const names = [...params.keys()];
+  if (names.some(n => n !== "from" && n !== "to") || params.getAll("from").length !== 1 || params.getAll("to").length !== 1) {
+    throw new MobileApiValidationError("Indicá el período con from y to.");
+  }
+  const from = parseSupplementDate(params.get("from")), to = parseSupplementDate(params.get("to"));
+  if (from > to) throw new MobileApiValidationError("El período no es válido.");
+  if ((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000 > 365) throw new MobileApiValidationError("El período puede tener hasta 366 días.");
+  if (from < "2000-01-01" || to > "2100-12-31") throw new MobileApiValidationError("La fecha no es válida.");
+  return { from, to };
+}
+
 export function supplementEventsIntent(date: string, payload: unknown) {
   return { ...objectBody(payload, ["items"]), date };
 }
@@ -81,6 +95,8 @@ const VALIDATION_MESSAGES: Record<string, string> = {
   INVALID_AMOUNT: "La cantidad tiene que ser mayor que cero, con hasta 4 decimales.",
   INVALID_TIME: "La hora no es válida.",
   INVALID_DATE: "La fecha no es válida.",
+  INVALID_RANGE: "El período no es válido.",
+  RANGE_TOO_LONG: "El período puede tener hasta 366 días.",
   FUTURE_DATE: "No se pueden registrar tomas en días que todavía no llegaron.",
   EFFECTIVE_FROM_IN_PAST: "La pauta puede empezar hoy o más adelante.",
   INVALID_NAME: "El nombre tiene que tener entre 1 y 80 caracteres.",

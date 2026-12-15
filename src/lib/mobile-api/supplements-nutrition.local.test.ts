@@ -521,6 +521,7 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
       await new Promise(resolve => setTimeout(resolve, 300));
       expect((await owner.rpc("mobile_read_supplements")).error?.code).toBe("42501");
       expect((await owner.rpc("mobile_read_supplements_day", { p_date: today })).error?.code).toBe("42501");
+      expect((await owner.rpc("mobile_read_supplement_history", { p_supplement: s.id, p_from: today, p_to: today })).error?.code).toBe("42501");
       for (const fn of ["mobile_mutate_supplement", "mobile_register_supplement_events", "mobile_correct_supplement_event",
         "mobile_undo_supplement_operation", "mobile_set_supplement_day_context"]) {
         expect((await call(owner, fn, { idempotencyKey: randomUUID() })).error?.code, fn).toBe("42501");
@@ -545,13 +546,15 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
       sql(`begin;
         grant execute on function public.mobile_read_supplements(), public.mobile_read_supplements_day(date), public.mobile_mutate_supplement(jsonb),
           public.mobile_register_supplement_events(jsonb), public.mobile_correct_supplement_event(jsonb), public.mobile_undo_supplement_operation(jsonb),
-          public.mobile_set_supplement_day_context(jsonb) to authenticated;
+          public.mobile_set_supplement_day_context(jsonb), public.mobile_read_supplement_history(uuid, date, date) to authenticated;
         grant select on table public.supplements, public.supplement_schedule_versions, public.supplement_slots, public.supplement_events,
           public.supplement_day_contexts, public.supplement_nutrition_effects to authenticated;
         notify pgrst, 'reload schema'; commit;`);
     }
     await new Promise(resolve => setTimeout(resolve, 300));
     expect((await supp(today, s.id)).events[0].nutrition).toMatchObject({ mealChangedElsewhere: true });
+    // F1.3a: tras reactivar, el historial vuelve a leerse con los mismos datos.
+    expect((await owner.rpc("mobile_read_supplement_history", { p_supplement: s.id, p_from: today, p_to: today })).error).toBeNull();
     expect((await owner.from("supplement_operation_resources").select("*")).error?.code).toBe("42501");
   });
 

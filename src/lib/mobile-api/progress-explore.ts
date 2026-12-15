@@ -11,6 +11,8 @@ import {
   exploreAggregation, type ExploreBreakdown, type ExploreDays, type ExploreGroup, type ExploreMeasure, type ExploreResult, type ProgressExplore,
 } from "./progress-explore-contract";
 import { readMealRows, type MealRow } from "./progress-nutrition-timing";
+import { supplementExploreResults } from "./progress-explore-supplements";
+import { readSupplementHistory } from "./supplements-server";
 import { bodyReport, comparisonDto, webAuth } from "./progress-sources";
 import { loadTrainingContext, trainingExerciseDto } from "./progress-training";
 import type { MobileSupabaseAuthenticatedContext } from "./supabase";
@@ -170,6 +172,13 @@ export async function buildMobileProgressExplore(context: Context, input: Explor
   // An average never counts today while it is in progress; a sum does (what you trained today is real).
   const eligibleOf = (i: number, average: boolean) => dates(ranges[i]).filter(allows(input.days, flags(i))).filter(d => !(average && d === today));
 
+  if (m.kind === "supplement") {
+    // Una lectura de historial por rango (A y B): cada una con su RPC acotada a 366 días, sin una consulta por día ni catálogo completo.
+    const histories = await Promise.all(ranges.map(r => readSupplementHistory(context, m.supplementId, r)));
+    const allowedDates = ranges.map((_, i) => eligibleOf(i, false));
+    const out = supplementExploreResults(histories, ranges, allowedDates, { stat: m.stat, breakdown: input.breakdown === "weekday" ? "weekday" : null, series: input.series });
+    return done(head(out.label, out.unit, m.stat === "days" || m.stat === "takes" ? "integer" : "decimal"), out.results);
+  }
   if (m.kind === "training") {
     const meta = TRAINING[m.key];
     return done(head(meta.label, meta.unit, meta.valueType), ranges.map((r, i) => trainingResult(records[i], input, eligibleOf(i, false), r)));

@@ -41,7 +41,8 @@ export function parseViewDefinition(v: unknown): ProgressViewDefinition | undefi
   }
   if (!keys(v, ["measure", "breakdown", "days", "series"]) || typeof v.measure !== "string" || typeof v.series !== "boolean") return;
   const measure = parseExploreMeasure(v.measure);
-  if (!measure) return;
+  // Las vistas guardadas con medidas de suplemento llegan con la ficha iOS (F1.3b): hasta entonces no se persisten.
+  if (!measure || measure.kind === "supplement") return;
   const options = exploreOptions(measure);
   if (v.breakdown !== null && !(options.breakdowns as readonly unknown[]).includes(v.breakdown)) return;
   if (v.days !== null && !(options.days as readonly unknown[]).includes(v.days)) return;
