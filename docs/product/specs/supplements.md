@@ -284,7 +284,7 @@ Fuentes a contrastar: [arquitectura](../../ownlevel-architecture.md), [integraci
 
 ## 14. Preflight técnico F1.0 — 15/12/2026
 
-**Estado: E1=A y E2=A confirmadas por el PO el 15/12/2026. C1–C5 resueltos en §14.3, §14.5, §14.7, §14.8 y §14.13 (resumen en §14.11), pendientes de revisión de Dirección; no integrar hasta esa revisión. No es migración aplicada, código ni autorización de F1.1.** Base `main` `fd485a6`. Contrastado contra migraciones, Mobile API v1 y cliente Mobile reales (lectura, sin ejecutar nada, sin datos personales). Valida o corrige §13 de Duet; no repite decisiones de producto (§1–§8, S1–S3).
+**Estado: F1.0 aprobado por Dirección como diseño documental el 15/12/2026. E1=A y E2=A confirmadas por el PO; C1–C5 aceptados como contratos candidatos (§14.11). Los gates de implementación de §14.13 siguen sin ejecutar. No es migración aplicada, código ni autorización de F1.1.** Base `main` `fd485a6`. Contrastado contra migraciones, Mobile API v1 y cliente Mobile reales (lectura, sin ejecutar nada, sin datos personales). Valida o corrige §13 de Duet; no repite decisiones de producto (§1–§8, S1–S3).
 
 ### 14.1 Hechos del sistema actual que condicionan el diseño
 
@@ -397,7 +397,7 @@ Deshacer/corregir: el efecto `created` se revierte (soft delete de la `meal_entr
 
 ### 14.7 CAS, idempotencia, concurrencia y Deshacer (C4)
 
-**Locks (orden verificado contra el código).** Hoy los escritores de producto toman `412` (mutex de ledger/Nutrición) y luego `413` (configuración/plan); la eliminación de cuenta respeta ese orden. Entrenar usa su propio lock `771923` (`lock_training_user_mutations`) y no toma `412`. Todas las RPCs de Suplementos toman **solo `412`** al inicio y después bloquean filas (`FOR UPDATE`): suplemento → versión → eventos del slot/fecha → `meal_entries` afectadas. No toman `413` ni `771923`, así que no hay ciclo posible con Nutrición, Entrenar ni la eliminación de cuenta. Consecuencia: todas las escrituras de Suplementos y de comidas de un mismo usuario quedan serializadas; las de Entrenar no.
+**Locks (orden verificado contra el código).** Hoy los escritores de producto toman `412` (mutex de ledger/Nutrición) y luego `413` (configuración/plan); la eliminación de cuenta respeta ese orden. Entrenar usa su propio lock `771923` (`lock_training_user_mutations`) y no toma `412`. Todas las RPCs de Suplementos toman **solo `412`** al inicio y después bloquean filas (`FOR UPDATE`): suplemento → versión → eventos del slot/fecha → `meal_entries` afectadas. No toman `413` ni `771923`: el orden propuesto evita introducir un ciclo por esos locks; no demuestra ausencia general de deadlocks por filas, FKs o triggers. Validar en las pruebas locales de F1.1 antes de acreditar la implementación. Consecuencia: todas las escrituras de Suplementos y de comidas de un mismo usuario quedan serializadas; las de Entrenar no.
 
 **Orden dentro de cada RPC (igual que `mobile_mutate_manual_meal`):** lock `412` → insertar/bloquear fila de ledger → si el hash difiere, `IDEMPOTENCY_KEY_REUSED` → si está `completed`, devolver el recibo guardado **sin reevaluar nada** → validar precondiciones → escribir → completar el ledger. Todo en una transacción.
 
@@ -469,7 +469,7 @@ Rendimiento: Inicio lee `GET /supplements/days/[hoy]` como familia secundaria, s
 - **E1 = A (aprobada):** contexto manual independiente de Suplementos (`supplement_day_contexts`). Consultar sesiones reales y `gym_override = true` como evidencia, sin escribir en Entrenar ni cambiar los objetivos calóricos de Nutrición. Se descarta B.
 - **E2 = A (aprobada):** la eliminación definitiva conserva las comidas creadas y vinculadas como registros nutricionales independientes; nunca borra ni modifica `meal_entries` ni altera sus totales. Se descarta B. Se mantiene archivo por defecto y confirmación separada para eliminación irreversible.
 
-**Estado de Dirección: producto aprobado; F1.0 técnico pendiente de corregir.** No integrar #770 hasta resolver los cinco requisitos de revisión que siguen, revisar coherencia de §14 completo y verificar los checks del HEAD actualizado. No autoriza F1.1, código, migraciones, builds ni producción.
+**Estado de Dirección: producto y diseño documental F1.0 aprobados.** Los cinco requisitos históricos siguientes fueron resueltos en el HEAD revisado `87bf913`; conservarlos como trazabilidad. Integración de #770 condicionada a los checks del HEAD final. No autoriza F1.1, código, migraciones, builds ni producción.
 
 #### Requisitos de revisión técnica previos a integrar (Dirección)
 
@@ -481,7 +481,7 @@ Rendimiento: Inicio lee `GET /supplements/days/[hoy]` como familia secundaria, s
 
 Añadir casos de prueba candidatos explícitos para C1–C5 y reconciliar las secciones afectadas. Mantener las alternativas históricas fuera de la dirección vigente. No es necesario ejecutar tests por el mero cambio documental; no afirmar pruebas de implementación realizadas.
 
-#### Resolución de C1–C5 (15/12/2026, pendiente de revisión de Dirección)
+#### Resolución de C1–C5 (15/12/2026, revisión documental aceptada por Dirección)
 
 - **C1 → §14.3:** tabla de prioridad del contexto efectivo, diferenciado de desconocido y del snapshot. Incluye `gym_override = true` como evidencia de entreno de prioridad 3, descanso manual solo sin sesión real y ejemplos de sesión descartada y de contradicciones. Nunca escribe en Nutrición ni en Entrenar.
 - **C2 → §14.5:** no se permite una versión con vigencia hoy si hoy ya tiene cualquier evento activo del suplemento (409 `SUPPLEMENT_SCHEDULE_DAY_OBSERVED`; el cliente propone mañana). Versiones inmutables + `effective_from ≥ hoy` ⇒ ningún día observado cambia de versión, dosis, unidad ni slots. Se cubren parciales, skips, correcciones, slots retirados y versiones futuras.
@@ -491,6 +491,10 @@ Añadir casos de prueba candidatos explícitos para C1–C5 y reconciliar las se
 - **Sin elevación:** ninguna solución cambia el esquema ni la semántica de tablas compartidas, ni introduce dependencias o servicios. Hay un punto condicionado a F1.1: si algún lector general del ledger dependiera del `response_body` original, se detiene la eliminación definitiva y se eleva (§14.8).
 
 Decisiones técnicas candidatas tomadas sin elevar: fecha civil Córdoba; contexto por prioridad (§14.3); vínculo a comida completa; grupo todo o nada; `effective_from ≥ hoy` para alta y cambios, sin vigencia hoy si hay eventos (§14.5); `numeric(14,4)`; Inicio como sección fija condicional; Deshacer por anulación lógica; revisión por ocurrencia y lock 412 (§14.7); redacción de recibos al eliminar (§14.8).
+
+#### Cierre de Dirección y condiciones de implementación
+
+Se acepta la resolución documental C1–C5, sin nuevas decisiones de producto. El orden de locks y el ledger fueron contrastados por Claude en lectura; Dirección revisó el contrato del PR, no ejecutó SQL ni reprodujo concurrencia. Al autorizar F1.1, verificar el código real de cada RPC/lector antes de certificar garantías. Mantener una lectura coherente de contexto/revisión/snapshot en cada escritura; Entrenar no se serializa y la elegibilidad puede cambiar posteriormente sin borrar hechos. La redacción de recibos debe ser atómica con la eliminación, conservar barreras de replay, usar un error compatible con el envoltorio API y tratar `SUPPLEMENT_DELETED` como terminal (refrescar, nunca reenviar con clave nueva). Proteger grupos multi-recurso: no permitir Deshacer parcialmente una operación cuyo recibo fue redactado; definir conflicto explícito. Comprobar índice/semántica de idempotencia de comidas y ausencia de duplicados aun con respuesta perdida. Si no se cumplen estas garantías, detener la eliminación definitiva y elevar; archivo/restauración no equivalen a borrado. No ejecutar eliminación real ni ampliar el ledger compartido por esta aprobación. Los riesgos de Córdoba y crecimiento/hash del ledger quedan documentados, no resueltos.
 
 ### 14.12 Incrementos, dependencias y riesgos
 
@@ -528,7 +532,7 @@ Casos candidatos explícitos para C1–C5 (a implementar en F1.1/F1.2; ninguno e
 | C4 | Grupo con un ítem cuyo `revision` cambió (pauta, evento o contexto de Nutrición) | Nada escrito; 409 con fecha. |
 | C4 | Replay de un registro tras cambiar el día | Devuelve el recibo original sin reevaluar ni escribir. |
 | C4 | Undo con evento corregido por otro cliente / comida propia editada | Conflicto; nada anulado; comida intacta. |
-| C4 | Registro de Suplementos en paralelo a una comida o a la eliminación de cuenta | Serializados por `412`, sin deadlock (orden `412` → filas). |
+| C4 | Registro de Suplementos en paralelo a una comida o a la eliminación de cuenta | Serialización esperada por `412`, sin deadlock en las pruebas concurrentes (orden `412` → filas); verificar también FKs/triggers y eliminación de cuenta. |
 | C5 | Replay de creación, de registro con comida creada y de grupo multi-suplemento tras eliminar | `SUPPLEMENT_DELETED`; sin resurrección ni comida nueva; el recibo no contiene nombre ni cantidades. |
 | C5 | Reintento de eliminación con la misma clave / con clave nueva | `{status:"deleted"}` / 404 tratado como eliminado. |
 | C5 | Eliminación con comidas creadas y vinculadas | `meal_entries` y totales de `day_logs` idénticos antes y después. |
