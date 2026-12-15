@@ -284,7 +284,7 @@ Fuentes a contrastar: [arquitectura](../../ownlevel-architecture.md), [integraci
 
 ## 14. Preflight técnico F1.0 — 15/12/2026
 
-**Estado: propuesta técnica para aprobación de Dirección/PO. No es migración aplicada, código ni autorización de F1.1.** Base `main` `fd485a6`. Contrastado contra migraciones, Mobile API v1 y cliente Mobile reales (lectura, sin ejecutar nada, sin datos personales). Valida o corrige §13 de Duet; no repite decisiones de producto (§1–§8, S1–S3).
+**Estado: E1=A y E2=A confirmadas por el PO el 15/12/2026. Propuesta técnica pendiente de C1–C5 (§14.11); no integrar hasta revisión de Dirección. No es migración aplicada, código ni autorización de F1.1.** Base `main` `fd485a6`. Contrastado contra migraciones, Mobile API v1 y cliente Mobile reales (lectura, sin ejecutar nada, sin datos personales). Valida o corrige §13 de Duet; no repite decisiones de producto (§1–§8, S1–S3).
 
 ### 14.1 Hechos del sistema actual que condicionan el diseño
 
@@ -403,18 +403,30 @@ Rendimiento: Inicio lee `GET /supplements/days/[hoy]` como familia secundaria, s
 - **F1.3:** `progress-explore-contract.ts`, `progress-explore.ts`, `apps/mobile/src/progress/explore-model.ts` y ficha individual.
 - **Web:** sin cambios de UI. Solo verificar que el valor de `source_type` y las comidas creadas por Suplementos no rompan lectores Web (regresión).
 
-### 14.11 Decisiones elevadas (requieren aprobación)
+### 14.11 Decisiones confirmadas por el Product Owner — 15/12/2026
 
-- **E1 — Fuente del contexto manual.** Recomendado: contexto manual propio de Suplementos (`supplement_day_contexts`) y lectura de `gym_override = true` como evidencia de entreno, sin escribirlo nunca. Alternativa: usar `gym_override` como fuente única compartida; unifica la verdad pero marcar «Entreno/Descanso» en Suplementos cambiaría objetivos calóricos de Nutrición (efecto cruzado no aprobado).
-- **E2 — Comidas creadas al eliminar definitivamente.** Recomendado: la eliminación definitiva de un suplemento conserva las `meal_entries` creadas con «Registrar también como alimento» como comidas independientes (reflejan lo consumido; no se alteran totales históricos de Nutrición). Alternativa: ofrecer también borrar esas comidas, lo que exige una segunda confirmación y la misma verificación de edición ajena; más riesgo, sin beneficio claro.
+- **E1 = A (aprobada):** contexto manual independiente de Suplementos (`supplement_day_contexts`). Consultar sesiones reales y `gym_override = true` como evidencia, sin escribir en Entrenar ni cambiar los objetivos calóricos de Nutrición. Se descarta B.
+- **E2 = A (aprobada):** la eliminación definitiva conserva las comidas creadas y vinculadas como registros nutricionales independientes; nunca borra ni modifica `meal_entries` ni altera sus totales. Se descarta B. Se mantiene archivo por defecto y confirmación separada para eliminación irreversible.
 
-Decisiones técnicas tomadas sin elevar (dentro de la autonomía del PM, reversibles): fecha civil Córdoba; contexto por prioridad §14.3; vínculo a comida completa; grupo todo o nada; sin cambios de pauta retroactivos en F1; `numeric(14,4)`; Inicio como sección fija condicional; Deshacer por anulación lógica.
+**Estado de Dirección: producto aprobado; F1.0 técnico pendiente de corregir.** No integrar #770 hasta resolver los cinco requisitos de revisión que siguen, revisar coherencia de §14 completo y verificar los checks del HEAD actualizado. No autoriza F1.1, código, migraciones, builds ni producción.
+
+#### Requisitos de revisión técnica previos a integrar (Dirección)
+
+- **C1 — Elegibilidad:** corregir §14.3: el contexto resuelto training incluye sesión real, selección manual training o gym_override positivo cuando no haya fuente superior; rest manual únicamente si no prevalece una sesión real. Distinguir desconocido, contexto efectivo y snapshot. Ejemplificar sesión descartada y contradicciones sin escribir en Nutrición.
+- **C2 — Pauta del día con eventos:** definir cómo preservar las ocurrencias, dosis objetivo, unidades, versiones y denominadores ya utilizados si se cambia una pauta con vigencia hoy. Preferir mañana o impedir la vigencia hoy cuando existan eventos activos, salvo una regla explícita que preserve íntegramente la historia. Precisar casos con parciales, skips, correcciones, slots retirados y versiones futuras. No reinterpretar silenciosamente consumos ni denominadores confirmados.
+- **C3 — Alta retrospectiva:** resolver contradicción entre effective_from pasado y «sin generar obligaciones anteriores» en §14.5/14.2. Separar fecha de inicio de obligaciones de posibilidad de registrar un consumo anterior fuera de pauta, o exigir fecha actual/futura para alta y permitir retroactivo explícito. No rellenar días ni generar deuda histórica por registrar una toma previa.
+- **C4 — Concurrencia:** expectedState por sí solo no basta (dos parciales pueden mantener el mismo estado). Definir precondición verificable para versión de pauta, slot/dosis, cantidad acumulada, skips y contexto efectivo/revisión; controlar cambios de contexto provenientes de Entrenar y Nutrición y órdenes de locks para suplemento y nutrición. CAS/lock y validación final en una transacción; replay de la misma clave no reevalúa el efecto. Casos: parciales concurrentes, pauta/contexto cambiados, grupo stale, undo/corrección con edición ajena. Aclarar si la revisión/token es por ocurrencia o lectura y qué garantías son demostrables con el código vigente.
+- **C5 — Eliminación/replay:** no borrar la protección idempotente de operaciones que podrían volver a producir efectos o resucitar datos. Revisar ledger real, incluyendo operaciones de grupo/multirecurso y recibos de creación. Proponer mecanismo de recibo mínimo/tombstone/redacción que bloquee replay peligroso, no exponga nombre/cantidad eliminados y conserve comidas independientes. Definir semántica de reintento de eliminación, de registro anterior y de respuesta perdida; garantizar que ninguna comida conservada se duplica. Si el ledger actual no permite hacerlo sin cambio material, elevar alternativa acotada antes de implementación; no certificar viabilidad sin evidencia.
+
+Añadir casos de prueba candidatos explícitos para C1–C5 y reconciliar las secciones afectadas. Mantener las alternativas históricas fuera de la dirección vigente. No es necesario ejecutar tests por el mero cambio documental; no afirmar pruebas de implementación realizadas.
+
+Decisiones técnicas candidatas tomadas sin elevar (sujetas a la revisión anterior): fecha civil Córdoba; contexto por prioridad §14.3; vínculo a comida completa; grupo todo o nada; sin cambios de pauta retroactivos en F1; `numeric(14,4)`; Inicio como sección fija condicional; Deshacer por anulación lógica.
 
 ### 14.12 Incrementos, dependencias y riesgos
 
 | Incremento | Contenido | Depende de |
 | --- | --- | --- |
-| F1.1a | Migración EXPAND (tablas, RLS, RPCs de catálogo/pauta/eventos/contexto/undo/eliminación), lecturas, derivación pura, pruebas SQL/API. Sin modo «crear alimento». | Aprobación de F1.1 y E1/E2. Supabase local OWNLEVEL. |
+| F1.1a | Migración EXPAND (tablas, RLS, RPCs de catálogo/pauta/eventos/contexto/undo/eliminación), lecturas, derivación pura, pruebas SQL/API. Sin modo «crear alimento». | Cierre técnico F1.0 tras C1–C5 y autorización específica de F1.1 (E1/E2 ya aprobadas). Supabase local OWNLEVEL. |
 | F1.1b | Efectos nutricionales `created|linked` en la RPC de registro + pruebas de atomicidad/replay/concurrencia con el lock 412; verificación de `source_type` en lectores Web/Mobile. | F1.1a. Puede ir en el mismo PR si el diff es revisable; separar solo por frontera transaccional real. |
 | F1.2 | ADOPT iOS: Inicio B, apartado Nutrición, hoja rápida, grupo, retroactivo, administración, pauta, archivo/restauración/eliminación, modos nutricionales. | F1.1 desplegado (Web/API) antes de usar en dispositivo. |
 | F1.3 | Ficha individual, calendario, Explorar `supplement.<uuid>`, cobertura y A/B. | F1.2. |
