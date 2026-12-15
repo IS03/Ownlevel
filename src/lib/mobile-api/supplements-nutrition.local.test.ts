@@ -1,8 +1,9 @@
 // Disposable local Supabase ONLY (F1.1b #776): loopback API and a disposable `ownlevel-receipt-*` database container.
 // Skipped without both variables. Synthetic users, foods and meals only; never points at a remote project.
-// OWNLEVEL_SUPPLEMENTS_LOCAL_STATUS=<status.json> OWNLEVEL_SUPPLEMENTS_LOCAL_DB=<db container> npx vitest run src/lib/mobile-api/supplements-nutrition.local.test.ts
+// El caso D3 revoca y restaura permisos globales: correr las suites locales de Suplementos sin paralelismo de archivos.
+// OWNLEVEL_SUPPLEMENTS_LOCAL_STATUS=<status.json> OWNLEVEL_SUPPLEMENTS_LOCAL_DB=<db container> npx vitest run --no-file-parallelism src/lib/mobile-api/supplements*.local.test.ts
 import { randomBytes, randomUUID } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -67,6 +68,25 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
   const totals = (date: string) => sql(`select coalesce(d.total_calories_consumed::text,'null') || '|' ||
     coalesce((select sum(final_calories) from public.meal_entries m where m.day_log_id=d.id and m.deleted_at is null)::text,'0')
     from public.day_logs d where d.user_id='${ownerId}' and d.log_date='${date}';`);
+  const correct = (event: { id: string; updatedAt: string }, quantity: number, declaredTime: string | null, key: string = randomUUID()) =>
+    call(owner, "mobile_correct_supplement_event", { idempotencyKey: key, eventId: event.id, expectedUpdatedAt: event.updatedAt, quantity, declaredTime });
+  const undoOp = (operationId: string, events: { id: string; updatedAt: string }[]) =>
+    call(owner, "mobile_undo_supplement_operation", { idempotencyKey: randomUUID(), operationId, events: events.map(e => ({ id: e.id, updatedAt: e.updatedAt })) });
+  const dayId = (date: string) => sql(`select id from public.day_logs where user_id='${ownerId}' and log_date='${date}';`);
+  // Sesión «Web» sintética: PostgREST bajo RLS como el dueño, con el bloqueo de la fila sostenido para abrir la ventana de carrera.
+  const webSession = (statements: string, marker: string) => {
+    const child = spawn("docker", ["exec", "-i", container!, "psql", "-X", "-q", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-c",
+      `begin; set local role authenticated; select set_config('request.jwt.claims', '{"sub":"${ownerId}","role":"authenticated"}', true); ${statements}; commit;`]);
+    const done = new Promise<number | null>(resolve => child.on("exit", resolve));
+    const ready = (async () => {
+      for (let i = 0; i < 200; i++) {
+        if (sql(`select count(*) from pg_stat_activity where state='active' and query like '%${marker}%' and pid<>pg_backend_pid();`) !== "0") return;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      throw Error("web session did not start");
+    })();
+    return { done, ready };
+  };
   const mealsOf = (where: string) => Number(sql(`select count(*) from public.meal_entries where user_id='${ownerId}' and ${where};`));
 
   beforeAll(async () => {
@@ -211,7 +231,7 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
     // Corrección con comida intacta: reescala con el snapshot congelado (aunque el alimento cambie después).
     const a = await register(yesterday, [await item(yesterday, s.id, slot, 1, { mode: "create" })]);
     const mealA = a.body.events[0].nutrition.mealId;
-    expect(mealRow(mealA)).toMatchObject({ consumed_at_source: "default_clock", final_calories: 120 });
+    expect(mealRow(mealA)).toMatchObject({ consumed_at_source: null, final_calories: 120 });
     sql(`update public.foods set calories=1 where id='${whey.id}';`);
     const fix = await call(owner, "mobile_correct_supplement_event", { idempotencyKey: randomUUID(), eventId: a.body.events[0].id,
       expectedUpdatedAt: a.body.events[0].updatedAt, quantity: 2, declaredTime: "08:30" });
@@ -293,6 +313,206 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
     expect((await stranger.from("supplement_nutrition_effects").select("id")).data).toEqual([]);
     expect(Number(sql(`select count(*) from public.supplement_nutrition_effects where user_id='${ownerId}';`))).toBeGreaterThan(0);
   }, 30_000);
+
+  it("D1: declarar → quitar → volver a declarar la hora, hoy y en un día anterior; la comida sigue la procedencia del evento", async () => {
+    const whey = food(ownerId, "Whey hora", 120);
+    const s = await create("Whey hora", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
+    backdate(s);
+    const slot = s.versions[0].slots[0].slotKey;
+    for (const date of [today, shift(today, -2)]) {
+      const made = await register(date, [await item(date, s.id, slot, 1, { mode: "create" })]);
+      const mealId = made.body.events[0].nutrition.mealId;
+      const registered = mealRow(mealId);
+      expect(registered.consumed_at_source).toBe(date === today ? "registration_now" : null);
+      const declared = await correct(made.body.events[0], 2, "07:45");
+      expect(mealRow(mealId)).toMatchObject({ consumed_at_source: "user_declared", final_calories: 240 });
+      expect(sql(`select to_char(consumed_at at time zone 'America/Argentina/Cordoba','YYYY-MM-DD HH24:MI') from public.meal_entries where id='${mealId}';`)).toBe(`${date} 07:45`);
+      // Quitar la hora: nunca queda user_declared; hora técnica estable 12:00 del mismo día, procedencia desconocida.
+      const cleared = await correct(declared.body.event, 3, null);
+      expect(cleared.body.event).toMatchObject({ timeSource: "unknown", declaredTime: null });
+      expect(mealRow(mealId)).toMatchObject({ consumed_at_source: null, final_calories: 360 });
+      expect(sql(`select to_char(consumed_at at time zone 'America/Argentina/Cordoba','YYYY-MM-DD HH24:MI') from public.meal_entries where id='${mealId}';`)).toBe(`${date} 12:00`);
+      const again = await correct(cleared.body.event, 1, "21:10");
+      expect(again.status).toBe(200);
+      expect(mealRow(mealId)).toMatchObject({ consumed_at_source: "user_declared", final_calories: 120 });
+      expect(again.body.event.nutrition).toMatchObject({ mealAvailable: true, mealChangedElsewhere: false });
+      const [total, sum] = totals(date).split("|"); expect(Number(total)).toBe(Number(sum));
+    }
+    const route = await import("@/app/api/mobile/v1/nutrition/days/[date]/route");
+    const res = await (route.GET as unknown as (r: Request, c: { params: Promise<{ date: string }> }) => Promise<Response>)(
+      new Request(`http://127.0.0.1/api/mobile/v1/nutrition/days/${today}`, { headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({ date: today }) });
+    expect(parseMobileNutritionDayResponse(await res.json())).toBeDefined();
+  });
+
+  it("D2: comida movida, devuelta, borrada o restaurada fuera de Suplementos (Web directo bajo RLS y RPC Mobile)", async () => {
+    const whey = food(ownerId, "Whey mueve", 120);
+    const s = await create("Whey mueve", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
+    backdate(s);
+    const slot = s.versions[0].slots[0].slotKey, other = shift(today, -7);
+    await meal(other, 100);
+    // created + Web directo: mover a otro día, volver, borrar.
+    const a = await register(today, [await item(today, s.id, slot, 1, { mode: "create" })]);
+    const own = a.body.events[0].nutrition.mealId;
+    expect((await owner.from("meal_entries").update({ day_log_id: dayId(other) }).eq("id", own)).error).toBeNull();
+    let effect = (await supp(today, s.id)).events.find((e: { id: string }) => e.id === a.body.events[0].id).nutrition;
+    expect(effect).toMatchObject({ mealId: own, mealAvailable: false, mealChangedElsewhere: true });
+    const fresh = (await supp(today, s.id)).events.find((e: { id: string }) => e.id === a.body.events[0].id);
+    expect((await correct(fresh, 2, null)).body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect((await undoOp(a.body.operationId, [fresh])).body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect(mealRow(own)).toMatchObject({ day_log_id: dayId(other), deleted_at: null, final_calories: 120 });
+    expect((await owner.from("meal_entries").update({ day_log_id: dayId(today) }).eq("id", own)).error).toBeNull();
+    effect = (await supp(today, s.id)).events.find((e: { id: string }) => e.id === a.body.events[0].id).nutrition;
+    expect(effect).toMatchObject({ mealAvailable: true, mealChangedElsewhere: true });
+    expect((await undoOp(a.body.operationId, [fresh])).body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect((await owner.from("meal_entries").update({ deleted_at: new Date().toISOString() }).eq("id", own)).error).toBeNull();
+    expect((await supp(today, s.id)).events.find((e: { id: string }) => e.id === a.body.events[0].id).nutrition.mealAvailable).toBe(false);
+    const undone = await undoOp(a.body.operationId, [fresh]);
+    expect(undone.status).toBe(200); expect(undone.body.removedMealIds).toEqual([]);
+    expect(mealsOf(`idempotency_key like 'supp:${a.body.operationId}:%'`)).toBe(1);
+    // created borrada y restaurada directo: la restauración ajena conserva la protección CAS.
+    const b = await register(today, [await item(today, s.id, null, 1, { mode: "create" })]);
+    const ownB = b.body.events[0].nutrition.mealId;
+    await owner.from("meal_entries").update({ deleted_at: new Date().toISOString() }).eq("id", ownB);
+    expect((await owner.from("meal_entries").update({ deleted_at: null }).eq("id", ownB)).error).toBeNull();
+    expect((await undoOp(b.body.operationId, b.body.events)).body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect(mealRow(ownB).deleted_at).toBeNull();
+    // linked + RPC Mobile: mover a otro día, volver y borrar; el vínculo histórico se conserva y la comida nunca se toca.
+    const lunch = await meal(today, 500);
+    const c = await register(today, [await item(today, s.id, null, 1, { mode: "link", mealId: lunch.body.mealId })]);
+    const moved = await call(owner, "mobile_mutate_manual_meal", { operation: "edit", sourceDate: today, mealId: lunch.body.mealId, expectedUpdatedAt: lunch.body.updatedAt,
+      idempotencyKey: randomUUID(), forceDuplicate: false, fields: { date: other, title: "ALMUERZO", description: null, calories: 500, proteinG: 10, carbsG: 10, fatG: 10 } });
+    expect(moved.status).toBe(200);
+    const linkNow = () => supp(today, s.id).then(x => x.events.find((e: { id: string }) => e.id === c.body.events[0].id).nutrition);
+    expect(await linkNow()).toMatchObject({ mode: "linked", mealId: lunch.body.mealId, mealAvailable: false, mealChangedElsewhere: false });
+    const back = await call(owner, "mobile_mutate_manual_meal", { operation: "edit", sourceDate: other, mealId: lunch.body.mealId, expectedUpdatedAt: moved.body.updatedAt,
+      idempotencyKey: randomUUID(), forceDuplicate: false, fields: { date: today, title: "ALMUERZO", description: null, calories: 500, proteinG: 10, carbsG: 10, fatG: 10 } });
+    expect(await linkNow()).toMatchObject({ mealAvailable: true });
+    await deleteMeal(today, lunch.body.mealId, back.body.updatedAt);
+    expect(await linkNow()).toMatchObject({ mealAvailable: false });
+    const before = mealRow(lunch.body.mealId);
+    expect((await undoOp(c.body.operationId, c.body.events)).body.removedMealIds).toEqual([]);
+    expect(mealRow(lunch.body.mealId)).toEqual(before);
+    for (const date of [today, other]) { const [total, sum] = totals(date).split("|"); expect(Number(total)).toBe(Number(sum)); }
+  });
+
+  it("R1: escrituras directas de Web bajo RLS concurrentes con vincular, corregir y Deshacer; sin ciclo, CAS intacto; timeout = incierto", async () => {
+    const whey = food(ownerId, "Whey carrera", 120);
+    const s = await create("Whey carrera", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
+    backdate(s);
+    const slot = s.versions[0].slots[0].slotKey;
+    // Peor caso sintético de Web: toma la tupla de la comida, espera y recién después actualiza (el trigger bloquea el día).
+    const hold = (mealId: string, marker: string, then: string) =>
+      webSession(`select 1 from public.meal_entries where id='${mealId}' for update; select pg_sleep(1.2) as ${marker}; ${then}`, marker);
+    // corregir comida propia mientras Web la edita
+    const a = await register(today, [await item(today, s.id, slot, 1, { mode: "create" })]);
+    const own = a.body.events[0].nutrition.mealId;
+    let web = hold(own, "r1_correct", `update public.meal_entries set final_calories = 999 where id='${own}'`);
+    await web.ready;
+    const corrected = await correct(a.body.events[0], 2, null);
+    expect(await web.done).toBe(0);
+    expect(corrected.error).toBeUndefined(); expect(corrected.body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect(mealRow(own).final_calories).toBe(999);
+    // Deshacer mientras Web borra lógicamente la comida propia: espera, ve el cambio y no deshace a medias.
+    const b = await register(today, [await item(today, s.id, null, 1, { mode: "create" })]);
+    const ownB = b.body.events[0].nutrition.mealId;
+    web = hold(ownB, "r1_undo", `update public.meal_entries set final_calories = 555 where id='${ownB}'`);
+    await web.ready;
+    const undone = await undoOp(b.body.operationId, b.body.events);
+    expect(await web.done).toBe(0);
+    expect(undone.body.error).toBe("SUPPLEMENT_NUTRITION_CHANGED");
+    expect(mealRow(ownB)).toMatchObject({ final_calories: 555, deleted_at: null });
+    // Vincular mientras Web mueve otra comida del mismo día y edita la comida a vincular.
+    const target = (await meal(today, 300)).body.mealId;
+    web = hold(target, "r1_link", `update public.meal_entries set final_calories = 301 where id='${target}'`);
+    await web.ready;
+    const linked = await register(today, [await item(today, s.id, null, 1, { mode: "link", mealId: target })]);
+    expect(await web.done).toBe(0);
+    expect(linked.status).toBe(201);
+    expect(mealRow(target).final_calories).toBe(301);
+    // Bloqueo más largo que lock_timeout: resultado incierto sin recibo; reenviar la misma clave confirma una sola vez.
+    const c = await register(today, [await item(today, s.id, null, 1, { mode: "create" })]);
+    const ownC = c.body.events[0].nutrition.mealId, key = randomUUID();
+    web = webSession(`select 1 from public.meal_entries where id='${ownC}' for update; select pg_sleep(4) as r1_timeout`, "r1_timeout");
+    await web.ready;
+    const timedOut = await correct(c.body.events[0], 2, null, key);
+    expect(timedOut.error?.code).toBe("55P03");
+    expect(sql(`select count(*) from public.mobile_idempotency_keys where user_id='${ownerId}' and idempotency_key='${key}';`)).toBe("0");
+    expect(await web.done).toBe(0);
+    const retried = await correct(c.body.events[0], 2, null, key);
+    expect(retried.status).toBe(200); expect(mealRow(ownC).final_calories).toBe(240);
+    expect(await correct(c.body.events[0], 2, null, key)).toMatchObject({ status: 200, replayed: true });
+    const [total, sum] = totals(today).split("|"); expect(Number(total)).toBe(Number(sum));
+  }, 40_000);
+
+  it("configuración: cambiar la pauta exige decidir el vínculo; conservar, quitar o reemplazar", async () => {
+    const whey = food(ownerId, "Whey conserva", 120);
+    const s = await create("Whey conserva", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
+    const change = (nutrition: unknown, updatedAt: string, from = shift(today, 1)) => call(owner, "mobile_mutate_supplement", {
+      idempotencyKey: randomUUID(), operation: "schedule", supplementId: s.id, expectedUpdatedAt: updatedAt, effectiveFrom: from,
+      schedule: { ...schedule(null, "scoop", 2), ...(nutrition === undefined ? {} : { nutrition }) } });
+    expect((await change(undefined, s.updatedAt)).error?.message).toBe("NUTRITION_DECISION_REQUIRED");
+    // Conservar aunque el alimento cambie o se desactive: mismo snapshot y factor, sin FOOD_CHANGED.
+    sql(`update public.foods set calories=5, is_active=false where id='${whey.id}';`);
+    const kept = await change({ keep: true }, s.updatedAt);
+    expect(kept.status, JSON.stringify(kept)).toBe(200);
+    expect(kept.body.supplement.versions.at(-1).nutrition).toEqual(s.versions[0].nutrition);
+    const removed = await change(null, kept.body.supplement.updatedAt, shift(today, 2));
+    expect(removed.body.supplement.versions.at(-1).nutrition).toBeNull();
+    // Sin vínculo previo, omitirlo vuelve a significar «solo suplemento» (compatibilidad F1.1a); conservar no aplica.
+    expect((await change(undefined, removed.body.supplement.updatedAt, shift(today, 3))).status).toBe(200);
+    const plain = await create("Sin vínculo conserva", null);
+    expect((await call(owner, "mobile_mutate_supplement", { idempotencyKey: randomUUID(), operation: "create", name: "K", iconKey: "pill", effectiveFrom: today,
+      schedule: { ...schedule(null), nutrition: { keep: true } } })).error?.message).toBe("NUTRITION_NOT_CONFIGURED");
+    expect(plain.versions[0].nutrition).toBeNull();
+  });
+
+  it("D3: apagado combinado de F1 bloquea lecturas y escrituras de Suplementos; Nutrición y datos intactos; reactivación", async () => {
+    const whey = food(ownerId, "Whey apagado", 120);
+    const s = await create("Whey apagado", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
+    const made = await register(today, [await item(today, s.id, s.versions[0].slots[0].slotKey, 1, { mode: "create" })]);
+    const fingerprint = () => sql(`select concat_ws('|', (select count(*) from public.supplements where user_id='${ownerId}'),
+      (select count(*) from public.supplement_events where user_id='${ownerId}'), (select count(*) from public.supplement_nutrition_effects where user_id='${ownerId}'),
+      (select count(*) from public.mobile_idempotency_keys where user_id='${ownerId}'),
+      (select md5(string_agg(to_jsonb(m)::text, ',' order by id)) from public.meal_entries m where user_id='${ownerId}'));`);
+    const before = fingerprint(), totalBefore = totals(today);
+    sql(readFileSync("supabase/rollbacks/supplements_nutrition_disable.sql", "utf8"));
+    try {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect((await owner.rpc("mobile_read_supplements")).error?.code).toBe("42501");
+      expect((await owner.rpc("mobile_read_supplements_day", { p_date: today })).error?.code).toBe("42501");
+      for (const fn of ["mobile_mutate_supplement", "mobile_register_supplement_events", "mobile_correct_supplement_event",
+        "mobile_undo_supplement_operation", "mobile_set_supplement_day_context"]) {
+        expect((await call(owner, fn, { idempotencyKey: randomUUID() })).error?.code, fn).toBe("42501");
+      }
+      for (const table of ["supplements", "supplement_schedule_versions", "supplement_slots", "supplement_events", "supplement_day_contexts",
+        "supplement_nutrition_effects", "supplement_operation_resources"]) {
+        expect((await owner.from(table).select("*").limit(1)).error?.code, table).toBe("42501");
+      }
+      expect(sql(`select bool_or(has_function_privilege(r, p.oid, 'execute')) from pg_proc p, unnest(array['anon','authenticated']) r
+        where p.proname like 'mobile%supplement%';`)).toBe("f");
+      // API v1: el permiso denegado es «no disponible», nunca un conflicto terminal ni un recibo.
+      const route = await import("@/app/api/mobile/v1/supplements/route");
+      const res = await (route.GET as unknown as (r: Request) => Promise<Response>)(
+        new Request("http://127.0.0.1/api/mobile/v1/supplements", { headers: { authorization: `Bearer ${token}` } }));
+      expect(res.status).toBe(503);
+      expect(fingerprint()).toBe(before); expect(totals(today)).toBe(totalBefore);
+      // Nutrición sigue funcionando, incluida la comida creada por Suplementos.
+      const own = made.body.events[0].nutrition.mealId;
+      expect((await editMeal(today, own, mealRow(own).updated_at, 130)).status).toBe(200);
+      expect((await meal(today, 200)).status).toBe(201);
+    } finally {
+      sql(`begin;
+        grant execute on function public.mobile_read_supplements(), public.mobile_read_supplements_day(date), public.mobile_mutate_supplement(jsonb),
+          public.mobile_register_supplement_events(jsonb), public.mobile_correct_supplement_event(jsonb), public.mobile_undo_supplement_operation(jsonb),
+          public.mobile_set_supplement_day_context(jsonb) to authenticated;
+        grant select on table public.supplements, public.supplement_schedule_versions, public.supplement_slots, public.supplement_events,
+          public.supplement_day_contexts, public.supplement_nutrition_effects to authenticated;
+        notify pgrst, 'reload schema'; commit;`);
+    }
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect((await supp(today, s.id)).events[0].nutrition).toMatchObject({ mealChangedElsewhere: true });
+    expect((await owner.from("supplement_operation_resources").select("*")).error?.code).toBe("42501");
+  });
 
   it("borrado de cuenta: limpia efectos, eventos y comidas propias sin tocar otra cuenta", async () => {
     const foreignMeal = (await meal(today, 250, "AJENA", stranger)).body.mealId;

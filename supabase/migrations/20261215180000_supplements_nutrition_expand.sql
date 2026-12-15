@@ -96,17 +96,40 @@ language sql stable security definer set search_path = '' as $$
     from public.supplement_slots s where s.schedule_version_id = e.schedule_version_id and s.slot_key = e.slot_key and s.user_id = p_user), 'extra')
 $$;
 
--- Hora de la comida: declarada → esa hora del día; hoy sin hora → ahora; día anterior sin hora → 12:00 marcada como reloj.
-create function ownlevel_private.supp_meal_time(e public.supplement_events, p_today date) returns timestamptz
-language sql stable set search_path = '' as $$
-  select case when e.declared_time is not null then ((e.log_date + e.declared_time)::timestamp at time zone 'America/Argentina/Cordoba')
-    when e.log_date = p_today then clock_timestamp()
+-- Hora de la comida = procedencia del evento (D1), estable y del mismo día, nunca el reloj de una edición:
+--   declared      → esa hora del día, user_declared;
+--   registered_at → instante en que se registró el evento (created_at), registration_now;
+--   unknown       → 12:00 del día como hora técnica (consumed_at es NOT NULL), procedencia null = desconocida.
+create function ownlevel_private.supp_meal_time(e public.supplement_events) returns timestamptz
+language sql immutable set search_path = '' as $$
+  select case e.time_source when 'declared' then ((e.log_date + e.declared_time)::timestamp at time zone 'America/Argentina/Cordoba')
+    when 'registered_at' then e.created_at
     else ((e.log_date + time '12:00')::timestamp at time zone 'America/Argentina/Cordoba') end
 $$;
-create function ownlevel_private.supp_meal_time_source(e public.supplement_events, p_today date) returns text
+create function ownlevel_private.supp_meal_time_source(e public.supplement_events) returns text
 language sql immutable set search_path = '' as $$
-  select case when e.declared_time is not null then 'user_declared' when e.log_date = p_today then 'registration_now' else 'default_clock' end
+  select case e.time_source when 'declared' then 'user_declared' when 'registered_at' then 'registration_now' end
 $$;
+
+-- Cambio de pauta de un suplemento con alimento vinculado: omitir `nutrition` no quita el vínculo por accidente.
+-- Ausente → 400 NUTRITION_DECISION_REQUIRED; {"keep": true} → conserva snapshot y factor de la última versión; null → quita;
+-- objeto completo → nuevo alimento validado. Sin vínculo previo, ausente sigue significando «solo suplemento» (F1.1a).
+create function ownlevel_private.supp_resolve_nutrition(p_user uuid, p_supplement uuid, p_sched jsonb, p_raw jsonb) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare last public.supplement_schedule_versions;
+begin
+  select * into last from public.supplement_schedule_versions v where v.user_id = p_user and v.supplement_id = p_supplement
+   order by v.effective_from desc, v.created_at desc limit 1;
+  if p_sched->'nutrition' ? 'keep' then
+    if last.nutrition_food_snapshot is null then raise exception using errcode = '22023', message = 'NUTRITION_NOT_CONFIGURED'; end if;
+    return jsonb_set(p_sched, '{nutrition}', jsonb_build_object('snapshot', last.nutrition_food_snapshot,
+      'quantityPerUnit', last.nutrition_quantity_per_unit));
+  end if;
+  if not p_raw ? 'nutrition' and last.nutrition_food_snapshot is not null then
+    raise exception using errcode = '22023', message = 'NUTRITION_DECISION_REQUIRED';
+  end if;
+  return p_sched;
+end $$;
 
 -- ---------------------------------------------------------------- reemplazos con firma idéntica
 create or replace function ownlevel_private.supp_schedule_input(p jsonb) returns jsonb
@@ -147,7 +170,9 @@ begin
     eq := jsonb_build_object('quantity', ownlevel_private.supp_amount(p->'equivalence'->'quantity'), 'unit', p->'equivalence'->>'unit');
   end if;
   -- F1.1b: vínculo nutricional opcional. Ausente o null = solo suplemento (mismo hash que F1.1a).
-  if p ? 'nutrition' and p->'nutrition' <> 'null'::jsonb then
+  if p->'nutrition' = '{"keep": true}'::jsonb then
+    nut := jsonb_build_object('keep', true);
+  elsif p ? 'nutrition' and p->'nutrition' <> 'null'::jsonb then
     if jsonb_typeof(p->'nutrition') <> 'object' or (p->'nutrition') - array['foodId','foodVersion','quantityPerUnit'] <> '{}'::jsonb
       or not p->'nutrition' ?& array['foodId','foodVersion','quantityPerUnit']
       or jsonb_typeof(p->'nutrition'->'foodVersion') <> 'string' or p->'nutrition'->>'foodVersion' !~ '^[a-f0-9]{64}$' then
@@ -183,7 +208,12 @@ language plpgsql security definer set search_path = '' as $$
 declare vid uuid; slot jsonb; i integer := 0; f public.foods; snap jsonb;
 begin
   -- El alimento se valida contra la versión vista por el cliente y se congela como snapshot: editarlo después no cambia la pauta.
-  if p->'nutrition' is not null and p->'nutrition' <> 'null'::jsonb then
+  if p->'nutrition' ? 'keep' then
+    raise exception using errcode = '22023', message = 'NUTRITION_NOT_CONFIGURED';
+  elsif p->'nutrition' ? 'snapshot' then
+    -- Conservar (resuelto por supp_resolve_nutrition antes de reemplazar versiones): mismo snapshot y factor, sin releer el alimento.
+    snap := p->'nutrition'->'snapshot';
+  elsif p->'nutrition' is not null and p->'nutrition' <> 'null'::jsonb then
     select * into f from public.foods where id = (p->'nutrition'->>'foodId')::uuid and user_id = p_user for share;
     if f.id is null or not f.is_active then raise exception using errcode = '22023', message = 'FOOD_UNAVAILABLE'; end if;
     if public.mobile_quick_source_version(to_jsonb(f)) <> p->'nutrition'->>'foodVersion' then
@@ -243,7 +273,7 @@ language sql stable security definer set search_path = '' as $$
       from public.supplement_slots s where s.schedule_version_id = v.id and s.user_id = p_user))
 $$;
 
--- F1.1b: el evento expone su efecto nutricional (sin copiar la comida): modo, comida, disponibilidad y si otro la editó.
+-- F1.1b: el evento expone su efecto nutricional (sin copiar la comida): modo, comida, disponibilidad y si otro la editó o movió.
 create or replace function ownlevel_private.supp_event_json(e public.supplement_events) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', e.id, 'supplementId', e.supplement_id, 'date', e.log_date, 'kind', e.kind,
@@ -253,13 +283,173 @@ language sql stable security definer set search_path = '' as $$
     'context', jsonb_build_object('value', e.context_value, 'source', e.context_source),
     'operationId', e.operation_id, 'voidedAt', e.voided_at, 'createdAt', e.created_at, 'updatedAt', e.updated_at,
     'nutrition', (select jsonb_build_object('mode', ef.mode, 'mealId', ef.meal_entry_id,
-        'mealAvailable', m.id is not null and m.deleted_at is null,
-        'mealChangedElsewhere', ef.mode = 'created' and m.id is not null and m.deleted_at is null and m.updated_at is distinct from ef.meal_updated_at,
+        'mealAvailable', dd.id is not null and m.deleted_at is null,
+        'mealChangedElsewhere', ef.mode = 'created' and m.id is not null and m.deleted_at is null
+          and (dd.id is null or m.updated_at is distinct from ef.meal_updated_at),
         'values', ef.meal_values)
       from public.supplement_nutrition_effects ef
       left join public.meal_entries m on m.id = ef.meal_entry_id and m.user_id = ef.user_id
+      -- Disponible = comida propia, activa y en el mismo día del evento (D2). Movida a otro día: el vínculo histórico se
+      -- conserva, pero no cuenta como disponible y la comida propia queda protegida por CAS.
+      left join public.day_logs dd on dd.id = m.day_log_id and dd.user_id = ef.user_id and dd.log_date = e.log_date
      where ef.event_id = e.id and ef.user_id = e.user_id))
 $$;
+
+create or replace function public.mobile_mutate_supplement(p_intent jsonb)
+returns table(response_status smallint, response_body jsonb, replayed boolean)
+language plpgsql security definer set search_path = '' set lock_timeout = '3s' set statement_timeout = '8s' set timezone = 'UTC' as $$
+declare
+  u uuid := (select auth.uid()); op text; key text; hash text; ledger public.mobile_idempotency_keys;
+  sid uuid; expected timestamptz; nm text; icon text; sched jsonb; eff date; ids uuid[]; s public.supplements;
+  today date; code smallint := 200; result jsonb; touched uuid[] := '{}'; last_version public.supplement_schedule_versions;
+  allowed text[]; keys uuid[];
+begin
+  if u is null then raise exception using errcode = 'PT401', message = 'UNAUTHORIZED'; end if;
+  if p_intent is null or jsonb_typeof(p_intent) <> 'object' then perform ownlevel_private.supp_invalid('INVALID_SUPPLEMENT'); end if;
+  key := ownlevel_private.supp_key(p_intent);
+  op := p_intent->>'operation';
+  allowed := case op
+    when 'create' then array['operation','idempotencyKey','name','iconKey','effectiveFrom','schedule']
+    when 'edit' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt','name','iconKey']
+    when 'reorder' then array['operation','idempotencyKey','order','expectedOrderRevision']
+    when 'schedule' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt','effectiveFrom','schedule']
+    when 'archive' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt']
+    when 'restore' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt']
+    when 'delete' then array['operation','idempotencyKey','supplementId','expectedUpdatedAt','confirmation'] end;
+  if allowed is null or p_intent - allowed <> '{}'::jsonb or not p_intent ?& allowed then
+    perform ownlevel_private.supp_invalid('INVALID_SUPPLEMENT');
+  end if;
+  -- Validación independiente del tiempo antes del ledger; lo relativo a «hoy» después del replay.
+  if p_intent ? 'supplementId' then sid := ownlevel_private.supp_uuid(p_intent->'supplementId'); end if;
+  if p_intent ? 'expectedUpdatedAt' then expected := ownlevel_private.supp_timestamp(p_intent->'expectedUpdatedAt'); end if;
+  if p_intent ? 'name' then nm := ownlevel_private.supp_name(p_intent->'name'); end if;
+  if p_intent ? 'iconKey' then
+    icon := p_intent->>'iconKey';
+    if jsonb_typeof(p_intent->'iconKey') <> 'string' or icon not in ('pill','capsule','tablet','powder','drop','bottle','leaf','bolt','heart','sun','moon','sparkles','generic') then
+      perform ownlevel_private.supp_invalid('INVALID_ICON');
+    end if;
+  end if;
+  if p_intent ? 'schedule' then sched := ownlevel_private.supp_schedule_input(p_intent->'schedule'); end if;
+  if op = 'create' and exists (select 1 from jsonb_array_elements(sched->'slots') x where x.value->'slotKey' <> 'null'::jsonb) then
+    perform ownlevel_private.supp_invalid('INVALID_SLOT_KEY');
+  end if;
+  if p_intent ? 'effectiveFrom' then eff := ownlevel_private.supp_date(p_intent->'effectiveFrom'); end if;
+  if op = 'reorder' then
+    if jsonb_typeof(p_intent->'order') <> 'array' or jsonb_array_length(p_intent->'order') not between 1 and 500 then
+      perform ownlevel_private.supp_invalid('INVALID_ORDER');
+    end if;
+    select array_agg(ownlevel_private.supp_uuid(x.value) order by x.ordinality) into ids from jsonb_array_elements(p_intent->'order') with ordinality x;
+    if (select count(distinct x) from unnest(ids) x) <> cardinality(ids) then perform ownlevel_private.supp_invalid('INVALID_ORDER'); end if;
+  end if;
+  if op = 'reorder' and (jsonb_typeof(p_intent->'expectedOrderRevision') <> 'string' or p_intent->>'expectedOrderRevision' !~ '^[0-9a-f]{64}$') then
+    perform ownlevel_private.supp_invalid('INVALID_ORDER');
+  end if;
+  if op = 'delete' and jsonb_typeof(p_intent->'confirmation') <> 'string' then perform ownlevel_private.supp_invalid('INVALID_CONFIRMATION'); end if;
+
+  hash := ownlevel_private.supp_hash(p_intent - 'idempotencyKey');
+  op := 'supplements.definition.' || op || '.v1';
+  if op = 'supplements.definition.schedule.v1' then op := 'supplements.schedule.change.v1'; end if;
+  ledger := ownlevel_private.supp_ledger_begin(u, op, key, hash);
+  if ledger.request_hash <> hash then
+    return query select 409::smallint, ownlevel_private.supp_conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya fue usada con otros datos.'), false; return;
+  end if;
+  if ledger.state = 'completed' then return query select ledger.response_status, ledger.response_body, true; return; end if;
+  today := ownlevel_private.supp_today();
+
+  if op = 'supplements.definition.create.v1' then
+    if eff < today then perform ownlevel_private.supp_invalid('EFFECTIVE_FROM_IN_PAST'); end if;
+    insert into public.supplements(user_id, name, icon_key, sort_order)
+    values (u, nm, icon, coalesce((select max(sort_order) + 1 from public.supplements where user_id = u), 0))
+    returning * into s;
+    perform ownlevel_private.supp_insert_version(u, s.id, eff, sched, '{}');
+    code := 201; touched := array[s.id];
+    result := jsonb_build_object('status', 'created', 'supplement', ownlevel_private.supp_supplement_json(u, s.id));
+  elsif op = 'supplements.definition.reorder.v1' then
+    perform 1 from public.supplements where user_id = u order by id for update;
+    touched := ids;
+    if ownlevel_private.supp_order_revision(u) <> p_intent->>'expectedOrderRevision'
+       or (select coalesce(array_agg(id order by id), '{}') from public.supplements where user_id = u)
+          is distinct from (select array_agg(x order by x) from unnest(ids) x) then
+      code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_CHANGED', 'Tus suplementos cambiaron. Actualizá la lista.',
+        jsonb_build_object('orderRevision', ownlevel_private.supp_order_revision(u)));
+    else
+      update public.supplements t set sort_order = x.ordinality - 1 from unnest(ids) with ordinality x(id, ordinality)
+       where t.user_id = u and t.id = x.id;
+      result := jsonb_build_object('status', 'saved', 'orderRevision', ownlevel_private.supp_order_revision(u),
+        'order', (select jsonb_agg(jsonb_build_object('id', id, 'sortOrder', sort_order) order by sort_order) from public.supplements where user_id = u));
+    end if;
+  else
+    touched := array[sid];
+    select * into s from public.supplements where id = sid and user_id = u for update;
+    if not found then
+      code := 404; result := ownlevel_private.supp_conflict('NOT_FOUND', 'El suplemento ya no está disponible.');
+    elsif s.updated_at is distinct from expected then
+      code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_CHANGED', 'El suplemento cambió desde que lo abriste.', jsonb_build_object('updatedAt', s.updated_at));
+    elsif op = 'supplements.definition.edit.v1' then
+      update public.supplements set name = nm, icon_key = icon, updated_at = clock_timestamp() where id = sid and user_id = u;
+    elsif op = 'supplements.schedule.change.v1' then
+      if s.archived_at is not null then
+        code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_CHANGED', 'Restaurá el suplemento antes de cambiar su pauta.');
+      elsif eff < today then perform ownlevel_private.supp_invalid('EFFECTIVE_FROM_IN_PAST');
+      elsif eff = today and ownlevel_private.supp_has_events(u, sid, today) then
+        code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_SCHEDULE_DAY_OBSERVED',
+          'Hoy ya tiene registros con la pauta actual. El cambio puede empezar mañana.', jsonb_build_object('suggestedEffectiveFrom', today + 1));
+      else
+        sched := ownlevel_private.supp_resolve_nutrition(u, sid, sched, p_intent->'schedule');
+        select coalesce(array_agg(distinct sl.slot_key), '{}') into keys from public.supplement_slots sl
+          join public.supplement_schedule_versions v on v.id = sl.schedule_version_id
+         where v.user_id = u and v.supplement_id = sid and sl.user_id = u;
+        perform ownlevel_private.supp_truncate(u, sid, eff);
+        perform ownlevel_private.supp_insert_version(u, sid, eff, sched, keys);
+        update public.supplements set updated_at = clock_timestamp() where id = sid and user_id = u;
+      end if;
+    elsif op = 'supplements.definition.archive.v1' then
+      if s.archived_at is null then
+        eff := case when ownlevel_private.supp_has_events(u, sid, today) then today + 1 else today end;
+        select * into last_version from public.supplement_schedule_versions where user_id = u and supplement_id = sid
+          order by effective_from desc, created_at desc limit 1;
+        -- Si la última configuración no tiene días vividos antes del corte, se conserva inactiva para restaurarla.
+        if last_version.effective_from >= eff then
+          perform ownlevel_private.supp_copy_version(u, sid, last_version.id, eff, true);
+        end if;
+        perform ownlevel_private.supp_truncate(u, sid, eff);
+        update public.supplements set archived_at = clock_timestamp(), updated_at = clock_timestamp() where id = sid and user_id = u;
+      end if;
+    elsif op = 'supplements.definition.restore.v1' then
+      if s.archived_at is not null then
+        select * into last_version from public.supplement_schedule_versions where user_id = u and supplement_id = sid
+          order by effective_from desc, created_at desc limit 1;
+        eff := greatest(today, coalesce(last_version.effective_to, today));
+        if eff = today and ownlevel_private.supp_has_events(u, sid, today) then eff := today + 1; end if;
+        if last_version.id is not null and (last_version.effective_to is null or last_version.effective_to > eff) then
+          raise exception using errcode = 'P0001', message = 'SUPPLEMENT_SCHEDULE_INVARIANT';
+        end if;
+        perform ownlevel_private.supp_copy_version(u, sid, last_version.id, eff, false);
+        delete from public.supplement_schedule_versions where user_id = u and supplement_id = sid and effective_to = effective_from;
+        update public.supplements set archived_at = null, updated_at = clock_timestamp() where id = sid and user_id = u;
+      end if;
+    elsif op = 'supplements.definition.delete.v1' then
+      if lower(ownlevel_private.supp_name(p_intent->'confirmation')) <> lower(s.name) then
+        perform ownlevel_private.supp_invalid('CONFIRMATION_MISMATCH');
+      end if;
+      -- E2=A: no se toca ninguna comida. Versiones, tomas y eventos caen en cascada.
+      delete from public.supplements where id = sid and user_id = u;
+      -- C5: redactar (no borrar) todo recibo que tocó el suplemento; el replay devuelve SUPPLEMENT_DELETED.
+      update public.mobile_idempotency_keys k set response_status = 409,
+          response_body = jsonb_build_object('error', 'SUPPLEMENT_DELETED', 'message', 'Este suplemento fue eliminado.')
+        from public.supplement_operation_resources r
+       where r.user_id = u and r.supplement_id = sid
+         and k.user_id = r.user_id and k.operation = r.operation and k.idempotency_key = r.idempotency_key and k.state = 'completed';
+      delete from public.supplement_operation_resources where user_id = u and supplement_id = sid;
+      result := jsonb_build_object('status', 'deleted', 'supplementId', sid);
+    end if;
+    if result is null then
+      result := jsonb_build_object('status', 'saved', 'supplement', ownlevel_private.supp_supplement_json(u, sid));
+    end if;
+  end if;
+  perform ownlevel_private.supp_ledger_complete(u, op, key, code, result, touched);
+  return query select code, result, false;
+end $$;
 
 create or replace function public.mobile_register_supplement_events(p_intent jsonb)
 returns table(response_status smallint, response_body jsonb, replayed boolean)
@@ -344,6 +534,10 @@ begin
   if d > today then perform ownlevel_private.supp_invalid('FUTURE_DATE'); end if;
 
   -- gym_override se escribe desde Web sin el lock 412: la fila del día se comparte para leer contexto coherente.
+  -- Orden de filas = el de Web y Nutrición (tupla de la comida → día, ver meal_entries_enforce_day_composition): una comida
+  -- a vincular se comparte ANTES de la fila del día, para no formar ciclo con un UPDATE directo de Web bajo RLS.
+  perform 1 from public.meal_entries m where m.user_id = u and m.id in (select (x->>'meal')::uuid from jsonb_array_elements(items) x
+    where x->>'nut' = 'link') order by m.id for share;
   -- Con comida propia la fila del día se toma FOR UPDATE desde el inicio (el trigger de totales la actualiza): nunca se
   -- sube de SHARE a UPDATE. Sin comida propia, SHARE alcanza para leer el contexto.
   if writes_meal then perform 1 from public.day_logs where user_id = u and log_date = d for update;
@@ -382,7 +576,7 @@ begin
       end if;
     elsif item->>'nut' = 'link' then
       -- Solo una comida propia, activa y del mismo día. Nunca se modifica.
-      select m.* into meal from public.meal_entries m where m.id = (item->>'meal')::uuid and m.user_id = u for share;
+      select m.* into meal from public.meal_entries m where m.id = (item->>'meal')::uuid and m.user_id = u;
       if meal.id is null or meal.deleted_at is not null or meal.entry_kind <> 'meal'
          or not exists (select 1 from public.day_logs dd where dd.id = meal.day_log_id and dd.user_id = u and dd.log_date = d) then
         code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_NUTRITION_CHANGED', 'Esa comida ya no está disponible en ese día.', jsonb_build_object('date', d)); exit;
@@ -440,7 +634,7 @@ begin
         values (u, dl.id, v.nutrition_food_snapshot->>'name', ownlevel_private.supp_meal_description(vals, v.nutrition_food_snapshot),
           (vals->>'calories')::integer, (vals->>'proteinG')::numeric, (vals->>'carbsG')::numeric, (vals->>'fatG')::numeric,
           'manual', 'meal', v.nutrition_food_snapshot->>'precision', 'supplement', ownlevel_private.supp_meal_label(u, ev),
-          ownlevel_private.supp_meal_time(ev, today), ownlevel_private.supp_meal_time_source(ev, today),
+          ownlevel_private.supp_meal_time(ev), ownlevel_private.supp_meal_time_source(ev),
           'supp:' || opid || ':' || pos)
         returning * into meal;
         select * into meal from public.meal_entries where id = meal.id;
@@ -484,19 +678,20 @@ begin
     return query select 409::smallint, ownlevel_private.supp_conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya fue usada con otros datos.'), false; return;
   end if;
   if ledger.state = 'completed' then return query select ledger.response_status, ledger.response_body, true; return; end if;
-  -- Orden de filas igual al de Nutrición: día de la comida propia (FOR UPDATE) → evento → comida.
-  perform 1 from public.day_logs dd where dd.user_id = u and dd.id = (select m.day_log_id from public.supplement_nutrition_effects x
-    join public.meal_entries m on m.id = x.meal_entry_id and m.user_id = u where x.event_id = eid and x.user_id = u and x.mode = 'created') for update;
+  -- Orden de filas = Web/Nutrición: comida propia (FOR UPDATE) → su día (FOR UPDATE) → evento → efecto. Nunca día antes que comida.
+  select * into meal from public.meal_entries m where m.user_id = u and m.id = (select x.meal_entry_id from public.supplement_nutrition_effects x
+    where x.event_id = eid and x.user_id = u and x.mode = 'created') for update;
+  if meal.id is not null then perform 1 from public.day_logs dd where dd.user_id = u and dd.id = meal.day_log_id for update; end if;
   select * into ev from public.supplement_events where id = eid and user_id = u for update;
   ev_found := found;
   select * into ef from public.supplement_nutrition_effects where event_id = eid and user_id = u for update;
-  if ef.mode = 'created' then select * into meal from public.meal_entries where id = ef.meal_entry_id and user_id = u for update; end if;
   if not ev_found then
     code := 404; result := ownlevel_private.supp_conflict('NOT_FOUND', 'Ese registro ya no está disponible.');
   elsif ev.kind <> 'consume' then perform ownlevel_private.supp_invalid('INVALID_SUPPLEMENT_EVENT');
   elsif ev.voided_at is not null or ev.updated_at is distinct from expected then
     code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_EVENT_CHANGED', 'Ese registro cambió desde que lo abriste.', jsonb_build_object('date', ev.log_date));
-  elsif meal.id is not null and meal.deleted_at is null and meal.updated_at is distinct from ef.meal_updated_at then
+  elsif meal.id is not null and meal.deleted_at is null and (meal.updated_at is distinct from ef.meal_updated_at
+      or not exists (select 1 from public.day_logs dd where dd.id = meal.day_log_id and dd.user_id = u and dd.log_date = ev.log_date)) then
     -- La comida propia fue editada fuera de Suplementos: no se pisa ni se corrige el evento a medias.
     code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_NUTRITION_CHANGED', 'La comida de este registro cambió en Nutrición. No se corrigió nada.', jsonb_build_object('date', ev.log_date));
   elsif meal.id is not null and meal.deleted_at is null and exists (select 1 from public.meal_entries m where m.user_id = u
@@ -504,24 +699,25 @@ begin
     code := 409; result := ownlevel_private.supp_conflict('DAY_HAS_HISTORICAL_SUMMARY', 'Ese día contiene un resumen histórico y no admite comidas detalladas.');
   else
     if meal.id is not null and meal.deleted_at is null then
-      -- Reescala solo la comida propia intacta con el snapshot congelado del efecto (no con el alimento actual).
       vals := ownlevel_private.supp_food_values(ef.config->'food', qty * (ef.config->>'quantityPerUnit')::numeric);
-      update public.meal_entries set final_calories = (vals->>'calories')::integer, final_protein_g = (vals->>'proteinG')::numeric,
-          final_carbs_g = (vals->>'carbsG')::numeric, final_fat_g = (vals->>'fatG')::numeric,
-          description = ownlevel_private.supp_meal_description(vals, ef.config->'food'),
-          consumed_at = case when dtime is null then consumed_at
-            else ((ev.log_date + dtime)::timestamp at time zone 'America/Argentina/Cordoba') end,
-          consumed_at_source = case when dtime is null then consumed_at_source else 'user_declared' end
-       where id = meal.id and user_id = u;
-      select * into meal from public.meal_entries where id = meal.id;
-      update public.supplement_nutrition_effects set meal_updated_at = meal.updated_at, meal_values = vals, updated_at = clock_timestamp()
-       where id = ef.id;
     end if;
     -- Misma fecha, slot, versión y unidad: la corrección se evalúa contra la versión de su día.
     update public.supplement_events set quantity = qty, declared_time = dtime,
         time_source = case when dtime is not null then 'declared' when ev.time_source = 'declared' then 'unknown' else ev.time_source end,
         updated_at = clock_timestamp()
      where id = eid and user_id = u returning * into ev;
+    if meal.id is not null and meal.deleted_at is null then
+      -- Reescala solo la comida propia intacta con el snapshot congelado del efecto (no con el alimento actual). La hora
+      -- sigue la procedencia ya corregida del evento (D1): quitar la hora quita también la atribución user_declared.
+      update public.meal_entries set final_calories = (vals->>'calories')::integer, final_protein_g = (vals->>'proteinG')::numeric,
+          final_carbs_g = (vals->>'carbsG')::numeric, final_fat_g = (vals->>'fatG')::numeric,
+          description = ownlevel_private.supp_meal_description(vals, ef.config->'food'),
+          consumed_at = ownlevel_private.supp_meal_time(ev), consumed_at_source = ownlevel_private.supp_meal_time_source(ev)
+       where id = meal.id and user_id = u;
+      select * into meal from public.meal_entries where id = meal.id;
+      update public.supplement_nutrition_effects set meal_updated_at = meal.updated_at, meal_values = vals, updated_at = clock_timestamp()
+       where id = ef.id;
+    end if;
     result := jsonb_build_object('status', 'saved', 'event', ownlevel_private.supp_event_json(ev));
   end if;
   perform ownlevel_private.supp_ledger_complete(u, 'supplements.event.correct.v1', key, code, result, array[ev.supplement_id]);
@@ -555,14 +751,14 @@ begin
     return query select 409::smallint, ownlevel_private.supp_conflict('IDEMPOTENCY_KEY_REUSED', 'La clave ya fue usada con otros datos.'), false; return;
   end if;
   if ledger.state = 'completed' then return query select ledger.response_status, ledger.response_body, true; return; end if;
-  -- Orden de filas igual al de Nutrición: días de las comidas propias (FOR UPDATE) → eventos → efectos → comidas.
+  -- Orden de filas = Web/Nutrición: comidas propias (FOR UPDATE) → sus días (FOR UPDATE) → eventos → efectos.
+  perform 1 from public.meal_entries m where m.user_id = u and m.id in (select ef.meal_entry_id from public.supplement_nutrition_effects ef
+   where ef.user_id = u and ef.operation_id = opid and ef.mode = 'created') order by m.id for update;
   perform 1 from public.day_logs dd where dd.user_id = u and dd.id in (select m.day_log_id from public.supplement_nutrition_effects ef
     join public.meal_entries m on m.id = ef.meal_entry_id and m.user_id = u
    where ef.user_id = u and ef.operation_id = opid and ef.mode = 'created') order by dd.id for update;
   perform 1 from public.supplement_events where user_id = u and operation_id = opid order by id for update;
   perform 1 from public.supplement_nutrition_effects where user_id = u and operation_id = opid order by id for update;
-  perform 1 from public.meal_entries m where m.user_id = u and m.id in (select ef.meal_entry_id from public.supplement_nutrition_effects ef
-   where ef.user_id = u and ef.operation_id = opid and ef.mode = 'created') order by m.id for update;
   touched := array(select distinct supplement_id from public.supplement_events where user_id = u and operation_id = opid);
   select min(log_date) into d from public.supplement_events where user_id = u and operation_id = opid;
   if not exists (select 1 from public.supplement_events where user_id = u and operation_id = opid) then
@@ -588,8 +784,10 @@ begin
     code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_DAY_CHANGED', 'Primero deshacé la omisión del restante.', jsonb_build_object('date', d));
   elsif exists (select 1 from public.supplement_nutrition_effects ef join public.meal_entries m on m.id = ef.meal_entry_id and m.user_id = u
        where ef.user_id = u and ef.operation_id = opid and ef.mode = 'created' and m.deleted_at is null
-         and m.updated_at is distinct from ef.meal_updated_at) then
-    -- La comida propia fue editada en Nutrición: no se borra ni se deshace a medias.
+         and (m.updated_at is distinct from ef.meal_updated_at
+           or not exists (select 1 from public.supplement_events e join public.day_logs dd on dd.id = m.day_log_id and dd.user_id = u
+                           where e.id = ef.event_id and e.user_id = u and dd.log_date = e.log_date))) then
+    -- La comida propia fue editada, movida o restaurada fuera de Suplementos: no se borra ni se deshace a medias.
     code := 409; result := ownlevel_private.supp_conflict('SUPPLEMENT_NUTRITION_CHANGED', 'La comida de esta acción cambió en Nutrición. No se deshizo nada.', jsonb_build_object('date', d));
   else
     with done as (
@@ -617,7 +815,8 @@ begin
   foreach f in array array[
     'ownlevel_private.supplement_nutrition_effects_owner()', 'ownlevel_private.supp_food_values(jsonb,numeric)',
     'ownlevel_private.supp_meal_description(jsonb,jsonb)', 'ownlevel_private.supp_meal_label(uuid,public.supplement_events)',
-    'ownlevel_private.supp_meal_time(public.supplement_events,date)', 'ownlevel_private.supp_meal_time_source(public.supplement_events,date)',
+    'ownlevel_private.supp_meal_time(public.supplement_events)', 'ownlevel_private.supp_meal_time_source(public.supplement_events)',
+    'ownlevel_private.supp_resolve_nutrition(uuid,uuid,jsonb,jsonb)',
     'ownlevel_private.supp_event_json(public.supplement_events)', 'ownlevel_private.supp_version_json(uuid,public.supplement_schedule_versions)',
     'ownlevel_private.supp_schedule_input(jsonb)', 'ownlevel_private.supp_insert_version(uuid,uuid,date,jsonb,uuid[])',
     'ownlevel_private.supp_copy_version(uuid,uuid,uuid,date,boolean)'] loop
