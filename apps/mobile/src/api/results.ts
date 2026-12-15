@@ -96,7 +96,14 @@ export type MobileApiMutationResult<T> =
         | 'SESSION_EXERCISE_ALREADY_EXISTS'
         | 'NO_COMPLETED_SETS'
         | 'SESSION_NOT_COMPLETED'
-        | 'SESSION_DISCARDED';
+        | 'SESSION_DISCARDED'
+        | 'SUPPLEMENT_CHANGED'
+        | 'SUPPLEMENT_DAY_CHANGED'
+        | 'SUPPLEMENT_EVENT_CHANGED'
+        | 'SUPPLEMENT_CONTEXT_CHANGED'
+        | 'SUPPLEMENT_NUTRITION_CHANGED'
+        | 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED'
+        | 'SUPPLEMENT_DELETED';
       message: string;
       data?: T;
       meta: MobileApiResultMeta;

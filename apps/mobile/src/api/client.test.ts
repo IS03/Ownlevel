@@ -637,3 +637,12 @@ it.each(['expired','settled-401','adopted-401'] as const)('keeps interactive rec
  expect(setup.getAccessToken).toHaveBeenCalledTimes(1);expect(setup.revalidateAfterUnauthorized).not.toHaveBeenCalled();
  expect(fetcher).toHaveBeenCalledTimes(scenario==='expired'?1:2);clearConfirmedReads(client);
 });
+
+describe('Supplement catalog conflict codes',()=>{
+ it.each(['SUPPLEMENT_CHANGED','SUPPLEMENT_SCHEDULE_DAY_OBSERVED','SUPPLEMENT_DELETED'])('%s stays explicit without retry',async code=>{
+  const fetchImplementation=jest.fn(async()=>response(409,{error:code,message:'Revisá lo último'})) as unknown as typeof fetch;
+  const d=dependencies({fetchImplementation});const client=createMobileApiClient(d.values);
+  const result=await client.request({method:'POST',path:'/api/mobile/v1/supplements/id/schedule',body:{},parse:()=>undefined});
+  expect(result).toMatchObject({status:'conflict',code,message:'Revisá lo último'});expect(fetchImplementation).toHaveBeenCalledTimes(1);
+ });
+});

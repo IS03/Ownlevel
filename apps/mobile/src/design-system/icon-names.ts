@@ -60,7 +60,15 @@ export type AppIconName =
   | 'trash'
   | 'warning'
   | 'water'
-  | 'work';
+  | 'work'
+  // Supplement catalogue icons (F1.2a): the closed `iconKey` list of the API; `pill`, `leaf`, `heart`, `sun`, `moon` and `sparkles` already exist.
+  | 'capsule'
+  | 'tablet'
+  | 'powder'
+  | 'drop'
+  | 'bottle'
+  | 'bolt'
+  | 'generic';
 
 export type AppIconProps = {
   accessibilityLabel?: string;
@@ -131,4 +139,11 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   warning: 'exclamationmark.triangle.fill',
   water: 'drop.fill',
   work: 'briefcase',
+  capsule: 'capsule',
+  tablet: 'pill',
+  powder: 'cube',
+  drop: 'drop',
+  bottle: 'waterbottle',
+  bolt: 'bolt',
+  generic: 'square.grid.2x2',
 };

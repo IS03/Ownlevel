@@ -1,0 +1,90 @@
+import { describe, expect, it } from '@jest/globals';
+import {
+  activeSupplements, archivedSupplements, currentVersion, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
+  scheduleDraftFrom, scheduleSummary, toggleWeekday, validateScheduleDraft, validateSupplementDraft, weekdaysText,
+} from './model';
+import { catalog, foodId, supplement, version } from './fixture.test-helper';
+
+const today = '2026-12-15';
+const valid = () => ({ ...newSupplementDraft(today), name: '  Creatina   mono ' });
+
+describe('supplement form model', () => {
+  it('parses amounts like the contract: > 0, ≤ 1.000.000, up to 4 decimals, comma or dot', () => {
+    expect(parseAmount('1,5')).toBe(1.5);
+    expect(parseAmount('0.0001')).toBe(0.0001);
+    expect(parseAmount('1000000')).toBe(1_000_000);
+    for (const bad of ['', '0', '0,0', '-1', '1,00001', '1000000,1', 'abc', '1,2,3', ' ']) expect(parseAmount(bad)).toBeNull();
+  });
+  it('validates the name (trimmed, collapsed, 1–80) and the date (not in the past)', () => {
+    expect(validateSupplementDraft(valid(), today).fields?.name).toBe('Creatina mono');
+    expect(validateSupplementDraft({ ...valid(), name: '   ' }, today).errors.name).toBeDefined();
+    expect(validateSupplementDraft({ ...valid(), name: 'x'.repeat(81) }, today).fields).toBeUndefined();
+    expect(validateSupplementDraft({ ...valid(), effectiveFrom: '2026-12-14' }, today).errors.effectiveFrom).toBeDefined();
+    expect(validateSupplementDraft({ ...valid(), effectiveFrom: '2026-12-16' }, today).fields?.effectiveFrom).toBe('2026-12-16');
+  });
+  it('validates frequency, weekdays and slots', () => {
+    const d = emptyScheduleDraft();
+    expect(validateScheduleDraft({ ...d, frequency: 'weekdays', weekdays: 0 }).errors.weekdays).toBeDefined();
+    expect(validateScheduleDraft({ ...d, frequency: 'weekdays', weekdays: 0b1000001 }).schedule).toMatchObject({ frequency: 'weekdays', weekdays: 65 });
+    expect(validateScheduleDraft({ ...d, frequency: 'daily', weekdays: 5 }).schedule?.weekdays).toBeNull();
+    expect(validateScheduleDraft({ ...d, slots: [] }).errors.slots).toBeDefined();
+    expect(validateScheduleDraft({ ...d, frequency: 'occasional', slots: [] }).schedule?.slots).toEqual([]);
+    expect(validateScheduleDraft({ ...d, slots: Array.from({ length: 13 }, (_, i) => ({ ...d.slots[0], id: `s${i}` })) }).errors.slots).toBeDefined();
+    const slot = d.slots[0];
+    expect(validateScheduleDraft({ ...d, slots: [{ ...slot, dose: '0' }] }).errors.doses[slot.id]).toBeDefined();
+    expect(validateScheduleDraft({ ...d, slots: [{ ...slot, localTime: '8:30' }] }).errors.times[slot.id]).toBeDefined();
+    expect(validateScheduleDraft({ ...d, slots: [{ ...slot, localTime: '08:30', dose: '1,25' }] }).schedule?.slots).toEqual([{ slotKey: null, moment: 'morning', localTime: '08:30', dose: 1.25 }]);
+  });
+  it('validates units, custom label and equivalence', () => {
+    const d = emptyScheduleDraft();
+    expect(validateScheduleDraft({ ...d, unit: 'custom', customUnitLabel: ' ' }).errors.customUnitLabel).toBeDefined();
+    expect(validateScheduleDraft({ ...d, unit: 'custom', customUnitLabel: 'x'.repeat(25) }).errors.customUnitLabel).toBeDefined();
+    expect(validateScheduleDraft({ ...d, unit: 'custom', customUnitLabel: ' sobre  ' }).schedule).toMatchObject({ unit: 'custom', customUnitLabel: 'sobre' });
+    expect(validateScheduleDraft({ ...d, unit: 'g', customUnitLabel: 'ignored' }).schedule?.customUnitLabel).toBeNull();
+    expect(validateScheduleDraft({ ...d, equivalenceOn: true, equivalenceQuantity: '' }).errors.equivalence).toBeDefined();
+    expect(validateScheduleDraft({ ...d, unit: 'mg', equivalenceOn: true, equivalenceQuantity: '5', equivalenceUnit: 'mg' }).errors.equivalence).toBeDefined();
+    expect(validateScheduleDraft({ ...d, equivalenceOn: true, equivalenceQuantity: '500', equivalenceUnit: 'mg' }).schedule?.equivalence).toEqual({ quantity: 500, unit: 'mg' });
+    expect(validateScheduleDraft({ ...d, equivalenceOn: false, equivalenceQuantity: '9' }).schedule?.equivalence).toBeNull();
+  });
+  it('nutrition: none removes explicitly, a chosen food needs its explicit factor, keep needs the same unit and label', () => {
+    const d = emptyScheduleDraft();
+    expect(validateScheduleDraft(d).schedule?.nutrition).toBeNull();
+    const food = { foodId, name: 'Creatina', servingUnit: 'g', version: 'b'.repeat(64) };
+    expect(validateScheduleDraft({ ...d, nutrition: { mode: 'food', food, quantityPerUnit: '' } }).errors.nutrition).toBeDefined();
+    expect(validateScheduleDraft({ ...d, nutrition: { mode: 'food', food, quantityPerUnit: '2,5' } }).schedule?.nutrition).toEqual({ foodId, foodVersion: 'b'.repeat(64), quantityPerUnit: 2.5 });
+    const withFood = { ...version, nutrition: { food: { ...food, servingQuantity: 5, calories: 10, proteinG: null, carbsG: null, fatG: null, precision: null }, quantityPerUnit: 1.5 } };
+    const kept = scheduleDraftFrom(withFood);
+    expect(kept.nutrition.mode).toBe('keep');
+    expect(validateScheduleDraft(kept).schedule?.nutrition).toEqual({ keep: true });
+    expect(validateScheduleDraft({ ...kept, unit: 'tablet' }).errors.nutrition).toBeDefined();
+    expect(validateScheduleDraft({ ...kept, unit: 'custom', customUnitLabel: 'sobre' }).errors.nutrition).toBeDefined();
+    expect(validateScheduleDraft({ ...kept, nutrition: { mode: 'none' } }).schedule?.nutrition).toBeNull();
+  });
+  it('an existing schedule keeps its slot keys so history continues', () => {
+    const draft = scheduleDraftFrom(version);
+    expect(draft.slots[0]).toMatchObject({ slotKey: version.slots[0].slotKey, dose: '2', localTime: '08:30' });
+    expect(validateScheduleDraft(draft).schedule?.slots[0].slotKey).toBe(version.slots[0].slotKey);
+  });
+  it('formats doses, equivalence, weekdays and summaries in Argentine Spanish', () => {
+    expect(doseText(1, 'capsule', null)).toBe('1 cápsula');
+    expect(doseText(1.5, 'scoop', null)).toBe('1,5 scoops');
+    expect(doseText(2, 'custom', 'sobre')).toBe('2 sobre');
+    expect(equivalenceText({ quantity: 500, unit: 'mg' }, 'capsule', null)).toBe('1 cápsula = 500 mg');
+    expect(weekdaysText(0b0011111)).toBe('Lun, Mar, Mié, Jue, Vie');
+    expect(weekdaysText(127)).toBe('Todos los días');
+    expect(toggleWeekday(0b0000001, 0)).toBe(0);
+    expect(scheduleSummary(version)).toBe('Todos los días · 1 toma');
+    expect(dailyTotalText(version)).toBeNull();
+    expect(dailyTotalText({ ...version, slots: [...version.slots, { ...version.slots[0], slotKey: foodId, position: 1, dose: 1 }] })).toBe('3 cápsulas por día');
+  });
+  it('orders active supplements, separates archived and picks the version in force', () => {
+    const later = { ...supplement, id: '52200000-0000-4000-8000-000000000002', sortOrder: 1, name: 'Zinc' };
+    const archived = { ...supplement, id: '52200000-0000-4000-8000-000000000003', archivedAt: '2026-12-10T00:00:00Z' };
+    const c = { ...catalog, supplements: [later, archived, supplement] };
+    expect(activeSupplements(c).map(s => s.name)).toEqual(['Magnesio', 'Zinc']);
+    expect(archivedSupplements(c)).toEqual([archived]);
+    const future = { ...version, id: '52200000-0000-4000-8000-0000000000b2', effectiveFrom: '2026-12-20' };
+    expect(currentVersion({ ...supplement, versions: [{ ...version, effectiveTo: '2026-12-20' }, future] }, today)?.id).toBe(version.id);
+    expect(currentVersion({ ...supplement, versions: [future] }, today)?.id).toBe(future.id);
+  });
+});

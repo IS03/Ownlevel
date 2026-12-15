@@ -355,7 +355,14 @@ export function createMobileApiClient({
             conflictCode === 'SESSION_EXERCISE_ALREADY_EXISTS' ||
             conflictCode === 'NO_COMPLETED_SETS' ||
             conflictCode === 'SESSION_NOT_COMPLETED' ||
-            conflictCode === 'SESSION_DISCARDED';
+            conflictCode === 'SESSION_DISCARDED' ||
+            conflictCode === 'SUPPLEMENT_CHANGED' ||
+            conflictCode === 'SUPPLEMENT_DAY_CHANGED' ||
+            conflictCode === 'SUPPLEMENT_EVENT_CHANGED' ||
+            conflictCode === 'SUPPLEMENT_CONTEXT_CHANGED' ||
+            conflictCode === 'SUPPLEMENT_NUTRITION_CHANGED' ||
+            conflictCode === 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED' ||
+            conflictCode === 'SUPPLEMENT_DELETED';
           if (knownConflict) {
             // These conflicts carry server truth the caller needs: an unparseable body is not a usable conflict.
             const withTruth = conflictCode === 'ACTIVE_SESSION_EXISTS' || conflictCode === 'MEAL_CHANGED'
