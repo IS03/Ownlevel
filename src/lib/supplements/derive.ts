@@ -40,6 +40,46 @@ export type RawSupplementEvent = {
   voidedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** F1.1b: efecto nutricional. null = solo suplemento. Ausente en servidores F1.1a. */
+  nutrition?: SupplementNutritionEffect | null;
+};
+
+/** Valores de la comida propia, escalados con el snapshot congelado del alimento (no se suman en Suplementos). */
+export type SupplementMealValues = {
+  foodQuantity: number;
+  foodUnit: string;
+  calories: number;
+  proteinG: number;
+  carbsG: number;
+  fatG: number;
+};
+
+export type SupplementNutritionEffect = {
+  mode: 'created' | 'linked';
+  /** null si la comida fue eliminada definitivamente; nunca se recrea. */
+  mealId: string | null;
+  /** false = «comida no disponible» (borrada en Nutrición). */
+  mealAvailable: boolean;
+  /** Solo created: la comida propia fue editada en Nutrición; corregir o deshacer devuelve conflicto. */
+  mealChangedElsewhere: boolean;
+  values: SupplementMealValues | null;
+};
+
+export type SupplementNutritionConfig = {
+  food: {
+    foodId: string;
+    name: string;
+    servingQuantity: number;
+    servingUnit: string;
+    calories: number;
+    proteinG: number;
+    carbsG: number;
+    fatG: number;
+    precision: string | null;
+    version: string;
+  };
+  /** Cantidad del alimento (en servingUnit) por 1 unidad del suplemento. */
+  quantityPerUnit: number;
 };
 
 export type RawSlot = {
@@ -59,6 +99,8 @@ export type RawVersion = {
   unit: SupplementUnit;
   customUnitLabel: string | null;
   equivalence: { quantity: number; unit: SupplementUnit } | null;
+  /** F1.1b: vínculo nutricional de la versión. Ausente en servidores F1.1a. */
+  nutrition?: SupplementNutritionConfig | null;
   slots: RawSlot[];
 };
 

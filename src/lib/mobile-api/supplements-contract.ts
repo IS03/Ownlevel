@@ -1,4 +1,4 @@
-// Mobile API v1 — Suplementos (F1.1a #774). Contrato: docs/mobile/supplements-api.md.
+// Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776). Contrato: docs/mobile/supplements-api.md.
 // El cuerpo se valida en forma aquí y estrictamente en la RPC; la identidad sale del bearer, nunca del cuerpo.
 import { MobileApiValidationError } from "./auth";
 
@@ -92,6 +92,14 @@ const VALIDATION_MESSAGES: Record<string, string> = {
   DUPLICATE_OCCURRENCE: "La misma toma aparece dos veces.",
   CONFIRMATION_MISMATCH: "Para eliminarlo, escribí el nombre del suplemento.",
   INVALID_ORDER: "Revisá el orden de tus suplementos.",
+  INVALID_NUTRITION: "Revisá cómo querés registrar el aporte nutricional.",
+  NUTRITION_GROUP_NOT_ALLOWED: "En grupo solo se registra el suplemento. Para sumar la comida, registralo solo.",
+  NUTRITION_NOT_CONFIGURED: "Este suplemento no tiene un alimento vinculado para ese día.",
+  NUTRITION_WITHOUT_CALORIES: "Con esa cantidad el alimento no suma calorías. Registralo solo como suplemento.",
+  NUTRITION_OUT_OF_RANGE: "Esa cantidad da valores nutricionales fuera de rango.",
+  FOOD_UNAVAILABLE: "Ese alimento ya no está disponible.",
+  FOOD_CHANGED: "El alimento cambió. Volvé a elegirlo.",
+  FOOD_WITHOUT_CALORIES: "Un alimento sin calorías no se puede registrar como comida.",
 };
 
 export function supplementValidationMessage(reason: string | undefined): string {
