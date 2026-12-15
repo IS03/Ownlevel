@@ -10,8 +10,8 @@ import type { Supplement, SupplementOperation } from '@/api/supplements';
 import type { SupplementController, SupplementState } from './controller';
 import { IconPicker } from './icon-picker';
 import {
-  activeSupplements, addDays, archivedSupplements, baseVersionFor, currentVersion, doseText, dailyTotalText, equivalenceText, formatDisplayDate, momentLabels,
-  newSupplementDraft, replacedVersions, sameSchedule, scheduleDraftFrom, scheduleSummary, supplementIcon, unitText, upcomingVersion, validateScheduleDraft,
+  activeSupplements, addDays, archivedSupplements, currentVersion, draftBaseFor, doseText, dailyTotalText, equivalenceText, formatDisplayDate, momentLabels,
+  newSupplementDraft, replacedVersions, sameSchedule, scheduleSummary, supplementIcon, unitText, upcomingVersion, validateScheduleDraft,
   validateSupplementDraft, type SupplementDraft,
 } from './model';
 import { useSupplements } from './provider';
@@ -358,16 +358,16 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
   const { supplement } = snapshot;
   const firstDate = addDays(snapshot.today, 1);
   const [date, setDate] = useState(firstDate);
-  const [base, setBase] = useState(() => baseVersionFor(supplement, firstDate, snapshot.today));
-  const [draft, setDraft] = useState(() => scheduleDraftFrom(base));
+  const [base, setBase] = useState(() => draftBaseFor(supplement, firstDate, snapshot.today));
+  const [draft, setDraft] = useState(base.draft);
   const [submitted, setSubmitted] = useState(false);
   useWhenConfirmed(state, origin, 'schedule', () => router.back(), supplement.id);
   const changeDate = (next: string) => {
     if (next === '' || next < liveToday) { setDate(next); return; }
-    const nextBase = baseVersionFor(supplement, next, snapshot.today);
-    if (nextBase?.id === base?.id) { setDate(next); return; }
-    const apply = () => { setDate(next); setBase(nextBase); setDraft(scheduleDraftFrom(nextBase)); };
-    if (sameSchedule(draft, scheduleDraftFrom(base))) { apply(); return; }
+    const nextBase = draftBaseFor(supplement, next, snapshot.today);
+    if (nextBase.version?.id === base.version?.id && nextBase.effective === base.effective) { setDate(next); return; }
+    const apply = () => { setDate(next); setBase(nextBase); setDraft(nextBase.draft); };
+    if (sameSchedule(draft, base.draft)) { apply(); return; }
     Alert.alert('¿Cambiar la fecha?', 'Ese día está vigente otra pauta, con otras tomas y otro alimento. Si seguís, el borrador se reinicia con esa pauta.', [
       { text: 'Seguir editando', style: 'cancel' }, { text: 'Reiniciar borrador', style: 'destructive', onPress: apply },
     ]);
@@ -376,7 +376,8 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
   const dateError = observed && date === liveToday ? 'Hoy ya tiene tomas registradas: elegí mañana o una fecha posterior.' : startError(date, liveToday);
   const result = validateScheduleDraft(draft);
   const replaced = replacedVersions(supplement, date).find(v => v.nutrition);
-  const replacedNote = replaced?.nutrition ? `La pauta programada desde el ${formatDisplayDate(replaced.effectiveFrom)} tiene ${replaced.nutrition.food.name}: al guardar la reemplazás.` : null;
+  const noBaseNote = base.effective || !base.version?.nutrition ? null : 'Ese día todavía no hay una pauta vigente: partís de la actual y el alimento vinculado hay que elegirlo de nuevo.';
+  const replacedNote = noBaseNote ?? (replaced?.nutrition ? `La pauta programada desde el ${formatDisplayDate(replaced.effectiveFrom)} tiene ${replaced.nutrition.food.name}: al guardar la reemplazás.` : null);
   return (
     <>
       <Heading level={2}>{supplement.name}</Heading>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import {
-  activeSupplements, addDays, archivedSupplements, baseVersionFor, currentVersion, formatDisplayDate, parseDisplayDate, replacedVersions, sameSchedule, versionAt, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
+  activeSupplements, addDays, archivedSupplements, baseVersionFor, draftBaseFor, currentVersion, formatDisplayDate, parseDisplayDate, replacedVersions, sameSchedule, versionAt, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
   scheduleDraftFrom, scheduleSummary, toggleWeekday, validateScheduleDraft, validateSupplementDraft, weekdaysText,
 } from './model';
 import { catalog, foodId, supplement, version } from './fixture.test-helper';
@@ -115,5 +115,15 @@ describe('versions by effective date', () => {
     expect(sameSchedule(scheduleDraftFrom(version), scheduleDraftFrom(version))).toBe(true);
     expect(sameSchedule(scheduleDraftFrom(version), { ...scheduleDraftFrom(version), unit: 'g' })).toBe(false);
   });
+  it('with no version in force that day the current one is only a template: the food link is not carried', () => {
+    const linked = { ...version, nutrition: { food: { foodId: '1', name: 'X', servingQuantity: 1, servingUnit: 'g', calories: 1, proteinG: null, carbsG: null, fatG: null, precision: null, version: 'v' }, quantityPerUnit: 2 } };
+    const firstLater = { ...supplement, versions: [{ ...linked, effectiveFrom: '2026-12-20' }] };
+    const before = draftBaseFor(firstLater, '2026-12-16', today);
+    expect(before.effective).toBe(false);
+    expect(before.draft.nutrition).toEqual({ mode: 'none' });
+    expect(before.draft.slots.length).toBe(linked.slots.length);
+    const inForce = draftBaseFor(firstLater, '2026-12-21', today);
+    expect(inForce.effective).toBe(true);
+    expect(inForce.draft.nutrition.mode).toBe('keep');
+  });
 });
-

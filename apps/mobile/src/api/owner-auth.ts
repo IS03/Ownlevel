@@ -24,9 +24,13 @@ export function bindAuthToOwner(auth: MobileApiAuthPort, owner: string, currentO
     getAccessToken: async () => {
       if (currentOwner() !== owner) return foreign;
       const result = await auth.getAccessToken();
+      // The session may have moved to another account while the token was awaited: a late result is retired even if it
+      // carries the owner's own token (and never carries the new account's).
+      if (currentOwner() !== owner) return foreign;
       return result.status === 'ok' && tokenSubject(result.accessToken) !== owner ? foreign : result;
     },
     peekAccessToken: auth.peekAccessToken && (() => {
+      if (currentOwner() !== owner) return foreign;
       const result = auth.peekAccessToken!();
       return result.status === 'ok' && tokenSubject(result.accessToken) !== owner ? foreign : result;
     }),
@@ -34,6 +38,7 @@ export function bindAuthToOwner(auth: MobileApiAuthPort, owner: string, currentO
       // Never ask the shared port to revalidate (and possibly invalidate) a session that is no longer this account's.
       if (tokenSubject(rejected) !== owner || currentOwner() !== owner) return foreign;
       const result = await auth.revalidateAfterUnauthorized(rejected);
+      if (currentOwner() !== owner) return foreign;
       if (result.status === 'renewed') return tokenSubject(result.accessToken) === owner && result.session.user.id === owner ? result : foreign;
       if (result.status === 'valid') return result.session.user.id === owner ? result : foreign;
       return result;

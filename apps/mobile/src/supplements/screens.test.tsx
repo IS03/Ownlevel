@@ -309,6 +309,15 @@ describe('the schedule follows the version in force on the effective date', () =
     expect(mockController.submit).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: '2026-12-21',
       schedule: expect.objectContaining({ unit: 'scoop', nutrition: { keep: true } }) }), expect.any(String));
   });
+  it('a date before the first (future) schedule has no version in force: «Conservar» is not offered and the food is chosen again', () => {
+    const only = { ...supplement, versions: [{ ...supplement.versions[0], effectiveFrom: '2026-12-20', effectiveTo: null, ...linked('Creatina', 1.5) }] };
+    mockState = ready({ catalog: { ...catalog, supplements: [only] } });
+    const view = show2(<SupplementScheduleScreen />);
+    expect(view.queryByLabelText('Conservar')).toBeNull();
+    expect(view.getByText(/todavía no hay una pauta vigente/)).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-save'));
+    expect(mockController.submit).toHaveBeenCalledWith(expect.objectContaining({ schedule: expect.objectContaining({ nutrition: null }) }), expect.any(String));
+  });
   it('the keep decision refers to the version at the chosen date: a unit change on that date blocks «Conservar»', () => {
     const s = withFuture(futureVersion({ unit: 'scoop', ...linked('Whey', 30) }), linked('Creatina', 1.5));
     mockState = ready({ catalog: { ...catalog, supplements: [s] } });

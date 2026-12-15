@@ -47,6 +47,47 @@ describe('owner-bound auth port', () => {
   });
 });
 
+describe('late results after an account switch', () => {
+  it('a late token result of A is retired once the session is B, without sending or retrying', async () => {
+    let current: string = A;
+    let release!: () => void;
+    const inner = port({ getAccessToken: async () => { await new Promise<void>(r => { release = r; }); return { status: 'ok', accessToken: tokenFor(A) }; } });
+    const bound = bindAuthToOwner(inner, A, () => current);
+    const pending = bound.getAccessToken();
+    await Promise.resolve();
+    current = B;
+    release();
+    expect(await pending).toEqual({ status: 'unavailable', session: null });
+  });
+  it('a late revalidation result of A is retired too (valid or renewed), and peek checks the owner', async () => {
+    for (const result of [{ status: 'valid', session: session(A) }, { status: 'renewed', accessToken: tokenFor(A), session: session(A) }] as const) {
+      let current: string = A;
+      let release!: () => void;
+      const inner = port({ revalidateAfterUnauthorized: async () => { await new Promise<void>(r => { release = r; }); return result; } });
+      const pending = bindAuthToOwner(inner, A, () => current).revalidateAfterUnauthorized(tokenFor(A));
+      await Promise.resolve();
+      current = B;
+      release();
+      expect((await pending).status).toBe('unavailable');
+    }
+    const peek = jest.fn(() => ({ status: 'ok', accessToken: tokenFor(A) }) as never);
+    expect((bindAuthToOwner(port({ peekAccessToken: peek }), A, () => B).peekAccessToken!() as { status: string }).status).toBe('unavailable');
+    expect(peek).not.toHaveBeenCalled();
+  });
+  it('through the real client: the late A token never produces a request', async () => {
+    let current: string = A;
+    let release!: () => void;
+    const inner = port({ getAccessToken: async () => { await new Promise<void>(r => { release = r; }); return { status: 'ok', accessToken: tokenFor(A) }; } });
+    const fetchImplementation = jest.fn(async () => new Response('{}', { status: 200 })) as unknown as typeof fetch;
+    const client = createMobileApiClient({ auth: bindAuthToOwner(inner, A, () => current), config: { baseUrl: 'https://api.test' } as never, runtime: { platform: 'ios', appVersion: '1', build: '1' } as never, fetchImplementation });
+    const pending = client.request({ method: 'POST', path: '/api/mobile/v1/supplements/x/archive', body: {}, parse: v => v });
+    await Promise.resolve();
+    current = B; release();
+    expect((await pending).status).toBe('unavailable');
+    expect(fetchImplementation).not.toHaveBeenCalled();
+  });
+});
+
 describe('account A write racing an account switch to B', () => {
   const config = { baseUrl: 'https://api.test' } as never;
   const runtime = { platform: 'ios', appVersion: '1', build: '1' } as never;

@@ -394,3 +394,61 @@ describe('SupplementController durable recovery', () => {
     expect(f.api.read).toHaveBeenCalledTimes(2);
   });
 });
+
+// ---------------------------------------------------------------- write barrier in the controller (final adjustments)
+
+describe('SupplementController write barrier', () => {
+  it.each([
+    ['error', { status: 'unavailable', meta }],
+    ['denied', { status: 'unauthorized', meta }],
+  ] as unknown as [string, Awaited<ReturnType<SupplementApi['read']>>][])('a retained callback cannot send after the refresh ended in %s', async (_n, answer) => {
+    const f = flaky();
+    await f.controller.initialize();
+    expect(f.controller.getSnapshot().load).toBe('ready');
+    // The screen captured `submit` while the data was confirmed (an open Alert); the refresh then fails.
+    const retained = () => f.controller.submit(archive);
+    f.api.read.mockResolvedValueOnce(answer);
+    await f.controller.load();
+    expect(f.controller.getSnapshot().load).not.toBe('ready');
+    await retained();
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect(f.map.size).toBe(0);
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', intent: null, notice: { kind: 'error' } });
+  });
+  it('without a confirmed catalogue nothing is sent', async () => {
+    const f = flaky();
+    f.api.read.mockResolvedValue({ status: 'unavailable', meta } as never);
+    await f.controller.initialize();
+    expect(f.controller.getSnapshot().catalog).toBeNull();
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+    expect(f.map.size).toBe(0);
+  });
+  it('a refresh in flight over a confirmed catalogue keeps the last confirmed data writable; a failed one does not', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    let release!: (v: Awaited<ReturnType<SupplementApi['read']>>) => void;
+    f.api.read.mockImplementationOnce(() => new Promise(r => { release = r; }));
+    const refreshing = f.controller.load();
+    await settle();
+    expect(f.controller.getSnapshot().load).toBe('ready');
+    release({ status: 'unavailable', meta } as never);
+    await refreshing;
+    await f.controller.submit(archive);
+    expect(f.api.write).not.toHaveBeenCalled();
+  });
+  it('recovering the SAME stored intent stays allowed with the read down, and a confirmed receipt is not turned into a failure', async () => {
+    const f = flaky();
+    await f.controller.initialize();
+    f.api.write.mockResolvedValueOnce(failure);
+    await f.controller.submit(archive);
+    expect(f.controller.getSnapshot().write).toBe('uncertain');
+    f.api.read.mockResolvedValue({ status: 'unavailable', meta } as never);
+    await f.controller.load();
+    await f.controller.recover();
+    expect(f.api.write).toHaveBeenCalledTimes(2);
+    expect(f.api.write.mock.calls[1][0].idempotencyKey).toBe('k1');
+    expect(f.controller.getSnapshot()).toMatchObject({ write: 'idle', intent: null, completed: { seq: 1, operation: 'archive' } });
+    expect(f.map.size).toBe(0);
+  });
+});

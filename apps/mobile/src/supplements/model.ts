@@ -74,6 +74,19 @@ export function baseVersionFor(supplement: Supplement, date: string, today: stri
   return versionAt(supplement, date) ?? currentVersion(supplement, today);
 }
 
+/**
+ * Draft template for a change on `date`. When a version is in force that day it is the effective base (the one `keep`
+ * refers to). When none is (the first schedule starts later, or the date precedes it) the current version is only a
+ * TEMPLATE for doses and times: the server rejects `keep` without a version in force, so the food link is not carried
+ * and has to be chosen again explicitly.
+ */
+export function draftBaseFor(supplement: Supplement, date: string, today: string): { version: SupplementVersion | null; effective: boolean; draft: ScheduleDraft } {
+  const inForce = versionAt(supplement, date);
+  const version = inForce ?? currentVersion(supplement, today);
+  const draft = scheduleDraftFrom(version);
+  return { version, effective: inForce !== null, draft: inForce ? draft : { ...draft, nutrition: { mode: 'none' } } };
+}
+
 export const addDays = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 /** `DD/MM/AAAA` as typed by the user, to an ISO civil date (null if it is not a real date). */
 export function parseDisplayDate(input: string): string | null {

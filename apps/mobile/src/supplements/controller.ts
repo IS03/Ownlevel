@@ -110,6 +110,13 @@ export class SupplementController {
    */
   async submit(request: SupplementRequest, origin: string | null = null) {
     if (this.disposed || this.busy || !this.journalRead || this.state.write !== 'idle' || this.state.intent) return;
+    // The write barrier lives here, not only in the UI: a callback kept from before a failed refresh or a denied session
+    // (an open confirmation, say) must not send from data that is no longer confirmed. Recovering the SAME stored intent
+    // (`recover`) stays allowed with the read down.
+    if (this.state.load !== 'ready' || !this.state.catalog) {
+      this.update({ notice: { kind: 'error', message: 'Tus datos no están actualizados, así que no guardamos el cambio. Actualizá y volvé a intentar.' } });
+      return;
+    }
     const stored: StoredSupplementIntent = { version: 1, intent: { ...request, idempotencyKey: this.key() } as SupplementIntent };
     this.busy = true; this.update({ write: 'pending', notice: null });
     try {
