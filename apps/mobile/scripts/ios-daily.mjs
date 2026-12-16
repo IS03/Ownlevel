@@ -69,6 +69,8 @@ function prepare() {
   if (existsSync(dailyProject) || existsSync(dailyWorkspace) || existsSync(generated)) {
     assert(existsSync(marker) && JSON.parse(readFileSync(marker, 'utf8')).generator === 'ios-daily-v1', 'Daily paths exist without our marker; refusing to overwrite.');
   }
+  // #798: Daily is derived from ios/, so a project generated with the Dev-only spike must never reach it.
+  assert(!readFileSync(join(originalProject, 'project.pbxproj'), 'utf8').includes('OwnlevelSpike798'), 'ios/ was generated with the Dev-only #798 spike. Regenerate it without OWNLEVEL_IOS_SPIKE_798 before preparing Daily.');
   const project = xcode.project(join(originalProject, 'project.pbxproj'));
   project.parseSync();
   project.getFirstProject().firstProject.projectDirPath = JSON.stringify(ios);
