@@ -185,6 +185,46 @@ describe.runIf(!!statusFile && !!container)("Historial de Suplementos F1.3a cont
     expect(after.versions.map((v: Json) => v.unit)).toEqual(["mg", "mg"]);
   });
 
+  it("pauta futura archivada sin hechos: el rango vacío no se lee (ni 503, ni obligaciones, ni cambio de pauta ficticio), tampoco tras restaurar", async () => {
+    const made = await mutate(owner, { operation: "create", name: "Pauta futura", iconKey: "capsule", effectiveFrom: shift(today, 5),
+      schedule: { frequency: "daily", weekdays: null, unit: "capsule", customUnitLabel: null, equivalence: null,
+        slots: [{ slotKey: null, moment: "midday", localTime: null, dose: 1 }] } });
+    expect(made.status).toBe(201);
+    const s = made.body.supplement as { id: string; updatedAt: string };
+    const archived = await mutate(owner, { operation: "archive", supplementId: s.id, expectedUpdatedAt: s.updatedAt });
+    expect(archived.status).toBe(200);
+    const versions = () => sql(`select count(*) filter (where effective_to = effective_from), count(*) from public.supplement_schedule_versions where supplement_id='${s.id}';`);
+    expect(versions()).toBe("1|1");
+    // El reloj no se puede adelantar: se desplaza el rango vacío al pasado, como queda cuando esa fecha ya pasó.
+    sql(`update public.supplement_schedule_versions set effective_from='${shift(today, -5)}', effective_to='${shift(today, -5)}' where supplement_id='${s.id}';`);
+    expect(versions()).toBe("1|1");
+
+    const q = `from=${shift(today, -10)}&to=${today}`;
+    const noObligations = { scheduledDays: 0, consumptionDays: 0, pendingContext: 0, occurrences: { eligible: 0 }, units: [],
+      constancy: { ratio: null }, resolution: { ratio: null }, observation: { ratio: null } };
+    const during = await history(s.id, q);
+    expect(during.status, JSON.stringify(during.body)).toBe(200);
+    expect(during.body.versions).toEqual([]);
+    expect(during.body.days).toHaveLength(11);
+    expect(during.body.days.every((d: Json) => d.versionId === null && d.status === "none")).toBe(true);
+    expect(during.body.metrics).toMatchObject(noObligations);
+    const compared = await explore(`period=custom&from=${shift(today, -7)}&to=${shift(today, -1)}&compareFrom=${shift(today, -14)}&compareTo=${shift(today, -8)}&measure=supplement.${s.id}.days`);
+    expect(compared.status, JSON.stringify(compared.body)).toBe(200);
+    expect(compared.body.current.supplement.comparison.scheduleChanged).toBe(false);
+
+    const restored = await mutate(owner, { operation: "restore", supplementId: s.id, expectedUpdatedAt: archived.body.supplement.updatedAt });
+    expect(restored.status).toBe(200);
+    const after = await history(s.id, q);
+    expect(after.status, JSON.stringify(after.body)).toBe(200);
+    expect(after.body.versions).toHaveLength(1);
+    expect(after.body.versions[0]).toMatchObject({ effectiveFrom: today, effectiveTo: null });
+    expect(after.body.days.slice(0, 10).every((d: Json) => d.versionId === null && d.status === "none")).toBe(true);
+    expect(after.body.metrics).toMatchObject({ scheduledDays: 1, occurrences: { eligible: 1, unregistered: 1 } });
+    const afterCompared = await explore(`period=custom&from=${shift(today, -6)}&to=${today}&compareFrom=${shift(today, -13)}&compareTo=${shift(today, -7)}&measure=supplement.${s.id}.days`);
+    expect(afterCompared.status, JSON.stringify(afterCompared.body)).toBe(200);
+    expect(afterCompared.body.current.supplement.comparison.scheduleChanged).toBe(false);
+  });
+
   it("Explorar de suplemento extremo a extremo: A/B, desglose y serie; ajeno 404; medidas existentes intactas", async () => {
     const s = await create(owner, "Explorar");
     const slot = s.versions[0].slots[0].slotKey, version = s.versions[0].id;

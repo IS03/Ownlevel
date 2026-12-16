@@ -224,3 +224,18 @@ describe("fechas futuras, rangos y agregación", () => {
     expect(unitLabel({ unit: "custom", customUnitLabel: "sobre" })).toBe("sobre");
   });
 });
+
+describe("parser: fechas inválidas", () => {
+  it("rechaza fechas imposibles sin lanzar RangeError", () => {
+    const valid = buildSupplementHistory({
+      today: "2026-12-16", from: "2026-12-16", to: "2026-12-16", through: "2026-12-16",
+      supplement: { id: "11111111-1111-4111-8111-111111111111", name: "Prueba", iconKey: "capsule", sortOrder: 0, archivedAt: null, updatedAt: "2026-12-16T00:00:00Z" },
+      versions: [], events: [], contexts: [],
+    });
+    expect(parseSupplementHistory(valid)).toBeDefined();
+    for (const bad of ["2026-13-01", "2026-12-99", "0000-00-00"]) {
+      for (const key of ["today", "from", "to", "through"]) expect(parseSupplementHistory({ ...valid, [key]: bad }), `${key}=${bad}`).toBeUndefined();
+      expect(parseSupplementHistory({ ...valid, days: [{ ...valid.days[0], date: bad }] }), `day=${bad}`).toBeUndefined();
+    }
+  });
+});

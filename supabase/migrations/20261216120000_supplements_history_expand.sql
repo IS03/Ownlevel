@@ -38,7 +38,8 @@ begin
     'today', today, 'from', p_from, 'to', p_to, 'through', last_day,
     'supplement', jsonb_build_object('id', s.id, 'name', s.name, 'iconKey', s.icon_key, 'sortOrder', s.sort_order,
       'archivedAt', s.archived_at, 'updatedAt', s.updated_at),
-    -- Versiones que se solapan con [from, through]: la pauta de CADA fecha, no la configuración actual.
+    -- Versiones que se solapan con [from, through]: la pauta de CADA fecha, no la configuración actual. Un rango vacío
+    -- (effective_to = effective_from) no rigió ningún día: solo guarda la configuración de un archivado y no es historia.
     'versions', (select coalesce(jsonb_agg(jsonb_build_object(
         'id', v.id, 'effectiveFrom', v.effective_from, 'effectiveTo', v.effective_to,
         'frequency', v.frequency, 'weekdays', v.weekdays, 'unit', v.unit, 'customUnitLabel', v.custom_unit_label,
@@ -51,6 +52,7 @@ begin
       ) order by v.effective_from), '[]'::jsonb)
       from public.supplement_schedule_versions v
      where v.user_id = u and v.supplement_id = s.id
+       and (v.effective_to is null or v.effective_to > v.effective_from)
        and v.effective_from <= last_day and (v.effective_to is null or v.effective_to > p_from)),
     -- Solo hechos vigentes (no anulados). Sin efecto nutricional ni comida: no hacen falta para métricas.
     'events', (select coalesce(jsonb_agg(jsonb_build_object(

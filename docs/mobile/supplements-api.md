@@ -177,7 +177,7 @@ Pruebas: `src/lib/mobile-api/supplements.local.test.ts` (16 casos, F1.1a) y `src
 ## Apagado (rollback) de F1
 
 La unidad de desactivación es F1 completa (decisión de Dirección, revisión Duet D3); no hay bandera ni apagado parcial de la integración nutricional. `supabase/rollbacks/supplements_nutrition_disable.sql` es autocontenido y atómico:
-- Revoca `EXECUTE` de las ocho RPC (tres lecturas —incluida `mobile_read_supplement_history` de F1.3a—, cinco escrituras) y `SELECT` directo de las tablas propias para `authenticated`; `anon` y `public` ya no tienen permisos.
+- Revoca `EXECUTE` de las RPC de F1 (dos lecturas y cinco escrituras de F1.1, más `mobile_read_supplement_history` de F1.3a solo si ya existe: el mismo script sirve antes y después de esa migración) y `SELECT` directo de las tablas propias para `authenticated`; `anon` y `public` ya no tienen permisos.
 - Sin `DROP`, sin revertir funciones, sin tocar comidas, días, totales ni el ledger. Las comidas creadas siguen siendo comidas comunes de Nutrición.
 - La API de Suplementos responde 503 `DATA_UNAVAILABLE`. Reactivar es volver a otorgar los mismos permisos en una transacción (procedimiento en el archivo); las intenciones inciertas se recuperan reenviando la misma clave.
 - Después de F1.1b reemplaza a `supplements_expand_disable.sql`, que no cubre `supplement_nutrition_effects`.
