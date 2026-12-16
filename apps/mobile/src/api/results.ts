@@ -33,6 +33,18 @@ export type MobileApiReadResult<T> =
       meta: MobileApiResultMeta;
     };
 
+export type MobileApiDeniedResult = Extract<MobileApiReadResult<never>, { status: 'auth_required' | 'unauthorized' | 'unavailable' }>;
+
+/**
+ * A confirmed authorization denial: no session, or the server answered 401 or 403. The client reports a 401 whose
+ * revalidation could not finish as `unavailable`/`auth` with `httpStatus` 401, so the status alone is not enough. An
+ * auth failure with no HTTP answer (no token could be obtained) is a temporary outage, not a denial.
+ */
+export function isDeniedResult<R extends { status: string; meta: MobileApiResultMeta }>(result: R): result is R & MobileApiDeniedResult {
+  return result.status === 'auth_required' || result.status === 'unauthorized'
+    || (result.status === 'unavailable' && (result.meta.httpStatus === 401 || result.meta.httpStatus === 403));
+}
+
 export type MobileApiMutationResult<T> =
   | { status: 'ok'; data: T; meta: MobileApiResultMeta }
   | {

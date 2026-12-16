@@ -1,4 +1,4 @@
-import type { MobileApiReadResult, MobileApiRequestResult } from '@/api/results';
+import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult, type MobileApiRequestResult } from '@/api/results';
 import type { SupplementCatalog } from '@/api/supplements';
 import type { SupplementDay, SupplementWriteIntent, SupplementWriteOperation, SupplementWriteReceipt } from '@/api/supplements-day';
 import { SupplementIntentRepository, type StoredSupplementIntent } from './storage';
@@ -11,6 +11,8 @@ export type SupplementApi = {
   read: () => Promise<MobileApiReadResult<SupplementCatalog>>;
   readDay: (date: string) => Promise<MobileApiReadResult<SupplementDay>>;
   write: (intent: SupplementWriteIntent) => Promise<MobileApiRequestResult<SupplementWriteReceipt>>;
+  /** Cancels the reads in flight, so a later read cannot share the answer of one asked for before. Writes are untouched. */
+  abandonReads?: () => void;
 };
 /** `date` marks a notice of a day write: it stays visible where the day is shown, with the day it refers to, until it is dismissed. */
 export type SupplementNotice = { kind: 'conflict' | 'invalid' | 'terminal' | 'info' | 'error'; message: string; code?: string; date?: string };
@@ -59,9 +61,6 @@ const REFRESH_MIN_MS = 1500;
 export const DAY_REUSE_MS = 30_000;
 const DAY_CACHE_LIMIT = 8;
 const unavailable = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } } as const;
-/** 401, or 403 (which the client answers as unavailable): an authorization answer, unlike a failure that may pass. */
-const isDenied = (result: MobileApiReadResult<unknown>) => result.status === 'auth_required' || result.status === 'unauthorized' || result.meta.httpStatus === 403;
-
 function touchesNutrition(receipt: SupplementWriteReceipt): boolean {
   switch (receipt.operation) {
     case 'register': return receipt.events.some(event => event.nutrition !== null);
@@ -76,6 +75,9 @@ export class SupplementController {
   private state: SupplementState = { load: 'loading', catalog: null, days: {}, write: 'blocked', intent: null, notice: null, completed: null };
   private listeners = new Set<() => void>();
   private disposed = false; private busy = false; private generation = 0; private seq = 0;
+  /** Grows with every denial, ours or one brought in: a write prepared before it must not be sent. */
+  private revocation = 0;
+  private deniedListener: ((result: MobileApiDeniedResult) => void) | null = null;
   /** The journal (stored intent) has been read: no write may start before that. */
   private journalRead = false;
   private journalInit: Promise<void> | null = null;
@@ -109,8 +111,27 @@ export class SupplementController {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach(listener => listener());
   }
-  /** Authorization was lost: nothing protected stays in memory, and an answer already on its way cannot bring it back. */
-  private revoke() {
+  /** Told when a read or a write of this controller is denied, after its own state has been dropped. */
+  onDenied(listener: (result: MobileApiDeniedResult) => void) {
+    this.deniedListener = listener;
+    return () => { if (this.deniedListener === listener) this.deniedListener = null; };
+  }
+  /** The other memory of Suplementos was denied: same effect as a denial of our own, and it is not reported back. */
+  revokeFromOutside() {
+    if (!this.disposed) this.drop();
+  }
+  private revoke(result: MobileApiDeniedResult) {
+    if (this.disposed) return;
+    this.drop();
+    this.deniedListener?.(result);
+  }
+  /**
+   * Authorization was lost: nothing protected stays in memory, and an answer already on its way cannot bring it back. The
+   * journal, the stored intent and the write state are not touched.
+   */
+  private drop() {
+    this.revocation++;
+    this.api.abandonReads?.();
     this.generation++;
     this.dayGeneration.forEach((value, date) => this.dayGeneration.set(date, value + 1));
     this.dayInflight.clear();
@@ -156,7 +177,7 @@ export class SupplementController {
     try { result = await this.api.read(); } catch { if (generation === this.generation) this.update({ load: 'error' }); return; }
     if (this.disposed || generation !== this.generation) return;
     if (result.status === 'ok') this.update({ load: 'ready', catalog: result.data });
-    else if (isDenied(result)) this.revoke();
+    else if (isDeniedResult(result)) this.revoke(result);
     else this.update({ load: 'error' });
   }
 
@@ -189,7 +210,7 @@ export class SupplementController {
       if (this.disposed || generation !== this.dayGeneration.get(date)) return;
       const current = this.state.days[date];
       if (result.status === 'ok') this.setDay(date, { load: 'ready', day: result.data, outdated: false });
-      else if (isDenied(result)) { this.revoke(); this.setDay(date, { load: 'denied', day: null, outdated: false }); }
+      else if (isDeniedResult(result)) { this.revoke(result); this.setDay(date, { load: 'denied', day: null, outdated: false }); }
       else this.setDay(date, { load: 'error', day: current?.day ?? null, outdated: current?.outdated ?? false });
     })().finally(() => { if (this.dayInflight.get(date) === run) this.dayInflight.delete(date); });
     this.dayInflight.set(date, run);
@@ -288,6 +309,7 @@ export class SupplementController {
       return stale('Tus datos no están actualizados, así que no guardamos el cambio. Actualizá y volvé a intentar.');
     }
     const stored: StoredSupplementIntent = { version: 1, intent: { ...request, idempotencyKey: this.key() } as SupplementWriteIntent };
+    const revocation = this.revocation;
     this.busy = true; this.update({ write: 'pending', notice: null });
     try {
       try { await this.repository.write(stored); } catch {
@@ -296,6 +318,15 @@ export class SupplementController {
       }
       // The account may have changed while persisting: the intent stays in its own journal and nothing is sent.
       if (this.disposed) return;
+      // Authorization was lost while persisting: the readings this write was built from are gone, and it was never sent.
+      if (this.revocation !== revocation) {
+        try { await this.repository.clear(stored.intent.idempotencyKey); } catch {
+          this.update({ write: 'uncertain', intent: stored, notice: { kind: 'info', message: 'No enviamos el cambio y no pudimos cerrar el registro local. Comprobar lo envía una sola vez.' } });
+          return;
+        }
+        this.update({ write: 'idle', intent: null, notice: { kind: 'info', message: 'Necesitás iniciar sesión de nuevo, así que no enviamos el cambio.', ...('date' in request ? { date: request.date } : {}) } });
+        return;
+      }
       this.origins.set(stored.intent.idempotencyKey, origin);
       this.update({ intent: stored });
       await this.send(stored);
@@ -362,8 +393,11 @@ export class SupplementController {
       this.update({ write: 'idle' });
       return;
     }
-    this.update({ write: 'uncertain', notice: { kind: 'info', message: result.status === 'unavailable'
-      ? 'No sabemos si se guardó. Comprobar reenvía el mismo cambio, sin duplicarlo.' : 'Tu sesión necesita revalidarse. El cambio sigue guardado: comprobalo cuando vuelva.' } });
+    // A denied write takes the protected readings with it, but not the intent: it stays stored and is only resent with its key.
+    const denied = isDeniedResult(result);
+    if (isDeniedResult(result)) this.revoke(result);
+    this.update({ write: 'uncertain', notice: { kind: 'info', message: denied
+      ? 'Tu sesión necesita revalidarse. El cambio sigue guardado: comprobalo cuando vuelva.' : 'No sabemos si se guardó. Comprobar reenvía el mismo cambio, sin duplicarlo.' } });
   }
 
   /**

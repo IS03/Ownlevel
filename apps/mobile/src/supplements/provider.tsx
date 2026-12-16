@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 import { useMobileApi } from '@/api';
 import { createMobileApiClient, type MobileApiClient } from '@/api/client';
 import { bindAuthToOwner } from '@/api/owner-auth';
-import { invalidateConfirmedReads, settledWritesFor } from '@/api/confirmed-read-cache';
+import { confirmedReads, invalidateConfirmedReads, settledWritesFor } from '@/api/confirmed-read-cache';
 import { shouldRefreshOnForeground } from '@/api/resource';
 import { fetchSupplementCatalog } from '@/api/supplements';
 import { fetchSupplementDay, writeSupplement } from '@/api/supplements-day';
@@ -36,6 +36,8 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!config || !runtime || !userId) return undefined;
     const life = new AbortController();
+    // Reads have their own signal: losing authorization cancels them without touching a write in flight.
+    let reads = new AbortController();
     const client: MobileApiClient = createMobileApiClient({
       auth: bindAuthToOwner({
         getAccessToken: () => auth.current.getAccessTokenForApi(),
@@ -44,13 +46,23 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       config, runtime,
     });
     const controller = new SupplementController(
-      { read: () => fetchSupplementCatalog(client, life.signal), readDay: date => fetchSupplementDay(client, date, life.signal), write: intent => writeSupplement(client, intent, life.signal) },
+      {
+        read: () => fetchSupplementCatalog(client, reads.signal),
+        readDay: date => fetchSupplementDay(client, date, reads.signal),
+        write: intent => writeSupplement(client, intent, life.signal),
+        abandonReads: () => { reads.abort(); reads = new AbortController(); },
+      },
       new SupplementIntentRepository(AsyncStorage, userId),
       undefined, undefined,
       // Settled writes elsewhere that can move a day (a finished session, a Nutrición mark or meal): the app client's own counter.
       () => settledWritesFor(appClient, ['training', 'nutrition']),
     );
     setCurrent({ userId, controller });
+    // Suplementos has two memories: this controller, and the app client's read cache (history, measures of Explorar). A
+    // denial seen by either drops both. `appClient` belongs to this same account, and the link dies with the controller.
+    const cache = appClient ? confirmedReads(appClient) : null;
+    const unlinkOut = controller.onDenied(result => cache?.denySupplements(result));
+    const unlinkIn = cache?.onSupplementsDenied(() => controller.revokeFromOutside());
     // Only the journal at start: the catalogue is read by the administration screens and the day by whoever shows it.
     void controller.initializeJournal();
     // A confirmed write that touched a meal moves what Nutrición and Inicio retain. Their reads live in the app client's cache
@@ -81,7 +93,7 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       if (shouldRefreshOnForeground(previous, next)) controller.foreground();
       previous = next;
     });
-    return () => { subscription.remove(); unsubscribe(); controller.dispose(); life.abort(); };
+    return () => { subscription.remove(); unsubscribe(); unlinkIn?.(); unlinkOut(); controller.dispose(); reads.abort(); life.abort(); };
   }, [appClient, config, runtime, userId]);
   const controller = current?.userId === userId ? current.controller : null;
   return <Context.Provider value={controller}>{children}</Context.Provider>;

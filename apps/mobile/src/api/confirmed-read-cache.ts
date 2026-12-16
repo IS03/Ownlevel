@@ -1,5 +1,5 @@
 import type { MobileApiClient } from './client';
-import type { MobileApiReadResult } from './results';
+import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult } from './results';
 import { ApiResourceController, type ResourceRefreshTrigger } from './resource';
 
 export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra' | 'supplements';
@@ -47,6 +47,7 @@ export class ConfirmedReadCache {
   private readonly foreground = new Map<RetainedRead<unknown>, Promise<void>>();
   private queued: { entry: RetainedRead<unknown>; owner: symbol }[] = [];
   private warming: { entry: RetainedRead<unknown>; owner: symbol; promoted: boolean } | null = null;
+  private readonly deniedListeners = new Set<() => void>();
   constructor(private readonly now: () => number = () => Date.now(), private readonly measure = record) {}
   get<T>(family: ReadFamily, key: string, load: Loader<T>): RetainedRead<T> {
     const scopedKey = `${family}|${key}`;
@@ -65,9 +66,12 @@ export class ConfirmedReadCache {
         catch { result = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } }; }
         if (!signal.aborted) {
           if (result.status === 'ok') entry.invalidated = false;
-          else if (result.status === 'auth_required' || result.status === 'unauthorized' || result.meta.httpStatus === 403) {
+          else if (isDeniedResult(result)) {
             entry.invalidated = true; entry.resource.discardConfirmed();
-            if (family === 'supplements') this.revokeSiblings(entry as RetainedRead<unknown>, result);
+            if (family === 'supplements' && !this.retired) {
+              this.denySupplements(result, entry as RetainedRead<unknown>);
+              this.deniedListeners.forEach(listener => listener());
+            }
           }
           this.measure({ event: 'settled', family, durationMs: Math.max(0, this.now() - started) });
         }
@@ -78,10 +82,20 @@ export class ConfirmedReadCache {
     this.trim(scopedKey);
     return entry;
   }
-  /** One denied read of Suplementos hides the whole family: another period or measure, however fresh, is not shown without asking again. */
-  private revokeSiblings(source: RetainedRead<unknown>, result: Parameters<ApiResourceController<unknown>['revoke']>[0]) {
+  /** Told when a read of the Suplementos family is denied here, after the family has been dropped. */
+  onSupplementsDenied(listener: () => void) {
+    this.deniedListeners.add(listener);
+    return () => { this.deniedListeners.delete(listener); };
+  }
+  /**
+   * One denied read of Suplementos hides the whole family: another period or measure, however fresh, is not shown without
+   * asking again, and a read in flight is ignored. It never notifies `onSupplementsDenied`, so a denial brought in from the
+   * other memory of Suplementos ends here.
+   */
+  denySupplements(result: MobileApiDeniedResult, source?: RetainedRead<unknown>) {
+    if (this.retired) return;
     for (const entry of this.entries.values()) {
-      if (entry === source || entry.family !== source.family) continue;
+      if (entry === source || entry.family !== 'supplements') continue;
       entry.invalidated = true;
       entry.resource.revoke(result);
     }
@@ -208,7 +222,7 @@ export class ConfirmedReadCache {
   writeRevision(dependsOn: readonly Domain[]) {
     return [...new Set(dependsOn), 'unmapped' as const].reduce((sum, domain) => sum + (this.domainWrites.get(domain) ?? 0), 0);
   }
-  clear() { this.retired = true; this.queued = []; this.entries.forEach(entry => entry.resource.dispose()); this.entries.clear(); }
+  clear() { this.retired = true; this.queued = []; this.deniedListeners.clear(); this.entries.forEach(entry => entry.resource.dispose()); this.entries.clear(); }
   private trim(protectedKey?: string) {
     for (const [key, entry] of this.entries) {
       if (this.entries.size <= RETAINED_READ_LIMIT) break;

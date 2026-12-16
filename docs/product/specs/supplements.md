@@ -885,9 +885,9 @@ Base `4935457b`. Solo cliente Mobile sobre lo entregado en §14.22 y activado en
 
 **Arquitectura.** Familia `supplements` en la caché de lecturas confirmadas existente (sin segunda caché ni sincronización nueva). Sin polling ni precarga al arrancar. Sin dependencias nuevas. Se agregó `src/lib/supplements` a `SHARED_SOURCE_FOLDERS`: desde #788 el contrato de Explorar importa esa carpeta en runtime y Metro no la veía; lo detectó la prueba de guardia en la suite completa.
 
-**Pérdida de autorización.** Un 401 o 403 en una lectura de Suplementos oculta identidad, pauta, historial, medida y día abierto, y descarta también las lecturas retenidas de la misma familia (otro período u otra medida, aunque estuvieran frescas). El controlador suelta catálogo y días, e ignora respuestas que ya venían en camino. Red, timeout y 5xx siguen conservando la última lectura confirmada, marcada.
+**Pérdida de autorización.** Es denegación `auth_required`, `unauthorized` o una respuesta HTTP 401/403, incluido el 401 cuya revalidación no pudo terminar (el cliente lo devuelve como `unavailable`/`auth`); no poder obtener un token, sin respuesta HTTP, no lo es. Suplementos tiene dos memorias: el controlador (catálogo, días y escrituras) y la caché de lecturas del cliente general (historial y medidas de Explorar). Una denegación en cualquiera de las dos descarta ambas, dentro de la misma cuenta, e invalida las lecturas en vuelo. Un intento ya guardado se conserva y se recupera con la misma clave; uno que todavía se estaba guardando no se envía. Cada memoria vuelve con su propia lectura autorizada. Red, timeout y 5xx conservan la última lectura confirmada, marcada.
 
-**Validación.** `npm run typecheck`, `npm run lint`, `npm run config:check` y suite completa de Mobile: 328 suites, 3.763 pruebas, todo en verde. Datos sintéticos. No se reejecutó SQL ni la suite de la raíz: no se tocaron.
+**Validación.** `npm run typecheck`, `npm run lint`, `npm run config:check` y suite completa de Mobile: 329 suites, 3.804 pruebas, todo en verde. Datos sintéticos. No se reejecutó SQL ni la suite de la raíz: no se tocaron.
 
 **Límites.**
 - Sin lista global de tomas con hora: el contrato devuelve resúmenes por fecha.
@@ -909,6 +909,17 @@ Base `4935457b`. Solo cliente Mobile sobre lo entregado en §14.22 y activado en
 | Metro | Sin cambios sobre lo aceptado; guardia en verde sobre el grafo de runtime | `shared-source-folders.test.ts` |
 
 Sin bundle, build ni simulador: la compilación efectiva de iOS sigue sin acreditar.
+
+#### Cierre focalizado sobre `00b296c0` (#792) — 16/12/2026
+
+Pruebas en `apps/mobile/src/supplements/authorization.test.tsx`, con cliente, provider, controlador, caché y journal reales (dobles solo de `fetch`, puerto de auth y storage). Antes de corregir, sobre `00b296c0`: 30 de 41 en rojo. Después: 41 de 41.
+
+| Hallazgo | Resolución | Casos |
+|---|---|---|
+| P1: 401 con revalidación fallida no contaba como denegación | Un solo predicado, `isDeniedResult`, para recurso, caché y controlador | Revalidación que lanza y que devuelve `unavailable`; sin token y 5xx siguen sin ser denegación |
+| P2: las dos memorias se revocaban por separado | Enlace bidireccional en `SupplementsProvider`, atado al cliente y al controlador de la cuenta; lo recibido de la otra memoria no se reemite | Historial, medida, catálogo y día como origen; cambio de cuenta; una denegación no genera requests |
+| P2: respuestas anteriores en vuelo | Se cancelan las lecturas; una relectura no comparte el GET previo | Catálogo, día e historial en vuelo; reintento con GET idéntico pendiente |
+| P2: escrituras | Bloqueadas desde lecturas anteriores; una denegación de escritura conserva el intento | Intento durante la persistencia; 401 (tres variantes) y 403 con reenvío de la misma clave; intento ya incierto; escritura sin token |
 
 #### Checklist de cierre de implementación de F1
 
