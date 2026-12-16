@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect } from 'react';
 import { Alert, Modal, View } from 'react-native';
 import { AppText, Button, LinkRow, LoadingState, useReduceMotion } from '@/design-system';
@@ -47,6 +48,7 @@ export function FoodEditor({
   quick: { controller: QuickController; state: QuickState };
   onChoose: (food: PersonalFood) => void;
 }) {
+  useBlocksExternalEntry(state.open);
   const reduced = useReduceMotion(),
     notice = useLibraryNotice(controller);
   const pending = state.phase === 'pending' || state.phase === 'loading',

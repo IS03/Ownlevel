@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { radius, useOwnlevelTheme } from '@/design-system';
@@ -5,6 +6,7 @@ import type { RoutineFormSheetProps } from './routine-form-sheet.types';
 
 /** RN fallback: content-height sheet, keyboard avoidance and a solid brand surface. */
 export function RoutineFormSheet({ children, onClose, open, pending }: RoutineFormSheetProps) {
+  useBlocksExternalEntry(open);
   const { colors } = useOwnlevelTheme();
   const insets = useSafeAreaInsets();
   return (

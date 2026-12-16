@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useMemo, useState, type PropsWithChildren, type ReactNode } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, type LayoutChangeEvent, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -46,6 +47,7 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
   /** What a swipe down (or Android back) does when it differs from the header button (which may go back). */
   onDismiss?: () => void; testID: string;
 }>) {
+  useBlocksExternalEntry(!embedded && visible);
   const reduced = useReduceMotion();
   const { width } = useWindowDimensions();
   const shift = useSharedValue(0);

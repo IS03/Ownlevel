@@ -1,7 +1,8 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { StrictMode } from 'react';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Alert, Dimensions, Modal, AppState, type AppStateStatus, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { integrationStore } from '@/integrations/store';
+import { ActionSheetIOS, Alert, Dimensions, Modal, AppState, type AppStateStatus, RefreshControl, ScrollView, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { State } from 'react-native-gesture-handler';
@@ -21,6 +22,7 @@ import type { QuickSelection } from '@/api/nutrition-quick';
 
 const mockPush = jest.fn();
 const mockNavigate = jest.fn();
+const mockSetParams = jest.fn();
 let mockParams: Record<string, string> = {};
 const mockRead = jest.fn<MobileApiClient['read']>();
 const mockRequest = jest.fn<MobileApiClient['request']>();
@@ -34,7 +36,7 @@ jest.mock('./day-format', () => ({
 }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: mockUser } } }) }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush }),
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush, setParams: mockSetParams }),
   // The day screen is the focused tab.
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(callback, [callback]) }));
 jest.mock('@/api/nutrition-report', () => ({
@@ -928,6 +930,84 @@ describe('Native Nutrition day', () => {
       expect(view.queryByRole('button', { name: /anterior/i })).toBeNull(); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
       expect(deletes().map(b => [b.mealId, b.expectedUpdatedAt])).toEqual([[idB, `${mockToday}T13:05:00Z`]]); expect(mockRequest).toHaveBeenCalledTimes(3);
     }, 40000);
+  });
+
+  describe('integration requests (F2.1)', () => {
+    let choices: jest.Spied<typeof ActionSheetIOS.showActionSheetWithOptions>;
+    beforeEach(() => {
+      mockSetParams.mockClear();
+      choices = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => undefined);
+      choices.mockClear();
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      integrationStore.setAuth({ status: 'signed_in', userId: 'owner' });
+    });
+    afterEach(() => { act(() => integrationStore.setAuth({ status: 'signed_out' })); choices.mockRestore(); });
+    const food = (saved?: string) => act(() => integrationStore.offer({ action: 'food.log', date: mockToday, params: saved ? { saved } : {} }));
+    const completed = () => waitFor(() => expect(integrationStore.peek(['food.log', 'nutrition.show'])).toBeNull());
+    async function ready() {
+      const view = render(element());
+      await view.findByText('Hoy');
+      await view.findByText('Agregar comida', { includeHiddenElements: true });
+      return view;
+    }
+    it('nutrition.show with a past date reads that date', async () => {
+      const view = await ready();
+      act(() => integrationStore.offer({ action: 'nutrition.show', date: '2026-09-28', params: {} }));
+      await waitFor(() => expect(mockRead.mock.calls.some(([o]) => o.path === '/api/mobile/v1/nutrition/days/2026-09-28')).toBe(true));
+      await completed();
+      expect(mockRequest).not.toHaveBeenCalled();
+      view.unmount();
+    });
+    it('food.log without saved opens the add choices, back on today', async () => {
+      mockParams = { date: '2026-09-28' };
+      const view = render(element());
+      await waitFor(() => expect(mockRead.mock.calls.some(([o]) => o.path === '/api/mobile/v1/nutrition/days/2026-09-28')).toBe(true));
+      food();
+      await waitFor(() => expect(choices).toHaveBeenCalledTimes(1));
+      await completed();
+      expect(await view.findByText('Hoy')).toBeTruthy();
+      // «A mano» from those choices is a new meal for today, not for the day that was on screen.
+      act(() => choices.mock.calls[0][1](1));
+      expect(await view.findByLabelText('Calorías')).toBeTruthy();
+      expect(mockRequest).not.toHaveBeenCalled();
+    });
+    it('food.log with saved routes to the quick list with that meal', async () => {
+      await ready();
+      food(quickId);
+      await completed();
+      expect(mockSetParams).toHaveBeenCalledWith({ quick: `saved:${quickId}` });
+      expect(choices).not.toHaveBeenCalled();
+      expect(mockRequest).not.toHaveBeenCalled();
+    });
+    it('food.log with an open editor completes without opening anything', async () => {
+      const view = await ready();
+      fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); choices.mockClear();
+      act(() => choices.mockImplementationOnce((_options, pick) => pick(1)));
+      fireEvent.press(view.getByText('A mano'));
+      fireEvent.changeText(view.getByLabelText('Calorías'), '123');
+      food(quickId);
+      await completed();
+      expect(mockSetParams).not.toHaveBeenCalled();
+      expect(choices).not.toHaveBeenCalled();
+      expect(view.getByLabelText('Calorías').props.value).toBe('123');
+      expect(mockRequest).not.toHaveBeenCalled();
+    });
+    it('food.log with a pending persisted intent completes without opening anything', async () => {
+      mockRequest.mockResolvedValueOnce(failure as never);
+      const view = await ready();
+      fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
+      fireEvent.changeText(view.getByLabelText('Calorías'), '250'); fireEvent.press(view.getByText(/Agregar al día ·/));
+      await view.findByText('Comprobar intento guardado');
+      fireEvent.press(view.getByText('Volver al día · conservar intento')); await view.findByText('Revisar intento guardado');
+      choices.mockClear();
+      food();
+      await completed();
+      food(quickId);
+      await completed();
+      expect(mockSetParams).not.toHaveBeenCalled();
+      expect(choices).not.toHaveBeenCalled();
+      expect(mockRequest).toHaveBeenCalledTimes(1); // only the original attempt
+    });
   });
 
   describe('supplements section (F1.2b)', () => {

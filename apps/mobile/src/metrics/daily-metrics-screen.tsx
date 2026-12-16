@@ -1,3 +1,8 @@
+import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
+import { useIntegrationRequest } from '@/integrations/use-integration-request';
+import { canEditDayMetric } from '@/nutrition/metric-entry-model';
+import { MetricEntrySheet } from '@/nutrition/metric-entry-sheet';
+import { useMetricEntry } from '@/nutrition/use-metric-entry';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -22,7 +27,12 @@ import type { DayWriteController, DayWriteState } from '@/nutrition/day-write-co
  * Progress → Métricas diarias (M5.2). A surface over the SAME exact-date read
  * (nutrition day → activity.metrics) and the SAME writer/editor as Nutrition.
  */
-function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onSelect, onServerToday, writes }: {
+type OpenMetric = (data: MobileNutritionDayResponse, metric: NutritionDayMetric, initial?: number) => void;
+const METRIC_REQUESTS = ['metric.log', 'water.log', 'steps.log', 'sleep.log'] as const;
+const SYSTEM_KEYS = { 'water.log': 'water', 'steps.log': 'steps', 'sleep.log': 'sleep' } as const;
+
+function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onOpenMetric, onSelect, onServerToday, writes }: {
+  onOpenMetric: OpenMetric;
   /** Home → Registrar: open today's metrics editor once it can be edited (M9.3A, B2). */
   autoEdit?: boolean; onAutoEdit?: () => void;
   date: string; today: string; onSelect: (date: string | null) => void; onServerToday: (today: string) => void;
@@ -49,6 +59,24 @@ function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onSelect, onSer
     onAutoEdit?.();
     writes.controller.open('metrics', data);
   }, [canAutoEdit, data, onAutoEdit, writes]);
+  // From outside the app (F2.1). The metric is the one with that id or with that canonical system key, read for this day; a name is
+  // never matched. Without exactly one editable match, the person picks in the day's editor.
+  useIntegrationRequest(METRIC_REQUESTS, request => {
+    if (request.date !== date) { onSelect(request.date === serverToday ? null : request.date); return 'wait'; }
+    if (!writes) return 'wait';
+    const { phase, intent, draft } = writes.state;
+    if (intent || draft || (phase !== 'idle' && phase !== 'loading')) return 'done';
+    if (state.status === 'unavailable') return 'done';
+    if (phase !== 'idle' || state.status !== 'ready' || !data || data.date !== date) return 'wait';
+    if (data.activity.status !== 'ok' || !canWriteDay('metrics', data)) return 'done';
+    const editableMetrics = data.activity.data.metrics.filter(m => canEditDayMetric(data, m));
+    const matches = request.action === 'metric.log' ? editableMetrics.filter(m => m.id === request.params.metric)
+      : editableMetrics.filter(m => m.systemKey === SYSTEM_KEYS[request.action] && (request.action !== 'sleep.log' || m.valueType === 'duration'));
+    const metric = matches.length === 1 ? matches[0] : null;
+    if (metric) onOpenMetric(data, metric, request.action === 'steps.log' ? request.params.total : request.action === 'sleep.log' ? request.params.minutes : undefined);
+    else writes.controller.open('metrics', data);
+    return 'done';
+  });
   return <ScrollHeaderScreen title="Métricas diarias"><ScrollScreen testID="daily-metrics-screen" refreshControl={<PullRefreshControl
     onRefresh={() => refresh()} tintColor={colors.primary} />}>
     <View style={styles.header}>
@@ -121,9 +149,15 @@ function DailyMetricsUserScreen({ userId }: { userId: string }) {
   // Entering the surface re-reads the shared persisted intent (Nutrition may have changed it).
   useFocusEffect(useCallback(() => { if (writeController) void writeController.resync(); }, [writeController]));
   const date = selected ?? today;
+  const metricEntry = useMetricEntry(writeController, date);
+  const [initial, setInitial] = useState<number>();
+  const openEntry = metricEntry.open;
+  const openMetric = useCallback<OpenMetric>((data, metric, value) => { setInitial(value); openEntry(data, metric); }, [openEntry]);
   return <>
-    <MetricsDay autoEdit={autoEdit && selected === null} key={`${userId}:${date}:${revision}`} onAutoEdit={consumeAutoEdit} date={date} today={today} onSelect={setSelected} onServerToday={setToday} writes={writes} />
-    {writes?.state.draft ? <DayWriteEditor controller={writes.controller} state={writes.state} /> : null}
+    <MetricsDay autoEdit={autoEdit && selected === null} key={`${userId}:${date}:${revision}`} onAutoEdit={consumeAutoEdit} onOpenMetric={openMetric} date={date} today={today} onSelect={setSelected} onServerToday={setToday} writes={writes} />
+    {!writes?.state.draft ? null : metricEntry.entry
+      ? <MetricEntrySheet id={metricEntry.entry.id} initial={initial} controller={writes.controller} state={writes.state} onClose={metricEntry.close} />
+      : <DayWriteEditor controller={writes.controller} state={writes.state} />}
   </>;
 }
 const styles = StyleSheet.create({

@@ -255,3 +255,7 @@ Referencias de investigación: [Expo App Intents](https://docs.expo.dev/versions
 ## 14. Preflight F2.0 — 16/12/2026
 
 Estado técnico actual, arquitectura recomendada, catálogo candidato, diseño de routing, matriz de viabilidad, spike preparado e incrementos: [F2.0 — preflight documental y técnico](../f2-0-preflight-2026-12-16.md). Es inspección y diseño; el spike nativo de §9 no se ejecutó, así que F2.0 no está acreditado. El baseline de §9 y §13 es histórico: las versiones vigentes están en ese documento.
+
+## 15. F2.1 — catálogo y routing seguro
+
+Implementada en TypeScript (#796), sin Swift ni build. Ids y parámetros definitivos, URLs admitidas, sesión y cuenta, límites, pendientes nativos y checklist físico: [F2.1 — catálogo de integraciones y routing autenticado](ios-integrations-routing.md). Ese documento reemplaza al catálogo *candidato* de §14 donde difieran.

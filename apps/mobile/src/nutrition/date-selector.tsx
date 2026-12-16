@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { inputNutritionDate, parseInputNutritionDate } from './day-format';
 export function NutritionDateSelector({ date, onClose, onSelect }: {
   date: string; onClose: () => void; onSelect: (date: string) => void;
 }) {
+  useBlocksExternalEntry();
   const { colors } = useOwnlevelTheme();
   const [input, setInput] = useState(inputNutritionDate(date));
   const [error, setError] = useState(false);

@@ -1,9 +1,11 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { KeyboardAvoidingView, Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import type { RoutineEditorSheetProps } from './routine-editor-sheet.types';
 export function RoutineEditorSheet({ children, open, pending, onClose, onDismissed }: RoutineEditorSheetProps) {
+  useBlocksExternalEntry(open);
   const dismiss = useRef(onDismissed); useLayoutEffect(() => { dismiss.current = onDismissed; });
   useEffect(() => { if (!open) dismiss.current?.(); }, [open]);
   const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion();

@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import {Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet} from 'react-native';
 import { LinkRow,AppText,Button,ChipGroup,Heading,LoadingState,ScrollScreen,Surface,TextField} from '@/design-system';
 import {useRouter} from 'expo-router';
@@ -31,6 +32,7 @@ function Truth({config,op}:{config:NutritionConfig;op:ConfigOperation}){
  if(config.physical.status!=='ok')return null;const d=config.physical.data;return <><AppText>{`Nacimiento ${d.birthDate??'sin dato'} · Sexo ${sexes.find(s=>s.value===d.sex)?.label??'sin dato'}`}</AppText><AppText>{`Altura ${d.heightCm??'sin dato'} cm · Peso ${d.weightKg??'sin dato'} kg · En reposo ${shown(d.bmrKcal)}`}</AppText></>;
 }
 export function ConfigurationEditor({controller,state}:{controller:ConfigurationController;state:ConfigState}){
+  useBlocksExternalEntry(state.open);
  const router=useRouter();
  if(!state.open||state.presentation==='route')return null;
  const pending=state.phase==='pending',locked=state.phase!=='idle'||!!state.intent;

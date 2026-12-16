@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Modal, StyleSheet, View } from 'react-native';
 
@@ -11,6 +12,7 @@ const AMBIGUOUS = 'No pudimos iniciar el entrenamiento. Revisá la conexión e i
 
 /** Small "Iniciando…" HUD on glass; it also blocks touches so a second tap can't start twice. */
 function StartingHud() {
+  useBlocksExternalEntry();
   const { colors } = useOwnlevelTheme();
   return (
     <Modal animationType="fade" statusBarTranslucent transparent visible>

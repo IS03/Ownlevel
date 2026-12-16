@@ -1,3 +1,4 @@
+import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -11,8 +12,19 @@ import type { SupplementSurface } from './use-day';
  * Inicio. The administration `LinkRow` below it stays; with no supplement at all this section is simply absent.
  */
 export function NutritionSupplements({ surface }: { surface: SupplementSurface }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<false | { supplementId?: string }>(false);
   const { controller, state, entry, date } = surface;
+  // `supplement.log` from outside (F2.1): this day's sheet, scoped to the supplement only if the day's own reading has it.
+  useIntegrationRequest(['supplement.log'], request => {
+    if (!controller || request.date !== date) return 'wait';
+    if (state.write === 'pending' || state.write === 'uncertain' || state.intent || open) return 'done';
+    if (entry?.load === 'denied' || entry?.load === 'error') return 'done';
+    if (state.write !== 'idle' || entry?.load !== 'ready' || !entry.day) return 'wait';
+    if (nutritionBlock(entry).kind !== 'summary') return 'done';
+    const id = request.params.supplement;
+    setOpen(id && entry.day.supplements.some(s => s.id === id) ? { supplementId: id } : {});
+    return 'done';
+  });
   if (!controller) return null;
   const block = nutritionBlock(entry);
   // A dated notice stays until «Entendido», even when the re-read left the day empty.
@@ -23,8 +35,8 @@ export function NutritionSupplements({ surface }: { surface: SupplementSurface }
       <PendingWrite controller={controller} state={state} />
       {block.kind === 'summary' ? (
         <>
-          <SupplementSummary onPress={() => setOpen(true)} stale={block.stale} testID="nutrition-supplements-summary" title="Suplementos del día" view={block.view} />
-          <Button label="Registrar tomas" onPress={() => setOpen(true)} testID="nutrition-supplements-register" variant="secondary" />
+          <SupplementSummary onPress={() => setOpen({})} stale={block.stale} testID="nutrition-supplements-summary" title="Suplementos del día" view={block.view} />
+          <Button label="Registrar tomas" onPress={() => setOpen({})} testID="nutrition-supplements-register" variant="secondary" />
         </>
       ) : null}
       {block.kind === 'unavailable' ? (
@@ -33,7 +45,7 @@ export function NutritionSupplements({ surface }: { surface: SupplementSurface }
           <Button label="Reintentar" onPress={() => void controller.loadDay(date)} testID="nutrition-supplements-retry" variant="quiet" />
         </>
       ) : null}
-      {open ? <DayRegisterSheet controller={controller} date={date} entry={entry} onClose={() => setOpen(false)} state={state} /> : null}
+      {open ? <DayRegisterSheet controller={controller} date={date} entry={entry} onClose={() => setOpen(false)} state={state} supplementId={open.supplementId} /> : null}
     </View>
   );
 }

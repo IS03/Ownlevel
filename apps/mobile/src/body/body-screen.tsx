@@ -1,4 +1,5 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
+import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
@@ -214,6 +215,25 @@ export function useWeightEntry(requested: boolean, body: { state: BodyState; con
     router.setParams({ registrar: undefined });
     body.controller.openWeight(body.state.read.weights.find(entry => entry.date === today));
   }, [body, ready, router, today]);
+}
+/**
+ * `weight.log` from outside the app (F2.1): the same weight sheet, on the requested day. A value that came with the request is
+ * typed into a new entry, so a day that already has a weight goes through the existing "Guardá de nuevo para reemplazarlo".
+ */
+export function useWeightRequest(body: { state: BodyState; controller: BodyController } | null) {
+  useIntegrationRequest(['weight.log'], ({ date, params }) => {
+    if (!body) return 'wait';
+    const { read, phase, intent, editor } = body.state;
+    if (intent || editor || phase === 'blocked') return 'done';
+    if (read.status !== 'ready' || !read.overview || phase !== 'idle') return 'wait';
+    if (date > read.overview.today) return 'done';
+    if (params.kg === undefined) body.controller.openWeight(read.weights.find(entry => entry.date === date), date);
+    else {
+      body.controller.openWeight(undefined, date);
+      body.controller.change('weight', String(params.kg).replace('.', ','));
+    }
+    return 'done';
+  });
 }
 /** Progreso › Cuerpo › "+" › Registrar medidas: opens a new measurement once, like useWeightEntry. */
 export function useMeasurementEntry(requested: boolean, body: { state: BodyState; controller: BodyController } | null) {

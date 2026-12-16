@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet,TextInput,View } from 'react-native';
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
 import { AppText,Button,Heading,ScrollScreen,Surface,spacing,useOwnlevelTheme, brandTokens } from '@/design-system';
@@ -11,6 +12,7 @@ function metricDisplay(m:NutritionDayMetric){
   return m.valueType==='duration'?`${Math.floor(m.value/60)} h ${m.value%60} min`:`${m.value}${m.unit?' '+m.unit:''}`;
 }
 export function DayWriteEditor({controller,state,contextField}:{controller:DayWriteController;state:DayWriteState;contextField?:DayContextField}){
+  useBlocksExternalEntry(!!state.draft);
   const {colors}=useOwnlevelTheme(),d=state.draft;if(!d)return null;
   if(d.kind==='context')return <DayContextEditor controller={controller} state={state} initialField={contextField}/>;
   const locked=!!state.intent||['pending','loading','blocked','confirmed'].includes(state.phase),running=state.phase==='pending';

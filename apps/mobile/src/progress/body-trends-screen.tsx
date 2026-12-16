@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, ScrollView, View } from 'react-native';
 import { haptics } from '@/platform/haptics';
-import { BodyEditors, BodyStatus, MeasurementRecords, WeightRecords, openTodayWeight, useMeasurementEntry, useWeightEntry } from '@/body/body-screen';
+import { BodyEditors, BodyStatus, MeasurementRecords, WeightRecords, openTodayWeight, useMeasurementEntry, useWeightEntry, useWeightRequest } from '@/body/body-screen';
 import { useBodyController } from '@/body/use-body-controller';
 import { useMobileAuth } from '@/auth';
 import { BODY_MEASUREMENT_FIELDS, type BodyMeasurementField } from '@/api/body';
@@ -244,6 +244,7 @@ function BodyTrends() {
   // Links from Inicio or Ajustes open the right sheet once ("registrar=peso|medidas").
   useWeightEntry(params.registrar === 'peso', body);
   useMeasurementEntry(params.registrar === 'medidas', body);
+  useWeightRequest(body);
   // A saved weight or measurement re-reads Body; the period read follows it.
   const overview = body?.state.read.overview;
   const seen = useRef(overview);

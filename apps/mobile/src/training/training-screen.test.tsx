@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor, within } from '@testing-library/react-
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { clearConfirmedReads, confirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import { sharedHomeRead } from '@/home/shared-home-read';
+import { integrationStore } from '@/integrations/store';
 import { Alert, AppState, RefreshControl } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { MobileHomeResponse } from '@/api/home';
@@ -18,6 +19,16 @@ const mockTrainingDay = jest.fn<(client: unknown, date: string) => Promise<unkno
 const mockPush = jest.fn(); const mockReplace = jest.fn(); const mockHaptic = jest.fn();
 const mockClient = {};
 const mockFocus: (() => (() => void) | void)[] = [];
+// The integration hook's own focus effect runs as a plain effect: `mockFocus` stays the hub's focus effects only.
+let mockIntegrationHook = false;
+jest.mock('@/integrations/use-integration-request', () => {
+  const actual = jest.requireActual<typeof import('@/integrations/use-integration-request')>('@/integrations/use-integration-request');
+  const useIntegrationRequest: typeof actual.useIntegrationRequest = (actions, handle) => {
+    mockIntegrationHook = true;
+    try { actual.useIntegrationRequest(actions, handle); } finally { mockIntegrationHook = false; }
+  };
+  return { useIntegrationRequest };
+});
 const meta = { durationMs: 1, httpStatus: 200, outcome: 'ok' as const };
 const routineId = '11111111-1111-4111-8111-111111111111';
 const sessionId = '22222222-2222-4222-8222-222222222222';
@@ -29,7 +40,10 @@ jest.mock('@expo/ui', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Host: View, RNHostView: View, BottomSheet: ({ isPresented, children }: { isPresented: boolean; children: React.ReactNode }) => isPresented ? <View>{children}</View> : null };
 });
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }), useFocusEffect: (effect: () => (() => void) | void) => { mockFocus.push(effect); } }));
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: mockReplace }), useFocusEffect: (effect: () => (() => void) | void) => {
+  if (mockIntegrationHook) jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]);
+  else mockFocus.push(effect);
+} }));
 jest.mock('@/api/home', () => ({ fetchMobileHome: (...args: unknown[]) => mockHome(...args) }));
 jest.mock('@/api/training', () => ({ fetchMobileTraining: (...args: unknown[]) => mockTraining(...args) }));
 jest.mock('@/api/training-history', () => ({
@@ -295,6 +309,20 @@ describe('Training native hub', () => {
       expect(mockHome).toHaveBeenCalledTimes(1);
       await act(async () => { view.UNSAFE_getByType(RefreshControl).props.onRefresh(); });
       expect(mockHome).toHaveBeenCalledTimes(2);
+    });
+  });
+  describe('integration requests (F2.1)', () => {
+    it('train.start opens the "Nueva sesión" sheet and starts nothing', async () => {
+      integrationStore.setAuth({ status: 'signed_in', userId: 'owner' });
+      try {
+        const view = renderScreen();
+        await waitFor(() => expect(view.getByRole('button', { name: 'Iniciar LEGS' })).toBeTruthy());
+        expect(view.queryByTestId('new-session-start')).toBeNull();
+        act(() => integrationStore.offer({ action: 'train.start', date: null, params: {} }));
+        await waitFor(() => expect(view.getByTestId('new-session-start')).toBeTruthy());
+        expect(integrationStore.peek(['train.start'])).toBeNull();
+        expect(mockStart).not.toHaveBeenCalled();
+      } finally { act(() => integrationStore.setAuth({ status: 'signed_out' })); }
     });
   });
   it('shows skeleton then manual first three routines, without recency reads', async () => {
