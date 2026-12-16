@@ -251,3 +251,7 @@ Detalles técnicos no impuestos por el PO: IDs conceptuales, propuesta de cuatro
 - F2.0: spike mínimo de navegación en Dev con toolchain fijado, generación reproducible y evidencia de extracción/metadatos, build/firma y aparición en Atajos/Spotlight con autorización de instalación/QA. Separar factibilidad de escritura background y consultas de las de navegación; no bloquear fallback seguro. Coordinar con F3.0 sin duplicar pruebas.
 
 Referencias de investigación: [Expo App Intents](https://docs.expo.dev/versions/latest/sdk/app-intents/), [autolinking changelog](https://github.com/expo/expo/blob/main/packages/expo-modules-autolinking/CHANGELOG.md), [Apple App Intents](https://developer.apple.com/documentation/appintents), [capacidades iOS](https://developer.apple.com/help/account/reference/supported-capabilities-ios/). Verificar contra versión exacta y código instalado.
+
+## 14. Preflight F2.0 — 16/12/2026
+
+Estado técnico actual, arquitectura recomendada, catálogo candidato, diseño de routing, matriz de viabilidad, spike preparado e incrementos: [F2.0 — preflight documental y técnico](../f2-0-preflight-2026-12-16.md). Es inspección y diseño; el spike nativo de §9 no se ejecutó, así que F2.0 no está acreditado. El baseline de §9 y §13 es histórico: las versiones vigentes están en ese documento.

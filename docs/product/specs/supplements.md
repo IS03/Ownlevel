@@ -928,10 +928,12 @@ Pruebas en `apps/mobile/src/supplements/authorization.test.tsx`, con cliente, pr
 | Backend F1.1a/F1.1b integrado y activado en remoto | Hecho (§14.14–14.17) |
 | Administración iOS (F1.2a) y registro cotidiano (F1.2b) | Integrados (§14.18–14.21) |
 | Historial, métricas y contrato de Explorar (F1.3a) | Integrados y RPC activada (§14.22–14.23) |
-| Ficha, calendario, historial y Explorar en iOS (F1.3b) | Implementados; **pendiente revisión de Dirección e integración** |
+| Ficha, calendario, historial y Explorar en iOS (F1.3b) | Integrados vía #792 (`98c479e7`, 16/12/2026) |
 | Lectura autenticada de historial y Explorar contra producción | **Pendiente**: solo se verificó el 401 anónimo (§14.23) |
 | Respaldo/PITR | **No acreditado** (§14.23) |
 | Build de iOS con F1 completa e instalación | **Pendiente**: requiere autorización del propietario |
 | QA física en iPhone | **Pendiente**, no ejecutada |
 
 QA física sugerida cuando se autorice: abrir ficha de un suplemento activo y de uno archivado; cambiar de mes y de período; registrar, corregir y deshacer desde una fecha pasada y ver ficha, Inicio y Nutrición actualizados; cortar la red a mitad de un registro y usar «Comprobar»; eliminar desde Configuración y confirmar la vuelta a la lista; Explorar con A/B, dos unidades y día de la semana; VoiceOver en calendario y gráfico; texto grande; modo claro y oscuro; Reducir movimiento; nombre largo y unidad personalizada.
+
+Consolidación del cierre, estado por capa y pendientes: [cierre de implementación F1](../f1-implementation-close-2026-12-16.md).
