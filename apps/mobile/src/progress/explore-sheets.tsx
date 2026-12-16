@@ -11,6 +11,7 @@ import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { STATIC_MEASURES, bodyChoices, exerciseChoices, metricChoices, type ExploreChoice, OUTCOME_ONLY } from './explore-model';
 import { useProgressRange } from './progress-range-context';
 import { useProgressResource } from './use-progress-resource';
+import { SupplementMeasures } from './explore-supplements';
 
 export function ExploreSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), insets = useSafeAreaInsets();
@@ -89,6 +90,7 @@ export function MeasureSheet({ selected, onPick, onClose, influenceRole }: { sel
       { key: 'day.training', label: 'Día de entrenamiento', detail: 'Con una sesión completada' },
       { key: 'day.work', label: 'Día laboral', detail: 'Según el registro del día' },
     ].filter(match)} selected={selected} onPick={pick} /> : null}
+    {!influenceRole ? <SupplementMeasures selected={selected} pick={pick} search={search} /> : null}
     {!influenceRole ? <AdditionalMeasures selected={selected} pick={pick} match={match} /> : null}
   </ExploreSheet>;
 }

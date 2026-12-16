@@ -56,7 +56,16 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
     // A confirmed write that touched a meal moves what Nutrición and Inicio retain. Their reads live in the app client's cache
     // (this controller has its own client), so it is invalidated here, once per settled write; mounted screens re-read from it.
     let seen = 0;
+    let write = controller.getSnapshot().write;
     const unsubscribe = controller.subscribe(() => {
+      // History, its calendar and the supplement measures of Explorar are presentation reads of the app client: once a write
+      // stops being in flight (confirmed, refused because the truth had moved, or uncertain because it may have applied) they
+      // are read again where they are shown. Nothing here sends or repeats a write.
+      const previousWrite = write;
+      write = controller.getSnapshot().write;
+      if (previousWrite === 'pending' && write !== 'pending' && appClient) {
+        try { invalidateConfirmedReads(appClient, '/api/mobile/v1/supplements'); } catch { /* a later focus read still revalidates */ }
+      }
       const completed = controller.getSnapshot().completed;
       if (!completed || completed.seq <= seen) return;
       seen = completed.seq;

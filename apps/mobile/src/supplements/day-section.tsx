@@ -101,7 +101,11 @@ function suggestedUnit(catalog: SupplementCatalog | null, supplementId: string):
  * fixed when the sheet opens: if the screen moves on to another day (midnight) this one keeps its own day, shown in the header, and never
  * sends a take to the new one from retained state.
  */
-export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, controller, state, onClose }: { date: string; entry: DayEntry | undefined; controller: SupplementController | null; state: SupplementState; onClose: () => void }) {
+export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, controller, state, onClose, supplementId }: {
+  date: string; entry: DayEntry | undefined; controller: SupplementController | null; state: SupplementState; onClose: () => void;
+  /** Opened from a supplement's history: only that supplement is listed. The day itself stays whole, so Deshacer still reverts a whole operation. */
+  supplementId?: string;
+}) {
   const { colors } = useOwnlevelTheme();
   const origin = useId();
   const [date] = useState(surfaceDate);
@@ -127,6 +131,7 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   // A day that has not arrived yet has no facts: it can be looked at, never written.
   const future = day !== null && date > day.today;
   const usable = fresh && !future;
+  const scoped = day ? scopeDay(day, supplementId) : null;
   const rows = day ? dayRows(day) : [];
   const find = (supplementId: string, slotKey: string | null) => rows.find(r => r.supplement.id === supplementId && r.occurrence.slotKey === slotKey) ?? null;
   const dateText = dayText(date, day?.today ?? null);
@@ -167,7 +172,7 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
         subtitle={`${dateText} · ${doseText(event.quantity ?? 0, event.unit ?? 'serving', event.customUnitLabel)} · ${eventTimeText(event)}`} title={supplement.name} />
     ) : null;
   } else if (view.k === 'additional' && day) {
-    body = <AdditionalBody dateText={dateText} onBack={back} supplements={additionalOptions(day, date)}
+    body = <AdditionalBody dateText={dateText} onBack={back} supplements={additionalOptions(scoped ?? day, date)}
       onPick={s => setView({ k: 'consume', supplementId: s.id, slotKey: null, quantity: s.version?.slots[0]?.dose ?? 1, revision: s.scheduleRevision })} />;
   }
 
@@ -176,7 +181,7 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   return (
     <AppSheet closeLabel="Cerrar suplementos" dismissKeyboardOnClose locked={state.write === 'pending'} onClose={onClose} style={{ backgroundColor: colors.background, maxHeight: '92%' }} testID="supplement-day-sheet">
       {view.k === 'list' || !body ? (
-        <ListBody busy={busy} controller={controller} date={date} dateText={dateText} day={day} entry={entry} future={future} fresh={fresh} moved={moved} onAdditional={() => setView({ k: 'additional' })} onClose={onClose}
+        <ListBody busy={busy} controller={controller} date={date} dateText={dateText} day={scoped} scoped={supplementId !== undefined} entry={entry} future={future} fresh={fresh} moved={moved} onAdditional={() => setView({ k: 'additional' })} onClose={onClose}
           onExtra={(supplement, event) => setView({ k: 'extra', supplementId: supplement.id, eventId: event.id })}
           onMore={row => setView({ k: 'actions', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey })}
           onConsume={(row, quantity) => setView({ k: 'consume', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey, quantity, revision: row.occurrence.revision })}
@@ -184,6 +189,11 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
       ) : body}
     </AppSheet>
   );
+}
+
+/** What the list shows. Rows, extras and pickers come from here; event lookups and Deshacer plans always use the whole day. */
+function scopeDay(day: NonNullable<DayEntry['day']>, supplementId: string | undefined) {
+  return supplementId === undefined ? day : { ...day, supplements: day.supplements.filter(s => s.id === supplementId) };
 }
 
 type ActionContext = {
@@ -225,19 +235,21 @@ function actionsFor(row: DayRow, day: NonNullable<DayEntry['day']>, ctx: ActionC
   return [...actions, ...eventActions(events, supplement, day, ctx)];
 }
 
-function ListBody({ busy, controller, date, dateText, day, entry, future, fresh, moved, onAdditional, onClose, onExtra, onMore, onConsume, onGroup, onQuick, state, usable, origin }: {
-  busy: boolean; controller: SupplementController | null; date: string; dateText: string; day: NonNullable<DayEntry['day']> | null; entry: DayEntry | undefined; future: boolean; fresh: boolean; moved: boolean;
+function ListBody({ busy, controller, date, dateText, day, scoped, entry, future, fresh, moved, onAdditional, onClose, onExtra, onMore, onConsume, onGroup, onQuick, state, usable, origin }: {
+  busy: boolean; controller: SupplementController | null; date: string; dateText: string; day: NonNullable<DayEntry['day']> | null; scoped: boolean; entry: DayEntry | undefined; future: boolean; fresh: boolean; moved: boolean;
   onAdditional: () => void; onClose: () => void; onExtra: (supplement: DaySupplement, event: SupplementEvent) => void;
   onMore: (row: DayRow) => void; onConsume: (row: DayRow, quantity: number) => void; onGroup: (rows: DayRow[]) => void; onQuick: (row: DayRow, quantity: number) => void;
   state: SupplementState; usable: boolean; origin: string;
 }) {
-  const view = day ? summaryView(day.summary) : null;
+  // The day's summary counts every supplement: it is not shown as if it were about the one this sheet is scoped to.
+  const view = day && !scoped ? summaryView(day.summary) : null;
+  const only = scoped ? day?.supplements[0] ?? null : null;
   const rows = day ? dayRows(day) : [];
   const moments = groupByMoment(rows);
   const canAdd = day ? additionalOptions(day, date).length > 0 : false;
   return (
     <View style={styles.sheet}>
-      <SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? `${dateText} · ${view.headline}` : dateText} title="Suplementos" />
+      <SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? `${dateText} · ${view.headline}` : dateText} title={only?.name ?? 'Suplementos'} />
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       {moved ? <AppText muted variant="footnote">La pantalla ya cambió de día. Esta hoja sigue en el {dateText}: cerrala para ver el día nuevo.</AppText> : null}
       {!day ? (
@@ -262,7 +274,7 @@ function ListBody({ busy, controller, date, dateText, day, entry, future, fresh,
                 options={contextChoices(day)} value={manualChoice(day)} />
             </View>
           ) : <AppText muted variant="footnote">{contextText(day.context)}</AppText>}
-          {moments.length === 0 ? <AppText muted variant="subheadline">No tenés tomas previstas para este día.</AppText> : null}
+          {moments.length === 0 ? <AppText muted variant="subheadline">{scoped && !only ? 'Ese día no tiene tomas ni pauta de este suplemento.' : 'No tenés tomas previstas para este día.'}</AppText> : null}
           {moments.map(group => {
             const plan = groupPlan(group.rows);
             return (

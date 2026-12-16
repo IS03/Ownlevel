@@ -11,6 +11,7 @@ export default function NutritionLayout() {
       <Stack.Screen name="supplements/index" options={{ title: 'Suplementos' }} />
       <Stack.Screen name="supplements/new" options={{ title: 'Nuevo suplemento' }} />
       <Stack.Screen name="supplements/[id]/index" options={{ title: 'Suplemento' }} />
+      <Stack.Screen name="supplements/[id]/manage" options={{ title: 'Configuración' }} />
       <Stack.Screen name="supplements/[id]/edit" options={{ title: 'Nombre e ícono' }} />
       <Stack.Screen name="supplements/[id]/schedule" options={{ title: 'Cambiar pauta' }} />
     </Stack>

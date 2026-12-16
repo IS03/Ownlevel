@@ -186,7 +186,7 @@ export function SupplementDetailScreen() {
   const origin = useOrigin();
   const { colors } = useOwnlevelTheme();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  useWhenConfirmed(state, origin, 'delete', () => router.replace(base as never), id);
+  useWhenConfirmed(state, origin, 'delete', () => router.dismissTo(base as never), id);
   const writable = canSave(state);
   const catalog = state.catalog;
   const version = supplement && catalog ? currentVersion(supplement, catalog.today) : null;
@@ -199,7 +199,7 @@ export function SupplementDetailScreen() {
       <CatalogGate controller={controller} state={state}>
         {!supplement || !catalog ? (
           <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió. Tu lista está actualizada."
-            action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} />
+            action={<Button label="Volver a la lista" onPress={() => router.dismissTo(base as never)} variant="secondary" />} />
         ) : (
           <>
             <View style={{ alignItems: 'center', flexDirection: 'row', gap: spacing.md }}>
@@ -276,7 +276,7 @@ export function SupplementEditScreen() {
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-edit">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
-        {!supplement ? <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió." action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} /> : snapshot ? (
+        {!supplement ? <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió." action={<Button label="Volver a la lista" onPress={() => router.dismissTo(base as never)} variant="secondary" />} /> : snapshot ? (
           <>
             {changed ? (
               <InlineNotice message="Este suplemento cambió mientras lo editabas. Revisá los datos actuales antes de guardar.">
@@ -330,7 +330,7 @@ export function SupplementScheduleScreen() {
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {!supplement || supplement.archivedAt || !today ? (
-          <EmptyState title="No se puede cambiar la pauta" description="Este suplemento ya no existe o está archivado. Restauralo primero." action={<Button label="Volver a la lista" onPress={() => router.replace(base as never)} variant="secondary" />} />
+          <EmptyState title="No se puede cambiar la pauta" description="Este suplemento ya no existe o está archivado. Restauralo primero." action={<Button label="Volver a la lista" onPress={() => router.dismissTo(base as never)} variant="secondary" />} />
         ) : snapshot ? (
           <>
             {changed ? (

@@ -104,7 +104,7 @@ describe('SupplementsProvider shared state and the app read cache', () => {
     await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [{ ...item, nutrition: { mode: 'create' } }] }); });
     expect(probe.seen!.getSnapshot().completed).toMatchObject({ nutritionTouched: true });
     // (the controller's own client invalidates its own cache on every write; only the app client matters here)
-    const onApp = () => mockInvalidate.mock.calls.filter(call => call[0] === mockMainClient);
+    const onApp = () => mockInvalidate.mock.calls.filter(call => call[0] === mockMainClient && call[1].includes('/nutrition/'));
     expect(onApp()).toHaveLength(1);
     expect(onApp()[0][1]).toBe(`/api/mobile/v1/nutrition/days/${DAY}`);
     mockInvalidate.mockReset();
@@ -112,6 +112,28 @@ describe('SupplementsProvider shared state and the app read cache', () => {
     await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
     expect(probe.seen!.getSnapshot().completed).toMatchObject({ seq: 2, nutritionTouched: false });
     expect(onApp()).toHaveLength(0);
+  });
+  it('every settled write invalidates the history reads once, whether it was confirmed, refused or left uncertain', async () => {
+    const history = () => mockInvalidate.mock.calls.filter(call => call[0] === mockMainClient && call[1] === '/api/mobile/v1/supplements');
+    route([eventOf()]);
+    await open();
+    mockInvalidate.mockReset();
+    await act(async () => { await probe.seen!.loadDay(DAY, false); });
+    expect(history()).toHaveLength(0);
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
+    expect(history()).toHaveLength(1);
+    mockInvalidate.mockReset();
+    mockFetch.mockImplementation(async (_url, init) => ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET'
+      ? answer(JSON.parse(JSON.stringify(dayOf()))) : answer({ error: 'SUPPLEMENT_DAY_CHANGED', message: 'cambió', date: DAY }, 409));
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
+    expect(probe.seen!.getSnapshot().write).toBe('idle');
+    expect(history()).toHaveLength(1);
+    mockInvalidate.mockReset();
+    mockFetch.mockImplementation(async (_url, init) => ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET'
+      ? answer(JSON.parse(JSON.stringify(dayOf()))) : answer({ error: 'DATA_UNAVAILABLE' }, 503));
+    await act(async () => { await probe.seen!.submit({ operation: 'register', date: DAY, items: [item] }); });
+    expect(probe.seen!.getSnapshot().write).toBe('uncertain');
+    expect(history()).toHaveLength(1);
   });
   it('every consumer receives the same controller instance (one queue), and the journal is all that starts', async () => {
     const seen: (SupplementController | null)[] = [];

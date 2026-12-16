@@ -18,7 +18,8 @@ import { ProgressScroll } from './progress-scroll';
 import { useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
 import { arrowDelta, formatValue } from './progress-format';
-import { useProgressResource } from './use-progress-resource';
+import { useCachedRead } from '@/api/use-cached-read';
+import { SupplementResult, supplementStatOf } from './explore-supplements';
 
 type Draft = { measure: string | null; label: string | null; breakdown: ExploreBreakdown | null; days: ExploreDays | null; series: boolean };
 /** The key Explorar uses for a query (the same one Result and the pin compare). */
@@ -113,10 +114,20 @@ function Result({ request, onLoaded }: { request: ExploreRequest; onLoaded: (e: 
   const { colors } = useOwnlevelTheme();
   const { query, compare, compareText, today } = useProgressRange();
   const load = useCallback((c: NonNullable<typeof client>, s: AbortSignal) => fetchProgressExplore(c, query, request, s, compare), [query, request, compare]);
-  const { state, data: e, refresh } = useProgressResource(client, `explore|${progressRequestKey(query, compare)}|${exploreRequestKey(request)}`, load);
+  // A supplement measure is retained with the other supplement reads, so only a write that can change it re-reads it.
+  const stat = supplementStatOf(request.measure);
+  const { state, data, refresh } = useCachedRead(client, stat ? 'supplements' : 'progress-extra', `explore|${progressRequestKey(query, compare)}|${exploreRequestKey(request)}`, load);
+  // A deleted supplement answers 404: its previous reading is not shown as if it still existed.
+  const gone = stat !== null && state.status === 'unavailable' && state.result.meta.httpStatus === 404;
+  const e = gone ? undefined : data;
   useEffect(() => { onLoaded(e ?? null); }, [e, onLoaded]);
   if (state.status === 'loading') return <SkeletonBlock height={220} />;
+  if (gone) return <UnavailableState title="Este suplemento ya no está" description="Se eliminó, así que esta medida no tiene qué mostrar. Elegí otra arriba." />;
   if (!e) return <UnavailableState title="No pudimos cargar esta consulta" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
+  if (stat && e.current.supplement) return <View style={styles.section} testID="explore-result">
+    {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+    <SupplementResult e={e} stat={stat} />
+  </View>;
   const c = e.current, r = e.reference;
   const dots = e.measure.aggregation === 'latest' || e.measure.aggregation === 'best';
   return <View style={styles.section} testID="explore-result">
@@ -183,7 +194,7 @@ export function ExploreScreen() {
       options={[{ value: 'total', label: draft.breakdown ? 'Total' : 'Período' }, { value: 'time', label: 'En el tiempo' }]}
       onChange={v => setDraft(d => ({ ...d, series: v === 'time' }))} /> : null}
     {request ? <Result request={request} onLoaded={onLoaded} /> : null}
-    {request && loaded ? pinned === exploreRequestKey(request)
+    {request && loaded && !supplementStatOf(request.measure) ? pinned === exploreRequestKey(request)
       ? <View style={styles.pinned} testID="explore-pinned"><AppIcon name="check" color={colors.primary} size={17} />
         <AppText variant="subheadline" style={{ color: colors.primary }}>{fromView?.key === pinned ? 'Ya está en Mis vistas' : 'Fijada en Mis vistas'}</AppText></View>
       : <Button label="Fijar en Mis vistas" onPress={() => setSheet('pin')} testID="explore-pin" /> : null}

@@ -2,8 +2,8 @@ import type { MobileApiClient } from './client';
 import type { MobileApiReadResult } from './results';
 import { ApiResourceController, type ResourceRefreshTrigger } from './resource';
 
-export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra';
-export type WriteDomain = 'body' | 'training' | 'metrics' | 'nutrition' | 'views' | 'insight';
+export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra' | 'supplements';
+export type WriteDomain = 'body' | 'training' | 'metrics' | 'nutrition' | 'views' | 'insight' | 'supplements';
 type Domain = WriteDomain;
 type Loader<T> = (signal: AbortSignal, background?: boolean) => Promise<MobileApiReadResult<T>>;
 export type RetainedRead<T> = {
@@ -25,6 +25,9 @@ const domains: Record<ReadFamily, readonly Domain[]> = {
   'nutrition-week': ['nutrition', 'body', 'training', 'metrics'],
   // Views, connections, insight, Explorar, meal times, stages, influence and exercise detail: any data domain moves them.
   'progress-extra': ['body', 'training', 'metrics', 'nutrition', 'views', 'insight'],
+  // Supplement history, its catalogue for pickers and the supplement measures of Explorar: their own writes, plus what decides a
+  // day's context (a session, a Nutrición mark) and the work/off day filters (daily metrics).
+  supplements: ['supplements', 'training', 'nutrition', 'metrics'],
 };
 /** The write domains each retained family depends on (screens with their own reads compare these on focus). */
 export const READ_FAMILY_DOMAINS: Readonly<Record<ReadFamily, readonly Domain[]>> = domains;
@@ -231,7 +234,8 @@ export function invalidateConfirmedReads(client: MobileApiClient, path: string) 
     : /^\/api\/mobile\/v1\/nutrition(?:\/|$)/.test(route) ? ['nutrition', 'metrics']
     : /^\/api\/mobile\/v1\/metrics(?:\/|$)/.test(route) ? ['metrics']
     : /^\/api\/mobile\/v1\/progress\/views(?:\/|$)/.test(route) ? ['views']
-    : /^\/api\/mobile\/v1\/progress\/insight(?:\/|$)/.test(route) ? ['insight'] : [];
+    : /^\/api\/mobile\/v1\/progress\/insight(?:\/|$)/.test(route) ? ['insight']
+    : /^\/api\/mobile\/v1\/supplements(?:\/|$)/.test(route) ? ['supplements'] : [];
   // Every settled write counts, mapped or not: reload() must never join a read that predates it.
   confirmedReads(client).invalidate(changed);
 }

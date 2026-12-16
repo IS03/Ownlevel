@@ -1,6 +1,6 @@
 # Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776; cliente iOS F1.2a #782, F1.2b #784)
 
-Estado: F1.1a (#775) y F1.1b (#778) integradas en `main`; backend activado en remoto por #780/#781. F1.3a (historial y Explorar, #788) integrada en `main` y su RPC activada en remoto por #789 el 16/12/2026, sin prueba autenticada remota ni cliente iOS todavía ([spec §14.23](../product/specs/supplements.md#1423-activación-remota-del-historial-f13a--16122026-789)). El contrato de F1.1 no cambió desde F1.1b: el cliente iOS lo consume tal cual (F1.2a, administración del catálogo, integrada vía #783; F1.2b, registro cotidiano, ver «Cliente iOS»). Las garantías de abajo se verificaron solo en Supabase local descartable. Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
+Estado: F1.1a (#775) y F1.1b (#778) integradas en `main`; backend activado en remoto por #780/#781. F1.3a (historial y Explorar, #788) integrada en `main` y su RPC activada en remoto por #789 el 16/12/2026, sin prueba autenticada remota; su cliente iOS es F1.3b (#791, ver «Cliente iOS») ([spec §14.23](../product/specs/supplements.md#1423-activación-remota-del-historial-f13a--16122026-789)). El contrato de F1.1 no cambió desde F1.1b: el cliente iOS lo consume tal cual (F1.2a, administración del catálogo, integrada vía #783; F1.2b, registro cotidiano, ver «Cliente iOS»). Las garantías de abajo se verificaron solo en Supabase local descartable. Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
 
 ## Reglas comunes
 
@@ -182,7 +182,7 @@ La unidad de desactivación es F1 completa (decisión de Dirección, revisión D
 - La API de Suplementos responde 503 `DATA_UNAVAILABLE`. Reactivar es volver a otorgar los mismos permisos en una transacción (procedimiento en el archivo); las intenciones inciertas se recuperan reenviando la misma clave.
 - Después de F1.1b reemplaza a `supplements_expand_disable.sql`, que no cubre `supplement_nutrition_effects`.
 
-## Cliente iOS (F1.2a y F1.2b)
+## Cliente iOS (F1.2a, F1.2b y F1.3b)
 
 El cliente (`apps/mobile/src/api/supplements.ts` y `supplements-day.ts`) solo consume este contrato; no agrega rutas, campos ni semántica. Notas de adopción, sin cambios al contrato:
 
@@ -192,7 +192,15 @@ El cliente (`apps/mobile/src/api/supplements.ts` y `supplements-day.ts`) solo co
 - **Un solo intento durable por cuenta** (`ownlevel.supplements.catalog.v1.<userId>`) para catálogo y día; el resultado incierto (503, red, sesión) se reenvía con la misma clave. 409 `SUPPLEMENT_DAY_CHANGED`, `SUPPLEMENT_EVENT_CHANGED`, `SUPPLEMENT_CONTEXT_CHANGED`, `SUPPLEMENT_NUTRITION_CHANGED` y `DAY_HAS_HISTORICAL_SUMMARY` limpian el intento, vuelven a leer el día y muestran un mensaje explícito; no se reintenta.
 - **Caché de Nutrición.** Un registro, corrección o Deshacer cuyo recibo muestre comida creada, vinculada o quitada invalida las lecturas de Nutrición e Inicio del cliente de la app (el cliente de Suplementos tiene su propia sesión ligada a la cuenta).
 
+Adopción del historial y de Explorar (F1.3b, #791), también sin cambios al contrato:
+
+- **Historial.** `apps/mobile/src/api/supplements-history.ts` lee `GET /supplements/{id}/history` con el parser compartido (`history-contract.ts`) y rechaza además una respuesta de otro suplemento o de otro rango. Una lectura por período en pantalla (1, 3 o 12 meses civiles completos); nunca una por fecha. El detalle de tomas de una fecha es `GET /supplements/days/{date}`, pedido recién al abrirla.
+- **Explorar.** Las cinco medidas `supplement.<id>.<medida>` por la ruta existente. El cliente no recalcula métricas ni promedia porcentajes.
+- **Caché.** Historial, catálogo del selector y medidas de suplemento usan la familia `supplements` de la caché de lecturas confirmadas, en memoria y por cuenta. La invalidan las escrituras de Suplementos al dejar de estar en vuelo (confirmadas, rechazadas o inciertas) y las de Entrenar, Nutrición y métricas diarias (contexto y filtros de días).
+
+**Límites del contrato, asumidos por el cliente.** El historial devuelve resúmenes por fecha, no eventos: no hay una lista global de tomas con hora, ni la pantalla la compone pidiendo día por día; una lista así requeriría un EXPAND. Mis vistas no acepta todavía medidas de suplemento (Explorar no ofrece fijarlas) y «Qué influye» las rechaza.
+
 ## Fuera de F1.1
 
-- El historial por período (`GET /supplements/{id}/history`) y la medida de Explorar se entregan en F1.3a (arriba); su UI iOS (ficha, calendario, Explorar) queda para F1.3b.
+- El historial por período (`GET /supplements/{id}/history`) y la medida de Explorar se entregan en F1.3a (arriba); su UI iOS, en F1.3b (#791).
 - La UI, la caché y la adopción por Inicio y Nutrición corresponden a F1.2a/F1.2b (ver arriba y la spec §14.18–14.20).
