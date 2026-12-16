@@ -59,6 +59,8 @@ const REFRESH_MIN_MS = 1500;
 export const DAY_REUSE_MS = 30_000;
 const DAY_CACHE_LIMIT = 8;
 const unavailable = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } } as const;
+/** 401, or 403 (which the client answers as unavailable): an authorization answer, unlike a failure that may pass. */
+const isDenied = (result: MobileApiReadResult<unknown>) => result.status === 'auth_required' || result.status === 'unauthorized' || result.meta.httpStatus === 403;
 
 function touchesNutrition(receipt: SupplementWriteReceipt): boolean {
   switch (receipt.operation) {
@@ -107,6 +109,14 @@ export class SupplementController {
     this.state = { ...this.state, ...patch };
     this.listeners.forEach(listener => listener());
   }
+  /** Authorization was lost: nothing protected stays in memory, and an answer already on its way cannot bring it back. */
+  private revoke() {
+    this.generation++;
+    this.dayGeneration.forEach((value, date) => this.dayGeneration.set(date, value + 1));
+    this.dayInflight.clear();
+    const days: Record<string, DayEntry> = Object.fromEntries(Object.keys(this.state.days).map(date => [date, { load: 'denied', day: null, outdated: false }]));
+    this.update({ load: 'denied', catalog: null, days });
+  }
   dispose() { this.disposed = true; this.generation++; this.dayGeneration.forEach((value, date) => this.dayGeneration.set(date, value + 1)); this.listeners.clear(); }
 
   /** Reads the journal only (what Inicio needs). Until it is read no write can start. Safe to call twice. */
@@ -146,7 +156,8 @@ export class SupplementController {
     try { result = await this.api.read(); } catch { if (generation === this.generation) this.update({ load: 'error' }); return; }
     if (this.disposed || generation !== this.generation) return;
     if (result.status === 'ok') this.update({ load: 'ready', catalog: result.data });
-    else this.update({ load: result.status === 'unavailable' ? 'error' : 'denied' });
+    else if (isDenied(result)) this.revoke();
+    else this.update({ load: 'error' });
   }
 
   /** Revalidates on focus; never while a write is settling and not twice in a burst. */
@@ -178,7 +189,8 @@ export class SupplementController {
       if (this.disposed || generation !== this.dayGeneration.get(date)) return;
       const current = this.state.days[date];
       if (result.status === 'ok') this.setDay(date, { load: 'ready', day: result.data, outdated: false });
-      else this.setDay(date, { load: result.status === 'unavailable' ? 'error' : 'denied', day: current?.day ?? null, outdated: current?.outdated ?? false });
+      else if (isDenied(result)) { this.revoke(); this.setDay(date, { load: 'denied', day: null, outdated: false }); }
+      else this.setDay(date, { load: 'error', day: current?.day ?? null, outdated: current?.outdated ?? false });
     })().finally(() => { if (this.dayInflight.get(date) === run) this.dayInflight.delete(date); });
     this.dayInflight.set(date, run);
     return run;

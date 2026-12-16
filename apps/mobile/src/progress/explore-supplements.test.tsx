@@ -92,6 +92,46 @@ beforeEach(() => {
   mockRead.mockImplementation(async () => ({ status: 'ok', data: catalog, meta }));
 });
 
+describe('pérdida de autorización en Explorar', () => {
+  const denials: [string, object][] = [
+    ['401', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }],
+    ['403', { ...failure, reason: 'server', meta: { ...failure.meta, httpStatus: 403 } }],
+  ];
+  it.each(denials)('a good read followed by %s shows no figures and no supplement name', async (_code, denied) => {
+    const view = await open('constancy');
+    expect(view.getByTestId('explore-value').props.children).toBe('40 %');
+    mockExplore.mockImplementation(async () => denied);
+    const entry = confirmedReads(mockClient);
+    await act(async () => { invalidateConfirmedReads(mockClient, '/api/mobile/v1/supplements'); });
+    // The router mock never focuses a screen, so the re-read is asked for by hand, as a focus would.
+    const retained = (entry as unknown as { entries: Map<string, Parameters<typeof entry.ensure>[0]> }).entries;
+    await act(async () => { await Promise.all([...retained.values()].map(e => entry.ensure(e, 'manual'))); });
+    await flush();
+    expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+    expect(view.queryByTestId('explore-value')).toBeNull();
+    expect(view.queryByText(/Magnesio/)).toBeNull();
+    expect(view.queryByText('No pudimos cargar esta consulta')).toBeNull();
+  });
+  it('a network failure after a good read keeps the last figures, marked', async () => {
+    const view = await open('constancy');
+    mockExplore.mockImplementation(async () => failure);
+    const cache = confirmedReads(mockClient);
+    const retained = (cache as unknown as { entries: Map<string, Parameters<typeof cache.ensure>[0]> }).entries;
+    await act(async () => { await Promise.all([...retained.values()].map(e => cache.ensure(e, 'manual'))); });
+    await flush();
+    expect(view.getByTestId('explore-value').props.children).toBe('40 %');
+    expect(view.getByText('No se pudo actualizar. Mostramos la última lectura confirmada.')).toBeTruthy();
+  });
+  it('after a denial, a valid read shows the measure again', async () => {
+    mockExplore.mockImplementationOnce(async () => denials[0][1]);
+    const view = await open('constancy');
+    expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+    fireEvent.press(view.getByText('Reintentar'));
+    await flush();
+    expect(view.getByTestId('explore-value').props.children).toBe('40 %');
+  });
+});
+
 describe('medidas de suplemento en Explorar', () => {
   it('the answers used here pass the strict mobile parser', () => {
     reference = [grams('2026-09-02', 5)];
@@ -115,8 +155,9 @@ describe('medidas de suplemento en Explorar', () => {
   it('coverage is by takes, and day coverage is a separate line', async () => {
     const view = await open('coverage');
     expect(view.getByTestId('explore-value').props.children).toBe('40 %');
-    expect(text(view.getByTestId('explore-evidence-0'))).toBe('2 de 5 tomas previstas resueltas.');
-    expect(text(view.getByTestId('explore-evidence-1'))).toBe('3 de 5 días programados con algún registro.');
+    expect(text(view.getByTestId('explore-evidence-0'))).toBe('Resolución: 2 de 5 tomas previstas resueltas.');
+    expect(text(view.getByTestId('explore-evidence-1'))).toBe('Observación: 3 de 5 tomas previstas con algún registro (60 %).');
+    expect(text(view.getByTestId('explore-evidence-2'))).toBe('3 de 5 días programados con algún registro.');
   });
   it('takes count only whole ones and name the rest', async () => {
     const view = await open('takes');
@@ -224,6 +265,121 @@ describe('comparación A/B', () => {
     expect(view.getByTestId('explore-units-note')).toBeTruthy();
     expect(view.getByText('Los dos períodos no están en las mismas unidades. Mostramos cada unidad por separado y no calculamos una diferencia.')).toBeTruthy();
     expect(view.queryByText(/↗|↘/)).toBeNull();
+  });
+});
+
+describe('comparación A/B en el tiempo', () => {
+  const series = (stat: SupplementStat) => open(stat, { series: '1' }, true);
+  it('same unit: both periods on one chart, each in its own lane with its own dates', async () => {
+    reference = [dayKinds.complete('2026-09-02')];
+    const view = await series('quantity');
+    expect(view.getByTestId('explore-comparison-chart-current-2026-10-01-mark')).toBeTruthy();
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark')).toBeTruthy();
+    expect(view.getByText('Período elegido')).toBeTruthy();
+    expect(view.getByText('Referencia')).toBeTruthy();
+    expect(view.getByText('1–5 sep')).toBeTruthy();
+    expect(view.queryByTestId('explore-chart')).toBeNull();
+  });
+  it('a gap stays a gap and a known zero stays a zero, in both lanes', async () => {
+    reference = [dayKinds.complete('2026-09-02'), dayKinds.skipped('2026-09-03')];
+    const view = await series('quantity');
+    expect(view.getByTestId('explore-comparison-chart-current-2026-10-03-zero')).toBeTruthy();
+    expect(view.getByTestId('explore-comparison-chart-current-2026-10-04-missing')).toBeTruthy();
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-03-zero')).toBeTruthy();
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-04-missing')).toBeTruthy();
+  });
+  it('a point of the reference can be inspected, in the unit it was recorded in', async () => {
+    reference = [dayKinds.complete('2026-09-02')];
+    const view = await series('quantity');
+    fireEvent.press(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark'));
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark').props.accessibilityLabel).toBe('Referencia, 2 sep: 2 cápsulas');
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark').props.accessibilityState).toMatchObject({ selected: true });
+  });
+  it('a unit that exists only in the reference keeps its evidence over time', async () => {
+    reference = [grams('2026-09-02', 5)];
+    const view = await series('quantity');
+    expect(view.getByTestId('explore-chart-g-reference-2026-09-02-mark')).toBeTruthy();
+    expect(view.getByText('Sin cantidades en esta unidad en este período.')).toBeTruthy();
+    expect(view.queryByTestId('explore-chart-g-current-2026-10-01-mark')).toBeNull();
+  });
+  it('a unit that exists only in this period says the reference has none of it', async () => {
+    reference = [grams('2026-09-02', 5)];
+    const view = await series('quantity');
+    expect(view.getByTestId('explore-chart-capsule-current-2026-10-01-mark')).toBeTruthy();
+    expect(view.getByText('Sin cantidades en esta unidad en el período de referencia.')).toBeTruthy();
+    expect(view.queryByTestId('explore-chart-capsule-reference-2026-09-02-mark')).toBeNull();
+    expect(view.queryByText(/↗|↘/)).toBeNull();
+  });
+  it('two units present in both periods: one chart per unit, each with both lanes', async () => {
+    current = [dayKinds.complete('2026-10-01'), grams('2026-10-02', 5)];
+    reference = [dayKinds.complete('2026-09-02'), grams('2026-09-03', 7)];
+    const view = await series('quantity');
+    for (const id of ['capsule-current-2026-10-01', 'capsule-reference-2026-09-02', 'g-current-2026-10-02', 'g-reference-2026-09-03']) expect(view.getByTestId(`explore-chart-${id}-mark`)).toBeTruthy();
+    expect(view.getByTestId('explore-chart-g-current-2026-10-01-missing')).toBeTruthy();
+    expect(view.queryByTestId('explore-comparison-chart')).toBeNull();
+    expect(view.getByTestId('explore-units-note')).toBeTruthy();
+  });
+  it('quantities only in the reference, same unit: this period is empty, not zero', async () => {
+    current = [];
+    reference = [dayKinds.complete('2026-09-02')];
+    const view = await series('quantity');
+    expect(view.getByTestId('explore-value').props.children).toBe('—');
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark')).toBeTruthy();
+    expect(view.getByText('Sin cantidades en esta unidad en este período.')).toBeTruthy();
+    expect(view.queryByText(/↗|↘/)).toBeNull();
+  });
+  it('no quantities in either period: it says so and draws nothing', async () => {
+    current = [];
+    reference = [];
+    const view = await series('quantity');
+    expect(view.getByText('Sin cantidades registradas en ninguno de los dos períodos.')).toBeTruthy();
+    expect(view.queryByTestId('explore-comparison-chart')).toBeNull();
+  });
+  it('a series that is null on both sides draws nothing', async () => {
+    current = ['01', '02', '03', '04', '05'].map(d => dayKinds.outside(`2026-10-${d}`));
+    reference = ['01', '02', '03', '04', '05'].map(d => dayKinds.outside(`2026-09-${d}`));
+    const view = await series('constancy');
+    expect(view.getByTestId('explore-comparison-chart-empty')).toBeTruthy();
+  });
+  it('a ratio that exists only in the reference is drawn only there, with no difference', async () => {
+    current = ['01', '02', '03', '04', '05'].map(d => dayKinds.outside(`2026-10-${d}`));
+    reference = [dayKinds.complete('2026-09-02')];
+    const view = await series('constancy');
+    expect(view.getByTestId('explore-comparison-chart-reference-2026-09-02-mark').props.accessibilityLabel).toBe('Referencia, 2 sep: 100 %');
+    expect(view.getByText('Sin dato en este período.')).toBeTruthy();
+    expect(view.queryByText(/↗|↘/)).toBeNull();
+  });
+  it('without a comparison, a period without quantities says so', async () => {
+    current = [];
+    const view = await open('quantity', { series: '1' });
+    expect(view.getByText('Sin cantidades registradas en este período.')).toBeTruthy();
+  });
+  it('by weekday, each group carries the reference value with its own coverage and dates', async () => {
+    reference = [dayKinds.complete('2026-09-03')];
+    const view = await open('takes', { breakdown: 'weekday' }, true);
+    // Both 2026-10-01 and 2026-09-03 are Thursdays.
+    expect(view.getByTestId('explore-group-4').props.accessibilityLabel).toBe('Jueves: 1 toma, 1 de 1 día programado con registro. 1–5 sep: 1 toma, 1 de 1 día programado con registro');
+    expect(view.getByTestId('explore-group-1').props.accessibilityLabel).toContain('1–5 sep: sin dato');
+    expect(view.queryByTestId('explore-comparison-chart')).toBeNull();
+  });
+  it('by weekday, quantities only in the reference: this period is without data in every group', async () => {
+    current = [];
+    reference = [dayKinds.complete('2026-09-03')];
+    const view = await open('quantity', { breakdown: 'weekday' }, true);
+    expect(view.getByTestId('explore-group-4').props.accessibilityLabel).toContain('Jueves: sin dato');
+    expect(view.getByTestId('explore-group-4').props.accessibilityLabel).toContain('1–5 sep: 2 cápsulas');
+  });
+  it('by weekday with different units there is no quantity per weekday', async () => {
+    reference = [grams('2026-09-02', 5)];
+    const view = await open('quantity', { breakdown: 'weekday' }, true);
+    expect(view.queryByTestId('explore-bars')).toBeNull();
+    expect(view.getByText(/Con más de una unidad no hay una cantidad por día de la semana/)).toBeTruthy();
+  });
+  it('a reference that is not complete is named by its dates', async () => {
+    const { comparisonNotes } = jest.requireActual<typeof import('./explore-supplements')>('./explore-supplements');
+    const notes = comparisonNotes('days', { unitsCompatible: true, commonUnits: [], onlyCurrent: [], onlyReference: [], scheduleChanged: false, currentPartial: false, referencePartial: true, samples: { current: 2, reference: 1 } }, '1–5 sep');
+    expect(notes).toContain('El período de referencia (1–5 sep) no está completo.');
+    expect(notes.join(' ')).not.toContain('tampoco');
   });
 });
 

@@ -768,3 +768,22 @@ describe('visibility edges', () => {
 const view_text = (v: { getByTestId: (id: string) => unknown }) => v.getByTestId('supplement-day-sheet');
 
 void act;
+
+describe('an open day sheet that loses authorization', () => {
+  it('shows nothing of the day, even if a reading is still retained, and offers to read again', () => {
+    const view = show(sheet(entryOf(twoDay())));
+    expect(view.getByText('Magnesio')).toBeTruthy();
+    view.rerender(wrap(sheet(entryOf(twoDay(), { load: 'denied' }))));
+    expect(view.queryByText('Magnesio')).toBeNull();
+    expect(view.queryByText('Zinc')).toBeNull();
+    expect(view.getByText('Necesitás iniciar sesión de nuevo para ver tus tomas.')).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-day-retry'));
+    expect(mockController.loadDay).toHaveBeenCalledWith(DAY);
+    expect(mockController.submit).not.toHaveBeenCalled();
+  });
+  it('a failure that may pass keeps the confirmed day on screen', () => {
+    const view = show(sheet(entryOf(twoDay(), { load: 'error' })));
+    expect(view.getByText('Magnesio')).toBeTruthy();
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo para ver tus tomas.')).toBeNull();
+  });
+});

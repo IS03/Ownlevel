@@ -10,10 +10,11 @@ type Props = { month: Month; today: string; days: readonly HistoryDay[]; selecte
 
 const Cell = memo(function Cell({ cell, today, selected, onSelect }: { cell: CalendarCell; today: string; selected: boolean; onSelect: (date: string) => void }) {
   const { colors } = useOwnlevelTheme();
-  const future = cell.kind === 'future';
-  const faded = future || cell.kind === 'outside';
+  // Neither a day that has not arrived nor one that was not read has facts to open.
+  const closed = cell.kind === 'future' || cell.kind === 'unread';
+  const faded = closed || cell.kind === 'outside';
   return (
-    <Pressable accessibilityLabel={cellLabel(cell, today)} accessibilityRole="button" accessibilityState={{ disabled: future, selected }} disabled={future}
+    <Pressable accessibilityLabel={cellLabel(cell, today)} accessibilityRole="button" accessibilityState={{ disabled: closed, selected }} disabled={closed}
       onPress={() => onSelect(cell.date)} testID={`supplement-day-${cell.date}`}
       style={[styles.cell, selected && { backgroundColor: colors.surfaceRaised }, cell.date === today && { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
       <AppText muted={faded} numeric variant="footnote">{String(cell.number)}</AppText>
@@ -37,7 +38,7 @@ export function HistoryCalendar({ month, today, days, selected, onSelect }: Prop
       <View testID="supplement-calendar-list">
         <ListGroup>
           {cells.filter(cell => cell.kind !== 'future').map(cell => (
-            <ListRow key={cell.date} accessibilityLabel={cellLabel(cell, today)} chevron={false} onPress={() => onSelect(cell.date)} testID={`supplement-day-${cell.date}`}
+            <ListRow key={cell.date} accessibilityLabel={cellLabel(cell, today)} chevron={false} onPress={cell.kind === 'unread' ? undefined : () => onSelect(cell.date)} testID={`supplement-day-${cell.date}`}
               subtitle={`${DAY_KINDS[cell.kind].label}${cell.extra ? ' · además, consumo fuera de la pauta' : ''}${cell.date === selected ? ' · elegida' : ''}`} title={dayTitle(cell.date)} />
           ))}
         </ListGroup>

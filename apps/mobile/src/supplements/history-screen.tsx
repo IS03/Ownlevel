@@ -16,10 +16,10 @@ import { triggerHaptic } from '@/platform/haptics';
 import { DayRegisterSheet, PendingWrite } from './day-section';
 import { HistoryCalendar } from './history-calendar';
 import {
-  canGoBack, canGoForward, dayFacts, dayKind, DAY_KINDS, dayRowText, dayTitle, monthLabel, monthOf, periodLabel, periodNotes, periodRange,
-  shiftMonth, summaryRows, versionText, type Month, type PeriodMonths, type SummaryRow,
+  canGoBack, canGoForward, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowText, dayTitle, monthLabel, monthOf, newestDate, periodLabel, periodNotes, periodRange,
+  scheduleStanding, shiftMonth, standingText, summaryRows, versionText, type Month, type PeriodMonths, type ScheduleStanding, type SummaryRow,
 } from './history-model';
-import { currentVersion, scheduleSummary, supplementIcon } from './model';
+import { formatDisplayDate, scheduleSummary, supplementIcon } from './model';
 import { useSupplements } from './provider';
 import { useSupplementSurface } from './use-day';
 
@@ -78,6 +78,27 @@ function SelectedDay({ day, history, onOpen }: { day: HistoryDay; history: Suppl
   );
 }
 
+/** The schedule as it stands today: in force, still to come, ended or archived, each said as what it is, with its dates. */
+function Schedule({ standing, today, fallback }: { standing: ScheduleStanding | null; today: string; fallback: string }) {
+  if (!standing) return <SectionHeader subtitle={fallback} title="Pauta" />;
+  const { title, lines } = standingText(standing, today);
+  const version = standing.kind === 'current' || standing.kind === 'upcoming' ? standing.version : standing.last;
+  const next = standing.kind === 'current' ? standing.next : null;
+  return (
+    <>
+      <SectionHeader subtitle={version && standing.kind !== 'none' ? scheduleSummary(version) : undefined} title={title} />
+      {lines.map(line => <AppText key={line} muted numeric variant="footnote" testID="supplement-history-standing">{line}</AppText>)}
+      {version ? <AppText muted numeric variant="footnote">{versionText(version)}</AppText> : null}
+      {next ? (
+        <View style={styles.next} testID="supplement-history-next-version">
+          <AppText numeric variant="subheadline">{`Próxima pauta, desde el ${formatDisplayDate(next.effectiveFrom)}`}</AppText>
+          <AppText muted numeric variant="footnote">{versionText(next)}</AppText>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 function Dates({ days, onOpen }: { days: readonly HistoryDay[]; onOpen: (date: string) => void }) {
   const [shown, setShown] = useState(DATES_PAGE);
   const recorded = days.filter(day => day.events > 0).reverse();
@@ -108,16 +129,28 @@ export function SupplementHistoryScreen() {
   const { controller, state } = useSupplements();
   const param = useLocalSearchParams<{ id?: string | string[] }>().id;
   const id = (Array.isArray(param) ? param[0] : param) ?? '';
-  const today = nutritionToday();
   const [months, setMonths] = useState<PeriodMonths>(1);
+  // «Hoy» is the newest date the server has confirmed for this account; the phone's clock stands in only until one arrives.
+  const [confirmed, setConfirmed] = useState<{ client: typeof client; today: string } | null>(null);
+  const known = confirmed?.client === client ? confirmed.today : null;
+  const catalogToday = state.catalog?.today ?? null;
+  const today = newestDate(known, catalogToday) ?? nutritionToday();
   const [chosen, setChosen] = useState<Month | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [opened, setOpened] = useState<string | null>(null);
-  // Until a month is picked, the screen follows the current one (also across midnight of the last day).
-  const anchor = chosen ?? monthOf(today);
+  // Until a month is picked, the screen follows the current one (also across midnight of the last day). A longer window moves the
+  // month as far as it needs to stay inside what the contract reads.
+  const anchor = clampAnchor(chosen ?? monthOf(today), months, today);
   const { from, to } = periodRange(anchor, months);
-  const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchSupplementHistory(c, id, { from, to }, signal), [id, from, to]);
+  const window_ = `${from}|${to}`;
+  const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => {
+    const [first, last] = window_.split('|');
+    return fetchSupplementHistory(c, id, { from: first, to: last }, signal);
+  }, [id, window_]);
   const read = useCachedRead(client, 'supplements', historyReadKey(id, { from, to }), load);
+  const answeredToday = read.data?.today ?? null;
+  const newestToday = newestDate(known, catalogToday, answeredToday);
+  if (newestToday && newestToday !== known) setConfirmed({ client, today: newestToday });
   useFocusEffect(useCallback(() => { void controller?.refresh(); }, [controller]));
   const close = () => setOpened(null);
 
@@ -125,13 +158,15 @@ export function SupplementHistoryScreen() {
   // A deleted supplement answers 404; what was read before is not shown as if it still existed. A denied session shows nothing protected.
   const gone = !isUuid(id) || (read.state.status === 'unavailable' && read.state.result.meta.httpStatus === 404)
     || (state.load === 'ready' && state.catalog !== null && !catalogued);
-  const denied = isDeniedRead(read.state);
+  const denied = isDeniedRead(read.state) || state.load === 'denied';
   const history = gone || denied ? undefined : read.data;
+  // An open day does not outlive the authorization, nor come back on its own with it.
+  if (denied && opened) setOpened(null);
   const identity = catalogued ?? history?.supplement ?? null;
   // The history contract carries the icon as free text: one this build does not know falls back to the generic glyph.
   const icon = SUPPLEMENT_ICON_KEYS.find(key => key === identity?.iconKey) ?? 'generic';
   const archived = Boolean(identity?.archivedAt);
-  const version = catalogued && state.catalog ? currentVersion(catalogued, state.catalog.today) : null;
+  const standing = catalogued ? scheduleStanding(catalogued, today) : null;
   const move = (by: number) => { setChosen(shiftMonth(anchor, by)); setSelected(null); };
   const selectedDay = history?.days.find(day => day.date === selected) ?? null;
   const manage = () => router.push({ pathname: `${base}/[id]/manage`, params: { id } } as never);
@@ -141,6 +176,15 @@ export function SupplementHistoryScreen() {
       <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
         <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió, así que no tiene ficha para mostrar."
           action={<LinkRow label="Volver a la lista" onPress={() => router.dismissTo(base as never)} />} />
+      </ScrollScreen>
+    );
+  }
+  if (denied) {
+    return (
+      <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
+        <PendingWrite controller={controller} state={state} />
+        <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tu historial hasta revalidar la sesión."
+          action={<Button label="Reintentar" onPress={() => { void controller?.load(); void read.refresh(); }} />} />
       </ScrollScreen>
     );
   }
@@ -157,9 +201,7 @@ export function SupplementHistoryScreen() {
       ) : null}
       <PendingWrite controller={controller} state={state} />
       <View style={styles.section}>
-        <SectionHeader title={archived ? 'Última pauta' : 'Pauta actual'}
-          subtitle={version ? scheduleSummary(version) : state.load === 'error' || state.load === 'denied' ? 'No pudimos cargar la pauta actual.' : state.catalog ? 'Sin pauta vigente hoy.' : 'Cargando…'} />
-        {version ? <AppText muted numeric variant="footnote">{versionText(version)}</AppText> : null}
+        <Schedule fallback={state.load === 'error' ? 'No pudimos cargar la pauta actual.' : 'Cargando…'} standing={standing} today={today} />
         <LinkRow label="Configuración" onPress={manage} testID="supplement-history-manage" />
       </View>
       <View style={styles.section}>
@@ -176,13 +218,11 @@ export function SupplementHistoryScreen() {
           </View>
           <View style={styles.section}>
             <SectionHeader title={months === 1 ? 'Calendario' : `Calendario · ${monthLabel(anchor)}`} />
-            <HistoryCalendar days={history.days} month={anchor} onSelect={setSelected} selected={selected} today={history.today} />
+            <HistoryCalendar days={history.days} month={anchor} onSelect={setSelected} selected={selected} today={today} />
             {selectedDay ? <SelectedDay day={selectedDay} history={history} onOpen={() => setOpened(selectedDay.date)} /> : null}
           </View>
-          <Dates key={`${from}|${to}`} days={history.days} onOpen={setOpened} />
+          <Dates key={window_} days={history.days} onOpen={setOpened} />
         </>
-      ) : denied ? (
-        <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tu historial hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void read.refresh()} />} />
       ) : read.state.status === 'loading' ? (
         <View testID="supplement-history-loading"><SkeletonBlock height={280} /></View>
       ) : (
@@ -198,6 +238,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   identity: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   section: { gap: spacing.sm },
+  next: { gap: 2, paddingTop: spacing.xs },
   stepper: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   stepperLabel: { flex: 1, textAlign: 'center' },
   arrow: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },

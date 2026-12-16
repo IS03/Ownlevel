@@ -32,6 +32,79 @@ function fixture(userId = 'owner', external?: () => number) {
 }
 const ready = async (f = fixture()) => { await f.controller.initializeJournal(); await f.controller.loadDay(DAY); return f; };
 
+describe('losing authorization', () => {
+  const unauthorized = { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } } as const;
+  const forbidden = { status: 'unavailable', reason: 'server', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } } as const;
+  const denials: [string, typeof unauthorized | typeof forbidden][] = [['401', unauthorized], ['403', forbidden]];
+  const loaded = async () => { const f = await ready(); await f.controller.load(); return f; };
+  it.each(denials)('%s on the catalogue drops the catalogue and every retained day', async (_code, denied) => {
+    const f = await loaded();
+    f.api.read.mockResolvedValueOnce(denied);
+    await f.controller.load();
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'denied', catalog: null, days: { [DAY]: { load: 'denied', day: null } } });
+  });
+  it.each(denials)('%s on a day drops that day, the other days and the catalogue', async (_code, denied) => {
+    const f = await loaded();
+    await f.controller.loadDay('2026-12-10');
+    f.api.readDay.mockResolvedValueOnce(denied);
+    await f.controller.loadDay(DAY, false);
+    const state = f.controller.getSnapshot();
+    expect(state).toMatchObject({ load: 'denied', catalog: null });
+    expect(state.days[DAY]).toMatchObject({ load: 'denied', day: null });
+    expect(state.days['2026-12-10']).toMatchObject({ load: 'denied', day: null });
+  });
+  it('a catalogue answer that was already on its way when the denial arrived does not bring the data back', async () => {
+    const f = await loaded();
+    const late = deferred<Awaited<ReturnType<SupplementApi['read']>>>();
+    f.api.read.mockReturnValueOnce(late.promise);
+    const reading = f.controller.load();
+    f.api.readDay.mockResolvedValueOnce(unauthorized);
+    await f.controller.loadDay(DAY, false);
+    late.resolve({ status: 'ok', data: catalog, meta });
+    await reading;
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'denied', catalog: null });
+  });
+  it('a day answer that was already on its way when the denial arrived does not bring the day back', async () => {
+    const f = await loaded();
+    const late = deferred<Awaited<ReturnType<SupplementApi['readDay']>>>();
+    f.api.readDay.mockReturnValueOnce(late.promise);
+    const reading = f.controller.loadDay('2026-12-10');
+    f.api.read.mockResolvedValueOnce(unauthorized);
+    await f.controller.load();
+    late.resolve({ status: 'ok', data: dayOf(), meta });
+    await reading;
+    expect(f.controller.getSnapshot().days['2026-12-10']?.day ?? null).toBeNull();
+  });
+  it('a valid read after signing in again brings catalogue and day back', async () => {
+    const f = await loaded();
+    f.api.read.mockResolvedValueOnce(unauthorized);
+    await f.controller.load();
+    await f.controller.load();
+    await f.controller.loadDay(DAY, false);
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'ready', catalog, days: { [DAY]: { load: 'ready', day: dayOf() } } });
+  });
+  it.each(['network', 'timeout', 'server'] as const)('a recoverable failure (%s) keeps what was confirmed', async reason => {
+    const f = await loaded();
+    f.api.read.mockResolvedValueOnce({ ...failure, reason });
+    await f.controller.load();
+    f.api.readDay.mockResolvedValueOnce({ ...failure, reason });
+    await f.controller.loadDay(DAY, false);
+    expect(f.controller.getSnapshot()).toMatchObject({ load: 'error', catalog, days: { [DAY]: { load: 'error', day: dayOf() } } });
+  });
+  it('an account that was switched away (disposed) takes no late answer', async () => {
+    const f = fixture();
+    const late = deferred<Awaited<ReturnType<SupplementApi['readDay']>>>();
+    f.api.readDay.mockReturnValueOnce(late.promise);
+    await f.controller.initializeJournal();
+    const reading = f.controller.loadDay(DAY);
+    const before = f.controller.getSnapshot();
+    f.controller.dispose();
+    late.resolve({ status: 'ok', data: dayOf(), meta });
+    await reading;
+    expect(f.controller.getSnapshot()).toBe(before);
+  });
+});
+
 describe('one shared reading per day', () => {
   it('the journal starts alone: no catalogue and no day are read until a surface asks', async () => {
     const f = fixture();

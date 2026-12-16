@@ -1,15 +1,24 @@
 // Pure presentation model of a supplement's history (F1.3b, #791). Every number comes from the API (spec §14.22): this file picks
 // words and layout, it never re-derives a metric. missing != zero: what was not recorded is «—» or says so.
+import type { Supplement, SupplementVersion } from '@/api/supplements';
 import type { HistoryDay, HistoryRange, HistoryUnit, HistoryVersion, SupplementHistory, SupplementMetrics } from '@/api/supplements-history';
-import { frequencyLabels, doseText, momentLabels, weekdaysText } from './model';
+import { addDays, formatDisplayDate, frequencyLabels, doseText, momentLabels, weekdaysText } from './model';
 
 // ----------------------------------------------------------------------------------------------- months and periods
 
 export type Month = { year: number; month: number };
 export type PeriodMonths = 1 | 3 | 12;
+/** The contract reads from 2000-01-01 to 2100-12-31 (spec §14.22); a window never leaves those months. */
 export const FIRST_MONTH: Month = { year: 2000, month: 1 };
+export const LAST_MONTH: Month = { year: 2100, month: 12 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
+/** The latest of the civil dates given, ignoring the ones that are not known yet. */
+export function newestDate(...dates: (string | null)[]): string | null {
+  let newest: string | null = null;
+  for (const date of dates) if (date && (!newest || date > newest)) newest = date;
+  return newest;
+}
 export const monthOf = (date: string): Month => ({ year: Number(date.slice(0, 4)), month: Number(date.slice(5, 7)) });
 export function shiftMonth({ year, month }: Month, by: number): Month {
   const index = year * 12 + (month - 1) + by;
@@ -23,9 +32,21 @@ const isoOf = (m: Month, day: number) => `${m.year}-${pad(m.month)}-${pad(day)}`
 export function periodRange(anchor: Month, months: PeriodMonths): HistoryRange {
   return { from: isoOf(shiftMonth(anchor, 1 - months), 1), to: isoOf(anchor, daysInMonth(anchor)) };
 }
-export const canGoBack = (anchor: Month, months: PeriodMonths) => monthIndex(shiftMonth(anchor, -months)) >= monthIndex(FIRST_MONTH);
-/** Never past the current month: days that have not arrived hold nothing to read. */
-export const canGoForward = (anchor: Month, today: string) => monthIndex(anchor) < monthIndex(monthOf(today));
+/** The earliest month a window of this length can end in: its first month is then the contract's first. */
+export const firstAnchor = (months: PeriodMonths) => shiftMonth(FIRST_MONTH, months - 1);
+/** The latest one: the month of today, since days that have not arrived hold nothing to read, and never past the contract. */
+export function lastAnchor(today: string): Month {
+  const current = monthOf(today);
+  return monthIndex(current) < monthIndex(LAST_MONTH) ? current : LAST_MONTH;
+}
+/** The month to show for a wanted one: inside what this window length and today allow. */
+export function clampAnchor(anchor: Month, months: PeriodMonths, today: string): Month {
+  const first = firstAnchor(months), last = lastAnchor(today);
+  if (monthIndex(anchor) < monthIndex(first)) return first;
+  return monthIndex(anchor) > monthIndex(last) ? last : anchor;
+}
+export const canGoBack = (anchor: Month, months: PeriodMonths) => monthIndex(anchor) > monthIndex(firstAnchor(months));
+export const canGoForward = (anchor: Month, today: string) => monthIndex(anchor) < monthIndex(lastAnchor(today));
 
 const utc = (date: string) => new Date(`${date}T12:00:00Z`);
 const format = (date: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', ...options }).format(utc(date));
@@ -42,13 +63,15 @@ export const dayTitle = (date: string) => capitalize(format(date, { weekday: 'lo
 // ----------------------------------------------------------------------------------------------- what a day was
 
 export type DayKind =
-  | 'complete' | 'partial' | 'partial_closed' | 'skipped' | 'partly_skipped' | 'unknown'
-  | 'not_scheduled' | 'outside' | 'pending' | 'additional' | 'future';
+  | 'complete' | 'mixed' | 'incomplete' | 'partial' | 'partial_closed' | 'skipped' | 'partly_skipped' | 'unknown'
+  | 'not_scheduled' | 'outside' | 'pending' | 'additional' | 'unread' | 'future';
 
 export const DAY_KINDS: Record<DayKind, { label: string; symbol: string }> = {
   complete: { label: 'Registro completo', symbol: '●' },
-  partial: { label: 'Registro parcial', symbol: '◐' },
-  partial_closed: { label: 'Parcial, con el resto omitido', symbol: '◧' },
+  mixed: { label: 'Tomas completas y omitidas', symbol: '◑' },
+  incomplete: { label: 'Tomas completas y otras sin registrar', symbol: '◔' },
+  partial: { label: 'Alguna toma parcial', symbol: '◐' },
+  partial_closed: { label: 'Alguna toma parcial, con el resto omitido', symbol: '◧' },
   skipped: { label: 'Omitido', symbol: '—' },
   partly_skipped: { label: 'Omitido en parte, sin consumo', symbol: '⊘' },
   unknown: { label: 'Sin registrar', symbol: '○' },
@@ -56,6 +79,7 @@ export const DAY_KINDS: Record<DayKind, { label: string; symbol: string }> = {
   outside: { label: 'Sin pauta ese día', symbol: ' ' },
   pending: { label: 'Falta saber si entrenaste', symbol: '?' },
   additional: { label: 'Consumo adicional', symbol: '+' },
+  unread: { label: 'Sin lectura de ese día', symbol: '…' },
   future: { label: 'Todavía no llegó', symbol: ' ' },
 };
 
@@ -68,10 +92,13 @@ export function dayKind(day: HistoryDay): DayKind {
     case 'out_of_schedule': return 'additional';
     case 'none': return day.versionId === null ? 'outside' : 'not_scheduled';
     case 'partial': {
-      // The API says «partial» for any scheduled day that is neither whole, wholly skipped nor wholly unknown.
+      // The API says «partial» for any scheduled day that is neither whole, wholly skipped nor wholly unknown. A partial take
+      // is named only when there is one; whole takes next to skipped or unrecorded ones are a mix, not a partial consumption.
       const o = day.occurrences;
-      if (!day.consumedOnSchedule && o.skipped > 0) return 'partly_skipped';
-      return o.partialOpen + o.unregistered === 0 ? 'partial_closed' : 'partial';
+      if (o.partialOpen > 0) return 'partial';
+      if (o.partialRemainderSkipped > 0) return o.unregistered > 0 ? 'partial' : 'partial_closed';
+      if (o.registered > 0) return o.unregistered > 0 ? 'incomplete' : 'mixed';
+      return o.skipped > 0 ? 'partly_skipped' : 'unknown';
     }
   }
 }
@@ -80,13 +107,16 @@ export function dayKind(day: HistoryDay): DayKind {
 export const hasExtra = (day: HistoryDay) => day.consumedOffSchedule && day.status !== 'out_of_schedule';
 
 export type CalendarCell = { date: string; number: number; kind: DayKind; extra: boolean };
-/** Monday-first weeks of one month; `null` pads the first and last week. Days after today are `future`, whatever was read. */
+/** Monday-first weeks of one month; `null` pads the first and last week. Days after today are `future`, whatever was read; a day
+ * that has arrived and is not in the reading is `unread`, which is not the same thing. */
 export function calendarWeeks(month: Month, today: string, days: readonly HistoryDay[]): (CalendarCell | null)[][] {
   const byDate = new Map(days.map(day => [day.date, day]));
   const cells: (CalendarCell | null)[] = Array.from({ length: (utc(isoOf(month, 1)).getUTCDay() + 6) % 7 }, () => null);
   for (let n = 1; n <= daysInMonth(month); n++) {
     const date = isoOf(month, n), day = byDate.get(date);
-    cells.push(date > today || !day ? { date, number: n, kind: 'future', extra: false } : { date, number: n, kind: dayKind(day), extra: hasExtra(day) });
+    cells.push(date > today ? { date, number: n, kind: 'future', extra: false }
+      : !day ? { date, number: n, kind: 'unread', extra: false }
+      : { date, number: n, kind: dayKind(day), extra: hasExtra(day) });
   }
   while (cells.length % 7 !== 0) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
@@ -151,14 +181,20 @@ export function summaryRows(m: SupplementMetrics): SummaryRow[] {
       : `${formatNumber(m.constancy.numerator)} de ${plural(m.constancy.denominator, 'día programado', 'días programados')} con consumo registrado`,
   });
   rows.push({
-    key: 'coverage', label: 'Cobertura por tomas', value: m.resolution.ratio === null ? '—' : percentText(m.resolution.ratio),
+    key: 'resolution', label: 'Cobertura de resolución', value: m.resolution.ratio === null ? '—' : percentText(m.resolution.ratio),
     detail: m.resolution.ratio === null ? 'Sin tomas programadas: no hay porcentaje.'
-      : `${formatNumber(m.resolution.numerator)} de ${plural(m.resolution.denominator, 'toma resuelta', 'tomas resueltas')}`,
+      : `${formatNumber(m.resolution.numerator)} de ${plural(m.resolution.denominator, 'toma prevista', 'tomas previstas')}: completas, omitidas o parciales con el resto omitido`,
   });
   rows.push({
-    key: 'day-coverage', label: 'Cobertura por días', value: m.dayCoverage.scheduled === 0 ? '—' : percentText(m.dayCoverage.withFact / m.dayCoverage.scheduled),
-    detail: m.dayCoverage.scheduled === 0 ? 'Sin días programados: no hay porcentaje.'
-      : `${formatNumber(m.dayCoverage.withFact)} de ${plural(m.dayCoverage.scheduled, 'día programado', 'días programados')} con algún registro`,
+    key: 'observation', label: 'Cobertura de observación', value: m.observation.ratio === null ? '—' : percentText(m.observation.ratio),
+    detail: m.observation.ratio === null ? 'Sin tomas programadas: no hay porcentaje.'
+      : `${formatNumber(m.observation.numerator)} de ${plural(m.observation.denominator, 'toma prevista', 'tomas previstas')} con algún registro, incluidas las parciales abiertas`,
+  });
+  // Days are their own counts, as the API gives them (it sends no ratio for them).
+  rows.push({
+    key: 'day-coverage', label: 'Cobertura por días', value: m.dayCoverage.scheduled === 0 ? '—' : `${formatNumber(m.dayCoverage.withFact)} de ${formatNumber(m.dayCoverage.scheduled)}`,
+    detail: m.dayCoverage.scheduled === 0 ? 'Sin días programados.'
+      : `${m.dayCoverage.scheduled === 1 ? 'día programado' : 'días programados'} con algún registro · ${formatNumber(m.dayCoverage.fullyResolved)} con todas sus tomas resueltas`,
   });
   return rows;
 }
@@ -169,6 +205,53 @@ export function periodNotes(history: SupplementHistory): string[] {
   if (history.versions.length > 1) notes.push('La pauta cambió en este período. Cada fecha se lee con la que regía ese día.');
   if (history.metrics.pendingContext > 0) notes.push(`${plural(history.metrics.pendingContext, 'toma espera', 'tomas esperan')} saber si entrenaste o descansaste, así que no ${history.metrics.pendingContext === 1 ? 'entra' : 'entran'} en los porcentajes.`);
   return notes;
+}
+
+// ----------------------------------------------------------------------------------------------- where the schedule stands
+
+/**
+ * What the ficha says about the schedule on `today`. Unlike the administrative `currentVersion`, a schedule that starts later or
+ * already ended is never presented as the current one. Versions that never cover a day (kept by archiving only so restoring can
+ * bring them back) govern nothing.
+ */
+export type ScheduleStanding =
+  | { kind: 'current'; version: SupplementVersion; next: SupplementVersion | null }
+  | { kind: 'upcoming'; version: SupplementVersion }
+  | { kind: 'none'; last: SupplementVersion | null }
+  | { kind: 'archived'; last: SupplementVersion | null; governed: boolean };
+
+export function scheduleStanding(supplement: Pick<Supplement, 'archivedAt' | 'versions'>, today: string): ScheduleStanding {
+  const sorted = [...supplement.versions].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  const real = sorted.filter(v => v.effectiveTo === null || v.effectiveTo > v.effectiveFrom);
+  const started = real.filter(v => v.effectiveFrom <= today);
+  const last = started[started.length - 1] ?? null;
+  if (supplement.archivedAt !== null) return last ? { kind: 'archived', last, governed: true } : { kind: 'archived', last: sorted[sorted.length - 1] ?? null, governed: false };
+  const inForce = started.find(v => v.effectiveTo === null || v.effectiveTo > today) ?? null;
+  const next = real.find(v => v.effectiveFrom > today) ?? null;
+  if (inForce) return { kind: 'current', version: inForce, next };
+  if (next) return { kind: 'upcoming', version: next };
+  return { kind: 'none', last };
+}
+
+/** `effectiveTo` is exclusive: the last day a version governs is the one before. */
+const lastDay = (version: SupplementVersion) => (version.effectiveTo === null ? null : formatDisplayDate(addDays(version.effectiveTo, -1)));
+export function standingText(standing: ScheduleStanding, today: string): { title: string; lines: string[] } {
+  switch (standing.kind) {
+    case 'current': {
+      const end = lastDay(standing.version);
+      return { title: 'Pauta actual', lines: [`Rige desde el ${formatDisplayDate(standing.version.effectiveFrom)}${end ? ` hasta el ${end} inclusive` : ''}.`] };
+    }
+    case 'upcoming': return { title: 'Próxima pauta', lines: [`Empieza el ${formatDisplayDate(standing.version.effectiveFrom)}. Hoy no tiene pauta vigente.`] };
+    case 'none': return { title: 'Sin pauta vigente', lines: [standing.last ? `La última rigió del ${formatDisplayDate(standing.last.effectiveFrom)}${lastDay(standing.last) ? ` al ${lastDay(standing.last)}` : ''}.` : 'Todavía no tiene una pauta.'] };
+    case 'archived': {
+      const { last, governed } = standing;
+      if (!last) return { title: 'Última pauta', lines: ['No tiene una pauta guardada.'] };
+      if (!governed) return { title: 'Última pauta', lines: ['No llegó a regir antes de archivarse.'] };
+      const end = lastDay(last);
+      const stillToday = last.effectiveTo === null || last.effectiveTo > today;
+      return { title: 'Última pauta', lines: [stillToday && end ? `Rige hasta el ${end} inclusive.` : `Rigió del ${formatDisplayDate(last.effectiveFrom)}${end ? ` al ${end}` : ''}.`] };
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------------------------- one selected date

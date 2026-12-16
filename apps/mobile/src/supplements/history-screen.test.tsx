@@ -1,11 +1,12 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { MobileApiClient } from '@/api/client';
-import { invalidateConfirmedReads } from '@/api/confirmed-read-cache';
+import { confirmedReads, invalidateConfirmedReads, scopedReadKey } from '@/api/confirmed-read-cache';
+import { historyReadKey } from '@/api/supplements-history';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { SupplementState } from './controller';
 import { SupplementHistoryScreen } from './history-screen';
-import { catalog, failure, meta, secondId, supplement, supplementId } from './fixture.test-helper';
+import { catalog, failure, meta, secondId, supplement, supplementId, version } from './fixture.test-helper';
 import { dayKinds, historyOf, historyVersion } from './history-fixture.test-helper';
 
 const mockPush = jest.fn();
@@ -73,7 +74,8 @@ describe('ficha de suplemento', () => {
     const view = render(ui());
     await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
     expect(view.getByText('Constancia registrada')).toBeTruthy();
-    expect(view.getByText('Cobertura por tomas')).toBeTruthy();
+    expect(view.getByText('Cobertura de resolución')).toBeTruthy();
+    expect(view.getByText('Cobertura de observación')).toBeTruthy();
     expect(view.getByText('Cobertura por días')).toBeTruthy();
     expect(view.getByTestId('supplement-calendar')).toBeTruthy();
     expect(view.getByLabelText('Jueves, 10 de diciembre. Registro completo')).toBeTruthy();
@@ -195,6 +197,77 @@ describe('ficha de suplemento', () => {
     await waitFor(() => expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy());
     expect(view.queryByTestId('supplement-history-summary')).toBeNull();
   });
+  const unauthorized: Answer = { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } };
+  const forbidden: Answer = { ...failure, reason: 'server', meta: { ...failure.meta, httpStatus: 403 } };
+  it.each([['401', unauthorized], ['403', forbidden]])('a good read followed by %s hides history, identity and schedule', async (_code, denied) => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    serve(() => denied);
+    act(() => invalidateConfirmedReads(mockClient, '/api/mobile/v1/supplements'));
+    await waitFor(() => expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy());
+    expect(view.queryByTestId('supplement-history-summary')).toBeNull();
+    expect(view.queryByTestId('supplement-history-date-2026-12-10')).toBeNull();
+    expect(view.queryByText('Magnesio')).toBeNull();
+    expect(view.queryByText('Pauta actual')).toBeNull();
+    expect(view.queryByText('Todos los días · 1 toma')).toBeNull();
+  });
+  it('a denial on one period also hides a period that was read, and still fresh, before it', async () => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-date-2026-12-10')).toBeTruthy());
+    serve(() => forbidden);
+    fireEvent.press(view.getByTestId('supplement-history-previous'));
+    await waitFor(() => expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy());
+    fireEvent.press(view.getByText('Reintentar'));
+    await act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); });
+    expect(confirmedReads(mockClient).get('supplements', scopedReadKey(historyReadKey(supplementId, { from: '2026-12-01', to: '2026-12-31' }), mockToday), async () => forbidden as never).resource.getSnapshot()).not.toHaveProperty('current');
+    expect(view.queryByTestId('supplement-history-date-2026-12-10')).toBeNull();
+  });
+  it('an open day sheet goes away with the authorization', async () => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-calendar')).toBeTruthy());
+    fireEvent.press(view.getByTestId('supplement-history-date-2026-12-11'));
+    expect(mockSheet).not.toBeNull();
+    serve(() => unauthorized);
+    act(() => invalidateConfirmedReads(mockClient, '/api/mobile/v1/supplements'));
+    await waitFor(() => expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy());
+    mockSheet = null;
+    view.rerender(ui());
+    expect(mockSheet).toBeNull();
+  });
+  it('a catalogue denied by the controller hides a history that was still on screen', async () => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    mockState = ready({ load: 'denied', catalog: null });
+    view.rerender(ui());
+    expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+    expect(view.queryByTestId('supplement-history-summary')).toBeNull();
+    expect(view.queryByText('Magnesio')).toBeNull();
+  });
+  it('after signing in again, «Reintentar» reads catalogue and history and shows them', async () => {
+    serve(() => unauthorized);
+    mockState = ready({ load: 'denied', catalog: null });
+    const view = render(ui());
+    await waitFor(() => expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy());
+    serve(month);
+    fireEvent.press(view.getByText('Reintentar'));
+    expect(mockController.load).toHaveBeenCalledTimes(1);
+    mockState = ready();
+    view.rerender(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    expect(view.getByText('Magnesio')).toBeTruthy();
+  });
+  it('an answer of the previous account that arrives after the switch is never painted', async () => {
+    let release!: (answer: Answer) => void;
+    mockRead.mockImplementation(() => new Promise<Answer>(resolve => { release = resolve; }));
+    mockState = ready({ catalog: null, load: 'loading' });
+    const view = render(ui());
+    await waitFor(() => expect(paths()).toHaveLength(1));
+    mockClient = { read: jest.fn(() => new Promise<Answer>(() => undefined)) } as unknown as MobileApiClient;
+    view.rerender(ui());
+    await act(async () => { release(month({ from: '2026-12-01', to: '2026-12-31' })); });
+    expect(view.queryByTestId('supplement-history-summary')).toBeNull();
+    expect(view.queryByText('Magnesio')).toBeNull();
+  });
   it('a supplement the server no longer has shows no stale history, and leads back to the list', async () => {
     const view = render(ui());
     await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
@@ -247,11 +320,96 @@ describe('ficha de suplemento', () => {
     expect(view.getAllByTestId(/^supplement-history-date-/)).toHaveLength(45);
     expect(paths()).toHaveLength(reads);
   });
-  it('takes «hoy» from the answer, not from the phone clock', async () => {
+  it('takes «hoy» from the server, not from the phone clock', async () => {
+    mockState = ready({ catalog: { ...catalog, today: '2026-12-14' } });
     serve(range => ok(historyOf({ ...range, today: '2026-12-14' })));
     const view = render(ui());
     await waitFor(() => expect(view.getByLabelText('Lunes, 14 de diciembre, hoy. Sin registrar')).toBeTruthy());
     expect(view.getByLabelText('Martes, 15 de diciembre. Todavía no llegó')).toBeTruthy();
+  });
+  describe('pauta', () => {
+    const withVersions = (ranges: [string, string | null][], archivedAt: string | null = null) => {
+      mockState = ready({ catalog: { ...catalog, supplements: [{ ...supplement, archivedAt, versions: ranges.map(([effectiveFrom, effectiveTo], i) => ({ ...version, id: `52200000-0000-4000-8000-00000000010${i}`, effectiveFrom, effectiveTo })) }] } });
+      return render(ui());
+    };
+    it('alta futura: se llama próxima y dice cuándo empieza, nunca actual', () => {
+      const view = withVersions([['2026-12-20', null]]);
+      expect(view.getByText('Próxima pauta')).toBeTruthy();
+      expect(view.getByText('Empieza el 20/12/2026. Hoy no tiene pauta vigente.')).toBeTruthy();
+      expect(view.queryByText('Pauta actual')).toBeNull();
+    });
+    it('cambio programado: la vigente y la próxima, cada una con su fecha', () => {
+      const view = withVersions([['2026-11-01', '2026-12-20'], ['2026-12-20', null]]);
+      expect(view.getByText('Pauta actual')).toBeTruthy();
+      expect(view.getByText('Rige desde el 01/11/2026 hasta el 19/12/2026 inclusive.')).toBeTruthy();
+      expect(view.getByText('Próxima pauta, desde el 20/12/2026')).toBeTruthy();
+    });
+    it('vencida sin reemplazo: sin pauta vigente', () => {
+      const view = withVersions([['2026-11-01', '2026-12-01']]);
+      expect(view.getByText('Sin pauta vigente')).toBeTruthy();
+      expect(view.getByText('La última rigió del 01/11/2026 al 30/11/2026.')).toBeTruthy();
+      expect(view.queryByText('Pauta actual')).toBeNull();
+    });
+    it('archivado: última pauta, con las fechas en que rigió', () => {
+      const view = withVersions([['2026-11-01', '2026-12-10']], '2026-12-10T12:00:00Z');
+      expect(view.getByText('Última pauta')).toBeTruthy();
+      expect(view.getByText('Rigió del 01/11/2026 al 09/12/2026.')).toBeTruthy();
+    });
+    it('restaurado para mañana: sigue la vigente y se anuncia la que viene', () => {
+      const view = withVersions([['2026-11-01', '2026-12-16'], ['2026-12-16', null]]);
+      expect(view.getByText('Pauta actual')).toBeTruthy();
+      expect(view.getByText('Próxima pauta, desde el 16/12/2026')).toBeTruthy();
+    });
+  });
+  describe('navegación y hoy', () => {
+    it('pasar a 12 meses cerca del límite inferior lee una ventana válida, nunca una anterior a 2000', async () => {
+      mockToday = '2000-02-15';
+      mockState = ready({ catalog: { ...catalog, today: '2000-02-15' } });
+      serve(range => ok(historyOf({ ...range, today: '2000-02-15', versions: [] })));
+      const view = render(ui());
+      await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+      fireEvent.press(view.getByTestId('supplement-history-previous'));
+      expect(view.getByText('Enero 2000')).toBeTruthy();
+      expect(view.getByTestId('supplement-history-previous').props.accessibilityState).toMatchObject({ disabled: true });
+      fireEvent.press(view.getByText('3 meses'));
+      fireEvent.press(view.getByText('12 meses'));
+      await waitFor(() => expect(view.getByTestId('supplement-history-period')).toBeTruthy());
+      expect(paths().every(path => rangeOf(path).from >= '2000-01-01')).toBe(true);
+      expect(view.queryByText('No pudimos cargar el historial')).toBeNull();
+    });
+    it('cambiar de duración conserva el mes elegido cuando la ventana es válida', async () => {
+      const view = render(ui());
+      await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+      fireEvent.press(view.getByTestId('supplement-history-previous'));
+      fireEvent.press(view.getByText('3 meses'));
+      await waitFor(() => expect(paths()).toContain(`/api/mobile/v1/supplements/${supplementId}/history?from=2026-09-01&to=2026-11-30`));
+      fireEvent.press(view.getByText('Mes'));
+      expect(view.getByText('Noviembre 2026')).toBeTruthy();
+    });
+    it('con el reloj del teléfono en enero y el servidor en diciembre, termina mostrando diciembre', async () => {
+      mockToday = '2027-01-01';
+      mockState = ready({ catalog: null, load: 'loading' });
+      serve(range => ok(historyOf({ ...range, today: '2026-12-31', days: range.from === '2026-12-01' ? [dayKinds.complete('2026-12-10')] : [] })));
+      const view = render(ui());
+      await waitFor(() => expect(view.getByTestId('supplement-history-date-2026-12-10')).toBeTruthy());
+      expect(view.getByText('Diciembre 2026')).toBeTruthy();
+      expect(view.getByLabelText('Jueves, 31 de diciembre, hoy. Sin registrar')).toBeTruthy();
+    });
+    it('cuando el servidor confirma el mes siguiente, la ficha sin mes elegido pasa a ese mes', async () => {
+      const view = render(ui());
+      await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+      serve(range => ok(historyOf({ ...range, today: '2027-01-02' })));
+      mockState = ready({ catalog: { ...catalog, today: '2027-01-02' } });
+      view.rerender(ui());
+      await waitFor(() => expect(view.getByText('Enero 2027')).toBeTruthy());
+      await waitFor(() => expect(paths()).toContain(`/api/mobile/v1/supplements/${supplementId}/history?from=2027-01-01&to=2027-01-31`));
+    });
+    it('un día que ya llegó y no vino en la lectura no se presenta como futuro', async () => {
+      serve(range => ok(historyOf({ ...range, today: '2026-12-14' })));
+      const view = render(ui());
+      await waitFor(() => expect(view.getByLabelText('Martes, 15 de diciembre, hoy. Sin lectura de ese día')).toBeTruthy());
+      expect(view.getByLabelText('Miércoles, 16 de diciembre. Todavía no llegó')).toBeTruthy();
+    });
   });
   it('with large text the month is a list of days instead of a grid', async () => {
     mockFontScale = 1.6;

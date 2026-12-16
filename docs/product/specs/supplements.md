@@ -875,23 +875,40 @@ Ejecutada con [autorización expresa del propietario](https://github.com/IS03/Ow
 
 Base `4935457b`. Solo cliente Mobile sobre lo entregado en §14.22 y activado en §14.23. Sin migraciones, rutas, RPC, grants, mutaciones nuevas ni cambios de interfaz Web. Adopción y límites del contrato en [supplements-api.md](../../mobile/supplements-api.md#cliente-ios-f12a-f12b-y-f13b).
 
-**Ficha** (`nutrition/supplements/[id]`). Abrir un suplemento muestra su historial: identidad, pauta vigente, período (mes, 3 o 12 meses con navegación mensual), resumen, calendario y fechas con registros. La administración anterior (nombre, pauta, archivar, eliminar) pasa a «Configuración» (`[id]/manage`). Funciona igual con suplementos archivados; uno eliminado (404 o ausente del catálogo confirmado) no muestra lecturas viejas.
+**Ficha** (`nutrition/supplements/[id]`). Abrir un suplemento muestra su historial: identidad, estado de la pauta a hoy (vigente con su próxima versión si la hay, próxima, sin pauta vigente o última de un archivado, siempre con fechas efectivas), período (mes, 3 o 12 meses con navegación mensual), resumen, calendario y fechas con registros. La administración anterior (nombre, pauta, archivar, eliminar) pasa a «Configuración» (`[id]/manage`). Funciona igual con suplementos archivados; uno eliminado (404 o ausente del catálogo confirmado) no muestra lecturas viejas.
 
-**Calendario.** Cada estado tiene símbolo, nombre en la leyenda y etiqueta accesible: completo, parcial, parcial con el resto omitido, omitido, omitido en parte sin consumo, sin registrar, no programado, sin pauta ese día, falta saber si entrenaste, consumo adicional (también como marca sobre un día programado) y todavía no llegó. Con texto grande (`fontScale` > 1,3) el mes es una lista. Elegir una fecha muestra sus hechos y la pauta **de esa fecha**, sin pedir nada; desde ahí se abre el día.
+**Calendario.** Cada estado tiene símbolo, nombre en la leyenda y etiqueta accesible: completo, tomas completas y omitidas, tomas completas y otras sin registrar, alguna toma parcial, alguna toma parcial con el resto omitido, omitido, omitido en parte sin consumo, sin registrar, no programado, sin pauta ese día, falta saber si entrenaste, consumo adicional (también como marca sobre un día programado), sin lectura de ese día y todavía no llegó. Solo se habla de parcial cuando hay una toma parcial. «Hoy» es la fecha más nueva que confirmó el servidor. Con texto grande (`fontScale` > 1,3) el mes es una lista. Elegir una fecha muestra sus hechos y la pauta **de esa fecha**, sin pedir nada; desde ahí se abre el día.
 
 **Corrección y Deshacer.** El día se abre en la misma hoja de F1.2b (`DayRegisterSheet`), acotada a ese suplemento, con el mismo controlador e intento durable. Deshacer sigue calculándose sobre el día entero: una operación que tocó varios suplementos se revierte completa. Ninguna relectura de historial reenvía una escritura.
 
-**Explorar.** Grupo «Suplementos» en el selector de medidas existente, con las cinco medidas por suplemento. Mismo período, comparación A/B, filtro de días, desglose por día de la semana y gráfico, con inspección de puntos. Cada lado de una comparación muestra su numerador y denominador; con unidades distintas no hay total ni diferencia, y en el tiempo hay un gráfico por unidad. Cobertura por tomas y cobertura por días se nombran por separado. Sin dato es «—», nunca 0; sin denominador no hay porcentaje; un valor menor al total nunca se redondea a 100 %.
+**Explorar.** Grupo «Suplementos» en el selector de medidas existente, con las cinco medidas por suplemento. Mismo período, comparación A/B, filtro de días, desglose por día de la semana y gráfico, con inspección de puntos. Cada lado de una comparación muestra su numerador y denominador; con unidades distintas no hay total ni diferencia, y en el tiempo hay un gráfico por unidad. Cobertura de resolución, cobertura de observación y cobertura por días se nombran por separado, con sus numeradores y denominadores; la de días se muestra como conteo porque la API no manda un porcentaje. En el tiempo, una comparación usa los dos carriles de Comparar (referencia en gris); una unidad que existe en un solo período conserva su evidencia en ese carril. Sin dato es «—», nunca 0; sin denominador no hay porcentaje; un valor menor al total nunca se redondea a 100 %.
 
 **Arquitectura.** Familia `supplements` en la caché de lecturas confirmadas existente (sin segunda caché ni sincronización nueva). Sin polling ni precarga al arrancar. Sin dependencias nuevas. Se agregó `src/lib/supplements` a `SHARED_SOURCE_FOLDERS`: desde #788 el contrato de Explorar importa esa carpeta en runtime y Metro no la veía; lo detectó la prueba de guardia en la suite completa.
 
-**Validación.** `npm run typecheck`, `npm run lint`, `npm run config:check` y suite completa de Mobile: 328 suites, 3.667 pruebas, todo en verde. Datos sintéticos. No se reejecutó SQL ni la suite de la raíz: no se tocaron.
+**Pérdida de autorización.** Un 401 o 403 en una lectura de Suplementos oculta identidad, pauta, historial, medida y día abierto, y descarta también las lecturas retenidas de la misma familia (otro período u otra medida, aunque estuvieran frescas). El controlador suelta catálogo y días, e ignora respuestas que ya venían en camino. Red, timeout y 5xx siguen conservando la última lectura confirmada, marcada.
+
+**Validación.** `npm run typecheck`, `npm run lint`, `npm run config:check` y suite completa de Mobile: 328 suites, 3.763 pruebas, todo en verde. Datos sintéticos. No se reejecutó SQL ni la suite de la raíz: no se tocaron.
 
 **Límites.**
 - Sin lista global de tomas con hora: el contrato devuelve resúmenes por fecha.
 - La ficha navega por meses civiles; los rangos libres están en Explorar.
 - Medidas de suplemento fuera de Mis vistas y de «Qué influye». Sin correlaciones ni recomendaciones.
 - Historial en memoria: sin conexión y sin lectura previa en la sesión, la ficha muestra «no disponible».
+- Los formularios de administración están dentro del gate del catálogo: si llega un 401 o 403 con uno abierto, se desmonta y se pierde lo que no se había guardado.
+
+#### Revisión de Dirección sobre `330b90b0` y correcciones (#792) — 16/12/2026
+
+| Hallazgo | Resolución | Evidencia |
+|---|---|---|
+| «Pauta actual» podía ser futura o vencida | `scheduleStanding` propio de la ficha; `currentVersion` administrativo sin cambios | `history-model.test.ts` «where the schedule stands»; `history-screen.test.tsx` «pauta» |
+| Datos retenidos tras 401/403 | Revocación de la familia en la caché, del catálogo y días en el controlador, y gate en ficha, hoja del día y Explorar | `controller-day.test.ts` «losing authorization»; casos 401/403 en ficha, Explorar y hoja |
+| Comparación A/B solo dibujaba unidades del período actual | Dos carriles por unidad, sobre la unión de unidades | `explore-supplements.test.tsx` «comparación A/B en el tiempo» |
+| Ventanas de 3/12 meses fuera del contrato cerca de 2000 | `clampAnchor` al cambiar de duración; límites por ventana resultante | `history-model.test.ts` «window limits and civil dates»; `history-screen.test.tsx` «navegación y hoy» |
+| Completas + omitidas se leía como parcial | Estados `mixed` e `incomplete`; `unread` separado de `future` | `history-model.test.ts` «mixed days» |
+| Una sola cobertura por tomas | Resolución y observación por separado | `history-model.test.ts` «period summary»; `explore-supplements.test.tsx` cobertura |
+| Metro | Sin cambios sobre lo aceptado; guardia en verde sobre el grafo de runtime | `shared-source-folders.test.ts` |
+
+Sin bundle, build ni simulador: la compilación efectiva de iOS sigue sin acreditar.
 
 #### Checklist de cierre de implementación de F1
 

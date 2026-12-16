@@ -13,6 +13,7 @@ import { activeSupplements, archivedSupplements } from '@/supplements/model';
 import { amountText, percentText, plural, summaryRows, takesBreakdown, unitDetail, unitKey } from '@/supplements/history-model';
 import { SUPPLEMENT_STATS, SUPPLEMENT_STAT_LABELS, type SupplementComparison, type SupplementStat } from '../../../../src/lib/supplements/history-contract';
 import { DAYS_LABELS, type ExploreChoice } from './explore-model';
+import { ComparisonChart } from './comparison-chart';
 import { PeriodChart } from './period-chart';
 import { useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -99,7 +100,11 @@ export function evidenceLines(stat: SupplementStat, result: Detailed): string[] 
     case 'takes': return [m.occurrences.eligible === 0 ? 'Sin tomas programadas.' : [`Completas de ${plural(m.occurrences.eligible, 'prevista', 'previstas')}`, ...takesBreakdown(m)].join(' · ') + '.', days];
     case 'constancy': return [m.constancy.ratio === null ? 'Sin días programados: no hay porcentaje.' : !facts ? 'Sin registros: no hay porcentaje.'
       : `${m.constancy.numerator} de ${plural(m.constancy.denominator, 'día programado', 'días programados')} con consumo registrado.`, days];
-    case 'coverage': return [m.resolution.ratio === null ? 'Sin tomas programadas: no hay porcentaje.' : `${m.resolution.numerator} de ${plural(m.resolution.denominator, 'toma prevista resuelta', 'tomas previstas resueltas')}.`, days];
+    case 'coverage': return m.resolution.ratio === null ? ['Sin tomas programadas: no hay porcentaje.', days] : [
+      `Resolución: ${m.resolution.numerator} de ${plural(m.resolution.denominator, 'toma prevista resuelta', 'tomas previstas resueltas')}.`,
+      `Observación: ${m.observation.numerator} de ${plural(m.observation.denominator, 'toma prevista', 'tomas previstas')} con algún registro${m.observation.ratio === null ? '' : ` (${percentText(m.observation.ratio)})`}.`,
+      days,
+    ];
   }
 }
 
@@ -119,7 +124,7 @@ export function comparisonNotes(stat: SupplementStat, comparison: SupplementComp
   notes.push(`Días con registros: ${comparison.samples.current} en este período y ${comparison.samples.reference} en ${compareText}.`);
   if (comparison.scheduleChanged) notes.push('La pauta no fue la misma en todo lo comparado.');
   if (comparison.currentPartial) notes.push('Este período todavía no terminó.');
-  if (comparison.referencePartial) notes.push(`${compareText.charAt(0).toLocaleUpperCase('es-AR')}${compareText.slice(1)} tampoco está completo.`);
+  if (comparison.referencePartial) notes.push(`El período de referencia (${compareText}) no está completo.`);
   return notes;
 }
 
@@ -135,6 +140,48 @@ function InspectableChart({ testID, series, mode, text }: { testID: string; seri
       {shortRange({ start: selected.start, end: selected.end }, today)}: {selected.value === null ? 'sin dato' : text(selected.value)}
     </AppText> : <AppText muted variant="caption">Tocá un punto para ver su valor. Un hueco es un tramo sin dato.</AppText>}
   </View>;
+}
+
+/** Both periods over time, in the two lanes Comparar already uses: the reference in grey, this period in champagne, one shared scale. */
+function ComparedChart({ testID, e, current, reference, mode, unit, text, inUnit }: {
+  testID: string; e: ProgressExplore; current: ExploreBucket[]; reference: ExploreBucket[]; mode: 'bars' | 'dots'; unit: string; text: (value: number) => string; inUnit: boolean;
+}) {
+  const [selection, setSelection] = useState<string | null>(null);
+  const has = (series: ExploreBucket[]) => series.some(b => b.value !== null);
+  if (!has(current) && !has(reference)) return <AppText muted variant="footnote" testID={`${testID}-empty`}>Sin dato en ninguno de los dos períodos.</AppText>;
+  const none = inUnit ? 'Sin cantidades en esta unidad en' : 'Sin dato en';
+  return <ComparisonChart testID={testID} spark={{ current, reference }} mode={mode} unit={unit} format={text}
+    current={{ start: e.period.start, end: e.period.end }} reference={{ start: e.period.previousStart, end: e.period.previousEnd }}
+    detail={mode === 'dots' ? 'Porcentaje del intervalo' : 'Total registrado en el intervalo'}
+    empty={{ current: `${none} este período.`, reference: `${none} el período de referencia.` }}
+    selection={selection} onSelect={setSelection} />;
+}
+
+function TimeEvidence({ e, stat, current, reference, units, split }: {
+  e: ProgressExplore; stat: SupplementStat; current: Detailed; reference: Detailed | null; units: { unit: Detailed['supplement']['units'][number]; key: string }[]; split: boolean;
+}) {
+  const { today } = useProgressRange();
+  const mode = stat === 'constancy' || stat === 'coverage' ? 'dots' : 'bars';
+  const id = `${e.measure.key}|${e.period.start}|${e.period.end}|${e.period.previousStart}|${e.period.previousEnd}|${today}`;
+  if (stat === 'quantity' && units.length === 0) {
+    return <AppText muted variant="footnote" testID="explore-no-quantities">{reference ? 'Sin cantidades registradas en ninguno de los dos períodos.' : 'Sin cantidades registradas en este período.'}</AppText>;
+  }
+  if (split) return <>{units.map(({ unit: u, key }) => {
+    // Each unit is read from the period that has it: one that exists only in the reference still has its evidence.
+    const mine = current.supplement.units.find(other => unitKey(other) === key)?.series ?? [];
+    const theirs = reference?.supplement.units.find(other => unitKey(other) === key)?.series ?? [];
+    if (!reference && !mine.length) return null;
+    const testID = `explore-chart-${u.unit}${u.customUnitLabel ? `-${u.customUnitLabel}` : ''}`;
+    return <View key={key} style={styles.chart} testID={`explore-unit-${key}`}>
+      <AppText accessibilityRole="header" variant="subheadline">{u.label}</AppText>
+      {reference ? <ComparedChart key={id} testID={testID} e={e} current={mine} reference={theirs} mode="bars" unit={u.label} inUnit text={v => amountText(v, u)} />
+        : <InspectableChart key={id} testID={testID} mode="bars" series={mine} text={v => v === null ? 'sin dato' : amountText(v, u)} />}
+    </View>;
+  })}</>;
+  if (!current.series) return null;
+  if (reference?.series) return <ComparedChart key={id} testID="explore-comparison-chart" e={e} current={current.series} reference={reference.series} mode={mode}
+    unit={e.measure.unit ?? ''} inUnit={stat === 'quantity'} text={v => valueOf(e, stat, v)} />;
+  return <InspectableChart key={id} testID="explore-chart" mode={mode} series={current.series} text={v => valueOf(e, stat, v)} />;
 }
 
 function Weekdays({ e, stat, current, reference }: { e: ProgressExplore; stat: SupplementStat; current: Detailed; reference: Detailed | null }) {
@@ -178,17 +225,17 @@ function PeriodDetail({ title, result, testID }: { title: string; result: Detail
 }
 
 export function SupplementResult({ e, stat }: { e: ProgressExplore; stat: SupplementStat }) {
-  const { compareText, today } = useProgressRange();
+  const { compareText } = useProgressRange();
   const c = e.current, r = e.reference;
   if (!detailed(c)) return null;
   const reference = r && detailed(r) ? r : null;
   const detail = c.supplement;
   // Several units in what was read: there is no combined quantity, each unit speaks for itself.
   const units = new Map([...detail.units, ...(reference?.supplement.units ?? [])].map(u => [unitKey(u), u]));
+  const unitList = [...units].sort(([a], [b]) => a.localeCompare(b)).map(([key, unit]) => ({ key, unit }));
   const split = stat === 'quantity' && units.size > 1;
   const comparable = !(stat === 'quantity' && detail.comparison && !detail.comparison.unitsCompatible);
   const days = e.days ? ` · días ${DAYS_LABELS[e.days].toLocaleLowerCase('es-AR')}` : '';
-  const ratio = stat === 'constancy' || stat === 'coverage';
   return <View style={styles.section} testID="explore-supplement-result">
     <View style={styles.big}>
       {split ? <AppText variant="headline" testID="explore-units-note">Hay más de una unidad: no se suman entre sí.</AppText>
@@ -211,12 +258,7 @@ export function SupplementResult({ e, stat }: { e: ProgressExplore; stat: Supple
     </View> : null}
     {e.breakdown ? (split ? <AppText muted variant="footnote">Con más de una unidad no hay una cantidad por día de la semana. Podés verla en el tiempo, unidad por unidad.</AppText>
       : <Weekdays e={e} stat={stat} current={c} reference={reference} />) : null}
-    {e.series && !e.breakdown ? (split
-      ? detail.units.map(u => u.series ? <View key={unitKey(u)} style={styles.chart} testID={`explore-unit-${unitKey(u)}`}>
-        <AppText accessibilityRole="header" variant="subheadline">{u.label}</AppText>
-        <InspectableChart testID={`explore-chart-${u.unit}${u.customUnitLabel ? `-${u.customUnitLabel}` : ''}`} mode="bars" series={u.series} text={v => v === null ? 'sin dato' : amountText(v, u)} />
-      </View> : null)
-      : c.series ? <InspectableChart key={`${e.measure.key}|${e.period.start}|${e.period.end}|${today}`} testID="explore-chart" mode={ratio ? 'dots' : 'bars'} series={c.series} text={v => valueOf(e, stat, v)} /> : null) : null}
+    {e.series && !e.breakdown ? <TimeEvidence e={e} stat={stat} current={c} reference={reference && compareText && detail.comparison ? reference : null} units={unitList} split={split} /> : null}
     <PeriodDetail title={reference ? 'Detalle de este período' : 'Detalle del período'} result={c} testID="explore-detail-current" />
     {reference && compareText ? <PeriodDetail title={`Detalle de ${compareText}`} result={reference} testID="explore-detail-reference" /> : null}
     <AppText muted variant="caption">Cuenta lo que registraste. Lo que no anotaste queda sin dato.</AppText>

@@ -67,6 +67,7 @@ export class ConfirmedReadCache {
           if (result.status === 'ok') entry.invalidated = false;
           else if (result.status === 'auth_required' || result.status === 'unauthorized' || result.meta.httpStatus === 403) {
             entry.invalidated = true; entry.resource.discardConfirmed();
+            if (family === 'supplements') this.revokeSiblings(entry as RetainedRead<unknown>, result);
           }
           this.measure({ event: 'settled', family, durationMs: Math.max(0, this.now() - started) });
         }
@@ -76,6 +77,14 @@ export class ConfirmedReadCache {
     this.entries.set(scopedKey, entry as RetainedRead<unknown>);
     this.trim(scopedKey);
     return entry;
+  }
+  /** One denied read of Suplementos hides the whole family: another period or measure, however fresh, is not shown without asking again. */
+  private revokeSiblings(source: RetainedRead<unknown>, result: Parameters<ApiResourceController<unknown>['revoke']>[0]) {
+    for (const entry of this.entries.values()) {
+      if (entry === source || entry.family !== source.family) continue;
+      entry.invalidated = true;
+      entry.resource.revoke(result);
+    }
   }
   freshConfirmation<T>(entry: RetainedRead<T>) {
     if (this.retired || entry.invalidated) return undefined;

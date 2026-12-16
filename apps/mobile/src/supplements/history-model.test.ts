@@ -1,11 +1,11 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { MobileApiClient } from '@/api/client';
 import { fetchSupplementHistory, historyReadKey, isHistoryRange, parseHistoryAnswer } from '@/api/supplements-history';
-import { secondId, supplementId } from './fixture.test-helper';
+import { secondId, supplement, supplementId, version } from './fixture.test-helper';
 import { dayKinds, historyOf, historyVersion } from './history-fixture.test-helper';
 import {
-  calendarWeeks, canGoBack, canGoForward, cellLabel, dayFacts, dayKind, dayRowText, hasExtra, percentText, periodLabel, periodNotes, periodRange,
-  shiftMonth, summaryRows, versionText, type DayKind,
+  calendarWeeks, canGoBack, canGoForward, cellLabel, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowText, hasExtra, percentText, periodLabel, periodNotes, periodRange,
+  scheduleStanding, shiftMonth, standingText, summaryRows, versionText, type DayKind, type Month, type PeriodMonths,
 } from './history-model';
 import type { HistoryDay } from '@/api/supplements-history';
 
@@ -75,6 +75,156 @@ describe('periods', () => {
   });
 });
 
+describe('window limits and civil dates', () => {
+  const today = '2026-12-15';
+  const at = (year: number, month: number): Month => ({ year, month });
+  it.each([
+    [1, at(2000, 1), '2000-01-01', '2000-01-31'],
+    [3, at(2000, 3), '2000-01-01', '2000-03-31'],
+    [12, at(2000, 12), '2000-01-01', '2000-12-31'],
+  ] as [PeriodMonths, Month, string, string][])('the earliest window of %i months is reachable and nothing before it is', (months, first, from, to) => {
+    expect(periodRange(first, months)).toEqual({ from, to });
+    expect(canGoBack(first, months)).toBe(false);
+    expect(canGoBack(shiftMonth(first, 1), months)).toBe(true);
+  });
+  it('every step the arrows allow lands on a window inside the contract', () => {
+    for (const months of [1, 3, 12] as const) {
+      for (let anchor = at(2002, 6); canGoBack(anchor, months);) {
+        anchor = shiftMonth(anchor, -1);
+        const range = periodRange(anchor, months);
+        expect(range.from >= '2000-01-01').toBe(true);
+        expect(isHistoryRange(range)).toBe(true);
+      }
+    }
+  });
+  it.each([
+    [1, at(2000, 1), at(2000, 1)], [3, at(2000, 1), at(2000, 3)], [3, at(2000, 2), at(2000, 3)],
+    [12, at(2000, 1), at(2000, 12)], [12, at(2000, 11), at(2000, 12)], [12, at(1999, 5), at(2000, 12)], [12, at(2001, 4), at(2001, 4)],
+  ] as [PeriodMonths, Month, Month][])('%i months asked to end in %o ends in %o', (months, wanted, expected) => {
+    expect(clampAnchor(wanted, months, today)).toEqual(expected);
+  });
+  it('a month after the one of today, or after the contract, is brought back', () => {
+    expect(clampAnchor(at(2027, 3), 1, today)).toEqual(at(2026, 12));
+    expect(clampAnchor(at(2101, 2), 1, '2101-06-01')).toEqual(at(2100, 12));
+    expect(canGoForward(at(2100, 12), '2101-06-01')).toBe(false);
+    expect(periodRange(at(2100, 12), 12)).toEqual({ from: '2100-01-01', to: '2100-12-31' });
+  });
+  it.each([[2000, '29'], [2024, '29'], [2026, '28'], [2028, '29'], [2100, '28']])('February %i ends on the %s', (year, last) => {
+    expect(periodRange(at(year, 2), 1).to).toBe(`${year}-02-${last}`);
+  });
+  it('twelve months that contain a 29 February are 366 days, the cap', () => {
+    const range = periodRange(at(2028, 2), 12);
+    expect(range).toEqual({ from: '2027-03-01', to: '2028-02-29' });
+    expect((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 + 1).toBe(366);
+    expect(isHistoryRange(range)).toBe(true);
+  });
+  it('stepping over a year and over a leap February changes one month at a time', () => {
+    expect(periodRange(shiftMonth(at(2028, 3), -1), 1)).toEqual({ from: '2028-02-01', to: '2028-02-29' });
+    expect(periodRange(shiftMonth(at(2028, 1), -1), 3)).toEqual({ from: '2027-10-01', to: '2027-12-31' });
+  });
+});
+
+describe('where the schedule stands', () => {
+  const today = '2026-12-15';
+  const of = (versions: [string, string | null][], archivedAt: string | null = null) =>
+    scheduleStanding({ archivedAt, versions: versions.map(([effectiveFrom, effectiveTo], i) => ({ ...version, id: `v${i}`, effectiveFrom, effectiveTo })) }, today);
+  const words = (standing: ReturnType<typeof of>) => standingText(standing, today);
+  it('a schedule in force is the current one, with the day it started', () => {
+    const s = of([['2026-11-01', null]]);
+    expect(s).toMatchObject({ kind: 'current', next: null });
+    expect(words(s)).toEqual({ title: 'Pauta actual', lines: ['Rige desde el 01/11/2026.'] });
+  });
+  it('a supplement created to start later has no current schedule', () => {
+    const s = of([['2026-12-20', null]]);
+    expect(s).toMatchObject({ kind: 'upcoming' });
+    expect(words(s)).toEqual({ title: 'Próxima pauta', lines: ['Empieza el 20/12/2026. Hoy no tiene pauta vigente.'] });
+  });
+  it('a scheduled change keeps today’s version as current and names the next apart', () => {
+    const s = of([['2026-12-20', null], ['2026-11-01', '2026-12-20']]);
+    expect(s).toMatchObject({ kind: 'current', version: { effectiveFrom: '2026-11-01' }, next: { effectiveFrom: '2026-12-20' } });
+    expect(words(s).lines).toEqual(['Rige desde el 01/11/2026 hasta el 19/12/2026 inclusive.']);
+  });
+  it('the end is exclusive: a version that ends today no longer rules, one that ends tomorrow still does', () => {
+    expect(of([['2026-11-01', '2026-12-15']]).kind).toBe('none');
+    expect(of([['2026-11-01', '2026-12-16']]).kind).toBe('current');
+  });
+  it('an ended schedule with nothing after it is not the current one', () => {
+    expect(words(of([['2026-10-01', '2026-11-01'], ['2026-11-01', '2026-12-01']]))).toEqual({ title: 'Sin pauta vigente', lines: ['La última rigió del 01/11/2026 al 30/11/2026.'] });
+    expect(words(of([]))).toEqual({ title: 'Sin pauta vigente', lines: ['Todavía no tiene una pauta.'] });
+  });
+  it('archived: the last schedule that governed days, with its dates', () => {
+    expect(words(of([['2026-11-01', '2026-12-10']], '2026-12-10T12:00:00Z'))).toEqual({ title: 'Última pauta', lines: ['Rigió del 01/11/2026 al 09/12/2026.'] });
+  });
+  it('archived on a day that already had takes: it rules through today', () => {
+    expect(words(of([['2026-11-01', '2026-12-16']], '2026-12-15T12:00:00Z'))).toEqual({ title: 'Última pauta', lines: ['Rige hasta el 15/12/2026 inclusive.'] });
+  });
+  it('archived before it ever started: the version kept for restoring governed nothing', () => {
+    const s = of([['2026-12-15', '2026-12-15']], '2026-12-15T12:00:00Z');
+    expect(s).toMatchObject({ kind: 'archived', governed: false });
+    expect(words(s)).toEqual({ title: 'Última pauta', lines: ['No llegó a regir antes de archivarse.'] });
+  });
+  it('restored today: the restored version is current and the closed one is history', () => {
+    expect(of([['2026-11-01', '2026-12-10'], ['2026-12-15', null]])).toMatchObject({ kind: 'current', version: { effectiveFrom: '2026-12-15' } });
+  });
+  it('restored to start tomorrow, after being archived with takes today: current until today, next from tomorrow', () => {
+    expect(of([['2026-11-01', '2026-12-16'], ['2026-12-16', null]])).toMatchObject({ kind: 'current', version: { effectiveFrom: '2026-11-01' }, next: { effectiveFrom: '2026-12-16' } });
+  });
+  it('restored to start later, with a gap: upcoming', () => {
+    expect(of([['2026-11-01', '2026-12-10'], ['2026-12-18', null]]).kind).toBe('upcoming');
+  });
+  it('an empty version is never current nor next', () => {
+    expect(of([['2026-12-15', '2026-12-15'], ['2026-12-20', '2026-12-20']]).kind).toBe('none');
+  });
+  it('uses the same supplement shape as the catalogue', () => {
+    expect(scheduleStanding(supplement, today).kind).toBe('current');
+  });
+});
+
+describe('mixed days', () => {
+  const day = (patch: Partial<HistoryDay['occurrences']>, over: Partial<HistoryDay> = {}): HistoryDay => {
+    const o = { registered: 0, partialOpen: 0, partialRemainderSkipped: 0, skipped: 0, unregistered: 0, pendingContext: 0, ...patch };
+    return { ...dayKinds.complete(date), status: 'partial', occurrences: { ...o, eligible: o.registered + o.partialOpen + o.partialRemainderSkipped + o.skipped + o.unregistered }, ...over };
+  };
+  it.each([
+    ['whole + skipped, no partial take', { registered: 1, skipped: 1 }, 'mixed'],
+    ['whole + unrecorded', { registered: 1, unregistered: 1 }, 'incomplete'],
+    ['whole + skipped + unrecorded', { registered: 1, skipped: 1, unregistered: 1 }, 'incomplete'],
+    ['whole + partial closed', { registered: 1, partialRemainderSkipped: 1 }, 'partial_closed'],
+    ['skipped + partial closed', { skipped: 1, partialRemainderSkipped: 1 }, 'partial_closed'],
+    ['whole + partial open', { registered: 1, partialOpen: 1 }, 'partial'],
+    ['partial open + partial closed', { partialOpen: 1, partialRemainderSkipped: 1 }, 'partial'],
+    ['partial closed + unrecorded', { partialRemainderSkipped: 1, unregistered: 1 }, 'partial'],
+    ['skipped + unrecorded', { skipped: 1, unregistered: 1 }, 'partly_skipped'],
+  ] as [string, Partial<HistoryDay['occurrences']>, DayKind][])('%s → %s', (_name, counts, kind) => {
+    expect(dayKind(day(counts))).toBe(kind);
+  });
+  it('nothing recorded for the schedule, with consumption outside it, is unrecorded plus an extra', () => {
+    const extra = day({ unregistered: 2 }, { consumedOnSchedule: false, consumedOffSchedule: true });
+    expect(dayKind(extra)).toBe('unknown');
+    expect(hasExtra(extra)).toBe(true);
+  });
+  it('only the two partial states speak of a partial take', () => {
+    for (const [kind, { label }] of Object.entries(DAY_KINDS)) expect(/parcial/i.test(label)).toBe(kind === 'partial' || kind === 'partial_closed');
+  });
+  it('every state has its own words, and every visible state its own symbol', () => {
+    const all = Object.values(DAY_KINDS);
+    expect(new Set(all.map(k => k.label)).size).toBe(all.length);
+    const symbols = all.map(k => k.symbol).filter(s => s.trim() !== '');
+    expect(new Set(symbols).size).toBe(symbols.length);
+  });
+  it('a day that arrived but is not in the reading is unread, not future', () => {
+    const history = historyOf({ today: '2026-12-14' });
+    const cells = calendarWeeks({ year: 2026, month: 12 }, '2026-12-15', history.days).flat();
+    expect(cells.find(c => c?.date === '2026-12-15')?.kind).toBe('unread');
+    expect(cells.find(c => c?.date === '2026-12-16')?.kind).toBe('future');
+  });
+  it('known zero, absence and pending context stay three different things', () => {
+    expect(dayKind(dayKinds.skipped(date))).toBe('skipped');
+    expect(dayKind(dayKinds.unknown(date))).toBe('unknown');
+    expect(dayKind(dayKinds.pending(date))).toBe('pending');
+  });
+});
+
 describe('what a day was', () => {
   const kinds: [DayKind, (date: string) => HistoryDay][] = [
     ['complete', dayKinds.complete], ['partial', dayKinds.partial], ['partial_closed', dayKinds.partialClosed], ['partly_skipped', dayKinds.partlySkipped],
@@ -119,8 +269,9 @@ describe('period summary (spec §14.22)', () => {
     expect(r.takes.value).toBe('—');
     expect(r.constancy.value).toBe('—');
     expect(r.constancy.detail).toBe('Sin registros en este período.');
-    expect(r.coverage).toMatchObject({ value: '0 %', detail: '0 de 15 tomas resueltas' });
-    expect(r['day-coverage']).toMatchObject({ value: '0 %', detail: '0 de 15 días programados con algún registro' });
+    expect(r.resolution).toMatchObject({ value: '0 %', detail: '0 de 15 tomas previstas: completas, omitidas o parciales con el resto omitido' });
+    expect(r.observation).toMatchObject({ value: '0 %', detail: '0 de 15 tomas previstas con algún registro, incluidas las parciales abiertas' });
+    expect(r['day-coverage']).toMatchObject({ value: '0 de 15', detail: 'días programados con algún registro · 0 con todas sus tomas resueltas' });
   });
   it('an explicit skip is a known zero', () => {
     const r = rows(historyOf({ days: [dayKinds.skipped(date)] }));
@@ -143,13 +294,23 @@ describe('period summary (spec §14.22)', () => {
     const days = Array.from({ length: 15 }, (_, i) => dayKinds.outside(`2026-12-${String(i + 1).padStart(2, '0')}`));
     const r = rows(historyOf({ days, versions: [] }));
     expect(r.constancy).toMatchObject({ value: '—', detail: 'Sin días programados en este período.' });
-    expect(r.coverage).toMatchObject({ value: '—', detail: 'Sin tomas programadas: no hay porcentaje.' });
-    expect(r['day-coverage'].value).toBe('—');
+    expect(r.resolution).toMatchObject({ value: '—', detail: 'Sin tomas programadas: no hay porcentaje.' });
+    expect(r.observation).toMatchObject({ value: '—', detail: 'Sin tomas programadas: no hay porcentaje.' });
+    expect(r['day-coverage']).toMatchObject({ value: '—', detail: 'Sin días programados.' });
   });
-  it('coverage by takes and by days are different figures', () => {
-    const r = rows(historyOf({ from: '2026-12-10', to: '2026-12-11', days: [dayKinds.partial(date), dayKinds.complete('2026-12-11')] }));
-    expect(r.coverage.value).toBe('50 %');
-    expect(r['day-coverage'].value).toBe('100 %');
+  it('resolution, observation and day coverage are three figures, each with its own numerator and denominator', () => {
+    const r = rows(historyOf({ from: '2026-12-10', to: '2026-12-12', days: [dayKinds.partial(date), dayKinds.complete('2026-12-11'), dayKinds.unknown('2026-12-12')] }));
+    expect(r.resolution).toMatchObject({ value: '33,3 %', detail: expect.stringContaining('1 de 3 tomas previstas') });
+    expect(r.observation).toMatchObject({ value: '66,7 %', detail: expect.stringContaining('2 de 3 tomas previstas') });
+    expect(r['day-coverage']).toMatchObject({ value: '2 de 3', detail: expect.stringContaining('1 con todas sus tomas resueltas') });
+  });
+  it('shows the ratios the server sent and derives none for days', () => {
+    const metrics = historyOf().metrics;
+    const served = { ...metrics, resolution: { numerator: 1, denominator: 8, ratio: 0.125 }, observation: { numerator: 7, denominator: 8, ratio: 0.875 }, dayCoverage: { scheduled: 3, withFact: 1, fullyResolved: 0 } };
+    const r = Object.fromEntries(summaryRows(served).map(row => [row.key, row]));
+    expect(r.resolution.value).toBe('12,5 %');
+    expect(r.observation.value).toBe('87,5 %');
+    expect(r['day-coverage'].value).not.toContain('%');
   });
   it('incompatible units are separate rows and are never added up', () => {
     const grams = { ...dayKinds.complete('2026-12-11'), amounts: [{ unit: 'g' as const, customUnitLabel: null, quantity: 5, state: 'recorded' as const }] };

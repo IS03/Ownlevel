@@ -114,7 +114,8 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   // Each step remembers the last confirmation it started after: a write of this sheet that settles later returns it to the list
   // (what the server answered), without any state set from an effect.
   const [step, setStep] = useState<{ view: View_; since: number }>({ view: { k: 'list' }, since: state.completed?.seq ?? 0 });
-  const day = entry?.day ?? null;
+  // A day whose read was denied shows nothing of it, whatever is still retained.
+  const day = entry?.load === 'denied' ? null : entry?.day ?? null;
   const completed = state.completed;
   const confirmedHere = completed !== null && completed.origin === origin && completed.seq > step.since;
   const view: View_ = confirmedHere ? { k: 'list' } : step.view;
@@ -254,7 +255,7 @@ function ListBody({ busy, controller, date, dateText, day, scoped, entry, future
       {moved ? <AppText muted variant="footnote">La pantalla ya cambió de día. Esta hoja sigue en el {dateText}: cerrala para ver el día nuevo.</AppText> : null}
       {!day ? (
         entry?.load === 'loading' || !entry ? <AppText muted variant="subheadline">Cargando tus tomas…</AppText> : (
-          <InlineNotice message="No pudimos cargar tus tomas. Lo que registraste sigue guardado." tone="error">
+          <InlineNotice message={entry.load === 'denied' ? 'Necesitás iniciar sesión de nuevo para ver tus tomas.' : 'No pudimos cargar tus tomas. Lo que registraste sigue guardado.'} tone={entry.load === 'denied' ? 'neutral' : 'error'}>
             <Button label="Reintentar" onPress={() => void controller?.loadDay(date)} testID="supplement-day-retry" variant="quiet" />
           </InlineNotice>
         )

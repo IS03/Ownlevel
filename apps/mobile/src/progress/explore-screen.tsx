@@ -1,3 +1,4 @@
+import { isDeniedRead } from '@/api/resource';
 import { ChartBar } from './chart-marks';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -109,7 +110,7 @@ function SmallMultiples({ e, groups }: { e: ProgressExplore; groups: ExploreGrou
   </View>;
 }
 
-function Result({ request, onLoaded }: { request: ExploreRequest; onLoaded: (e: ProgressExplore | null) => void }) {
+function Result({ request, onLoaded, onDenied }: { request: ExploreRequest; onLoaded: (e: ProgressExplore | null) => void; onDenied: (denied: boolean) => void }) {
   const { client } = useMobileApi();
   const { colors } = useOwnlevelTheme();
   const { query, compare, compareText, today } = useProgressRange();
@@ -119,9 +120,12 @@ function Result({ request, onLoaded }: { request: ExploreRequest; onLoaded: (e: 
   const { state, data, refresh } = useCachedRead(client, stat ? 'supplements' : 'progress-extra', `explore|${progressRequestKey(query, compare)}|${exploreRequestKey(request)}`, load);
   // A deleted supplement answers 404: its previous reading is not shown as if it still existed.
   const gone = stat !== null && state.status === 'unavailable' && state.result.meta.httpStatus === 404;
-  const e = gone ? undefined : data;
+  const denied = isDeniedRead(state);
+  const e = gone || denied ? undefined : data;
   useEffect(() => { onLoaded(e ?? null); }, [e, onLoaded]);
+  useEffect(() => { onDenied(denied); }, [denied, onDenied]);
   if (state.status === 'loading') return <SkeletonBlock height={220} />;
+  if (denied) return <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
   if (gone) return <UnavailableState title="Este suplemento ya no está" description="Se eliminó, así que esta medida no tiene qué mostrar. Elegí otra arriba." />;
   if (!e) return <UnavailableState title="No pudimos cargar esta consulta" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
   if (stat && e.current.supplement) return <View style={styles.section} testID="explore-result">
@@ -172,6 +176,7 @@ export function ExploreScreen() {
   const [loaded, setLoaded] = useState<ProgressExplore | null>(null);
   const [pinned, setPinned] = useState<string | null>(() => fromView?.key ?? null);
   const onLoaded = useCallback((e: ProgressExplore | null) => setLoaded(e), []);
+  const [denied, setDenied] = useState(false);
   const [sheet, setSheet] = useState<'measure' | 'breakdown' | 'days' | 'pin' | null>(null);
   const measure = draft.measure ? parseExploreMeasure(draft.measure) : undefined;
   const options = measure ? exploreOptions(measure) : null;
@@ -186,14 +191,14 @@ export function ExploreScreen() {
   const request: ExploreRequest | null = draft.measure ? { measure: draft.measure, breakdown: draft.breakdown, days: draft.days, series: draft.series && draft.breakdown !== 'weekday' } : null;
   return <ProgressScroll title="Explorar" testID="explore-screen">
     <View testID="explore-builder">
-      <Field testID="explore-field-measure" label="Medida" value={draft.label ?? loaded?.measure.label ?? (draft.measure ? 'Cargando…' : 'Elegí qué medir')} accent={!draft.measure} onPress={() => setSheet('measure')} />
+      <Field testID="explore-field-measure" label="Medida" value={denied && draft.measure && supplementStatOf(draft.measure) ? 'Suplemento' : draft.label ?? loaded?.measure.label ?? (draft.measure ? 'Cargando…' : 'Elegí qué medir')} accent={!draft.measure} onPress={() => setSheet('measure')} />
       {options?.breakdowns.length ? <Field testID="explore-field-breakdown" label="Desglosar por" value={draft.breakdown ? BREAKDOWN_LABELS[draft.breakdown] : 'Sin desglose'} onPress={() => setSheet('breakdown')} /> : null}
       {options?.days.length ? <Field testID="explore-field-days" label="Días" value={draft.days ? DAYS_LABELS[draft.days] : 'Todos'} onPress={() => setSheet('days')} /> : null}
     </View>
     {request && draft.breakdown !== 'weekday' ? <SegmentedControl accessibilityLabel="Cómo ver el resultado" value={draft.series ? 'time' : 'total'}
       options={[{ value: 'total', label: draft.breakdown ? 'Total' : 'Período' }, { value: 'time', label: 'En el tiempo' }]}
       onChange={v => setDraft(d => ({ ...d, series: v === 'time' }))} /> : null}
-    {request ? <Result request={request} onLoaded={onLoaded} /> : null}
+    {request ? <Result request={request} onLoaded={onLoaded} onDenied={setDenied} /> : null}
     {request && loaded && !supplementStatOf(request.measure) ? pinned === exploreRequestKey(request)
       ? <View style={styles.pinned} testID="explore-pinned"><AppIcon name="check" color={colors.primary} size={17} />
         <AppText variant="subheadline" style={{ color: colors.primary }}>{fromView?.key === pinned ? 'Ya está en Mis vistas' : 'Fijada en Mis vistas'}</AppText></View>

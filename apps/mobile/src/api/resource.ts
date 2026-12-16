@@ -89,6 +89,19 @@ export class ApiResourceController<T> {
   /** An explicit authorization denial must not fall back to a prior protected response. */
   discardConfirmed(): void { this.confirmed = undefined; this.confirmedResult = undefined; }
 
+  /**
+   * Authorization was denied to a sibling read of the same protected data: the retained reading is dropped now, a read in
+   * flight is ignored and subscribers see the denial. The next refresh reads as if nothing had been confirmed.
+   */
+  revoke(result: Extract<MobileApiReadResult<T>, { status: 'auth_required' | 'unauthorized' | 'unavailable' }>): void {
+    if (this.disposed) return;
+    this.abortController?.abort();
+    this.inFlight = null;
+    this.abortController = null;
+    this.discardConfirmed();
+    this.update(result.status === 'unavailable' ? { status: 'unavailable', reason: result.reason, result } : { status: result.status, result });
+  }
+
   subscribe(listener: ResourceListener<T>): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
