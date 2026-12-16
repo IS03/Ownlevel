@@ -831,7 +831,7 @@ Qué puede valer 0 % sin hechos: con ocurrencias elegibles y **ningún** hecho, 
 - `quantity`: si hay una única unidad en los períodos comparados, `measure.unit` es su etiqueta y el valor/series son su suma exacta; si conviven varias, `measure.unit = null`, `value = null` y cada unidad se entrega aparte (`supplement.units[]` con su cantidad, días, parciales, ceros y serie): **no existe total combinado**.
 - `coverage` del resultado **siempre cuenta días** (`days` = programados con algún hecho, `eligible` = programados). Las tomas viven en `supplement.metrics.occurrences`; no se usan como si fueran días.
 - Clave opcional `supplement` en `ExploreResult` (solo con medidas de suplemento; ausente en el resto, que no cambian de forma): numeradores/denominadores, versiones de pauta, unidades y, en el resultado actual con comparación, `comparison` (unidades compatibles/comunes/exclusivas, cambio de pauta, períodos parciales y muestras = días con hechos). El parser exige o prohíbe la clave según la medida y revalida denominadores y unidades.
-- Sin datos: valores `null` (sin elegibles/sin hechos), nunca 0 %; huecos preservados en series y grupos.
+- Sin dato: `constancy` es `null` sin días programados o sin ningún hecho registrado; `coverage` es `null` **solo sin ocurrencias elegibles** (sin denominador) y vale **0 %** con elegibles y ningún hecho (0/N: falta de registro, no incumplimiento). Huecos preservados en series y grupos.
 - **Fuera de F1.3a (explícito):** las vistas guardadas rechazan medidas de suplemento y *Qué influye* no las admite (F1 no incluye correlaciones); llegan con F1.3b si el producto lo decide. Un cliente anterior que reciba un resultado de suplemento lo rechazaría por su parser estricto, pero ninguna superficie actual lo pide.
 
 **Contrato API** (ver `docs/mobile/supplements-api.md`): `GET /api/mobile/v1/supplements/{id}/history?from=YYYY-MM-DD&to=YYYY-MM-DD`, ambos obligatorios, sin otro parámetro; 200 con `SupplementHistory`; 400 `VALIDATION_ERROR`; 401; 404 `NOT_FOUND`; 503 `DATA_UNAVAILABLE` (incluye una respuesta que no cumpla su contrato o permiso revocado por el apagado). Cada `days[]` lleva la fecha, la versión usada, el estado (`none`, `conditional`, `unknown`, `complete`, `partial`, `skipped`, `out_of_schedule`), contexto, conteos por ocurrencia y cantidades; la ficha podrá abrir el día en el flujo de F1.2b para corregir o deshacer.
@@ -849,4 +849,24 @@ Qué puede valer 0 % sin hechos: con ocurrencias elegibles y **ningún** hecho, 
 - *Apagado en ambas etapas.* Una prueba ejecuta el script y la reactivación documentada tal cual, con la RPC instalada y sin ella (simulada con `DROP` dentro de una transacción revertida).
 - Regresiones ejecutadas: 95 pruebas en 6 archivos (23 contra el stack sintético: historial 8 y F1.1b con apagado 15), `tsc --noEmit` de raíz y ESLint en lo tocado. F1.1a, `progress*` restante y Mobile no se reejecutaron: no se tocaron.
 
-**Límites.** Migración **no aplicada en remoto** (compuerta propia: aplicar con `apply_migration` tras la revisión, verificar ACL y reflejarlo en la spec); sin despliegue, iOS, build, instalación ni QA física; sin datos reales. La Mobile solo cambió una etiqueta exhaustiva del tipo `ExploreAggregation` (`ratio`) para compilar. La cobertura es *registro*, no cumplimiento clínico: ningún texto de la ficha podrá afirmar efectos sobre salud.
+**Límites.** #788 integrado en `main` `dfa5c27`. Migración aplicada en remoto el 16/12/2026 (ver §14.23); sin adopción iOS, build, instalación ni QA física. La Mobile solo cambió una etiqueta exhaustiva del tipo `ExploreAggregation` (`ratio`) para compilar. La cobertura es *registro*, no cumplimiento clínico: ningún texto de la ficha podrá afirmar efectos sobre salud.
+
+### 14.23 Activación remota del historial F1.3a — 16/12/2026 ([#789](https://github.com/IS03/Ownlevel/issues/789))
+
+Ejecutada con [autorización expresa del propietario](https://github.com/IS03/Ownlevel/issues/789#issuecomment-7766506053), después del preflight de solo lectura (paso A). Proyecto `gym` (`vtxacamtayeqnogxyapd`, Postgres 17.6).
+
+**Operación.** Un único `apply_migration` con nombre `supplements_history_expand` y el contenido de `supabase/migrations/20261216120000_supplements_history_expand.sql` en `dfa5c276e63e87e5c46d0d9815726938ac7c9c61` (sha256 `24f988b711f1e5674f4d47c344abbbf1dd651260585497e60332c4a939a59780`). Sin reintentos, `db push` ni reparación de historial. Versión remota asignada: `20261216095745` (el nombre de archivo del repo conserva `20261216120000`).
+
+| Control | Antes | Después |
+|---|---|---|
+| Migraciones remotas | 89 | 90 |
+| RPC `mobile_*supplement*` en `public` | 7 | 8 |
+| `mobile_read_supplement_history(uuid,date,date)` | ausente | owner `postgres`, `SECURITY DEFINER`, `STABLE`, `search_path=""`, `statement_timeout=8s` |
+| md5 de `prosrc` | — | `e9398928d59feb058cfd54d5f2869cba` (igual al archivo) |
+| ACL | — | `{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}`: sin `PUBLIC` ni `anon`; `service_role` por default ACL, igual que las 7 RPC de F1.1 |
+| Huella de las 7 RPC de F1.1 (cuerpo, ACL, config) | `9a92aece9364ac1200a24f8aeed6c597` | idéntica |
+| Advisors de seguridad | 7 INFO, 31 WARN | 7 INFO, 32 WARN; único nuevo: `SECURITY DEFINER` ejecutable por `authenticated` para esta RPC (esperado) |
+
+**API.** Producción Vercel READY en `dfa5c27` (`www.ownlevel.fit`), sin despliegue manual. `GET /api/mobile/v1/supplements/{id}/history` anónimo con ID sintético → **401**.
+
+**No acreditado.** El 401 prueba la ruta y la exigencia de autenticación, no una lectura autenticada: no hubo prueba autenticada remota, usuarios de prueba ni lectura de datos reales. Respaldo/PITR no acreditado (organización en plan Free). Sin F1.3b, build, instalación, simulador ni QA física. Apagado no ejecutado.

@@ -1,6 +1,6 @@
 # Mobile API v1 — Suplementos (F1.1a #774, F1.1b #776; cliente iOS F1.2a #782, F1.2b #784)
 
-Estado: F1.1a (#775) y F1.1b (#778) integradas en `main`; backend activado en remoto por #780/#781. El contrato no cambió desde F1.1b: el cliente iOS lo consume tal cual (F1.2a, administración del catálogo, integrada vía #783; F1.2b, registro cotidiano, ver «Cliente iOS»). Las garantías de abajo se verificaron solo en Supabase local descartable. Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
+Estado: F1.1a (#775) y F1.1b (#778) integradas en `main`; backend activado en remoto por #780/#781. F1.3a (historial y Explorar, #788) integrada en `main` y su RPC activada en remoto por #789 el 16/12/2026, sin prueba autenticada remota ni cliente iOS todavía ([spec §14.23](../product/specs/supplements.md#1423-activación-remota-del-historial-f13a--16122026-789)). El contrato de F1.1 no cambió desde F1.1b: el cliente iOS lo consume tal cual (F1.2a, administración del catálogo, integrada vía #783; F1.2b, registro cotidiano, ver «Cliente iOS»). Las garantías de abajo se verificaron solo en Supabase local descartable. Spec: [supplements.md §14](../product/specs/supplements.md#14-preflight-técnico-f10--15122026).
 
 ## Reglas comunes
 
