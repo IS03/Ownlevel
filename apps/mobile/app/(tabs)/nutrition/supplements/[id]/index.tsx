@@ -1,1 +1,1 @@
-export { SupplementDetailScreen as default } from '@/supplements/screens';
+export { SupplementHistoryScreen as default } from '@/supplements/history-screen';

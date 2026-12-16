@@ -17,8 +17,10 @@ export function comparisonGeometry(spark: ProgressSpark, mode: 'bars' | 'dots') 
   return { low, high, position: (value: number) => high === low ? (mode === 'dots' ? 0.5 : 0) : (value - low) / (high - low) };
 }
 
-export function ComparisonChart({ spark, current, reference, mode, unit, testID, selection, onSelect }: {
+export function ComparisonChart({ spark, current, reference, mode, unit, testID, selection, onSelect, format, detail, empty }: {
   spark: ProgressSpark; current: DateRange; reference: DateRange; mode: 'bars' | 'dots'; unit: string; testID: string; selection: string | null; onSelect: (key: string | null) => void;
+  /** A caller with its own words for a value, for what an interval holds or for a lane without data; the defaults are Comparar's. */
+  format?: (value: number) => string; detail?: string; empty?: { current: string; reference: string };
 }) {
   const { colors } = useOwnlevelTheme(), { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(280);
@@ -34,11 +36,11 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
   }));
   const plotWidth = Math.max(width, minimumWidth);
   const selected = lanes.flatMap(l => l.points.map(p => ({ ...p, lane: l, id: `${l.key}:${p.start}:${p.end}` }))).find(p => p.id === selection);
-  const value = (p: ProgressSparkPoint) => p.value === null ? 'Sin dato' : unit === 'kcal' ? nutritionValue(p.value, 'kcal') : formatValue(p.value, unit, unit === 'series' ? 'integer' : 'decimal');
+  const value = (p: ProgressSparkPoint) => p.value === null ? 'Sin dato' : format ? format(p.value) : unit === 'kcal' ? nutritionValue(p.value, 'kcal') : formatValue(p.value, unit, unit === 'series' ? 'integer' : 'decimal');
   if (!count) return null;
   const plotHeight = brandTokens.layout.minTouch * 2;
   const read = (p: ProgressSparkPoint, lane: typeof lanes[number]): ChartReading => ({ title: `${lane.label} · ${shortRange(p, current.end)}`, value: value(p),
-    detail: mode === 'dots' ? 'Último registro del intervalo' : unit === 'series' ? 'Total del intervalo' : 'Promedio por día utilizado del intervalo' });
+    detail: detail ?? (mode === 'dots' ? 'Último registro del intervalo' : unit === 'series' ? 'Total del intervalo' : 'Promedio por día utilizado del intervalo') });
   const overview: ChartReading = { title: 'Comparación de períodos', value: 'Tocá una barra', detail: 'Consultá su intervalo y valor.', placeholder: true };
 
   return <View testID={testID} style={styles.chart} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
@@ -65,7 +67,7 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
                     style={{ position: 'absolute', bottom: Math.min(position(0), position(p.value)) * (plotHeight - spacing.xs), width: spacing.xl }} />}
               </Pressable>;
             })}
-            {!lane.points.some(p => p.value !== null) ? <AppText muted variant="footnote">{lane.key === 'reference' && spark.reference === null ? 'Serie de referencia no disponible' : 'Sin datos en este período'}</AppText> : null}
+            {!lane.points.some(p => p.value !== null) ? <AppText muted variant="footnote">{empty ? empty[lane.key === 'reference' ? 'reference' : 'current'] : lane.key === 'reference' && spark.reference === null ? 'Serie de referencia no disponible' : 'Sin datos en este período'}</AppText> : null}
           </View>
         </View>)}
       </View>

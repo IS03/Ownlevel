@@ -18,6 +18,8 @@ const SHARED_SOURCE_FOLDERS = [
   'src/lib/daily-metrics',
   // Pure Nutrition engine factors (plan-v2-core) for the local Energía preview.
   'src/lib/nutrition',
+  // Pure supplement history contract and parser, used by the history client and the Explorar contract.
+  'src/lib/supplements',
   // Shared brand tokens: the runtime entry and the single file holding the values.
   'packages/brand/src',
   'docs/brand/ownlevel-marca/tema',

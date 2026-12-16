@@ -361,6 +361,40 @@ describe('states, corrections and undo', () => {
   });
 });
 
+describe('opened from a supplement history', () => {
+  const scopedSheet = (entry: DayEntry) => <DayRegisterSheet controller={controller} date={DAY} entry={entry} onClose={jest.fn()} state={idle()} supplementId={supplementId} />;
+  it('lists only that supplement and does not show the whole day summary as if it were its own', () => {
+    const view = show(scopedSheet(entryOf(twoDay())));
+    expect(view.getAllByText('Magnesio').length).toBeGreaterThan(0);
+    expect(view.queryByText('Zinc')).toBeNull();
+    expect(view.queryByText(/0 de 2 tomas registradas/)).toBeNull();
+    expect(view.queryByTestId(`supplement-quick-${second}-${slot2}`)).toBeNull();
+  });
+  it('a retroactive take from here carries only that supplement', () => {
+    const view = show(scopedSheet(entryOf(twoDay())));
+    fireEvent.press(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`));
+    expect(mockController.submit).toHaveBeenCalledTimes(1);
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'register', date: DAY, items: [{ supplementId, slotKey }] });
+    expect((mockController.submit.mock.calls[0][0] as { items: unknown[] }).items).toHaveLength(1);
+  });
+  it('Deshacer of an operation that also touched another supplement still reverts the whole operation', () => {
+    const otherEvent = eventOf({ id: '52200000-0000-4000-8000-0000000000e2', supplementId: second, slotKey: slot2, quantity: 1 });
+    const day = dayOf({ supplements: [
+      daySupplementOf({ occurrences: [occurrenceOf({ state: 'registered', consumed: 2, remaining: 0, events: [eventOf()] })] }),
+      daySupplementOf({ id: second, name: 'Zinc', sortOrder: 1, occurrences: [occurrenceOf({ slotKey: slot2, dose: 1, state: 'registered', consumed: 1, remaining: 0, events: [otherEvent] })] }),
+    ] });
+    const view = show(scopedSheet(entryOf(day)));
+    fireEvent.press(view.getByTestId(`supplement-more-${supplementId}-${slotKey}`));
+    fireEvent.press(view.getByTestId(`supplement-action-undo-${operationId}`));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'undo', date: DAY, operationId });
+    expect((mockController.submit.mock.calls[0][0] as { events: { id: string }[] }).events.map(e => e.id).sort()).toEqual([eventId, otherEvent.id].sort());
+  });
+  it('a date where the supplement has nothing says so', () => {
+    const view = show(scopedSheet(entryOf(dayOf({ supplements: [] }))));
+    expect(view.getByText('Ese día no tiene tomas ni pauta de este suplemento.')).toBeTruthy();
+  });
+});
+
 describe('context', () => {
   const conditionalDay = (patch = {}) => dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ eligible: false, conditional: 'pending_context' })] })], ...patch });
   it('a conditional take is neutral (not pending, not registrable) and the manual selector sets the day with its revision', () => {
@@ -734,3 +768,22 @@ describe('visibility edges', () => {
 const view_text = (v: { getByTestId: (id: string) => unknown }) => v.getByTestId('supplement-day-sheet');
 
 void act;
+
+describe('an open day sheet that loses authorization', () => {
+  it('shows nothing of the day, even if a reading is still retained, and offers to read again', () => {
+    const view = show(sheet(entryOf(twoDay())));
+    expect(view.getByText('Magnesio')).toBeTruthy();
+    view.rerender(wrap(sheet(entryOf(twoDay(), { load: 'denied' }))));
+    expect(view.queryByText('Magnesio')).toBeNull();
+    expect(view.queryByText('Zinc')).toBeNull();
+    expect(view.getByText('Necesitás iniciar sesión de nuevo para ver tus tomas.')).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-day-retry'));
+    expect(mockController.loadDay).toHaveBeenCalledWith(DAY);
+    expect(mockController.submit).not.toHaveBeenCalled();
+  });
+  it('a failure that may pass keeps the confirmed day on screen', () => {
+    const view = show(sheet(entryOf(twoDay(), { load: 'error' })));
+    expect(view.getByText('Magnesio')).toBeTruthy();
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo para ver tus tomas.')).toBeNull();
+  });
+});

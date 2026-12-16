@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
-import type { MobileApiReadResult, MobileApiUnavailableReason } from './results';
+import { isDeniedResult, type MobileApiReadResult, type MobileApiUnavailableReason } from './results';
 
 export type ResourceRefreshTrigger = 'foreground' | 'initial' | 'manual';
 
@@ -37,9 +37,9 @@ export type ApiResourceState<T> =
 type ResourceLoader<T> = (signal: AbortSignal) => Promise<MobileApiReadResult<T>>;
 type ResourceListener<T> = (state: ApiResourceState<T>) => void;
 
-/** An explicit authorization denial (401, or 403 answered as unavailable): no protected data may stay on screen. */
+/** An explicit authorization denial (see `isDeniedResult`): no protected data may stay on screen. */
 export function isDeniedRead(state: ApiResourceState<unknown>): boolean {
-  return state.status === 'auth_required' || state.status === 'unauthorized' || (state.status === 'unavailable' && state.result.meta.httpStatus === 403);
+  return state.status === 'auth_required' || state.status === 'unauthorized' || (state.status === 'unavailable' && isDeniedResult(state.result));
 }
 
 export function shouldRefreshOnForeground(
@@ -88,6 +88,19 @@ export class ApiResourceController<T> {
   isRefreshing(): boolean { return this.inFlight !== null; }
   /** An explicit authorization denial must not fall back to a prior protected response. */
   discardConfirmed(): void { this.confirmed = undefined; this.confirmedResult = undefined; }
+
+  /**
+   * Authorization was denied to a sibling read of the same protected data: the retained reading is dropped now, a read in
+   * flight is ignored and subscribers see the denial. The next refresh reads as if nothing had been confirmed.
+   */
+  revoke(result: Extract<MobileApiReadResult<T>, { status: 'auth_required' | 'unauthorized' | 'unavailable' }>): void {
+    if (this.disposed) return;
+    this.abortController?.abort();
+    this.inFlight = null;
+    this.abortController = null;
+    this.discardConfirmed();
+    this.update(result.status === 'unavailable' ? { status: 'unavailable', reason: result.reason, result } : { status: result.status, result });
+  }
 
   subscribe(listener: ResourceListener<T>): () => void {
     this.listeners.add(listener);

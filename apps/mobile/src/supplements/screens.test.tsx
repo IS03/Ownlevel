@@ -10,11 +10,12 @@ import { catalog, foodId, secondId, supplement, supplementId } from './fixture.t
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
+const mockDismissTo = jest.fn();
 let mockParams: Record<string, string> = {};
 let mockState: SupplementState;
 const mockController = { submit: jest.fn(), recover: jest.fn(), load: jest.fn(), refresh: jest.fn(), dismissNotice: jest.fn() };
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack }),
+  useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, replace: mockReplace, back: mockBack, dismissTo: mockDismissTo }),
   useFocusEffect: (callback: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(callback, [callback]),
 }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
@@ -428,10 +429,11 @@ describe('a confirmation only moves the screen that asked for it', () => {
     const origin = mockController.submit.mock.calls[0][1] as string;
     mockState = ready({ completed: { seq: 1, operation: 'delete', supplementId: secondId, origin, date: null, nutritionTouched: false, operationId: null } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementDetailScreen /></OwnlevelThemeProvider>);
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
     mockState = ready({ completed: { seq: 2, operation: 'delete', supplementId, origin, date: null, nutritionTouched: false, operationId: null } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementDetailScreen /></OwnlevelThemeProvider>);
-    expect(mockReplace).toHaveBeenCalledWith('/nutrition/supplements');
+    expect(mockDismissTo).toHaveBeenCalledWith('/nutrition/supplements');
+    expect(mockReplace).not.toHaveBeenCalled();
     alert.mockRestore();
   });
 });

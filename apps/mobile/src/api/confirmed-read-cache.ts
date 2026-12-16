@@ -1,9 +1,9 @@
 import type { MobileApiClient } from './client';
-import type { MobileApiReadResult } from './results';
+import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult } from './results';
 import { ApiResourceController, type ResourceRefreshTrigger } from './resource';
 
-export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra';
-export type WriteDomain = 'body' | 'training' | 'metrics' | 'nutrition' | 'views' | 'insight';
+export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra' | 'supplements';
+export type WriteDomain = 'body' | 'training' | 'metrics' | 'nutrition' | 'views' | 'insight' | 'supplements';
 type Domain = WriteDomain;
 type Loader<T> = (signal: AbortSignal, background?: boolean) => Promise<MobileApiReadResult<T>>;
 export type RetainedRead<T> = {
@@ -25,6 +25,9 @@ const domains: Record<ReadFamily, readonly Domain[]> = {
   'nutrition-week': ['nutrition', 'body', 'training', 'metrics'],
   // Views, connections, insight, Explorar, meal times, stages, influence and exercise detail: any data domain moves them.
   'progress-extra': ['body', 'training', 'metrics', 'nutrition', 'views', 'insight'],
+  // Supplement history, its catalogue for pickers and the supplement measures of Explorar: their own writes, plus what decides a
+  // day's context (a session, a Nutrición mark) and the work/off day filters (daily metrics).
+  supplements: ['supplements', 'training', 'nutrition', 'metrics'],
 };
 /** The write domains each retained family depends on (screens with their own reads compare these on focus). */
 export const READ_FAMILY_DOMAINS: Readonly<Record<ReadFamily, readonly Domain[]>> = domains;
@@ -44,6 +47,7 @@ export class ConfirmedReadCache {
   private readonly foreground = new Map<RetainedRead<unknown>, Promise<void>>();
   private queued: { entry: RetainedRead<unknown>; owner: symbol }[] = [];
   private warming: { entry: RetainedRead<unknown>; owner: symbol; promoted: boolean } | null = null;
+  private readonly deniedListeners = new Set<() => void>();
   constructor(private readonly now: () => number = () => Date.now(), private readonly measure = record) {}
   get<T>(family: ReadFamily, key: string, load: Loader<T>): RetainedRead<T> {
     const scopedKey = `${family}|${key}`;
@@ -62,8 +66,12 @@ export class ConfirmedReadCache {
         catch { result = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } }; }
         if (!signal.aborted) {
           if (result.status === 'ok') entry.invalidated = false;
-          else if (result.status === 'auth_required' || result.status === 'unauthorized' || result.meta.httpStatus === 403) {
+          else if (isDeniedResult(result)) {
             entry.invalidated = true; entry.resource.discardConfirmed();
+            if (family === 'supplements' && !this.retired) {
+              this.denySupplements(result, entry as RetainedRead<unknown>);
+              this.deniedListeners.forEach(listener => listener());
+            }
           }
           this.measure({ event: 'settled', family, durationMs: Math.max(0, this.now() - started) });
         }
@@ -73,6 +81,24 @@ export class ConfirmedReadCache {
     this.entries.set(scopedKey, entry as RetainedRead<unknown>);
     this.trim(scopedKey);
     return entry;
+  }
+  /** Told when a read of the Suplementos family is denied here, after the family has been dropped. */
+  onSupplementsDenied(listener: () => void) {
+    this.deniedListeners.add(listener);
+    return () => { this.deniedListeners.delete(listener); };
+  }
+  /**
+   * One denied read of Suplementos hides the whole family: another period or measure, however fresh, is not shown without
+   * asking again, and a read in flight is ignored. It never notifies `onSupplementsDenied`, so a denial brought in from the
+   * other memory of Suplementos ends here.
+   */
+  denySupplements(result: MobileApiDeniedResult, source?: RetainedRead<unknown>) {
+    if (this.retired) return;
+    for (const entry of this.entries.values()) {
+      if (entry === source || entry.family !== 'supplements') continue;
+      entry.invalidated = true;
+      entry.resource.revoke(result);
+    }
   }
   freshConfirmation<T>(entry: RetainedRead<T>) {
     if (this.retired || entry.invalidated) return undefined;
@@ -196,7 +222,7 @@ export class ConfirmedReadCache {
   writeRevision(dependsOn: readonly Domain[]) {
     return [...new Set(dependsOn), 'unmapped' as const].reduce((sum, domain) => sum + (this.domainWrites.get(domain) ?? 0), 0);
   }
-  clear() { this.retired = true; this.queued = []; this.entries.forEach(entry => entry.resource.dispose()); this.entries.clear(); }
+  clear() { this.retired = true; this.queued = []; this.deniedListeners.clear(); this.entries.forEach(entry => entry.resource.dispose()); this.entries.clear(); }
   private trim(protectedKey?: string) {
     for (const [key, entry] of this.entries) {
       if (this.entries.size <= RETAINED_READ_LIMIT) break;
@@ -231,7 +257,8 @@ export function invalidateConfirmedReads(client: MobileApiClient, path: string) 
     : /^\/api\/mobile\/v1\/nutrition(?:\/|$)/.test(route) ? ['nutrition', 'metrics']
     : /^\/api\/mobile\/v1\/metrics(?:\/|$)/.test(route) ? ['metrics']
     : /^\/api\/mobile\/v1\/progress\/views(?:\/|$)/.test(route) ? ['views']
-    : /^\/api\/mobile\/v1\/progress\/insight(?:\/|$)/.test(route) ? ['insight'] : [];
+    : /^\/api\/mobile\/v1\/progress\/insight(?:\/|$)/.test(route) ? ['insight']
+    : /^\/api\/mobile\/v1\/supplements(?:\/|$)/.test(route) ? ['supplements'] : [];
   // Every settled write counts, mapped or not: reload() must never join a read that predates it.
   confirmedReads(client).invalidate(changed);
 }
