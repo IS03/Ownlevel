@@ -24,7 +24,11 @@ module.exports = ({ config }) => {
     enablePushNotifications: false,
     widgets: [],
   }];
-  const plugins = [...(config.plugins ?? []), withoutWidgetPush, widgets];
+  // #798 spike (F2.0): opt-in at prebuild time and Dev only. Without the variable the generated project is unchanged.
+  const spike = process.env.OWNLEVEL_IOS_SPIKE_798 === '1';
+  if (spike && daily) throw new Error('OWNLEVEL_IOS_SPIKE_798 is Dev only; unset it to work on Daily.');
+  const native = spike ? [require('./native-spike/798/with-spike-798')] : [];
+  const plugins = [...(config.plugins ?? []), ...native, withoutWidgetPush, widgets];
   if (!daily) return { ...config, plugins };
   return {
     ...config,
