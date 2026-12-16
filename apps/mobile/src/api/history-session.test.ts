@@ -1,4 +1,4 @@
-import { beforeEach, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fetchSessionDetail } from './active-session';
 import { fetchSessionSummary, type SessionSummaryDto } from './session-summary';
 import { invalidateConfirmedReads } from './confirmed-read-cache';
@@ -64,4 +64,63 @@ it('does not promote a read started before a training write as fresh', async () 
   const pending = readHistorySession(a, id); await Promise.resolve();
   invalidateConfirmedReads(a, `/api/mobile/v1/training/sessions/${id}/correct`); wait.resolve(ok(detail));
   expect(await pending).toMatchObject({ status: 'unavailable' }); expect(peekHistorySession(a, id)).toBeUndefined();
+});
+
+// #793: a 401 whose revalidation could not finish arrives as unavailable/auth with httpStatus 401.
+const failed = (httpStatus: number | null, reason: 'auth' | 'network' | 'timeout' | 'server') =>
+  ({ status: 'unavailable' as const, reason, meta: { durationMs: 1, httpStatus, outcome: 'unavailable' as const } });
+type Failure = ReturnType<typeof failed>;
+const denials: [string, Failure][] = [['401 con revalidación fallida', failed(401, 'auth')], ['403', failed(403, 'server')]];
+const outages: [string, Failure][] = [['red', failed(null, 'network')], ['timeout', failed(null, 'timeout')], ['5xx', failed(503, 'server')], ['sin token', failed(null, 'auth')]];
+
+describe.each(denials)('denegación %s', (_name, denial) => {
+  it('en el resumen retira la presentación entera', async () => {
+    const result = await loadSessionPresentation({ detail: async () => ok(detail), summary: async () => denial, feelings: mockFeelings });
+    expect(result).toMatchObject({ status: 'unauthorized', meta: { httpStatus: denial.meta.httpStatus } });
+    expect(result).not.toHaveProperty('data');
+  });
+  it('en sensaciones retira la presentación entera', async () => {
+    const result = await loadSessionPresentation({ detail: async () => ok(detail), summary: async () => ok(summary), feelings: async () => denial });
+    expect(result).toMatchObject({ status: 'unauthorized', meta: { httpStatus: denial.meta.httpStatus } });
+  });
+  it.each(outages)('en una fuente opcional prevalece sobre %s del detalle', async (_outage, outage) => {
+    const result = await loadSessionPresentation({ detail: async () => outage, summary: async () => denial });
+    expect(result).toMatchObject({ status: 'unauthorized', meta: { httpStatus: denial.meta.httpStatus } });
+  });
+  it('en el detalle llega con su propio resultado', async () => {
+    expect(await loadSessionPresentation({ detail: async () => denial, summary: async () => ok(summary) })).toEqual(denial);
+  });
+  it('no convierte un detalle inexistente en denegación', async () => {
+    const gone = { status: 'not_found' as const, message: 'gone', meta: { ...meta, httpStatus: 404, outcome: 'not_found' as const } };
+    expect(await loadSessionPresentation({ detail: async () => gone, summary: async () => denial })).toEqual(gone);
+  });
+  it('borra lo retenido de esa cuenta, no toca la otra y se recupera con una lectura autorizada', async () => {
+    const a = client(), b = client();
+    await readHistorySession(a, id); await readHistorySession(b, id);
+    summaryRead.mockResolvedValueOnce(denial);
+    expect(await readHistorySession(a, id)).toMatchObject({ status: 'unauthorized' });
+    expect(peekHistorySession(a, id)).toBeUndefined();
+    expect(peekHistorySession(b, id)?.detail).toEqual(detail);
+    expect(await readHistorySession(a, id)).toMatchObject({ status: 'ok', data: { detail } });
+  });
+  it('con el detalle caído no reaparece la presentación anterior', async () => {
+    const a = client(); await readHistorySession(a, id);
+    detailRead.mockResolvedValueOnce(failed(503, 'server')); summaryRead.mockResolvedValueOnce(denial);
+    expect(await readHistorySession(a, id)).toMatchObject({ status: 'unauthorized' });
+    expect(peekHistorySession(a, id)).toBeUndefined();
+  });
+});
+describe.each(outages)('sin denegación: %s', (_name, outage) => {
+  it('una fuente opcional queda no disponible y el detalle se muestra', async () => {
+    expect(await loadSessionPresentation({ detail: async () => ok(detail), summary: async () => outage, feelings: async () => outage }))
+      .toMatchObject({ status: 'ok', data: { detail, summary: outage, feelings: outage } });
+  });
+  it('el detalle conserva su propio resultado', async () => {
+    expect(await loadSessionPresentation({ detail: async () => outage, summary: async () => ok(summary) })).toEqual(outage);
+  });
+});
+it('una ausencia legítima en una fuente opcional no es denegación', async () => {
+  const absent = { status: 'not_found' };
+  expect(await loadSessionPresentation({ detail: async () => ok(detail), feelings: async () => absent }))
+    .toMatchObject({ status: 'ok', data: { detail, feelings: absent } });
 });

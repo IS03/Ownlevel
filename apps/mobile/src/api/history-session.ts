@@ -3,7 +3,7 @@ import { fetchSessionDetail, type SessionDetailDto } from './active-session';
 import { confirmedReads, READ_REUSE_MS, settledWritesFor } from './confirmed-read-cache';
 import { fetchSessionSummary, type SessionSummaryLoader } from './session-summary';
 import { trainingFeelingsApi } from './training-feelings';
-import type { MobileApiRequestResult, MobileApiResultMeta } from './results';
+import { isDeniedResult, type MobileApiRequestResult, type MobileApiResultMeta } from './results';
 import type { FeelingsPort } from '../../../../src/lib/mobile-api/training-feelings-journal';
 
 export type SessionPresentation = {
@@ -19,8 +19,10 @@ export type SessionPresentationSources = {
 const unavailable = () => ({ status: 'unavailable' as const, reason: 'network' as const,
   meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const } });
 const safe = <T,>(read: () => Promise<T>) => Promise.resolve().then(read).catch(unavailable);
+// A port may report a status without the client's envelope, so the two plain statuses count on their own.
 const denied = (result: { status: string } | undefined) =>
-  result && (result.status === 'auth_required' || result.status === 'unauthorized' || ('meta' in result && (result.meta as { httpStatus?: number }).httpStatus === 403));
+  result !== undefined && (result.status === 'auth_required' || result.status === 'unauthorized'
+    || ('meta' in result && isDeniedResult(result as { status: string; meta: MobileApiResultMeta })));
 
 /** One presentation, three independent reads in parallel. Optional failures stay explicit, never empty answers. */
 export async function loadSessionPresentation(api: SessionPresentationSources, signal?: AbortSignal): Promise<MobileApiRequestResult<SessionPresentation>> {
@@ -28,15 +30,16 @@ export async function loadSessionPresentation(api: SessionPresentationSources, s
     safe(() => api.detail(signal)), api.summary ? safe(() => api.summary!(signal)) : undefined,
     api.feelings ? safe(() => api.feelings!()) : undefined,
   ]);
-  if (detail.status !== 'ok') return detail.status === 'conflict' ? { ...detail, data: undefined } : detail;
-  // An authorization failure on any part must retire the whole protected presentation.
+  // An authorization failure on any part retires the whole protected presentation, also when the detail only failed to
+  // load: that failure alone would keep the previous one on screen. A detail that is gone or denied speaks for itself.
   const rejection = [summary, feelings].find(denied);
-  if (rejection) {
+  if (rejection && detail.status !== 'not_found' && !isDeniedResult(detail)) {
     const status = rejection.status === 'auth_required' ? 'auth_required' : 'unauthorized';
     const meta: MobileApiResultMeta = 'meta' in rejection ? rejection.meta as MobileApiResultMeta
       : { durationMs: 0, httpStatus: null, outcome: status };
     return { status, meta };
   }
+  if (detail.status !== 'ok') return detail.status === 'conflict' ? { ...detail, data: undefined } : detail;
   return { ...detail, data: { detail: detail.data, summary, feelings } };
 }
 function entryFor(client: MobileApiClient, id: string) {
