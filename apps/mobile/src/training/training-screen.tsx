@@ -1,3 +1,4 @@
+import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -112,6 +113,12 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
   const starter = useSessionStarter({ onSession: id => toSession(id, true) });
   const confirmPointerEvents = useStartConfirmPointerEvents();
   const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), start: starter.start, today });
+  // `train.start` from outside (F2.1): the same sheet; the person picks and starts.
+  useIntegrationRequest(['train.start'], () => {
+    if (home.status === 'loading') return 'wait';
+    newSession.open();
+    return 'done';
+  });
   // The spinner follows the user's pull only: the shared reading also revalidates after writes (cache 'manual').
   const [pulling, setPulling] = useState(false);
   const pull = () => { setPulling(true); void refresh().finally(() => setPulling(false)); };

@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { cloneElement, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { BottomSheet, Group, Host, RNHostView } from '@expo/ui/swift-ui';
@@ -7,6 +8,7 @@ import type { RoutineFormSheetProps } from './routine-form-sheet.types';
 
 /** The sheet measures its hosted RN content. SwiftUI keeps it above the keyboard. */
 export function RoutineFormSheet({ children, onClose, onDismissed, open, pending }: RoutineFormSheetProps) {
+  useBlocksExternalEntry(open);
   const { colors, isDark } = useOwnlevelTheme();
   const { width: windowWidth } = useWindowDimensions();
   const [sheetWidth, setSheetWidth] = useState<number | null>(null);

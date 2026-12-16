@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, within } from '@testing-library/react-native';
+import { integrationStore } from '@/integrations/store';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Alert, Modal, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -9,7 +10,7 @@ import { WeightEditorSheet } from './body-editor';
 import { createMobileApiClient } from '@/api/client';
 import { mutateBodyMeasurement, mutateBodyWeight } from '@/api/body';
 import { BodyController } from './body-controller';
-import { BodyEditors, BodyStatus, BodyView, MeasurementRecords, WeightRecords, openTodayWeight, useWeightEntry } from './body-screen';
+import { BodyEditors, BodyStatus, BodyView, MeasurementRecords, WeightRecords, openTodayWeight, useWeightEntry, useWeightRequest } from './body-screen';
 import { BodyAddMenu } from './body-add-menu';
 import type { BodyApi, BodyState } from './body-controller';
 import { ProgressHub } from './progress-hub';
@@ -23,7 +24,7 @@ afterEach(() => { mockReduced = false; mockRouteParams = {}; });
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: {} }));
 const mockSetParams = jest.fn();
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockRouteParams, useRouter: () => ({ push: mockPush, setParams: mockSetParams, back: mockBack, replace: mockReplace, canGoBack: () => true }), useFocusEffect: () => undefined }));
+jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockRouteParams, useRouter: () => ({ push: mockPush, setParams: mockSetParams, back: mockBack, replace: mockReplace, canGoBack: () => true }), useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]) }));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn(), success: jest.fn(), warning: jest.fn() }, triggerHaptic: jest.fn() }));
 
 const flush = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
@@ -342,5 +343,67 @@ describe('Body chart → exact original day', () => {
     expect(view.getByRole('button', { name: 'Volver al gráfico de Cuerpo' })).toBeTruthy();
     expect(view.getByRole('button', { name: 'Reintentar' })).toBeTruthy();
     controller.dispose();
+  });
+});
+
+describe('integration requests (F2.1)', () => {
+  afterEach(() => { act(() => integrationStore.setAuth({ status: 'signed_out' })); });
+  const offer = (date: string, kg?: number) => act(() => integrationStore.offer({ action: 'weight.log', date, params: kg === undefined ? {} : { kg } }));
+  async function setup(initialize = true) {
+    integrationStore.setAuth({ status: 'signed_in', userId: 'owner' });
+    const api = fakeApi();
+    const controller = new BodyController(api, repository(memoryStorage().port), () => 'body:1');
+    renderHook(() => useWeightRequest({ controller, state: useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot) }));
+    if (initialize) await act(async () => { await controller.initialize(); });
+    return { api, controller };
+  }
+  const waiting = () => integrationStore.peek(['weight.log']);
+  it.each([['2026-10-04', 'edit', 80.5], ['2026-10-03', 'create', null]])('without kg opens the editor for %s (%s)', async (date, mode, baseline) => {
+    const { api, controller } = await setup();
+    offer(date as string);
+    expect(controller.getSnapshot().editor).toMatchObject({ kind: 'weight', mode, baseline });
+    expect(waiting()).toBeNull();
+    expect(api.weight).not.toHaveBeenCalled();
+  });
+  it('with kg opens create mode with the value typed, even if the day already has a weight', async () => {
+    const { api, controller } = await setup();
+    offer('2026-10-04', 80.5);
+    expect(controller.getSnapshot().editor).toMatchObject({ kind: 'weight', mode: 'create', baseline: null, draft: { weight: '80,5' } });
+    expect(waiting()).toBeNull();
+    expect(api.weight).not.toHaveBeenCalled();
+  });
+  it('with an open editor it completes and changes nothing', async () => {
+    const { api, controller } = await setup();
+    act(() => controller.openWeight(undefined, '2026-10-03'));
+    const before = controller.getSnapshot();
+    offer('2026-10-04', 70);
+    expect(controller.getSnapshot()).toBe(before);
+    expect(waiting()).toBeNull();
+    expect(api.weight).not.toHaveBeenCalled();
+  });
+  it('with a pending intent it completes and calls nothing', () => {
+    integrationStore.setAuth({ status: 'signed_in', userId: 'owner' });
+    const controller = { openWeight: jest.fn(), change: jest.fn() };
+    const state = { read: { status: 'ready', overview: overview(), weights: [] }, phase: 'idle', intent: {}, editor: null };
+    renderHook(() => useWeightRequest({ controller: controller as unknown as BodyController, state: state as unknown as BodyState }));
+    offer('2026-10-04', 70);
+    expect(waiting()).toBeNull();
+    expect(controller.openWeight).not.toHaveBeenCalled();
+    expect(controller.change).not.toHaveBeenCalled();
+  });
+  it('keeps waiting until the read is ready', async () => {
+    const { controller } = await setup(false);
+    offer('2026-10-04');
+    expect(waiting()).not.toBeNull();
+    await act(async () => { await controller.initialize(); });
+    expect(controller.getSnapshot().editor).toMatchObject({ kind: 'weight' });
+    expect(waiting()).toBeNull();
+  });
+  it('a date after overview.today completes without opening', async () => {
+    const { controller } = await setup();
+    const today = controller.getSnapshot().read.overview!.today;
+    offer(`${Number(today.slice(0, 4)) + 1}-01-01`, 70);
+    expect(waiting()).toBeNull();
+    expect(controller.getSnapshot().editor).toBeNull();
   });
 });

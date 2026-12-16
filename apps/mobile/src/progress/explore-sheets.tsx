@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
@@ -14,6 +15,7 @@ import { useProgressResource } from './use-progress-resource';
 import { SupplementMeasures } from './explore-supplements';
 
 export function ExploreSheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useBlocksExternalEntry();
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), insets = useSafeAreaInsets();
   return <Modal transparent statusBarTranslucent visible animationType="fade" onRequestClose={onClose}>
     <View style={styles.fill}>

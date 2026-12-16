@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import {
@@ -70,6 +71,7 @@ function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneTo
  * the system's (Liquid Glass on iOS 26).
  */
 export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, open, page, recommendation, routines }: NewSessionSheetProps) {
+  useBlocksExternalEntry(open);
   const { colors, isDark } = useOwnlevelTheme();
   const palette: Palette = { border: colors.border, muted: colors.textMuted, onPrimary: colors.onPrimary, primary: colors.primary, soft: colors.brandSubtle,
     surface: colors.surface, text: colors.text };

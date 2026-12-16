@@ -1,5 +1,6 @@
-import { act, fireEvent, render } from '@testing-library/react-native';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { integrationStore } from '@/integrations/store';
 import type { SupplementFoodSnapshot, SupplementVersion } from '@/api/supplements';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { HomeSupplements } from '@/home/home-supplements';
@@ -15,6 +16,7 @@ let mockMeals: { id: string; title: string | null; description: string | null; c
 let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' | 'stale' = 'ready';
 const mockRetry = jest.fn();
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
+jest.mock('expo-router', () => ({ ...jest.requireActual<object>('expo-router'), useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]) }));
 jest.mock('@/nutrition/day-resource', () => ({
   useNutritionDayResource: () => {
     const current = { data: { date: '2026-12-15', today: '2026-12-15', nutrition: { status: 'ok', data: { dayState: 'recorded', meals: mockMeals } }, activity: { status: 'unavailable' } } };
@@ -785,5 +787,38 @@ describe('an open day sheet that loses authorization', () => {
     const view = show(sheet(entryOf(twoDay(), { load: 'error' })));
     expect(view.getByText('Magnesio')).toBeTruthy();
     expect(view.queryByText('Necesitás iniciar sesión de nuevo para ver tus tomas.')).toBeNull();
+  });
+});
+
+describe('integration requests (F2.1)', () => {
+  beforeEach(() => { integrationStore.setAuth({ status: 'signed_in', userId: 'owner' }); });
+  afterEach(() => { act(() => integrationStore.setAuth({ status: 'signed_out' })); });
+  const send = (id: string, ui: React.ReactElement) => {
+    const view = show(ui);
+    act(() => integrationStore.offer({ action: 'supplement.log', date: DAY, params: { supplement: id } }));
+    expect(integrationStore.peek(['supplement.log'])).toBeNull();
+    expect(mockController.submit).not.toHaveBeenCalled();
+    expect(mockController.recover).not.toHaveBeenCalled();
+    return view;
+  };
+  it('an id present that day opens the sheet scoped to it', () => {
+    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay()))} />);
+    const sheet = within(view.getByTestId('supplement-day-sheet'));
+    expect(sheet.getAllByText('Zinc').length).toBeGreaterThan(0);
+    expect(sheet.queryByText('Magnesio')).toBeNull();
+  });
+  it('a foreign id opens the sheet unscoped', () => {
+    const view = send('52200000-0000-4000-8000-0000000000ff', <NutritionSupplements surface={surface(entryOf(twoDay()))} />);
+    const sheet = within(view.getByTestId('supplement-day-sheet'));
+    expect(sheet.getAllByText('Zinc').length).toBeGreaterThan(0);
+    expect(sheet.getAllByText('Magnesio').length).toBeGreaterThan(0);
+  });
+  it('an uncertain write completes without opening', () => {
+    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay()), idle({ write: 'uncertain' }))} />);
+    expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
+  });
+  it('a denied read completes without opening', () => {
+    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay(), { load: 'denied' }))} />);
+    expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
   });
 });

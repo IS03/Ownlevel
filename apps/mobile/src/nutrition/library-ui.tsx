@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useMemo, useRef, useState, type PropsWithChildren, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
@@ -44,6 +45,7 @@ type LibrarySheetProps = PropsWithChildren<{
   onSwipeClose?: () => void;
 }>;
 export function LibrarySheet(props: LibrarySheetProps) {
+  useBlocksExternalEntry();
   return props.embedded ? (
     <LibrarySheetBody {...props} />
   ) : (

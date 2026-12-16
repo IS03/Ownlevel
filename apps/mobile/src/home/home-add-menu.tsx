@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +11,7 @@ import { HomeActionSurface, HomeLink } from './home-ui';
 /** Nutrition's "+ Comida" outside iOS: the M9.2 sheet with the same entries as the native menu. */
 export function HomeAddMenu({ onFood, onManual, onPlate, onQuick }: HomeAddMenuProps) {
   const [open, setOpen] = useState(false);
+  useBlocksExternalEntry(open);
   const run = (action: () => void) => () => { setOpen(false); action(); };
   return (
     <>

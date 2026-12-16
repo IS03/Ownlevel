@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { BottomSheet, Host, RNHostView } from '@expo/ui';
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -93,6 +94,7 @@ export function NewSessionSheetContent({ onClose, onCreateRoutine, onFree, onPag
 
 /** Android, iOS fallback and tests: the universal sheet with the same two pages. */
 export function NewSessionSheetRN({ onDismissed, open, ...props }: NewSessionSheetProps) {
+  useBlocksExternalEntry(open);
   const { colors, isDark } = useOwnlevelTheme();
   const wasOpen = useRef(open);
   // A new callback every render must not cancel the pending "dismissed" (the timer depends on open only).

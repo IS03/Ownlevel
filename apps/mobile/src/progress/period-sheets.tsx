@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, SlideInDown, LinearTransition } from 'react-native-reanimated';
@@ -33,6 +34,7 @@ function PeriodSheetHeader({ title, subtitle, valid, onClose, onDone, confirmLab
 function Sheet({ title, subtitle, valid, onClose, onDone, children }: {
   title: string; subtitle: string; valid: boolean; onClose: () => void; onDone: () => void; children: ReactNode;
 }) {
+  useBlocksExternalEntry();
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), insets = useSafeAreaInsets();
   return <Modal transparent statusBarTranslucent visible animationType="fade" onRequestClose={onClose}>
     <View style={styles.fill}>

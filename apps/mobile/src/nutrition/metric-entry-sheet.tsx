@@ -35,9 +35,11 @@ type MetricPreparation = {
   onDismissStart: () => void;
 };
 
-export function MetricEntrySheet({ id, controller, state, onClose, preparation, reserveBody = false }: {
+export function MetricEntrySheet({ id, controller, state, onClose, preparation, reserveBody = false, initial }: {
   id: string; controller: DayWriteController; state: DayWriteState; onClose: () => void;
   preparation?: MetricPreparation; reserveBody?: boolean;
+  /** A total to start from, in replace mode: visible, editable and saved only with Guardar. */
+  initial?: number;
 }) {
   const draft = state.draft;
   const metric = preparation?.metric ?? (draft?.kind === 'metrics' ? findDayMetric(draft.baseline, id) : undefined);
@@ -54,7 +56,7 @@ export function MetricEntrySheet({ id, controller, state, onClose, preparation, 
   } : undefined;
   const content = preparation
     ? <PreparingMetricForm preparation={preparation} />
-    : <MetricForm id={id} controller={controller} state={state} input={input} reserveBody={reserveBody} />;
+    : <MetricForm id={id} controller={controller} state={state} input={input} reserveBody={reserveBody} initial={initial} />;
   const key = `${date}:${id}`;
   if (reserveBody) {
     return <ReservedMetricSheet key={key} {...props} duration={duration} input={input} beforeDismiss={beforeDismiss}
@@ -126,17 +128,17 @@ function PreparingMetricForm({ preparation }: { preparation: MetricPreparation }
   </ScrollView>;
 }
 
-function MetricForm({ id, controller, state, input, reserveBody }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null>; reserveBody: boolean }) {
+function MetricForm({ id, controller, state, input, reserveBody, initial }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null>; reserveBody: boolean; initial?: number }) {
   const draft = state.draft!, data = draft.baseline, metric = findDayMetric(data, id)!;
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(),dismiss=useAppSheetDismiss();
   const onClose=()=>dismiss();
-  const [action, setAction] = useState<MetricEntryAction>(metric.value === null ? 'replace' : 'add');
+  const [action, setAction] = useState<MetricEntryAction>(metric.value === null || initial !== undefined ? 'replace' : 'add');
   const mode = action === 'add' ? 'add' : 'replace';
   const duration = metric.valueType === 'duration';
   const { fontScale } = useWindowDimensions();
   // A typed number starts empty with a grey "0" behind it: typing 500 gives 500, never 0500.
   // Durations keep their wheels at 0 h 0 min when there is something to add to.
-  const [raw, setRaw] = useState<MetricInput>(() => metricRaw(duration && metric.value !== null ? 0 : null, duration));
+  const [raw, setRaw] = useState<MetricInput>(() => metricRaw(initial ?? (duration && metric.value !== null ? 0 : null), duration));
   // The duration sheet covers the tab bar, so only the window's home indicator is below it (#400, as #358): inside a
   // tab the screen's own inset also counts the tab bar (83 instead of 34 pt). The app is portrait-only. The keyboard
   // sheet keeps its own inset pairing with the native keyboard motion.
@@ -162,6 +164,13 @@ function MetricForm({ id, controller, state, input, reserveBody }: { id: string;
     setAction(nextAction);
     setRaw(next);
   };
+  // A value that came with the request (a total) goes into the draft as if it had been typed.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (initial === undefined || prefilled.current || locked) return;
+    prefilled.current = true;
+    apply(metricRaw(initial, duration), 'replace');
+  });
   const changeMode = (next: MetricEntryMode) => {
     if (locked) return;
     // Replace starts empty too (the current value stays visible as the grey placeholder); the keyboard stays up.

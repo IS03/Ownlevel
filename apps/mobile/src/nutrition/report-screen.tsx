@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -127,6 +128,7 @@ export function NutritionReportsContent({onClose,onDate,initialQuery}:{onClose?:
     refreshControl={<PullRefreshControl onRefresh={runRefresh} tintColor={colors.primary}/>}/>;
 }
 export function NutritionReports({onClose,onDate}:{onClose:()=>void;onDate:(date:string)=>void}) {
+  useBlocksExternalEntry();
   const {colors}=useOwnlevelTheme();
   return <Modal animationType="slide" presentationStyle="fullScreen" visible onRequestClose={onClose}>
     <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom','left','right']}>

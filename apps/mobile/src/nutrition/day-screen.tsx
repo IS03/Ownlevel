@@ -16,6 +16,7 @@ import { selectedRouteDate } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { ReturnToNutritionChart } from '@/progress/nutrition-chart-navigation';
 import { ReturnToInsights } from '@/insights/return-to-insights';
+import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
@@ -198,6 +199,25 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     else showNutritionAddMenu({ onManual: () => meals?.controller.open(today), onQuick: () => quick?.controller.open(today), onFood: () => foods?.controller.open(today), onPlate: () => plate?.controller.open(today) });
   }, [foods, meals, plate, quick, resumeUnfinished, today]);
   useNutritionHomeEntry({ add: params.add, editable: !!editable, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
+  useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], (request, stillOn) => {
+    if (!stillOn(date, today)) return 'done';
+    if (request.action !== 'food.log') {
+      const target = request.date === today ? null : request.date;
+      if (date !== request.date) setSelected(target);
+      // Suplementos opens its own sheet once that day is the one on screen (`NutritionSupplements`).
+      return request.action === 'nutrition.show' ? 'done' : 'wait';
+    }
+    const owners = [meals, writes, quick, foods, saved, config, plate];
+    if (owners.some(owner => !owner || owner.state.phase === 'loading')) return 'wait';
+    // A pending attempt keeps the day as it is, with its recovery visible; an open form is never replaced.
+    if (!editable || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
+    // It waited past midnight: land on the day it was asked for and let the person add from there.
+    if (request.date !== today) { setSelected(request.date); return 'done'; }
+    showToday();
+    if (request.params.saved) router.setParams({ quick: `saved:${request.params.saved}` });
+    else openAdd('choose');
+    return 'done';
+  });
   // Status and recovery messages live in the scrolling content (under "Agregar comida"), never loose over the tab bar.
   const statusBanners = <>
     {meals?.state.message && !meals.state.editor ? <View style={styles.header}><AppText accessibilityRole="alert">{meals.state.message}</AppText>

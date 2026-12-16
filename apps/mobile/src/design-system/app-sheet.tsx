@@ -1,3 +1,4 @@
+import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react';
 import { Keyboard, Modal, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -51,6 +52,7 @@ type AppSheetProps = PropsWithChildren<{
  * drag down and closes from the backdrop. With Reduce Motion it only fades.
  */
 export function AppSheet({ children, onClose, closeLabel, locked = false, dragFromContent = false, edgeSwipe = false, style, testID, beforeDismiss, dismissKeyboardOnClose = false, nativeKeyboard = false, keyboardViewport = false, keyboardTopInset = 0, keyboardInset = 0, onShow }: AppSheetProps) {
+  useBlocksExternalEntry();
   const reduced = useReduceMotion();
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const [gone, setGone] = useState(false);

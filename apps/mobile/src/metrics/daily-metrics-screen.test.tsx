@@ -1,6 +1,8 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
+import { integrationStore } from '@/integrations/store';
+import type { DestinationRequest } from '@/integrations/store';
 import * as ReactNative from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -231,4 +233,83 @@ describe('Progress → Métricas diarias', () => {
     } finally { dimensions.mockRestore(); }
   });
 
+});
+
+describe('integration requests (F2.1)', () => {
+  beforeEach(() => { integrationStore.setAuth({ status: 'signed_in', userId: 'owner' }); });
+  afterEach(() => { act(() => integrationStore.setAuth({ status: 'signed_out' })); });
+  const actions = ['metric.log', 'water.log', 'steps.log', 'sleep.log'] as const;
+  type Request = Extract<DestinationRequest, { action: typeof actions[number] }>;
+  async function send(request: Request) {
+    const view = wrap(<DailyMetricsScreen />); await flush();
+    await act(async () => { [...mockFocus].forEach(effect => effect()); }); await flush();
+    act(() => integrationStore.offer(request)); await flush();
+    expect(integrationStore.peek(actions)).toBeNull();
+    expect(mockMutate).not.toHaveBeenCalled();
+    return view;
+  }
+  const single: [string, Request, string][] = [
+    ['metric.log with an editable id', { action: 'metric.log', date: TODAY, params: { metric: ids.custom } }, 'Proteína extra'],
+    ['sleep.log', { action: 'sleep.log', date: TODAY, params: {} }, 'Sueño'],
+  ];
+  for (const [name, request, label] of single) {
+    it(`${name} opens the single-metric sheet`, async () => {
+      const view = await send(request);
+      expect(within(view.getByTestId('nutrition-metric-sheet')).getByRole('header', { name: label })).toBeTruthy();
+      expect(view.queryByTestId('nutrition-day-write-editor')).toBeNull();
+    });
+  }
+  it('an unknown metric id opens the full day editor', async () => {
+    const view = await send({ action: 'metric.log', date: TODAY, params: { metric: '41100000-0000-4000-8000-000000000099' } });
+    expect(view.getByTestId('nutrition-day-write-editor')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+  });
+  it('steps.log with total 0 picks the steps metric and starts at 0 in replace mode, sending nothing', async () => {
+    mockFetchDay.mockImplementation(async (_c, d) => ({ status: 'ok', data: day(d, { steps: 5000 }), meta }));
+    const view = await send({ action: 'steps.log', date: TODAY, params: { total: 0 } });
+    const sheet = within(view.getByTestId('nutrition-metric-sheet'));
+    expect(sheet.getByRole('header', { name: 'Pasos' })).toBeTruthy();
+    expect(sheet.getByDisplayValue('0')).toBeTruthy();
+    expect(sheet.getByText('Quedaría en 0 pasos')).toBeTruthy();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+  it('water.log never matches a metric by name', async () => {
+    mockFetchDay.mockImplementation(async (_c, d) => {
+      const data = day(d);
+      if (data.activity.status === 'ok') data.activity.data.metrics = data.activity.data.metrics.map(m => m.id === ids.custom ? { ...m, label: 'Agua' } : m);
+      return { status: 'ok', data, meta };
+    });
+    const view = await send({ action: 'water.log', date: TODAY, params: {} });
+    expect(view.getByTestId('nutrition-day-write-editor')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+  });
+  it('a request waiting for its day does not take back a day the person picked meanwhile', async () => {
+    let settle: (value: unknown) => void = () => {};
+    mockFetchDay.mockImplementation((_c, d) => d === TODAY
+      ? new Promise(resolve => { settle = resolve; })
+      : Promise.resolve({ status: 'ok', data: day(d), meta }));
+    const view = wrap(<DailyMetricsScreen />); await flush();
+    await act(async () => { [...mockFocus].forEach(effect => effect()); }); await flush();
+    act(() => integrationStore.offer({ action: 'steps.log', date: TODAY, params: {} })); await flush();
+    expect(integrationStore.peek(actions)).not.toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Día anterior' }));
+    await flush();
+    await act(async () => { [...mockFocus].forEach(effect => effect()); }); await flush();
+    await act(async () => { settle({ status: 'ok', data: day(TODAY), meta }); }); await flush();
+    expect(view.getByText('Mate viejo · archivada')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+    expect(view.queryByTestId('nutrition-day-write-editor')).toBeNull();
+    expect(integrationStore.peek(actions)).toBeNull();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
+  it('a pending intent completes without opening', async () => {
+    const intent = { operation: 'metrics', date: TODAY, idempotencyKey: 'nutrition:1', changes: [{ metricId: ids.steps, definitionUpdatedAt: '2026-09-01T12:00:00.123456Z', expectedUpdatedAt: `${TODAY}T10:00:00Z`, value: 500 }] };
+    const draft = { kind: 'metrics', baseline: day(TODAY), target: '', expenditure: '',
+      metrics: { [ids.steps]: { value: '500', hours: '', minutes: '' }, [ids.sleep]: { value: '485', hours: '8', minutes: '5' }, [ids.custom]: { value: '', hours: '', minutes: '' } } };
+    mockStore.set('ownlevel.nutrition.day-write.v1.owner', JSON.stringify({ version: 1, intent, draft }));
+    const view = await send({ action: 'metric.log', date: TODAY, params: { metric: ids.custom } });
+    // Only the recovery of the earlier attempt is on screen.
+    expect(view.getByRole('button', { name: 'Comprobar intento guardado' })).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+  });
 });

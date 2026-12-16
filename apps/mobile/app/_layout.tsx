@@ -21,6 +21,7 @@ import { useStackScreenOptions } from '@/navigation/use-stack-screen-options';
 import { SessionPresenceProvider } from '@/training/session-presence-provider';
 import { NoticesLifetime } from '@/notices/notices-lifetime';
 import { EntryTransitionProvider } from '@/entry/transition';
+import { IntegrationIntentHost } from '@/integrations/intent-host';
 
 const themePreference = createThemePreferenceStorage(AsyncStorage);
 initHapticsPreference(createHapticsPreferenceStorage(AsyncStorage));
@@ -82,6 +83,7 @@ function RootNavigator() {
           <Stack.Screen name="history" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      <IntegrationIntentHost />
       </NoticesLifetime>
       </SessionPresenceProvider>
       </MetricPresentationProvider>
