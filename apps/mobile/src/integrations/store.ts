@@ -36,7 +36,13 @@ export type DestinationRequest =
   | { action: 'train.start'; date: null; params: IntegrationParams }
   | { [K in Exclude<IntegrationActionId, 'train.start' | 'train.resume'>]: DatedRequest<K> }[Exclude<IntegrationActionId, 'train.start' | 'train.resume'>];
 export type RequestAction = DestinationRequest['action'];
-type Offered = { seq: number; expiresAt: number; request: DestinationRequest };
+type Offered = {
+  seq: number; expiresAt: number; request: DestinationRequest;
+  /** Where it was offered from and where it is going. It is dropped as soon as the person is anywhere else. */
+  route?: { from: string; to: string; arrived: boolean };
+  /** The day its screen was showing when it started waiting, and whether it got to the requested one. */
+  day?: { first: string; reached: boolean };
+};
 
 export class IntegrationStore {
   private auth: IntegrationAuth = { status: 'unknown' };
@@ -45,7 +51,7 @@ export class IntegrationStore {
   private lastDelivery: { key: string; at: number } | null = null;
   private seq = 0;
   private revision = 0;
-  /** Grows with every new request and every account change: an async resolution started before it must not navigate. */
+  /** Grows with every new request and every loss of the confirmed session: an async resolution started before it must not navigate. */
   private epoch = 0;
   private listeners = new Set<() => void>();
 
@@ -88,10 +94,13 @@ export class IntegrationStore {
     if (previous.status === auth.status && userOf(previous) === userOf(auth)) return;
     this.auth = auth;
     const user = userOf(auth);
-    if (userOf(previous) !== null && userOf(previous) !== user) { this.offered = null; this.epoch += 1; }
+    // Anything already taken or offered was authorized by the session that just stopped being confirmed, even if it is the
+    // same account that comes back. Only what was never taken may wait for it.
+    if (previous.status === 'signed_in') { this.offered = null; this.epoch += 1; }
     const pending = this.pending;
     if (pending) {
-      if (pending.owner !== null && pending.owner !== user) this.pending = null;
+      // `unknown` is a session being restored (also a retry): it says nothing about whose it will be.
+      if (pending.owner !== null && auth.status !== 'unknown' && pending.owner !== user) this.pending = null;
       // It waited for a login: only the action and its day survive, never an id or a value chosen before it.
       else if (auth.status === 'signed_out') this.pending = withoutPrivateParams(pending);
       else if (pending.owner === null && user !== null) this.pending = { ...pending, owner: user };
@@ -103,19 +112,50 @@ export class IntegrationStore {
   takePending(): PendingIntegration | null {
     const pending = this.pending;
     if (!pending) return null;
-    if (this.now() - pending.receivedAt > PENDING_TTL_MS) { this.pending = null; return null; }
+    if (this.expired(pending)) { this.pending = null; return null; }
     if (this.auth.status !== 'signed_in' || pending.owner !== this.auth.userId) return null;
     this.pending = null;
     return pending;
   }
 
-  /** Token for an async resolution; `isCurrent` turns false on a newer request or an account change. */
-  getEpoch() { return this.epoch; }
-  isCurrent(epoch: number) { return epoch === this.epoch && this.auth.status === 'signed_in'; }
+  private expired(pending: PendingIntegration) { return this.now() - pending.receivedAt > PENDING_TTL_MS; }
 
-  offer(request: DestinationRequest) {
-    this.offered = { seq: ++this.seq, expiresAt: this.now() + REQUEST_TTL_MS, request };
+  /** Token for an async resolution; `isCurrent` turns false on a newer request, a loss of the confirmed session or expiry. */
+  getEpoch() { return this.epoch; }
+  isCurrent(epoch: number, pending: PendingIntegration) {
+    return epoch === this.epoch && this.auth.status === 'signed_in' && !this.expired(pending);
+  }
+
+  offer(request: DestinationRequest, route?: { from: string; to: string }) {
+    this.offered = { seq: ++this.seq, expiresAt: this.now() + REQUEST_TTL_MS, request, route: route && { ...route, arrived: route.from === route.to } };
     this.emit();
+  }
+
+  /** Called with every path the app lands on. Leaving the destination, or going somewhere else before reaching it, abandons the offer. */
+  locate(pathname: string) {
+    const route = this.offered?.route;
+    if (!route) return;
+    if (pathname === route.to) route.arrived = true;
+    else if (route.arrived || pathname !== route.from) this.dropOffer();
+  }
+
+  /** The person started something else: what was waiting for its screen is over. A request not taken yet is untouched. */
+  dropOffer() {
+    if (!this.offered) return;
+    this.offered = null;
+    this.emit();
+  }
+
+  /**
+   * For a destination that has to move to the request's day. False once the person picked another day themselves: before the
+   * screen got to that day, any day other than the first one seen; after it got there, any other day at all.
+   */
+  onDay(seq: number, shown: string, wanted: string): boolean {
+    const offered = this.offered;
+    if (offered?.seq !== seq) return false;
+    const day = offered.day ??= { first: shown, reached: false };
+    if (shown === wanted) { day.reached = true; return true; }
+    return !day.reached && shown === day.first;
   }
 
   peek<K extends RequestAction>(actions: readonly K[]): { seq: number; request: Extract<DestinationRequest, { action: K }> } | null {

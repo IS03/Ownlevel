@@ -6,7 +6,7 @@ import { Alert } from 'react-native';
 import type { MobileAuthState } from '@/auth/state';
 import { IntegrationIntentHost } from './intent-host';
 import { useBlocksExternalEntry } from './open-surfaces';
-import { IntegrationStore } from './store';
+import { IntegrationStore, PENDING_TTL_MS } from './store';
 
 const mockNavigate = jest.fn();
 let mockPathname = '/home';
@@ -262,5 +262,93 @@ describe('what is already open', () => {
     await view.rerender(host());
     await flush();
     expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('while a resolution is in flight', () => {
+  let answer: (value: unknown) => void = () => {};
+  async function reading() {
+    mockTraining.mockReturnValue(new Promise(resolve => { answer = resolve; }));
+    const view = await mounted();
+    await receive('train.resume', {});
+    expect(mockTraining).toHaveBeenCalledTimes(1);
+    return view;
+  }
+  const arrive = () => act(async () => { answer(active({ id: sessionId })); await settle(); });
+  type View = Awaited<ReturnType<typeof reading>>;
+  async function auth(view: View, state: MobileAuthState) {
+    mockAuth = state;
+    await view.rerender(host());
+    await flush();
+  }
+  async function go(view: View, path: string) {
+    mockPathname = path;
+    await view.rerender(host());
+    await flush();
+  }
+
+  const unconfirmed = { status: 'TRANSIENT_ERROR', message: 'x', session: { user: { id: 'a' } } } as unknown as MobileAuthState;
+  const losses: [string, MobileAuthState][] = [['unconfirmed', unconfirmed], ['bootstrapping (retry)', { status: 'BOOTSTRAPPING' }]];
+  it.each(losses)('the same account going %s and back: the old answer navigates nowhere', async (_name, lost) => {
+    const view = await reading();
+    await auth(view, lost);
+    await auth(view, signedIn('a'));
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('after recovering, a new request works', async () => {
+    const view = await reading();
+    await auth(view, unconfirmed);
+    await auth(view, signedIn('a'));
+    await arrive();
+    mockTraining.mockResolvedValue(active({ id: sessionId }));
+    await receive('train.resume', {});
+    expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('the request expires during the read', async () => {
+    let now = Date.now();
+    store = new IntegrationStore(() => now, () => '2026-12-16');
+    await reading();
+    now += PENDING_TTL_MS + 1;
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('the person went to another tab: they are not pulled out of it', async () => {
+    const view = await reading();
+    await go(view, '/progress');
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('the person went to another tab and came back', async () => {
+    const view = await reading();
+    await go(view, '/progress');
+    await go(view, '/home');
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it('the person opened a sheet and closed it again', async () => {
+    function Sheet() { useBlocksExternalEntry(); return null; }
+    await reading();
+    const sheet = await render(createElement(Sheet));
+    await sheet.unmount();
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('a sheet that is still open is refused out loud, as before', async () => {
+    function Sheet() { useBlocksExternalEntry(); return null; }
+    await reading();
+    const sheet = await render(createElement(Sheet));
+    await arrive();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(alert).toHaveBeenCalledWith('Tenés algo abierto', expect.any(String));
+    await sheet.unmount();
   });
 });

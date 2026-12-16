@@ -61,7 +61,8 @@ function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onOpenMetric, o
   }, [canAutoEdit, data, onAutoEdit, writes]);
   // From outside the app (F2.1). The metric is the one with that id or with that canonical system key, read for this day; a name is
   // never matched. Without exactly one editable match, the person picks in the day's editor.
-  useIntegrationRequest(METRIC_REQUESTS, request => {
+  useIntegrationRequest(METRIC_REQUESTS, (request, stillOn) => {
+    if (!stillOn(date, today)) return 'done';
     if (request.date !== date) { onSelect(request.date === serverToday ? null : request.date); return 'wait'; }
     if (!writes) return 'wait';
     const { phase, intent, draft } = writes.state;

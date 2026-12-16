@@ -992,6 +992,35 @@ describe('Native Nutrition day', () => {
       expect(view.getByLabelText('Calorías').props.value).toBe('123');
       expect(mockRequest).not.toHaveBeenCalled();
     });
+    it('supplement.log waiting for its day does not take back a day the person picked meanwhile', async () => {
+      const view = await ready();
+      act(() => integrationStore.offer({ action: 'supplement.log', date: '2026-09-28', params: {} }));
+      await waitFor(() => expect(mockSupplementDates.at(-1)).toBe('2026-09-28'));
+      mockParams = { date: '2026-09-30' };
+      view.rerender(element());
+      await waitFor(() => expect(integrationStore.peek(['supplement.log'])).toBeNull());
+      expect(mockSupplementDates.at(-1)).toBe('2026-09-30');
+    });
+    it('food.log waiting for the controllers does not jump to today after the person picked another day', async () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>(resolve => { release = resolve; });
+      const getItem = jest.mocked(AsyncStorage.getItem), original = getItem.getMockImplementation()!;
+      getItem.mockImplementation(async () => { await gate; return null; });
+      try {
+        mockParams = { date: '2026-09-28' };
+        const view = render(element());
+        await waitFor(() => expect(mockSupplementDates.at(-1)).toBe('2026-09-28'));
+        food();
+        expect(integrationStore.peek(['food.log'])).not.toBeNull();
+        mockParams = { date: '2026-09-30' };
+        view.rerender(element());
+        await waitFor(() => expect(mockSupplementDates.at(-1)).toBe('2026-09-30'));
+        await act(async () => { release(); });
+        await completed();
+        expect(choices).not.toHaveBeenCalled();
+        expect(mockSupplementDates.at(-1)).toBe('2026-09-30');
+      } finally { release(); getItem.mockImplementation(original); }
+    });
     it('food.log with a pending persisted intent completes without opening anything', async () => {
       mockRequest.mockResolvedValueOnce(failure as never);
       const view = await ready();

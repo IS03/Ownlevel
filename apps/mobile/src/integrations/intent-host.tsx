@@ -6,7 +6,7 @@ import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { MobileAuthState } from '@/auth/state';
 
-import { hasOpenSurface } from './open-surfaces';
+import { hasOpenSurface, surfaceGeneration } from './open-surfaces';
 import { resolveIntegration } from './resolve';
 import { integrationStore, type IntegrationAuth, type IntegrationStore } from './store';
 
@@ -25,6 +25,9 @@ export function integrationAuth(state: MobileAuthState): IntegrationAuth {
   }
 }
 
+/** `/(tabs)/train` is `/train` once it is the current path. */
+function pathOf(href: string) { return href.replace(/\/\([^/]+\)/gu, ''); }
+
 function refuse() {
   Alert.alert('Tenés algo abierto', 'Terminá o salí de lo que estás haciendo y volvé a intentarlo. No tocamos nada.');
 }
@@ -39,22 +42,29 @@ export function IntegrationIntentHost({ store = integrationStore }: { store?: In
   const router = useRouter();
   const pathname = usePathname();
   const current = useRef(pathname);
-  useLayoutEffect(() => { current.current = pathname; }, [pathname]);
+  const moves = useRef(0);
+  useLayoutEffect(() => {
+    if (current.current !== pathname) moves.current += 1;
+    current.current = pathname;
+    store.locate(pathname);
+  }, [pathname, store]);
   const revision = useSyncExternalStore(store.subscribe, store.getRevision, store.getRevision);
-  // Before the effect below: a change of account is known to the store before anything is taken from it.
-  useEffect(() => { store.setAuth(integrationAuth(state)); }, [state, store]);
+  // In the commit itself: a loss of the session is known before anything is taken, and before a read in flight can answer.
+  useLayoutEffect(() => { store.setAuth(integrationAuth(state)); }, [state, store]);
 
   useEffect(() => {
     if (!client || ENTERING.has(pathname)) return;
     const pending = store.takePending();
     if (!pending) return;
     if (!INTERRUPTIBLE.has(pathname) || hasOpenSurface()) { refuse(); return; }
-    const epoch = store.getEpoch();
+    const epoch = store.getEpoch(), moved = moves.current, surfaces = surfaceGeneration();
     void resolveIntegration(client, pending).then(outcome => {
-      // A newer request, a sign-out or another account while we were reading: this answer is nobody's.
-      if (!store.isCurrent(epoch)) return;
+      // A newer request, a lost session, another account or too long a read: this answer is nobody's.
+      if (!store.isCurrent(epoch, pending)) return;
       if (!INTERRUPTIBLE.has(current.current) || hasOpenSurface()) { refuse(); return; }
-      if (outcome.request) store.offer(outcome.request);
+      // They changed screens, or opened something and closed it, while we were reading. They moved on.
+      if (moves.current !== moved || surfaceGeneration() !== surfaces) return;
+      if (outcome.request) store.offer(outcome.request, { from: current.current, to: pathOf(outcome.href) });
       router.navigate(outcome.href);
       if (outcome.notice) Alert.alert(outcome.notice);
     });

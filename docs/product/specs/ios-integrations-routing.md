@@ -75,6 +75,8 @@ Reglas comunes:
 - Vence a los 3 minutos sin resolverse. Ya resuelta, la pantalla de destino tiene 20 segundos para abrir su formulario.
 - Solo se resuelve con sesión confirmada (`SIGNED_IN`). Con sesión retenida pero sin confirmar, espera.
 - Recibida con sesión, queda atada a esa cuenta: logout u otra cuenta la descartan, también si la resolución ya estaba leyendo.
+- Perder la confirmación de la sesión (`TRANSIENT_ERROR`, o el `BOOTSTRAPPING` de un reintento) invalida lo que ya se había tomado: la resolución en curso y la oferta al destino, aunque después vuelva la misma cuenta. Lo que todavía no se había tomado sigue esperando a esa cuenta.
+- El vencimiento de 3 minutos se vuelve a comprobar cuando terminan las lecturas, antes de navegar.
 - Recibida sin sesión, después del login conservan solo la acción y la fecha: ids y valores se descartan.
 - La misma URL entregada dos veces en 2 segundos (URL de arranque + evento) cuenta una vez.
 - No se registran URLs en logs ni se guarda nada en disco, preferencias o App Groups.
@@ -82,6 +84,8 @@ Reglas comunes:
 ## 6. Qué no se interrumpe
 
 Se navega solo desde las cuatro raíces de tab, `Métricas diarias` o `Cuerpo`, y solo si no hay una hoja o un modal con formulario abierto. En cualquier otro caso se muestra «Tenés algo abierto» y la intención se descarta: no queda esperando para dispararse después. La condición se vuelve a comprobar después de las lecturas.
+
+Lo mismo vale mientras se espera. Si durante las lecturas la persona cambia de pantalla, o abre una hoja y la cierra, no se navega. Ya en camino al destino, la oferta se descarta si la persona va a otra pantalla, sale del destino, abre una hoja o elige otro día en Nutrición o en Métricas diarias; volver después no la reactiva.
 
 En el destino, un borrador abierto o un intento durable sin resolver (comida, métricas, peso, suplementos) gana siempre: la acción se da por terminada sin abrir nada y queda visible la recuperación existente.
 
@@ -129,3 +133,14 @@ Base `bdb057ec`. Todo en `apps/mobile`, sobre el árbol del PR:
 | Tests de destino, dentro de las suites de cada pantalla (`describe('integration requests (F2.1)')`) | Nutrición, Cuerpo, Métricas diarias, Suplementos y Entrenar: formulario correcto, borrador o intento pendiente intactos, sin escrituras |
 
 No se hicieron builds, export, simulador, instalación, pruebas SQL ni cambios de backend. Esta evidencia es de JavaScript: no sustituye §8 ni §9.
+
+### Cierre focalizado (revisión de `09fa8b7b`)
+
+Revocación temporal de la sesión y espera en el destino. Los casos se reprodujeron en rojo antes de corregirse.
+
+| Verificación | Resultado |
+|---|---|
+| Store, host y hook (`src/integrations`, incluye `use-integration-request.test.tsx`) y los cinco consumidores (Nutrición, Métricas diarias, Cuerpo, Suplementos, Entrenar) | 9 suites, 435 pruebas, todas pasan |
+| `npm run typecheck` · `npm run lint` · `npm run config:check` | Sin errores |
+
+No se repitió la suite completa: el cambio queda en `src/integrations` y en una línea de dos consumidores. Sin build ni verificación nativa.

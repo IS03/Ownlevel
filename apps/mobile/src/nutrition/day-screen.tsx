@@ -199,7 +199,8 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     else showNutritionAddMenu({ onManual: () => meals?.controller.open(today), onQuick: () => quick?.controller.open(today), onFood: () => foods?.controller.open(today), onPlate: () => plate?.controller.open(today) });
   }, [foods, meals, plate, quick, resumeUnfinished, today]);
   useNutritionHomeEntry({ add: params.add, editable: !!editable, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
-  useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], request => {
+  useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], (request, stillOn) => {
+    if (!stillOn(date, today)) return 'done';
     if (request.action !== 'food.log') {
       const target = request.date === today ? null : request.date;
       if (date !== request.date) setSelected(target);

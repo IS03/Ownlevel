@@ -283,6 +283,25 @@ describe('integration requests (F2.1)', () => {
     expect(view.getByTestId('nutrition-day-write-editor')).toBeTruthy();
     expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
   });
+  it('a request waiting for its day does not take back a day the person picked meanwhile', async () => {
+    let settle: (value: unknown) => void = () => {};
+    mockFetchDay.mockImplementation((_c, d) => d === TODAY
+      ? new Promise(resolve => { settle = resolve; })
+      : Promise.resolve({ status: 'ok', data: day(d), meta }));
+    const view = wrap(<DailyMetricsScreen />); await flush();
+    await act(async () => { [...mockFocus].forEach(effect => effect()); }); await flush();
+    act(() => integrationStore.offer({ action: 'steps.log', date: TODAY, params: {} })); await flush();
+    expect(integrationStore.peek(actions)).not.toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Día anterior' }));
+    await flush();
+    await act(async () => { [...mockFocus].forEach(effect => effect()); }); await flush();
+    await act(async () => { settle({ status: 'ok', data: day(TODAY), meta }); }); await flush();
+    expect(view.getByText('Mate viejo · archivada')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-sheet')).toBeNull();
+    expect(view.queryByTestId('nutrition-day-write-editor')).toBeNull();
+    expect(integrationStore.peek(actions)).toBeNull();
+    expect(mockMutate).not.toHaveBeenCalled();
+  });
   it('a pending intent completes without opening', async () => {
     const intent = { operation: 'metrics', date: TODAY, idempotencyKey: 'nutrition:1', changes: [{ metricId: ids.steps, definitionUpdatedAt: '2026-09-01T12:00:00.123456Z', expectedUpdatedAt: `${TODAY}T10:00:00Z`, value: 500 }] };
     const draft = { kind: 'metrics', baseline: day(TODAY), target: '', expenditure: '',

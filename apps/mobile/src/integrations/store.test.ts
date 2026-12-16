@@ -148,13 +148,14 @@ describe('session and account', () => {
   it('invalidates a resolution in flight on account change and on a newer request', () => {
     const { open, store } = setup(a);
     open('i/train.resume');
+    const pending = store.takePending()!;
     const epoch = store.getEpoch();
-    expect(store.isCurrent(epoch)).toBe(true);
+    expect(store.isCurrent(epoch, pending)).toBe(true);
     open('i/food.log');
-    expect(store.isCurrent(epoch)).toBe(false);
+    expect(store.isCurrent(epoch, pending)).toBe(false);
     const second = store.getEpoch();
     store.setAuth(out);
-    expect(store.isCurrent(second)).toBe(false);
+    expect(store.isCurrent(second, pending)).toBe(false);
   });
 });
 
@@ -214,5 +215,67 @@ describe('requestIntegration', () => {
     const { store } = setup(a);
     expect(requestIntegration('weight.log', { date: '2999-01-01' }, store)).toBe(false);
     expect(store.takePending()).toBeNull();
+  });
+});
+
+describe('authorization lost and recovered', () => {
+  const unconfirmed: IntegrationAuth = { status: 'unconfirmed', userId: 'a' };
+  const unknown: IntegrationAuth = { status: 'unknown' };
+  const request = { action: 'weight.log', date: '2026-12-16', params: {} } as const;
+
+  it.each([[[unconfirmed]], [[unknown]], [[unconfirmed, unknown]]])('a resolution started before %p stays invalid when the same account is confirmed again', between => {
+    const { open, store } = setup(a);
+    open('i/train.resume');
+    const pending = store.takePending()!;
+    const epoch = store.getEpoch();
+    expect(store.isCurrent(epoch, pending)).toBe(true);
+    between.forEach(auth => store.setAuth(auth));
+    store.setAuth(a);
+    expect(store.isCurrent(epoch, pending)).toBe(false);
+  });
+
+  it.each([[[unconfirmed]], [[unknown]], [[unconfirmed, unknown]]])('an offer made before %p does not come back', between => {
+    const { store } = setup(a);
+    store.offer(request);
+    between.forEach(auth => store.setAuth(auth));
+    store.setAuth(a);
+    expect(store.peek(['weight.log'])).toBeNull();
+  });
+
+  it('a request that was not taken yet survives, with its parameters', () => {
+    const { open, store } = setup(a);
+    open(`i/food.log?saved=${id}`);
+    store.setAuth(unconfirmed);
+    store.setAuth(a);
+    expect(store.takePending()).toMatchObject({ owner: 'a', params: { saved: id } });
+  });
+
+  it('and survives the retry of the session, which goes through unknown', () => {
+    const { open, store } = setup(unconfirmed);
+    open(`i/food.log?saved=${id}`);
+    store.setAuth(unknown);
+    expect(store.takePending()).toBeNull();
+    store.setAuth(a);
+    expect(store.takePending()).toMatchObject({ owner: 'a', params: { saved: id } });
+  });
+
+  it.each([[b], [out]])('but not a retry that ends as %p', end => {
+    const { open, store } = setup(unconfirmed);
+    open('i/food.log');
+    store.setAuth(unknown);
+    store.setAuth(end);
+    expect(store.takePending()).toBeNull();
+    store.setAuth(a);
+    expect(store.takePending()).toBeNull();
+  });
+
+  it('a resolution that outlives the request is not current any more', () => {
+    const { clock, open, store } = setup(a);
+    open('i/train.resume');
+    clock.now += PENDING_TTL_MS - 10;
+    const pending = store.takePending()!;
+    const epoch = store.getEpoch();
+    clock.now += 11;
+    expect(store.isCurrent(epoch, pending)).toBe(false);
   });
 });
