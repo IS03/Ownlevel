@@ -507,6 +507,24 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
     expect(mealRow(made.body.events[0].nutrition.mealId)).toMatchObject({ final_calories: 6000, final_protein_g: 720 });
   });
 
+  const disableScript = () => readFileSync("supabase/rollbacks/supplements_nutrition_disable.sql", "utf8");
+  // La reactivación se ejecuta tal como está documentada en la cabecera del script.
+  const reactivation = () => disableScript().match(/^--   begin;\n[\s\S]*?^--   commit;$/m)![0].replace(/^--   /gm, "");
+  const inner = (script: string) => script.replace(/^(begin|commit);$/gm, "");
+
+  it("D3: el mismo apagado y la misma reactivación funcionan antes de F1.3a (sin la RPC de historial) y después", () => {
+    const state = `select concat_ws('|', to_regprocedure('public.mobile_read_supplement_history(uuid, date, date)') is not null,
+      (select count(*) from pg_proc p where p.proname like 'mobile%supplement%' and has_function_privilege('authenticated', p.oid, 'execute')),
+      has_table_privilege('authenticated', 'public.supplements', 'select'));`;
+    const installed = sql(state);
+    for (const [setup, on, off] of [["", "t|8|t", "t|0|f"], ["drop function public.mobile_read_supplement_history(uuid, date, date);", "f|7|t", "f|0|f"]]) {
+      // Todo dentro de una transacción que se revierte: el DROP que simula la etapa previa nunca se confirma.
+      const out = sql(`begin;\n${setup}\n${state}\n${inner(disableScript())}\n${state}\n${inner(reactivation())}\n${state}\nrollback;`);
+      expect(out.split("\n").filter(line => /^[tf]\|/.test(line))).toEqual([on, off, on]);
+    }
+    expect(sql(state)).toBe(installed);
+  });
+
   it("D3: apagado combinado de F1 bloquea lecturas y escrituras de Suplementos; Nutrición y datos intactos; reactivación", async () => {
     const whey = food(ownerId, "Whey apagado", 120);
     const s = await create("Whey apagado", { foodId: whey.id, foodVersion: whey.version, quantityPerUnit: 30 });
@@ -521,6 +539,7 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
       await new Promise(resolve => setTimeout(resolve, 300));
       expect((await owner.rpc("mobile_read_supplements")).error?.code).toBe("42501");
       expect((await owner.rpc("mobile_read_supplements_day", { p_date: today })).error?.code).toBe("42501");
+      expect((await owner.rpc("mobile_read_supplement_history", { p_supplement: s.id, p_from: today, p_to: today })).error?.code).toBe("42501");
       for (const fn of ["mobile_mutate_supplement", "mobile_register_supplement_events", "mobile_correct_supplement_event",
         "mobile_undo_supplement_operation", "mobile_set_supplement_day_context"]) {
         expect((await call(owner, fn, { idempotencyKey: randomUUID() })).error?.code, fn).toBe("42501");
@@ -542,16 +561,12 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1b: integración nut
       expect((await editMeal(today, own, mealRow(own).updated_at, 130)).status).toBe(200);
       expect((await meal(today, 200)).status).toBe(201);
     } finally {
-      sql(`begin;
-        grant execute on function public.mobile_read_supplements(), public.mobile_read_supplements_day(date), public.mobile_mutate_supplement(jsonb),
-          public.mobile_register_supplement_events(jsonb), public.mobile_correct_supplement_event(jsonb), public.mobile_undo_supplement_operation(jsonb),
-          public.mobile_set_supplement_day_context(jsonb) to authenticated;
-        grant select on table public.supplements, public.supplement_schedule_versions, public.supplement_slots, public.supplement_events,
-          public.supplement_day_contexts, public.supplement_nutrition_effects to authenticated;
-        notify pgrst, 'reload schema'; commit;`);
+      sql(reactivation());
     }
     await new Promise(resolve => setTimeout(resolve, 300));
     expect((await supp(today, s.id)).events[0].nutrition).toMatchObject({ mealChangedElsewhere: true });
+    // F1.3a: tras reactivar, el historial vuelve a leerse con los mismos datos.
+    expect((await owner.rpc("mobile_read_supplement_history", { p_supplement: s.id, p_from: today, p_to: today })).error).toBeNull();
     expect((await owner.from("supplement_operation_resources").select("*")).error?.code).toBe("42501");
   });
 

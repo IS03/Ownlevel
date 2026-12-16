@@ -10,7 +10,7 @@ export const INFLUENCE_OUTCOMES = [...EXPLORE_NUTRITION, ...EXPLORE_TRAINING, "m
  * «Cambio de peso en 7 días» (median weight of the next seven days minus the median of the last seven, two weigh-ins each side).
  */
 export type InfluenceOutcomeOnly = { kind: "strength"; key: "strength.own" } | { kind: "weight"; key: "body.weight_change" };
-export type InfluenceMeasure = Exclude<ExploreMeasure, { kind: "body" | "exercise" }> | { kind: "day"; key: "day.training" | "day.work" } | InfluenceOutcomeOnly;
+export type InfluenceMeasure = Exclude<ExploreMeasure, { kind: "body" | "exercise" | "supplement" }> | { kind: "day"; key: "day.training" | "day.work" } | InfluenceOutcomeOnly;
 export type InfluenceDefinition = { split: string; cut: string; lag: 0 | 1 | 2; outcome: string };
 export type InfluenceMeasureInfo = { key: string; label: string; unit: string | null; valueType: MetricValueType | "boolean" };
 export type InfluenceEvidence = "low" | "moderate" | "clear";
@@ -36,7 +36,8 @@ export function parseInfluenceMeasure(key: string, role: "split" | "outcome"): I
   if (role === "outcome" && key === "strength.own") return { kind: "strength", key };
   if (role === "outcome" && key === "body.weight_change") return { kind: "weight", key };
   const measure = parseExploreMeasure(key);
-  return measure && measure.kind !== "body" && measure.kind !== "exercise" ? measure : undefined;
+  // Suplementos no entran en «Qué influye»: F1 no incluye correlaciones (#787).
+  return measure && measure.kind !== "body" && measure.kind !== "exercise" && measure.kind !== "supplement" ? measure : undefined;
 }
 export function influenceCutValue(cut: string): number | undefined {
   if (!/^gte:[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(cut)) return;

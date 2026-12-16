@@ -43,6 +43,27 @@ Es una sola lectura por día, sin consultas por fila. Combina los hechos de la R
   - `consumedByUnit` nunca suma unidades distintas.
 - `summary`: `{scheduled, resolved, registered, partialOpen, skipped, unregistered, pendingContext}`. Si no hay ocurrencias elegibles, todo es `null`: nunca 0/0.
 
+### `GET /api/mobile/v1/supplements/{id}/history?from&to` (F1.3a)
+
+Historial y métricas de **un** suplemento propio en un rango civil inclusivo (`from ≤ to`, hasta **366 días**, ambos obligatorios, sin otro parámetro). Una sola RPC (`mobile_read_supplement_history`) más la derivación pura de `src/lib/supplements/history.ts`; sin lectura por día. Definiciones y ejemplos: spec §14.22.
+- Respuesta: `{today, from, to, through, includesToday, supplement:{id,name,iconKey,archivedAt}, versions:[…], days:[…], metrics:{…}}`.
+  - `through = min(to, hoy)`; rango futuro ⇒ `through: null`, `days: []`. Los días futuros nunca se devuelven.
+  - `versions`: las pautas vigentes en el rango (misma forma que el catálogo, con sus tomas); cada día usa **la versión de su fecha**.
+  - `days[]`: `{date, versionId, status, context, occurrences:{eligible, registered, partialOpen, partialRemainderSkipped, skipped, unregistered, pendingContext}, consumedOnSchedule, consumedOffSchedule, events, amounts:[{unit, customUnitLabel, quantity, state}]}`. `status`: `none` (sin tomas elegibles ni hechos), `conditional` (contexto pendiente), `unknown`, `complete`, `partial`, `skipped`, `out_of_schedule`. `amounts[].state`: `recorded`, `partial` o `zero` (cero conocido por omisión explícita); sin celda = ausencia.
+  - `metrics`: `daysRead`, `daysWithFacts`, `scheduledDays`, `consumptionDays`, `scheduledConsumptionDays`, `offScheduleDays`, `constancy`/`resolution`/`observation` (`{numerator, denominator, ratio}`; `ratio: null` sin denominador), `occurrences`, `pendingContext`, `dayCoverage`, `units[]` (`{unit, customUnitLabel, quantity, days, partialDays, zeroDays}`, una entrada por unidad compatible; **nunca** un total combinado).
+- Errores: `400 VALIDATION_ERROR` (rango, fecha o parámetro inválido), `401`, `404 NOT_FOUND` (ajeno, inexistente o eliminado, indistinguibles), `503 DATA_UNAVAILABLE` (incluye permiso revocado por el apagado o una respuesta que no cumpla su contrato).
+- Archivado y restaurado conservan su historial; eliminado deja de ser accesible. Para corregir o deshacer un día, la ficha abre ese día con el flujo de `PATCH /supplements/events/{id}` y Undo de F1.2b (no hay mutaciones históricas nuevas).
+
+### Explorar: `supplement.<uuid>.<medida>` (F1.3a)
+
+Extensión **cerrada y aditiva** de `GET /api/mobile/v1/progress/explore` (mismo período, comparación A/B y bucket). `medida`: `quantity`, `days`, `takes`, `constancy`, `coverage`.
+- Solo `breakdown=weekday`, `days=training|rest|work|off` y `series=1` (nunca juntos weekday+series, como en el motor). Las vistas guardadas y «Qué influye» no las admiten todavía.
+- `measure.aggregation`: `sum` (cantidad, días, tomas) o `ratio` (constancia, cobertura; en %, recomputada con numeradores y denominadores). `measure.unit`: etiqueta de la unidad si hay una sola (cantidad), `null` con varias, «días», «tomas» o «%».
+- `current.coverage` cuenta **días** (`days` programados con algún hecho, `eligible` programados). `current.value` es `null` sin dato y sin unidad única en cantidad.
+- `current.supplement` (solo en estas medidas): `{supplementId, through, includesToday, metrics, versions, units[…con series por unidad], comparison}`; `comparison` solo en el resultado actual con referencia (`unitsCompatible`, `commonUnits`, `onlyCurrent`, `onlyReference`, `scheduleChanged`, `currentPartial`, `referencePartial`, `samples`). La referencia lleva `comparison: null`.
+- Suplemento ajeno, inexistente o eliminado: `404 NOT_FOUND`.
+- Una lectura de historial por rango (dos con comparación); sin lecturas por día.
+
 ## Escrituras
 
 | Método y ruta | Cuerpo (además de `idempotencyKey`) | Éxito |
@@ -156,7 +177,7 @@ Pruebas: `src/lib/mobile-api/supplements.local.test.ts` (16 casos, F1.1a) y `src
 ## Apagado (rollback) de F1
 
 La unidad de desactivación es F1 completa (decisión de Dirección, revisión Duet D3); no hay bandera ni apagado parcial de la integración nutricional. `supabase/rollbacks/supplements_nutrition_disable.sql` es autocontenido y atómico:
-- Revoca `EXECUTE` de las siete RPC (dos lecturas, cinco escrituras) y `SELECT` directo de las tablas propias para `authenticated`; `anon` y `public` ya no tienen permisos.
+- Revoca `EXECUTE` de las RPC de F1 (dos lecturas y cinco escrituras de F1.1, más `mobile_read_supplement_history` de F1.3a solo si ya existe: el mismo script sirve antes y después de esa migración) y `SELECT` directo de las tablas propias para `authenticated`; `anon` y `public` ya no tienen permisos.
 - Sin `DROP`, sin revertir funciones, sin tocar comidas, días, totales ni el ledger. Las comidas creadas siguen siendo comidas comunes de Nutrición.
 - La API de Suplementos responde 503 `DATA_UNAVAILABLE`. Reactivar es volver a otorgar los mismos permisos en una transacción (procedimiento en el archivo); las intenciones inciertas se recuperan reenviando la misma clave.
 - Después de F1.1b reemplaza a `supplements_expand_disable.sql`, que no cubre `supplement_nutrition_effects`.
@@ -173,5 +194,5 @@ El cliente (`apps/mobile/src/api/supplements.ts` y `supplements-day.ts`) solo co
 
 ## Fuera de F1.1
 
-- El historial por período (`GET /supplements/{id}/history`) queda para F1.3.
+- El historial por período (`GET /supplements/{id}/history`) y la medida de Explorar se entregan en F1.3a (arriba); su UI iOS (ficha, calendario, Explorar) queda para F1.3b.
 - La UI, la caché y la adopción por Inicio y Nutrición corresponden a F1.2a/F1.2b (ver arriba y la spec §14.18–14.20).

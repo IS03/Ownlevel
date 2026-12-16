@@ -1,9 +1,11 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { deriveSupplementDay, type RawSupplementDay } from "@/lib/supplements/derive";
-import { MobileApiUnauthorizedError, MobileApiValidationError, mobileBearerToken } from "./auth";
+import { buildSupplementHistory, type RawHistory } from "@/lib/supplements/history";
+import { parseSupplementHistory, type SupplementHistory } from "@/lib/supplements/history-contract";
+import { MobileApiNotFoundError, MobileApiUnauthorizedError, MobileApiValidationError, mobileBearerToken } from "./auth";
 import { mobileApiResponseHeaders, readMobileJson } from "./http";
-import { supplementValidationMessage } from "./supplements-contract";
+import { supplementValidationMessage, type SupplementHistoryQuery } from "./supplements-contract";
 import { authenticateMobileAccessToken, authenticateMobileMutationAccessToken } from "./supabase";
 
 type Receipt = { response_status: number; response_body: Record<string, unknown>; replayed: boolean };
@@ -19,12 +21,15 @@ class SupplementsValidation extends MobileApiValidationError {
 
 function rpcFailure(error: RpcError): never {
   if (error?.code === "PT401") throw new MobileApiUnauthorizedError();
+  // Ajeno, inexistente o eliminado: la misma respuesta, sin revelar si la fila existe para otra cuenta.
+  if (error?.code === "PT404") throw new MobileApiNotFoundError();
   if (error?.code && VALIDATION_CODES.has(error.code)) throw new SupplementsValidation(error.message);
   throw new Error("Supplements RPC unavailable");
 }
 
 function failureResponse(error: unknown): { status: number; body: Record<string, unknown> } {
   if (error instanceof MobileApiUnauthorizedError) return { status: 401, body: { error: "UNAUTHORIZED" } };
+  if (error instanceof MobileApiNotFoundError) return { status: 404, body: { error: "NOT_FOUND", message: error.message } };
   if (error instanceof SupplementsValidation) return { status: 400, body: { error: "VALIDATION_ERROR", message: error.message, reason: error.reason ?? null } };
   if (error instanceof MobileApiValidationError) return { status: 400, body: { error: "VALIDATION_ERROR", message: error.message } };
   // Sin nombres, cantidades ni cuerpos en logs.
@@ -86,4 +91,22 @@ export function supplementsDayResponse(request: Request, date: string) {
     if (error) rpcFailure(error);
     return deriveSupplementDay(data as RawSupplementDay);
   });
+}
+
+type ReadContext = Awaited<ReturnType<typeof authenticateMobileAccessToken>>;
+/**
+ * F1.3a: historial de UN suplemento en un rango civil inclusive (máx. 366 días). Una sola llamada a la RPC (hechos crudos bajo
+ * ownership) y derivación pura en lotes: sin una lectura por día ni catálogo completo. Compartida con Explorar.
+ */
+export async function readSupplementHistory(context: ReadContext, supplementId: string, range: { start: string; end: string }): Promise<SupplementHistory> {
+  const { data, error } = await context.supabase.rpc("mobile_read_supplement_history", { p_supplement: supplementId, p_from: range.start, p_to: range.end });
+  if (error) rpcFailure(error);
+  // Nunca se muestra un historial que no cumpla su contrato (denominadores, días contiguos, sin futuro): se trata como no disponible.
+  const history = parseSupplementHistory(buildSupplementHistory(data as RawHistory));
+  if (!history) throw new Error("Supplement history failed its contract");
+  return history;
+}
+
+export function supplementHistoryResponse(request: Request, supplementId: string, query: SupplementHistoryQuery) {
+  return readResponse(request, context => readSupplementHistory(context, supplementId, { start: query.from, end: query.to }));
 }

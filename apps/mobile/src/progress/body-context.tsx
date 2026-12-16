@@ -258,7 +258,7 @@ function TrainingContext({ range }: { range: DateRange }) {
     </> : null}
   </View>;
 }
-const AGGREGATION_LABELS = { sum: 'Total registrado', average: 'Promedio por día con dato', latest: 'Último registro', best: 'Mejor registro' };
+const AGGREGATION_LABELS = { sum: 'Total registrado', average: 'Promedio por día con dato', latest: 'Último registro', best: 'Mejor registro', ratio: 'Proporción registrada' };
 function ExploreContext({ range, choice, chart }: { range: DateRange; choice: string; chart?: ChartProps }) {
   const { client } = useMobileApi(), router = useRouter();
   const series = !!chart;
