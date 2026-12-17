@@ -128,7 +128,7 @@ No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear iss
 
 ### F4 — Biblioteca de ejercicios 2.0
 
-**Estado: especificación de producto aprobada y documentada (03/12/2026). Pendiente de autorización y preflight F4.0.** Fuente canónica: [docs/product/specs/exercise-library.md](docs/product/specs/exercise-library.md). [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md) documenta la base personal existente.
+**Estado: especificación de producto aprobada y documentada (03/12/2026). F4.0 documental en PR [#820](https://github.com/IS03/Ownlevel/pull/820) ([auditoría](docs/product/f4-0-audit-2026-12-17.md)); spike, medición e importación pendientes de autorización.** Fuente canónica: [docs/product/specs/exercise-library.md](docs/product/specs/exercise-library.md). [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md) documenta la base personal existente.
 
 - Mis ejercicios + Explorar, catálogo curado de aproximadamente 150 ejercicios, ficha General/Rendimiento/Técnica, favoritos en ambas bibliotecas, búsqueda local y filtros, anatomía interactiva, músculos principales/secundarios, alternativas, historial/récords y notas.
 - Crear desde catálogo o vincular existentes mediante confirmación manual y desvinculación reversible; conservar IDs personales, rutinas, series, cargas, modos históricos y estadísticas. No fusionar por nombre ni sobrescribir datos personales.
