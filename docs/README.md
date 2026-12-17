@@ -17,7 +17,7 @@ Cuando dos documentos contradigan el estado actual, usar este orden:
 
 ### [`../ROADMAP.md`](../ROADMAP.md)
 
-Cola F0 vigente, decisiones de producto, evolución F1–F5 y enlaces a especificaciones. Para retomar, revalidar los issues y el estado local; no ejecutar desde cortes históricos. [Manual operativo](./coordination/ROADMAP-OPERATIVO.md) y [prompts de arranque](./coordination/PROMPTS-DE-CHATS.md) complementan el roadmap.
+Punto de situación vigente (orden R1), decisiones de producto, F0 cerrada como frente de implementación, evolución F1–F5 y enlaces a especificaciones. Para retomar, revalidar los issues y el estado local; no ejecutar desde cortes históricos. [Manual operativo](./coordination/ROADMAP-OPERATIVO.md) y [prompts de arranque](./coordination/PROMPTS-DE-CHATS.md) complementan el roadmap.
 
 ### [`product/product-overview.md`](./product/product-overview.md)
 

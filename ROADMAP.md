@@ -6,7 +6,7 @@
 
 ## 1. Visión y personalidad
 
-OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y hábitos, comprender la evolución y actuar con menos fricción. Mobile es la experiencia prioritaria de uso cotidiano; Web conserva capacidades y semántica equivalentes. Queremos que se sienta como una aplicación nativa, propia y madura, no como una web trasladada a un teléfono ni como un conjunto de pantallas sin conexión.
+OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y hábitos, comprender la evolución y actuar con menos fricción. Mobile es la experiencia prioritaria de uso cotidiano; Web se conserva como está, sin evolución (decisión del 14/12/2026, más abajo). Queremos que se sienta como una aplicación nativa, propia y madura, no como una web trasladada a un teléfono ni como un conjunto de pantallas sin conexión.
 
 - Construir funcionalidades útiles y coherentes; avanzar sin caer en ciclos indefinidos de cambios estéticos.
 - En modo claro, preferir superficies neutras cálidas, claras, de poco contraste entre fondos; reservar champagne para acciones, selecciones, indicadores y datos que merezcan atención. No oscurecer grandes recuadros por defecto. Modo oscuro sigue siendo un tema propio.
@@ -103,7 +103,7 @@ Lo anterior es el alcance aprobado. No reabrir F1 por leer esta sección: los pe
 
 ### F2 — Integraciones nativas iOS: Spotlight, Siri, Atajos y menú del icono
 
-**Estado: especificación de producto aprobada (03/12/2026); preflight documental y técnico de F2.0 escrito el 16/12/2026 ([documento](docs/product/f2-0-preflight-2026-12-16.md)). Pruebas nativas sin autorizar ni ejecutar: F2.0 no está acreditado. F2.1 implementada en TypeScript e integrada (#796, PR #797); comportamiento nativo sin acreditar: [contrato de routing](docs/product/specs/ios-integrations-routing.md).** Fuente canónica: [docs/product/specs/ios-integrations.md](docs/product/specs/ios-integrations.md).
+**Estado: especificación de producto aprobada (03/12/2026); preflight documental y técnico de F2.0 escrito el 16/12/2026 ([documento](docs/product/f2-0-preflight-2026-12-16.md)). Baseline nativo de Xcode 27.3 integrado (#799). Spike F2.0 ([#800](https://github.com/IS03/Ownlevel/pull/800), en borrador y sin mergear) compilado, firmado e instalado en Dev; falta su aceptación física, y F2.0 no está acreditado hasta entonces. F2.1 implementada en TypeScript e integrada (#796, PR #797); comportamiento nativo sin acreditar: [contrato de routing](docs/product/specs/ios-integrations-routing.md). F2.2a integrada (#803, PR #804); F2.2b (nativa) espera la aceptación del spike.** Fuente canónica: [docs/product/specs/ios-integrations.md](docs/product/specs/ios-integrations.md).
 
 - Superficies aprobadas: Spotlight, Atajos, Siri y Quick Actions del icono. Centro de control y una integración dedicada del botón de acción quedan fuera de F2; asignar un atajo mediante iOS es una posibilidad del sistema, no una garantía.
 - Catálogo: iniciar rutina (selector o específica), continuar sesión, registrar comida guardada, suplementos (depende de F1), métricas personalizadas, agua, peso, pasos, sueño y consultar Nutrición. Ejecución híbrida: navegación segura, escrituras parametrizadas y consultas cuando sean viables.
@@ -181,7 +181,7 @@ F0 cuenta con 20/20 implementaciones integradas al corte `d8aa974`; #761, #765, 
 
 - [Inicio 2.0 — Duet, 14/12/2026](docs/product/research/home-2.0.md): 20 oportunidades, tres alternativas, cinco bocetos y nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección; contraste de siete recursos y optimizaciones condicionadas a paridad. Evolución futura sin prioridad ni ejecución asignadas; F0–F5 intactos.
 
-- [Diseño 2.0 — Duet, 14/12/2026](docs/product/research/design-2.0.md): 22 oportunidades (12 de sistema y 10 locales), ocho bocetos, nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección y tres tandas candidatas. Reutilizar componentes y tokens existentes; experimentos nativos condicionados, zoom diferido. Evolución futura sin prioridad ni ejecución asignadas; F0–F5 intactos.
+- [Diseño 2.0 — Duet, 14/12/2026](docs/product/research/design-2.0.md): 22 oportunidades (12 de sistema y 10 locales), ocho bocetos, nueve decisiones de producto aprobadas el 14/12/2026 con correcciones de Dirección y tres tandas candidatas. Reutilizar componentes y tokens existentes; experimentos nativos condicionados, zoom diferido. **Ejecutado el 17/12/2026 fuera del orden R1 con autorización del PO:** tandas 1, 1b, 1c, 2 y 3 (#807, #809, #810, #813, #816) y corrección de sesión vencida (#812); residuales en [#814](https://github.com/IS03/Ownlevel/issues/814). R1 y F0–F5 intactos.
 
 - [Laboratorio de funcionalidades iOS — Duet, 14/12/2026](docs/product/research/ios-feature-lab.md): 30 oportunidades, cinco bocetos y once decisiones resueltas por Dirección por delegación expresa del propietario. Cinco líneas seleccionadas: avisos interactivos, lugares, fotos privadas, etiquetas y exportación. Las 30 quedan en investigación futura; idea 7 se vincula al primer bloque Entrenamiento 2.0 por R2, sin ejecución asignada; F0–F5 intactos.
 
