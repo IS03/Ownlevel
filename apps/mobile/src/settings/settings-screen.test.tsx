@@ -344,6 +344,21 @@ describe('Account and local App preferences', () => {
   });
 });
 describe('Routed configuration shares the durable controller', () => {
+  it.each(['energy', 'physical'] as const)('%s: a 401 on the read closes the screen, with no values or form until it is retried', async (operation) => {
+    const original = mockRead.getMockImplementation()!;
+    let deny = true;
+    mockRead.mockImplementation(async options => deny && options.path === '/api/mobile/v1/nutrition/config'
+      ? { status: 'unauthorized', meta: { durationMs: 0, httpStatus: 401, outcome: 'unauthorized' } } as never
+      : original(options));
+    const view = render(element(<ConfigurationScreen operation={operation} />));
+    expect(await view.findByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+    expect(view.queryByText('Guardar cambios')).toBeNull();
+    expect(view.queryByText(/Lo que escribiste sigue acá/)).toBeNull();
+    deny = false;
+    await act(async () => fireEvent.press(view.getByText('Reintentar')));
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();
+    mockRead.mockImplementation(original);
+  });
   it('activity is human-readable, estimates with engine factors and saves the same energy intent', async () => {
     mockRequest.mockImplementationOnce(
       async () =>

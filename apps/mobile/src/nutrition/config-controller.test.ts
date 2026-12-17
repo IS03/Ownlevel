@@ -51,6 +51,69 @@ describe('configuration forms and controller',()=>{
   jest.mocked(x.api.read).mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));const old=x.controller.load();await x.controller.load();resolve(ok({...configFixture,today:'2026-10-03'}));await old;expect(x.controller.getSnapshot().config?.today).toBe(today);expect(x.controller.getSnapshot().draft?.weightKg).toBe('82');
   jest.mocked(x.api.write).mockResolvedValue({status:'conflict',code:'CONFIG_DAY_CHANGED',message:'Cambió el día',meta:{...meta,outcome:'conflict'}});await x.controller.save();expect(x.controller.getSnapshot()).toMatchObject({phase:'conflict',draft:{weightKg:'82'}});
  });
+ describe('a read denied by the server',()=>{
+  const denials=[
+   ['unauthorized',{status:'unauthorized' as const,meta:{...meta,outcome:'unauthorized' as const,httpStatus:401}}],
+   ['auth_required',{status:'auth_required' as const,meta:{...meta,outcome:'auth_required' as const,httpStatus:null}}],
+   ['403',{status:'unavailable' as const,reason:'http' as const,meta:{...meta,outcome:'unavailable' as const,httpStatus:403}}],
+  ] as const;
+  const deny=(x:ReturnType<typeof setup>,i=0)=>jest.mocked(x.api.read).mockResolvedValueOnce(denials[i][1] as unknown as Awaited<ReturnType<ConfigApi['read']>>);
+  it.each([0,1,2])('drops what was read and the draft made from it (%i)',async i=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();x.controller.begin('physical');x.controller.change('weightKg','82');
+   deny(x,i);expect(await x.controller.load()).toBe(false);
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,readError:false,loading:false,phase:'idle',config:null,baseline:null,draft:null,operation:null,message:null});
+   x.controller.begin('physical');expect(x.controller.getSnapshot().draft).toBeNull();
+   await x.controller.save();expect(x.api.write).not.toHaveBeenCalled();
+  });
+  it('a network failure still keeps the reading and the draft',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();x.controller.begin('physical');x.controller.change('weightKg','82');
+   jest.mocked(x.api.read).mockResolvedValueOnce(unavailable);await x.controller.load();
+   expect(x.controller.getSnapshot()).toMatchObject({denied:false,readError:true,config:configFixture,draft:{weightKg:'82'}});
+  });
+  it('stays denied through a network failure and leaves only with a confirmed read',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();
+   deny(x);await x.controller.load();
+   jest.mocked(x.api.read).mockResolvedValueOnce(unavailable);await x.controller.load();
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,config:null});
+   await x.controller.load();expect(x.controller.getSnapshot()).toMatchObject({denied:false,config:configFixture});
+  });
+  it('a direct open still lands on its operation after signing in again',async()=>{
+   const x=setup();await x.controller.initialize();deny(x);x.controller.open('energy','route');await tick();
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,operation:null});
+   await x.controller.load();expect(x.controller.getSnapshot()).toMatchObject({denied:false,operation:'energy'});
+  });
+  it('an older read that answers late cannot bring the data back',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();
+   let resolve!:(r:ReturnType<typeof ok<NutritionConfig>>)=>void;
+   jest.mocked(x.api.read).mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+   const old=x.controller.load();deny(x);await x.controller.load();resolve(ok(configFixture));await old;
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,config:null});
+  });
+  it('a denial from a superseded read is ignored',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();
+   let resolve!:(r:Awaited<ReturnType<ConfigApi['read']>>)=>void;
+   jest.mocked(x.api.read).mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
+   const old=x.controller.load();await x.controller.load();resolve(denials[0][1] as unknown as Awaited<ReturnType<ConfigApi['read']>>);await old;
+   expect(x.controller.getSnapshot()).toMatchObject({denied:false,config:configFixture});
+  });
+  it('never drops a save with an unknown outcome: it is replayed with the same key after signing in again',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();x.controller.begin('energy');
+   jest.mocked(x.api.write).mockResolvedValueOnce(unavailable);await x.controller.save();const stored=await x.repository.read();
+   deny(x);await x.controller.load();
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,config:null,phase:'uncertain',intent:stored,draft:stored!.draft});
+   expect(await x.repository.read()).toEqual(stored);
+   await x.controller.recover();expect(jest.mocked(x.api.write).mock.calls[1][0]).toEqual(stored!.intent);
+   expect(x.controller.getSnapshot()).toMatchObject({denied:false,phase:'idle',intent:null});
+  });
+  it('a confirmed save whose reread is denied keeps its receipt and is not sent again',async()=>{
+   const x=setup();await x.controller.initialize();x.controller.open();await tick();x.controller.begin('physical');
+   deny(x);await x.controller.save();
+   expect(x.controller.getSnapshot()).toMatchObject({denied:true,config:null,phase:'confirmed'});
+   expect((await x.repository.read())?.receipt).toBeDefined();expect(x.invalidate).not.toHaveBeenCalled();
+   await x.controller.recover();expect(x.api.write).toHaveBeenCalledTimes(1);
+   expect(x.controller.getSnapshot()).toMatchObject({denied:false,phase:'idle',intent:null});expect(await x.repository.read()).toBeNull();
+  });
+ });
  it('storage failure blocks before write; unavailable config cannot open draft',async()=>{
   const x=setup();await x.controller.initialize();x.controller.open();await tick();x.controller.begin('physical');x.storage.setItem.mockRejectedValueOnce(new Error('disk'));await x.controller.save();expect(x.api.write).not.toHaveBeenCalled();expect(x.controller.getSnapshot().phase).toBe('blocked');
   const y=setup();await y.controller.initialize();jest.mocked(y.api.read).mockResolvedValue(unavailable);y.controller.open();await tick();y.controller.begin('plan');expect(y.controller.getSnapshot().draft).toBeNull();

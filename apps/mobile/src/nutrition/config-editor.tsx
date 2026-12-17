@@ -1,6 +1,6 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import {Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet} from 'react-native';
-import { LinkRow, AppText, Button, ChipGroup, Heading, SaveButton, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState } from '@/design-system';
+import { LinkRow, AppText, Button, ChipGroup, Heading, SaveButton, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState, UnavailableState } from '@/design-system';
 import {useRouter} from 'expo-router';
 import {activities,sexes} from '@/settings/settings-model';
 import type {ConfigOperation,NutritionConfig} from '@/api/nutrition-config';
@@ -41,6 +41,10 @@ export function ConfigurationEditor({controller,state}:{controller:Configuration
  const op=state.operation,draft=state.draft,config=state.config;
  // Only the server's receipt is «done». An unknown outcome is not an error: it keeps «Comprobar cambio» instead of this button.
  const received=!!state.intent?.receipt&&(pending||state.phase==='confirmed');
+ if(state.denied)return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>controller.close()}><ScrollScreen safeAreaEdges={['top','left','right','bottom']} testID="nutrition-config-denied">
+  <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión." action={<Button label="Reintentar" loading={state.loading} onPress={()=>void controller.load()}/>}/>
+  <Button label="Cerrar configuración" disabled={pending} variant="quiet" onPress={()=>controller.close()}/>
+ </ScrollScreen></Modal>;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>leave(()=>controller.close())}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollScreen safeAreaEdges={['top','left','right','bottom']} testID="nutrition-config-editor">
  <Heading level={2}>{op?titles[op]:'Configurar nutrición'}</Heading><AppText variant="label">Desde hoy{config?` · ${config.today}`:''}</AppText>
  <AppText muted>Configuración general. Los ajustes de un día y el historial permanecen independientes.</AppText>

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useNavigation, useRouter, useIsFocused, useFocusEffect } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, UnavailableState, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { BodyEditors, BodyStatus } from '@/body/body-screen';
@@ -230,6 +230,15 @@ export function ConfigurationScreen({ operation }: { operation: Operation }) {
   };
   const otherIntent = !!state?.intent && state.intent.intent.operation !== operation;
   const reloadConfiguration = useCallback(() => { void controller?.load(); }, [controller]);
+  // A 401/403 closes the screen: no values, no form and no weight row until a read is confirmed again.
+  if (state?.denied)
+    return (
+      <EditorialScreen>
+        <ScreenTitle>{operation === 'energy' ? 'Energía' : 'Datos físicos'}</ScreenTitle>
+        <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión."
+          action={<Button label="Reintentar" loading={state.loading} onPress={reloadConfiguration} />} />
+      </EditorialScreen>
+    );
   return (
     <View style={{ flex: 1 }}>
       <EditorialScreen>
