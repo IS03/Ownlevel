@@ -20,7 +20,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, LinkRow, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, Heading, LinkRow, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -110,7 +110,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
       <View style={styles.topBar}>
         <View style={styles.title}>
           <AppText muted variant="footnote">{selectedLabel}</AppText>
-          <AppText accessibilityRole="header" variant="largeTitle">{date === today ? 'Hoy' : selectedLabel.split(' ').slice(1).join(' ')}</AppText>
+          <Heading>{date === today ? 'Hoy' : selectedLabel.split(' ').slice(1).join(' ')}</Heading>
         </View>
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
         <View style={styles.controls} testID="nutrition-day-controls">

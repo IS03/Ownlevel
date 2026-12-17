@@ -58,11 +58,11 @@ export function ExerciseDetailScreen() {
       }}
       refreshControl={<PullRefreshControl tintColor={colors.primary} onRefresh={() => locked ? undefined : Promise.all([refresh(), last.refresh()])} />}>
       {!exercise ? !library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicio"><SkeletonText variant="largeTitle" width="66%" /><SkeletonText variant="subheadline" width="45%" /><SkeletonSection titleWidth="60%"><SkeletonRows count={2} detail={false} /></SkeletonSection><SkeletonSection titleWidth="34%" /></Skeleton> : !library.catalog ? <InlineUnavailable message="No pudimos cargar el ejercicio." actionLabel="Reintentar" onAction={() => void refresh()} /> : <UnavailableState title="No encontramos el ejercicio" description="Ya no está disponible en tu biblioteca." /> : <>
-        <AppText key={titleKey} accessibilityRole="header" variant="largeTitle" testID="exercise-full-name" onLayout={({ nativeEvent: { layout } }) => {
+        <Heading key={titleKey} testID="exercise-full-name" onLayout={({ nativeEvent: { layout } }) => {
           if (titleKey === null) return;
           measuredTitle.current = { key: titleKey, bottom: layout.y + layout.height };
           updateCompactTitle();
-        }}>{exercise.name}</AppText>
+        }}>{exercise.name}</Heading>
         {metadata ? <AppText muted variant="subheadline" testID="exercise-metadata">{metadata}</AppText> : null}
         {library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
         {!exercise.isActive ? <AppText muted variant="footnote">Ejercicio archivado. Restauralo desde ••• para volver a agregarlo. Tus rutinas y tu historial se conservan.</AppText> : null}

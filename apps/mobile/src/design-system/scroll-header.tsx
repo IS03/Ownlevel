@@ -5,7 +5,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { layout, typeScale } from './brand';
 import { GlassSurface, useReduceTransparency } from './glass';
 import { AppIcon, appIconSize } from './icons';
-import { AppText, ScrollScreen } from './primitives';
+import { Heading, ScrollScreen } from './primitives';
 import { ScrollEdgeBlur } from './scroll-edge';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -55,7 +55,7 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
         <Pressable accessibilityRole="button" accessibilityLabel="Volver" testID="detail-header-back" onPress={onBack}>
           <GlassSurface interactive style={styles.back}><AppIcon name="chevronLeft" color={colors.text} size={appIconSize.row} /></GlassSurface>
         </Pressable>
-        <AppText accessibilityRole="header" variant="title2" style={styles.title}>{title}</AppText>
+        <Heading level={2} style={styles.title}>{title}</Heading>
       </View>
     </View>
   </View>;

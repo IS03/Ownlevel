@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedProps, useAnimatedSty
 import { SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { LinkRow, AppIcon, AppText, GlassSurface, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { atmosphere, glowGradient } from '@/design-system/atmosphere';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import { FeelingDots } from './feeling-dots';
@@ -163,7 +163,7 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
         }}
         contentContainerStyle={styles.content} testID="post-workout-scroll">
         <Animated.View entering={enter(0)} style={styles.header} testID="post-workout-large-header" onLayout={event => { titleBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
-          <AppText accessibilityRole="header" variant="largeTitle">{model.title}</AppText>
+          <Heading>{model.title}</Heading>
           <AppText muted numeric variant="subheadline" testID="post-workout-line">{model.line}</AppText>
         </Animated.View>
         {model.hero ? <HeroCard hero={model.hero} /> : null}
