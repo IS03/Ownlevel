@@ -112,6 +112,16 @@ describe('Mis vistas', () => {
     expect(failed.queryByTestId('my-views-empty')).toBeNull();
     expect(failed.getByText('No pudimos cargar tus vistas.')).toBeTruthy();
   });
+  it.each([
+    ['401', { status: 'unauthorized', meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' } }, false],
+    ['403', { status: 'unavailable', reason: 'http', meta: { durationMs: 1, httpStatus: 403, outcome: 'unavailable' } }, false],
+    ['503', { status: 'unavailable', reason: 'http', meta: { durationMs: 1, httpStatus: 503, outcome: 'unavailable' } }, true],
+  ])('edit: a %s offers a block retry only when retrying can fix it', async (_code, result, block) => {
+    mockViews.mockResolvedValue(result);
+    const view = wrap(<ViewsEditScreen />); await flush();
+    expect(view.getByText('No pudimos cargar tus vistas.')).toBeTruthy();
+    expect(Boolean(view.queryByTestId('views-edit-error'))).toBe(block);
+  });
   it('pinning sends the query with one key per intent and shows the server message when there are already 6', async () => {
     expect(suggestedViewName('Proteína', { measure: 'nutrition.protein', breakdown: 'meal_moment', days: 'training', series: false })).toBe('Proteína por momento de la comida · con entrenamiento');
     mockCreate.mockResolvedValueOnce({ status: 'validation', message: 'Ya tenés 6 vistas. Sacá una para fijar otra.', meta });

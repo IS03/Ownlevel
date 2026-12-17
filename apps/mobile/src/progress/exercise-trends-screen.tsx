@@ -14,21 +14,7 @@ import {
   type ProgressExerciseCharts,
   type ProgressExercisePoint,
 } from '@/api/progress';
-import {
-  AppIcon,
-  AppText,
-  Button,
-  ChipGroup,
-  Heading,
-  InlineUnavailable,
-  SkeletonBlock,
-  UnavailableState,
-  brandTokens,
-  radius,
-  spacing,
-  useOwnlevelTheme,
-  useReduceMotion,
-} from '@/design-system';
+import { AppIcon, AppText, Button, ChipGroup, Heading, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { periodHeading } from './progress-range';
@@ -468,7 +454,7 @@ export function ExerciseTrendsScreen() {
       }
     >
       {state.status === 'loading' ? (
-        <SkeletonBlock height={200} />
+        <Skeleton label="Cargando el ejercicio"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : !data ? (
         notFound ? (
           <AppText muted>No hay registros completados de este ejercicio.</AppText>
@@ -482,11 +468,7 @@ export function ExerciseTrendsScreen() {
       ) : (
         <>
           {state.status !== 'ready' ? (
-            <InlineUnavailable
-              actionLabel="Reintentar"
-              message="No se pudo actualizar. Mostramos la última lectura confirmada."
-              onAction={() => void refresh()}
-            />
+            <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
           <Content key={key} data={data} inspection={inspection} onInspect={onInspect} />
         </>

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type TextLayoutEventData, type ViewStyle } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { layout, motion, palette } from './brand';
@@ -85,27 +86,38 @@ export function ChipGroup<T extends string>({ accessibilityLabel, columns, disab
   );
 }
 
-/** Single choice among 2–4 short options in one line (e.g. Sistema / Claro / Oscuro). */
+/** True when a laid out label was cut inside a word: a line that is not the last one and doesn't end at a space. */
+const breaksAWord = (event: NativeSyntheticEvent<TextLayoutEventData>) =>
+  event.nativeEvent.lines.slice(0, -1).some(line => !/[\s-]$/.test(line.text));
 /** The track is glass too, tinted with the raised sand (light) or raised grey (dark) at 55 %, so it still reads as a track. */
 const trackTint = (hex: string) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},0.55)`;
 /**
  * The selection is a Liquid Glass thumb (glass is for controls only) that slides to the chosen option with the brand
  * spring; with Reduce Motion it moves at once. Without Liquid Glass (older iOS, Reduce Transparency, Android) the thumb is
  * the brand surface, as before. The thumb sits by percentage, so the first frame already shows the selection (no measuring).
+ *
+ * Single choice among 2–4 short options in one line (e.g. Sistema / Claro / Oscuro). Labels may wrap between words; as soon
+ * as one would be cut inside a word (large text), the options stack, one per line, and the selected one carries the thumb.
  */
 export function SegmentedControl<T extends string>({ accessibilityLabel, disabled = false, onChange, options, value }: GroupProps<T>) {
   const { colors, isDark } = useOwnlevelTheme();
   const reduced = useReduceMotion();
   const index = options.findIndex(option => option.value === value);
   const share = 100 / Math.max(1, options.length);
+  // What the labels were measured against: another text size, width or set of options tries the single line again.
+  const { fontScale, width } = useWindowDimensions();
+  const fit = [fontScale, width, ...options.map(option => option.label)].join('|');
+  const [brokenFor, setBrokenFor] = useState<string | null>(null);
+  const stacked = brokenFor === fit;
+  const thumb = <GlassSurface style={[styles.thumbGlass, stacked && styles.thumbStacked, { borderColor: colors.fieldBorder }]} />;
   return (
     <View accessibilityLabel={accessibilityLabel} accessibilityRole="radiogroup" style={disabled && styles.disabled}>
-    <GlassSurface style={styles.segmented} tint={trackTint(palette[isDark ? 'dark' : 'light'].elevated)}>
-      <View style={styles.segmentRow}>
-        {index >= 0 ? (
+    <GlassSurface style={[styles.segmented, stacked && styles.segmentedStacked]} tint={trackTint(palette[isDark ? 'dark' : 'light'].elevated)}>
+      <View style={stacked ? null : styles.segmentRow} testID="segmented-options">
+        {index >= 0 && !stacked ? (
           <Animated.View layout={reduced ? undefined : LinearTransition.springify().damping(motion.spring.damping).stiffness(motion.spring.stiffness).mass(motion.spring.mass)}
             pointerEvents="none" style={[styles.thumb, { left: `${index * share}%`, width: `${share}%` }]} testID="segmented-thumb">
-            <GlassSurface style={[styles.thumbGlass, { borderColor: colors.fieldBorder }]} />
+            {thumb}
           </Animated.View>
         ) : null}
         {options.map(option => {
@@ -118,9 +130,11 @@ export function SegmentedControl<T extends string>({ accessibilityLabel, disable
               accessibilityState={{ checked: selected, disabled }}
               disabled={disabled}
               onPress={() => { if (!selected) onChange(option.value); }}
-              style={styles.segment}
+              style={stacked ? styles.segmentStacked : styles.segment}
             >
-              <AppText muted={!selected} style={selected ? styles.selectedText : null} variant="subheadline">{option.label}</AppText>
+              {stacked && selected ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="segmented-thumb">{thumb}</View> : null}
+              <AppText muted={!selected} onTextLayout={event => { if (!stacked && breaksAWord(event)) setBrokenFor(fit); }}
+                style={[styles.segmentText, selected ? styles.selectedText : null]} variant="subheadline">{option.label}</AppText>
             </Pressable>
           );
         })}
@@ -152,6 +166,17 @@ const styles = StyleSheet.create({
     minHeight: layout.minTouch - spacing.sm,
     paddingHorizontal: spacing.sm,
   },
+  segmentedStacked: { borderRadius: radius.card },
+  thumbStacked: { borderRadius: radius.card - spacing.xs },
+  segmentStacked: {
+    alignItems: 'center',
+    borderRadius: radius.card - spacing.xs,
+    justifyContent: 'center',
+    minHeight: layout.minTouch,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  segmentText: { textAlign: 'center' },
   selectedText: { fontWeight: '600' },
   cellText: { textAlign: 'center' },
   disabled: { opacity: 0.45 },

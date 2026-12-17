@@ -2,7 +2,8 @@ import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, LoadingState, Surface, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, Surface, UnavailableState, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { REPORT_PRESETS, type NutritionReport, type ReportDailyRow, type ReportMetric, type ReportQuery, type ReportStatistic } from '@/api/nutrition-report';
 import { useNutritionReportResource } from './report-resource';
@@ -119,7 +120,9 @@ export function NutritionReportsContent({onClose,onDate,initialQuery}:{onClose?:
       }}/>
     </Surface>:null}
     <Button label="Actualizar reporte" variant="secondary" onPress={runRefresh}/>
-    {state.status==='loading'?<LoadingState label="Cargando reporte nutricional"/>:state.status!=='ready'?<UnavailableState title="No pudimos cargar el reporte" description={report?'Mostramos la última lectura de este período. Revisá la conexión.':'Revisá tu conexión o sesión e intentá nuevamente.'} action={<Button label="Reintentar reporte" onPress={runRefresh}/>}/>:null}
+    {state.status==='loading'?<Skeleton label="Cargando reporte nutricional"><SkeletonSection titleWidth="34%"><SkeletonRows count={5} card/></SkeletonSection><SkeletonSection titleWidth="28%"><SkeletonRows count={3} card/></SkeletonSection></Skeleton>
+      :state.status==='ready'?null:isDeniedRead(state)?<UnavailableState title="No pudimos cargar el reporte" description={report?'Mostramos la última lectura de este período. Revisá la conexión.':'Revisá tu conexión o sesión e intentá nuevamente.'} action={<Button label="Reintentar reporte" onPress={runRefresh}/>}/>
+      :<BlockError message={report?'No pudimos actualizar el reporte. Mostramos la última lectura de este período.':'No pudimos cargar el reporte. Revisá la conexión.'} onRetry={runRefresh} testID="nutrition-report-error"/>}
     {report?<NutritionReportSummary report={report} onDate={selectDate}/>:null}
   </View>;
   return <FlatList showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="nutrition-report-screen" data={report?.days??[]} keyExtractor={d=>d.date} ListHeaderComponent={header}

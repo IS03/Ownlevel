@@ -111,7 +111,7 @@ it('pages grouped evidence on demand and keeps A/B, group, page and revision on 
  const view=render(wrap());await view.findByText('Registros 26–50 de 61');expect(mockRead).toHaveBeenCalledTimes(2);
  fail=true;fireEvent.press(view.getByRole('button',{name:'Ver siguientes registros'}));mockParams={...mockParams,...mockSetParams.mock.calls.at(-1)![0] as Record<string,string>};view.rerender(wrap());
  await view.findByText('No pudimos leer la evidencia. No significa que el grupo esté vacío.');expect(view.queryByText('Registros 26–50 de 61')).toBeNull();
- fail=false;await act(async()=>{fireEvent.press(view.getByRole('button',{name:'Reintentar evidencia'}));});
+ fail=false;await act(async()=>{fireEvent.press(within(view.getByTestId('coincidence-evidence-error')).getByRole('button',{name:'Reintentar'}));});
  expect(view.getByText('Registros 51–61 de 61')).toBeTruthy();expect(view.queryByRole('button',{name:'Ver siguientes registros'})).toBeNull();
  fireEvent.press(view.getAllByRole('button',{name:/^Ver sesión y evidencia del/})[0]!);
  const href=mockPush.mock.calls.at(-1)![0] as {params:Record<string,string>};expect(href.params).toMatchObject({compare:'1',weekA:'2026-08-03',weekB:'2026-08-10',coincidence:'timing',coincidenceGroup:'morning',coincidencePage:'50',revision:'r2'});

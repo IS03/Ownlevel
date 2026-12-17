@@ -9,7 +9,7 @@ import { ReturnToBodyChart } from '@/progress/body-chart-navigation';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { BodyMeasurement, BodyMeasurementField, BodyWeightEntry } from '@/api/body';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ScrollScreen, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, ScrollScreen, UnavailableState, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
 import type { BodyController, BodyState } from './body-controller';
 import type { WeightEditor } from './body-storage';
 import { MeasurementEditorSheet, WeightEditorSheet } from './body-editor';
@@ -164,7 +164,7 @@ export function BodyView({ state, controller, date }: { state: BodyState; contro
   if (!read.overview) {
     return <ScrollHeaderScreen title="Cuerpo"><ScrollScreen testID={read.status === 'loading' ? 'body-loading' : 'body-unavailable'}>
       <ReturnToHistoryDay /><ReturnToBodyChart />
-      {read.status === 'loading' ? <><SkeletonBlock height={140} /><SkeletonBlock height={140} /></>
+      {read.status === 'loading' ? <Skeleton label="Cargando Cuerpo"><SkeletonSection titleWidth="30%"><SkeletonRows count={2} card /></SkeletonSection><SkeletonSection titleWidth="36%"><SkeletonRows count={3} card /></SkeletonSection></Skeleton>
         : <UnavailableState title="No pudimos cargar Cuerpo" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
           action={<Button label="Reintentar" onPress={() => void controller.load()} />} />}
     </ScrollScreen></ScrollHeaderScreen>;
@@ -195,7 +195,7 @@ function BodyUserScreen({ userId }: { userId: string }) {
     const registrar = params.registrar === 'peso' || params.registrar === 'medidas' ? params.registrar : undefined;
     return <Redirect href={{ pathname: '/(tabs)/progress/trends/body', params: registrar ? { registrar } : {} }} />;
   }
-  if (!body) return <ScrollHeaderScreen title="Cuerpo"><ScrollScreen testID="body-loading"><SkeletonBlock height={140} /></ScrollScreen></ScrollHeaderScreen>;
+  if (!body) return <ScrollHeaderScreen title="Cuerpo"><ScrollScreen testID="body-loading"><Skeleton label="Cargando Cuerpo"><SkeletonSection titleWidth="30%"><SkeletonRows count={2} card /></SkeletonSection></Skeleton></ScrollScreen></ScrollHeaderScreen>;
   return <BodyView state={body.state} controller={body.controller} date={date} />;
 }
 /**
@@ -249,7 +249,7 @@ export function useMeasurementEntry(requested: boolean, body: { state: BodyState
 }
 function BodyDate({ state, controller, date, editable }: { state: BodyState; controller: BodyController; date: string; editable: boolean }) {
   const day = state.read.day?.date === date ? state.read.day : null;
-  if (!day && state.read.refreshing) return <SkeletonBlock height={160} />;
+  if (!day && state.read.refreshing) return <Skeleton label="Cargando ese día"><SkeletonSection titleWidth="44%"><SkeletonRows count={2} card /></SkeletonSection></Skeleton>;
   if (!day) return <View style={styles.section}><Heading level={2}>{formatBodyDate(date)}</Heading><InlineUnavailable message="No hay una lectura confirmada de esta fecha." actionLabel="Reintentar" onAction={() => void controller.load()} /></View>;
   const can = editable && !state.read.stale;
   const m = day.measurement.status === 'ok' ? day.measurement.data : null;

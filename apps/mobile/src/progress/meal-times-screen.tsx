@@ -2,18 +2,7 @@ import { useCallback, useState } from 'react';
 import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useMobileApi } from '@/api';
 import { fetchProgressNutritionTiming, progressRequestKey, type ProgressNutritionTiming } from '@/api/progress';
-import { LinkRow,
-  AppIcon,
-  AppText,
-  Button,
-  ChipGroup,
-  Heading,
-  InlineUnavailable,
-  SkeletonBlock,
-  UnavailableState,
-  spacing,
-  useOwnlevelTheme,
-} from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, ChipGroup, Heading, UnavailableState, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useRouter } from 'expo-router';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { haptics } from '@/platform/haptics';
@@ -131,15 +120,11 @@ export function MealTimesScreen() {
       }
     >
       {state.status === 'loading' ? (
-        <SkeletonBlock height={200} />
+        <Skeleton label="Cargando cuándo comés"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : data ? (
         <>
           {state.status !== 'ready' ? (
-            <InlineUnavailable
-              message="No se pudo actualizar. Mostramos la última lectura confirmada."
-              actionLabel="Reintentar"
-              onAction={() => void refresh()}
-            />
+            <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
           <TimingContent data={data} />
         </>

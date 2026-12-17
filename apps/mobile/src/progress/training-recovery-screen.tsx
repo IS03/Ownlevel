@@ -7,7 +7,8 @@ import { useMobileApi } from '@/api';
 import { useCachedRead } from '@/api/use-cached-read';
 import { fetchTrainingRecovery, RECOVERY_BINS, recoveryReadKey, type ProgressTrainingRecovery, type RecoveryGroup, type RecoveryRow, type RecoverySelection } from '@/api/training-recovery';
 import { progressQueryParams, type ProgressQuery } from '@/api/progress';
-import { AppSheet, AppText, GlassSurface, Heading, InlineUnavailable, LinkRow, ListRow, SkeletonBlock, brandTokens, radius, spacing } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppSheet, AppText, GlassSurface, Heading, LinkRow, ListRow, brandTokens, radius, spacing, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { haptics } from '@/platform/haptics';
 import { ProgressScroll } from './progress-scroll';
@@ -45,12 +46,15 @@ function RecoveryReader({ query }: { query: ProgressQuery }) {
   const change = (patch: Partial<RecoverySelection>) => { haptics.selection(); if (data) retain({ client, data }); setSelection(old => ({ ...old, ...patch, offset: patch.offset ?? 0 })); };
   const shell = (children: React.ReactNode) => <ProgressScroll title="Entre sesiones" testID="training-recovery-screen" comparisonControls={false}
     refreshControl={<RefreshControl refreshing={state.status === 'ready' && state.refreshing} onRefresh={() => void refresh()} />}>{children}</ProgressScroll>;
-  if (!data) return shell(<>{state.status === 'loading' ? <><SkeletonBlock height={64} /><SkeletonBlock height={180} /></> : <InlineUnavailable message="No pudimos traer los intervalos entre sesiones." actionLabel="Reintentar" onAction={() => void refresh()} />}
+  if (!data) return shell(<>{state.status === 'loading' ? <Skeleton label="Cargando los intervalos entre sesiones"><SkeletonText variant="footnote" width="58%" /><SkeletonBlock height={180} /><SkeletonSection titleWidth="48%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
+    : isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer los intervalos entre sesiones." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer los intervalos entre sesiones." onRetry={() => void refresh()} />}
     {selection.routine !== null ? <LinkRow kind="back" label="Ver todas las rutinas" onPress={() => change({ routine: null, bin: null })} /> : null}</>);
   const group = selection.bin === null ? data.total : data.groups[selection.bin]!;
   const open = (id: string) => { haptics.selection(); router.push({ pathname: '/(tabs)/progress/training-session/[id]', params: { id } }); };
   return shell(<>
-    {state.status === 'unavailable' ? <InlineUnavailable message="No pudimos actualizar. Esta es la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'unavailable' ? null : isDeniedRead(state) ? <InlineUnavailable message="No pudimos actualizar. Esta es la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} />
+      : <BlockError message="No pudimos actualizar. Esta es la última lectura." onRetry={() => void refresh()} />}
     <ExerciseSegmented accessibilityLabel="Desde qué entrenamiento se mide el intervalo" options={SCOPES} value={selection.scope} onChange={scope => change({ scope, bin: null })} />
     <AppText muted variant="subheadline">{selection.scope === 'all' ? 'Desde el final del último entrenamiento registrado hasta el inicio del siguiente.' : 'Desde el final de la última vez que hiciste esa rutina. Puede haber otros entrenamientos en el medio.'}</AppText>
     <GlassSurface style={styles.controls}><LinkRow label="Rutina" value={data.routines.find(r => r.id === selection.routine)?.name ?? 'Todas'} onPress={() => { haptics.selection(); setSheet('routine'); }} testID="recovery-routine" /></GlassSurface>
@@ -79,7 +83,7 @@ function RecoveryReader({ query }: { query: ProgressQuery }) {
       <AppText muted variant="footnote">Cada ejercicio, frente a su vez anterior. Describe coincidencias; no demuestra el efecto del intervalo.</AppText>
     </View>
     <View style={styles.block}><Heading level={2}>Las sesiones detrás</Heading>
-      {!current ? <><AppText muted variant="footnote">{state.status === 'unavailable' ? 'No pudimos traer esta selección.' : 'Actualizando sesiones…'}</AppText><SkeletonBlock height={64} /></> : <>
+      {!current ? <><AppText muted variant="footnote">{state.status === 'unavailable' ? 'No pudimos traer esta selección.' : 'Actualizando sesiones…'}</AppText><Skeleton label="Cargando sesiones"><SkeletonRows count={2} /></Skeleton></> : <>
         {data.page.rows.length ? <AppText muted numeric variant="footnote">{selection.offset + 1}–{selection.offset + data.page.rows.length} de {data.page.total}</AppText> : <AppText muted>Sin sesiones con este intervalo registrado.</AppText>}
         {data.page.rows.map(row => <View key={row.id} style={styles.block}>
           <ListRow title={row.name} subtitle={`${row.date.split('-').reverse().join('/')} · ${gapLabel(row)}`} onPress={() => open(row.id)} testID={`recovery-session-${row.id}`}

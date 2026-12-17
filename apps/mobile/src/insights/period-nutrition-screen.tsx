@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsPeriodNutrition, validPeriodAnchor } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppText, Button, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, Button, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { FactRow } from './insights-screen';
 import { InsightRow } from './insight-row';
@@ -25,10 +25,10 @@ export function PeriodNutritionScreen() {
   const returnButton = <LinkRow kind="back" label="Volver al resumen" onPress={() => router.navigate(periodSummaryHref(asOf ?? undefined,insightsOriginOf(params)))} />;
   const ready = data?.integrity === 'valid' ? data : undefined;
   const header = !asOf ? <UnavailableState title="No pudimos identificar el período" description="Abrí el detalle desde el resumen de tres meses." action={returnButton} />
-    : state.status === 'loading' && !data ? <SkeletonBlock height={176} />
+    : state.status === 'loading' && !data ? <Skeleton label="Cargando comidas"><SkeletonSection titleWidth="38%"><SkeletonRows count={4} /></SkeletonSection></Skeleton>
     : !ready ? <UnavailableState title="No pudimos leer las comidas" description="Tus registros siguen guardados." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
     : <View style={styles.block}>
-      {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura completa." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+      {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura completa." onRetry={() => void refresh()} /> : null}
 
       <AppText numeric testID="period-nutrition-range">{exactPeriodRange(ready.period)}</AppText>
       <AppText numeric>{ready.days.length} de {ready.period.days} días con registros; {ready.daysWithoutMeals} sin comidas registradas.</AppText>

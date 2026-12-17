@@ -1,4 +1,4 @@
-import {act,fireEvent,render,waitFor} from '@testing-library/react-native';
+import {act,fireEvent,render,waitFor,within} from '@testing-library/react-native';
 import {beforeEach,describe,expect,it,jest} from '@jest/globals';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 import {AppState,type AppStateStatus} from 'react-native';
@@ -28,12 +28,12 @@ describe('Native Nutrition Reports',()=>{
   await act(async()=>{listeners.forEach(l=>l('background'));listeners.forEach(l=>l('active'));});expect(v.getByLabelText('Desde (DD/MM/AAAA)').props.value).toBe('01/10/2026');fireEvent.press(v.getByText('Consultar rango'));await waitFor(()=>expect(mockRead.mock.calls.at(-1)![0].path).toContain('from=2026-10-01'));await act(async()=>fireEvent.press(v.getByText('Actualizar reporte')));expect(v.getByLabelText('Desde (DD/MM/AAAA)').props.value).toBe('01/10/2026');
  });
  it('invalid date, unavailable distinct from empty, manual retry',async()=>{
-  mockRead.mockResolvedValue(failure as never);const v=render(element());await v.findByText('No pudimos cargar el reporte');expect(v.queryByText('Sin registros nutricionales')).toBeNull();mockRead.mockImplementation(async o=>ok(query(o.path)) as never);fireEvent.press(v.getByText('Reintentar reporte'));await v.findByText('Resumen');fireEvent.press(v.getByText('Personalizado'));fireEvent.changeText(v.getByLabelText('Desde (DD/MM/AAAA)'),'31/02/2026');fireEvent.press(v.getByText('Consultar rango'));expect(v.getByText(/Usá fechas válidas/)).toBeTruthy();
+  mockRead.mockResolvedValue(failure as never);const v=render(element());await v.findByText('No pudimos cargar el reporte. Revisá la conexión.');expect(v.queryByText('Sin registros nutricionales')).toBeNull();mockRead.mockImplementation(async o=>ok(query(o.path)) as never);fireEvent.press(within(v.getByTestId('nutrition-report-error')).getByRole('button',{name:'Reintentar'}));await v.findByText('Resumen');fireEvent.press(v.getByText('Personalizado'));fireEvent.changeText(v.getByLabelText('Desde (DD/MM/AAAA)'),'31/02/2026');fireEvent.press(v.getByText('Consultar rango'));expect(v.getByText(/Usá fechas válidas/)).toBeTruthy();
  });
  it('empty and partial render explicitly',async()=>{
   const r=reportFixture();r.status='empty';mockRead.mockResolvedValue({...ok({period:'7'}),data:r} as never);const v=render(element());await v.findByText('Sin registros nutricionales');r.status='partial';r.summary.metrics.protein={value:100,denominator:1,partialDays:1};await act(async()=>fireEvent.press(v.getByText('Actualizar reporte')));expect(v.getByText('1 días · 1 con suma parcial')).toBeTruthy();
  });
  it('stale period cannot replace newer period; failure keeps only same-scope truth',async()=>{
-  let resolveOld:(value:unknown)=>void=()=>{};mockRead.mockImplementationOnce(()=>new Promise(resolve=>{resolveOld=resolve as typeof resolveOld;}));const v=render(element());fireEvent.press(v.getByText('14 días'));await v.findByText('Resumen');await act(async()=>resolveOld(ok({period:'7'})));expect(v.getByText('Período: 14 días')).toBeTruthy();mockRead.mockResolvedValue(failure as never);await act(async()=>fireEvent.press(v.getByText('Actualizar reporte')));await v.findByText('No pudimos cargar el reporte');expect(v.getByText('Resumen')).toBeTruthy();fireEvent.press(v.getByText('30 días'));await waitFor(()=>expect(v.queryByText('Resumen')).toBeNull());
+  let resolveOld:(value:unknown)=>void=()=>{};mockRead.mockImplementationOnce(()=>new Promise(resolve=>{resolveOld=resolve as typeof resolveOld;}));const v=render(element());fireEvent.press(v.getByText('14 días'));await v.findByText('Resumen');await act(async()=>resolveOld(ok({period:'7'})));expect(v.getByText('Período: 14 días')).toBeTruthy();mockRead.mockResolvedValue(failure as never);await act(async()=>fireEvent.press(v.getByText('Actualizar reporte')));await v.findByText('No pudimos actualizar el reporte. Mostramos la última lectura de este período.');expect(v.getByText('Resumen')).toBeTruthy();fireEvent.press(v.getByText('30 días'));await waitFor(()=>expect(v.queryByText('Resumen')).toBeNull());
  });
 });

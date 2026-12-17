@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsPinnedPeriod, validPeriodAnchor } from '@/api/performance-insights';
-import { PullRefreshControl, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { InsightRow } from './insight-row';
@@ -38,13 +38,13 @@ export function PeriodScreen() {
   const refreshControl = <PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />;
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Últimos 3 meses"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="period-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
   if (invalidAnchor) return scroll(<UnavailableState title="No pudimos identificar el período" description="Volvé a abrir el resumen desde Comparaciones." />);
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block} testID="period-loading"><SkeletonBlock height={72} /><SkeletonBlock height={132} /><SkeletonBlock height={176} /></View>);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando el resumen" testID="period-loading"><View><SkeletonText variant="title2" width="58%" /><SkeletonText variant="footnote" width="38%" /></View><SkeletonBlock height={132} /><SkeletonSection><SkeletonRows count={3} /></SkeletonSection></Skeleton>);
   if (!data || data.integrity !== 'valid') return scroll(<UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   const heading = periodHeading(data);
   const open = (href: Parameters<typeof router.push>[0]) => { haptics.selection(); router.push(href); };
   const comparisons = <PeriodComparisons key={data.asOf} current={data} refreshSummary={() => { void refresh(); }} />;
   if (periodEmpty(data)) return scroll(<View style={styles.block} testID="period-empty">
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <Heading level={2}>Sin registros en estos tres meses</Heading>
     <AppText muted numeric>{heading.range}. {heading.months}</AppText>
     <InsightRow label="Recorrer semanas y días" spoken="Recorrer semanas y días de estos mismos tres meses" onPress={()=>open(explorationHref(data.asOf,undefined,data.sourceRevision,origin))}/>
@@ -54,7 +54,7 @@ export function PeriodScreen() {
     {comparisons}
   </View>);
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}>
       <AppText numeric testID="period-range">{heading.range}</AppText>
       <AppText muted variant="footnote">{heading.months}</AppText>

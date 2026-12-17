@@ -8,7 +8,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsDays, fetchInsightsRelations, fetchInsightsSummaryBefore, fetchSessionTemporal, type DayFact, type InsightsSummary, type PartialDayFact, type PartialRelationSummary, type RelationSummary, type SessionFact } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, InlineUnavailable, SheetHeader, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, SheetHeader, UnavailableState, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import type { AppIconName } from '@/design-system/icon-names';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -410,8 +411,9 @@ function SessionComparison({ session, day, partial, model, router, origin, expla
             </View>
             <AppText variant="headline" numeric muted={exercise.pct === null || exercise.pct <= 0}>{exercise.pct === null ? '—' : formatPct(exercise.pct)}</AppText>
           </View>)}
-        </View> : ownRead.state.status === 'loading' ? <SkeletonBlock height={160} />
-          : <InlineUnavailable message="No pudimos traer los ejercicios." actionLabel="Reintentar" onAction={() => void ownRead.refresh()} />}
+        </View> : ownRead.state.status === 'loading' ? <Skeleton label="Cargando ejercicios"><SkeletonRows count={3} /></Skeleton>
+          : isDeniedRead(ownRead.state) ? <InlineUnavailable message="No pudimos traer los ejercicios." actionLabel="Reintentar" onAction={() => void ownRead.refresh()} />
+          : <BlockError message="No pudimos traer los ejercicios." onRetry={() => void ownRead.refresh()} />}
       </ScrollView>
     </AppSheet> : null}
     {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar" testID="comparisons-arrival-detail" style={{ backgroundColor: colors.background }}>
@@ -537,14 +539,15 @@ function Relations({ client, family, onFamily, router, facts, onStale }: { clien
   const handled = useRef<string | null>(null);
   // Never next to facts of another read. Both get read again, once per pair, until they agree.
   useEffect(() => { if (pair && handled.current !== pair) { handled.current = pair; void refresh(); onStale(); } }, [pair, refresh, onStale]);
-  if (stale && (state.status === 'ready' || state.status === 'loading')) return <View testID="relations-changed" style={styles.block}><AppText muted variant="footnote" accessibilityLiveRegion="polite">Tus datos cambiaron. Estamos actualizando las relaciones.</AppText><SkeletonBlock height={132} /></View>;
-  if (state.status === 'loading' && !data) return <View testID="relations-loading" style={styles.block}><SkeletonBlock height={44} /><SkeletonBlock height={132} /></View>;
-  if (!data || stale || data.integrity !== 'valid' || data.partial.integrity !== 'valid') return <InlineUnavailable message="No pudimos traer las relaciones." actionLabel="Reintentar" onAction={() => void refresh()} />;
+  if (stale && (state.status === 'ready' || state.status === 'loading')) return <View testID="relations-changed" style={styles.block}><AppText muted variant="footnote" accessibilityLiveRegion="polite">Tus datos cambiaron. Estamos actualizando las relaciones.</AppText><Skeleton label="Actualizando relaciones"><SkeletonRows count={2} card /></Skeleton></View>;
+  if (state.status === 'loading' && !data) return <Skeleton label="Cargando relaciones" testID="relations-loading"><SkeletonText variant="footnote" width="52%" /><SkeletonRows count={2} card /></Skeleton>;
+  if (!data || stale || data.integrity !== 'valid' || data.partial.integrity !== 'valid') return isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer las relaciones." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer las relaciones." onRetry={() => void refresh()} testID="relations-error" />;
   const { firstDate, lastDate } = facts.history;
   const lastClosed = addDays(data.today, -1);
   const end = lastDate && lastDate < lastClosed ? lastDate : lastClosed;
   return <View style={styles.block}>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={{ gap: spacing.xs }}>
       {firstDate && lastDate && firstDate <= end ? <AppText numeric variant="footnote" testID="relations-period">
         Historial de entrenamiento · {exactPeriodRange({ start: firstDate, end })}
@@ -630,7 +633,7 @@ export function InsightsScreen() {
   }} /> : null;
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen compact title="Comparar entrenamientos"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="insights-screen" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}{returnToSession}</ScrollView></ScrollHeaderScreen>;
 
-  if (state.status === 'loading' && !data) return scroll(<View testID="insights-loading" style={styles.block}><SkeletonBlock height={44} /><SkeletonBlock height={120} /><SkeletonBlock height={176} /><SkeletonBlock height={220} /></View>);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando comparaciones" testID="insights-loading"><SkeletonBlock height={44} /><SkeletonBlock height={176} /><SkeletonSection titleWidth="46%"><SkeletonRows count={4} card /></SkeletonSection></Skeleton>);
   const failed = <UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
   // Contradictory rows are not an empty history: it is shown like a failed read.
   if (!data || data.integrity !== 'valid' || data.partial.integrity !== 'valid') return scroll(failed);
@@ -683,7 +686,7 @@ export function InsightsScreen() {
   return scroll(<>
     {origin.explore&&origin.asOf&&origin.week?<LinkRow kind="back" label={origin.compare ? 'Volver a comparar semanas' : 'Volver a la semana'} onPress={()=>router.navigate(explorationHref(origin.asOf!,origin.week,origin.revision,origin))}/>:null}
     {origin.explore&&origin.revision&&origin.revision!==data.sourceRevision?<AppText>Los registros cambiaron desde la semana. Esta lectura completa está actualizada.</AppText>:null}
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     {origin.fromSession && origin.revision && origin.revision !== data.sourceRevision ? <AppText muted testID="insights-session-revised">Los registros cambiaron desde el origen. Esta lectura completa está actualizada.</AppText>
       : changedWhileOpen ? <AppText muted accessibilityLiveRegion="polite" testID="insights-revised-now">Tus registros cambiaron mientras mirabas. Esta lectura está actualizada.</AppText> : null}
     {chrome ? <View style={styles.topControls}>
@@ -709,7 +712,7 @@ export function InsightsScreen() {
         {pagesDropped ? <AppText muted variant="footnote" accessibilityLiveRegion="polite" testID="insights-changed">Tus datos cambiaron, así que actualizamos la lista.</AppText> : null}
       </> : null}
       {readingFocus ? <SessionReading routine={routine} focus={readingFocus} model={data} router={router} origin={origin} actions={actions} onOther={openOther} />
-        : focusLoading ? <View testID="insights-session-loading" style={styles.block}><SkeletonBlock height={120} /><SkeletonBlock height={176} /></View>
+        : focusLoading ? <Skeleton label="Cargando la sesión" testID="insights-session-loading"><SkeletonSection titleWidth="54%"><SkeletonRows count={4} card /></SkeletonSection></Skeleton>
         : focusFailed ? <InlineUnavailable message="No pudimos traer los hechos de esta sesión." actionLabel="Reintentar" onAction={() => setFocusAttempt(current => current + 1)} />
         : focusId ? <View style={styles.block} testID="insights-session-absent">
           <Heading level={2}>Esta sesión todavía no aparece</Heading>

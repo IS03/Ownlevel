@@ -241,7 +241,7 @@ describe('Progress Nutrition', () => {
     expect(view.getByText('No pudimos cargar el período de comparación')).toBeTruthy();
     expect(view.queryByTestId('nutrition-topic-chart-paired')).toBeNull();
     mockReport.mockImplementation(async (_c, q) => ok(report(q)));
-    fireEvent.press(view.getByRole('button', { name: 'Reintentar comparación' })); await flush();
+    fireEvent.press(within(view.getByTestId('nutrition-comparison-error')).getByRole('button', { name: 'Reintentar' })); await flush();
     expect(view.getByTestId('nutrition-topic-comparison')).toBeTruthy();
     expect(mockReport).toHaveBeenCalledTimes(3);
   });
@@ -345,7 +345,7 @@ describe('Progress Nutrition', () => {
     expect(view.queryByTestId('nutrition-chart-series-reference')).toBeNull();
     expect(view.queryByRole('button', { name: /^Ver comidas de ese día/ })).toBeNull();
     mockReport.mockImplementation(async (_c, q) => ok(report(q)));
-    fireEvent.press(view.getByRole('button', { name: 'Reintentar comparación' })); await flush();
+    fireEvent.press(within(view.getByTestId('nutrition-comparison-error')).getByRole('button', { name: 'Reintentar' })); await flush();
     expect(view.getByTestId('nutrition-chart-reference-2026-09-01-bar')).toBeTruthy();
     view.unmount();
     // A new visit outside the reuse window (a retained reading would be shown, marked by its time).

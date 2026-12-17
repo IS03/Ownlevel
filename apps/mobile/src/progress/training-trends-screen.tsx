@@ -12,19 +12,7 @@ import {
   progressRequestKey,
   type ProgressTraining,
 } from '@/api/progress';
-import {
-  AppIcon,
-  AppText,
-  Button,
-  ChipGroup,
-  Heading,
-  InlineUnavailable,
-  SkeletonBlock,
-  UnavailableState,
-  brandTokens,
-  spacing,
-  useOwnlevelTheme,
-} from '@/design-system';
+import { AppIcon, AppText, Button, ChipGroup, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { TrainingStory, TrainingDisclosure, hasTrainingBlocks } from './training-story';
 import { useProgressRange } from './progress-range-context';
@@ -189,7 +177,7 @@ export function TrainingTrendsScreen() {
       }
     >
       {state.status === 'loading' ? (
-        <SkeletonBlock height={200} />
+        <Skeleton label="Cargando Entrenamiento"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : !data ? (
         <UnavailableState
           title="No pudimos cargar Entrenamiento"
@@ -199,11 +187,7 @@ export function TrainingTrendsScreen() {
       ) : (
         <>
           {state.status !== 'ready' ? (
-            <InlineUnavailable
-              actionLabel="Reintentar"
-              message="No se pudo actualizar. Mostramos la última lectura confirmada."
-              onAction={() => void refresh()}
-            />
+            <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
           <Content key={`${key}:${saved.version}`} data={data} inspection={inspection} onInspect={onInspect} portada={portada ? { point: portada, matched: !!match } : null} />
         </>

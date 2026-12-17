@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Keyboard, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/build/react-navigation/core/usePreventRemove';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,8 @@ import { fetchRoutineDetail, replaceRoutineTemplate, setMobileTrainingRoutineSta
 import type { RoutineDetail, RoutineTemplatePayload } from '@/api/routine-editor';
 import type { MobileApiMutationResult } from '@/api/results';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { appendExercises, draftFromTargets, isTargetsDirty, targetsFromDraft, templatePayload, validateTargetsDraft, type TargetsDraft } from './routine-editor-model';
@@ -195,10 +196,13 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
   const footerInset = insets.bottom + brandTokens.layout.tabBarHeight + spacing.lg;
   // NativeTabs includes its bar in the iOS safe area. Count that obstruction once.
   const overlayBottom = Platform.OS === 'ios' ? insets.bottom + spacing.sm : footerInset;
-  const content = !detail ? <View style={[styles.state, { backgroundColor: colors.background }]}>
-    {state.status === 'loading' && !notFound ? <Skeleton label="Cargando rutina" testID="routine-editor-loading"><SkeletonText variant="subheadline" width="40%" /><SkeletonButton /><SkeletonSection titleWidth="36%"><SkeletonRows card count={4} /></SkeletonSection></Skeleton>
-      : <UnavailableState title={notFound ? 'No encontramos la rutina' : 'No pudimos cargar la rutina'} description={notFound ? 'Esta rutina ya no está disponible.' : 'Tu rutina sigue segura. Revisá la conexión e intentá nuevamente.'}
-        action={<Button label={notFound ? 'Volver a Rutinas' : 'Reintentar'} onPress={() => { if (notFound) router.dismissTo('/(tabs)/train/routines'); else void refresh(); }} />} />}
+  const content = !detail ? state.status === 'loading' && !notFound
+    // Inset by the native large-title header, like the loaded screen: a plain view would draw the skeleton under the title.
+    ? <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content} testID="routine-editor-loading-scroll">
+      <Skeleton label="Cargando rutina" testID="routine-editor-loading"><SkeletonText variant="subheadline" width="40%" /><SkeletonButton /><SkeletonSection titleWidth="36%"><SkeletonRows card count={4} /></SkeletonSection></Skeleton>
+    </ScrollView> : <View style={[styles.state, { backgroundColor: colors.background }]}>
+    <UnavailableState title={notFound ? 'No encontramos la rutina' : 'No pudimos cargar la rutina'} description={notFound ? 'Esta rutina ya no está disponible.' : 'Tu rutina sigue segura. Revisá la conexión e intentá nuevamente.'}
+        action={<Button label={notFound ? 'Volver a Rutinas' : 'Reintentar'} onPress={() => { if (notFound) router.dismissTo('/(tabs)/train/routines'); else void refresh(); }} />} />
   </View> : <DragScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"
     pointerEvents={rowDisabled ? 'none' : 'auto'} style={{ flex: 1, backgroundColor: colors.background }} testID="routine-editor-screen"
     contentContainerStyle={[styles.content, { paddingBottom: footerInset + spacing.xxxl }]}
@@ -212,7 +216,8 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
       onRefresh={() => { if (!busy.current && !blockedRead.current && !dragRef.current) return refresh(); }} />}>
     {Platform.OS !== 'ios' ? <AppText accessibilityRole="header" variant="largeTitle">{detail.routine.name}</AppText> : null}
     <AppText muted numeric variant="subheadline">{plural(detail.items.length, 'ejercicio', 'ejercicios')} · {plural(detail.items.reduce((total, item) => total + item.targets.sets.length, 0), 'serie', 'series')}</AppText>
-    {state.status !== 'ready' ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status === 'ready' ? null : isDeniedRead(state) || state.status === 'loading' ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} />
+      : <BlockError message="Mostramos la última lectura confirmada." onRetry={() => void refresh()} testID="routine-editor-stale" />}
     {detail.routine.isActive ? <View>
       <StartConfirm open={startOpen} routineName={detail.routine.name} onCancel={() => { if (!startReadLock.current) return; startReadLock.current = false; blockedRead.current = false; setStartOpen(false); void readLatest(); }}
         onConfirm={() => { if (!startReadLock.current) return; startReadLock.current = false; blockedRead.current = false; setStartOpen(false); if (detail.routine.isActive && !busy.current) starter.start({ routineId: id }); }} />

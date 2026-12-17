@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchSessionTemporal, validPeriodAnchor, type SessionTemporalDay } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { formatClockTime } from '@/home/format';
 import { FactRow } from './insights-screen';
@@ -45,10 +45,10 @@ export function SessionTemporalScreen() {
     refreshControl={<PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />}>
     <ReturnToProgress/>
     {!date ? <UnavailableState title="No pudimos identificar el día" description="Abrí el contexto desde Comparaciones." />
-      : state.status === 'loading' && !data ? <SkeletonBlock height={176} />
+      : state.status === 'loading' && !data ? <Skeleton label="Cargando el contexto"><SkeletonSection titleWidth="44%"><SkeletonRows count={4} /></SkeletonSection></Skeleton>
       : !data ? <UnavailableState title="No pudimos leer el contexto" description="Tus registros siguen guardados." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
       : <>
-        {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura completa." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+        {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura completa." onRetry={() => void refresh()} /> : null}
         <AppText numeric>{exactPeriodDate(date)}</AppText>
         <AppText muted>Horas de Córdoba.</AppText>
         {typeof params.revision === 'string' && params.revision !== data.sourceRevision ? <AppText testID="temporal-revised">Los registros cambiaron desde el día de origen. Esta lectura está actualizada.</AppText> : null}

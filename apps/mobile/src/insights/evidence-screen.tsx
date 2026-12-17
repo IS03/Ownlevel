@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsEvidence } from '@/api/performance-insights';
-import { PullRefreshControl, AppIcon, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, Button, Heading, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { contextRows, evidenceMatch, evidenceNote, evidenceSelectionOf, recordRows, resultOf, sideRows, sideTitle, signalRow } from './evidence-model';
 import { FactRow } from './insights-screen';
@@ -46,7 +46,7 @@ export function EvidenceScreen() {
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen compact title="Ejercicio"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="evidence-screen" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={selection ? refreshControl : undefined}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
 
   if (!selection) return scroll(<UnavailableState title="No encontramos esta comparación" description="Volvé a Comparaciones y elegí el ejercicio de nuevo." action={backButton} />);
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block} testID="evidence-loading"><SkeletonBlock height={72} /><SkeletonBlock height={132} /><SkeletonBlock height={176} /></View>);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando la comparación" testID="evidence-loading"><View><SkeletonText variant="title2" width="62%" /><SkeletonText variant="footnote" width="40%" /></View><SkeletonBlock height={132} /><SkeletonRows count={3} /></Skeleton>);
   if (!data || data.integrity !== 'valid' || (data.partial && data.partial.integrity !== 'valid')) return scroll(<UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   const match = evidenceMatch(data, selection);
   // Never another comparison in place of the one tapped: if it changed, Insights reads it again.
@@ -65,7 +65,7 @@ export function EvidenceScreen() {
   const basis = item.context?.unit === 'seconds' ? 'Tiempo' : item.context?.unit === 'reps' ? 'Repeticiones con peso corporal' : 'Repeticiones al mismo peso';
   const step = loadStep(item, item.context?.unit);
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}>
       <Heading level={2}>{item.name || 'Ejercicio'}</Heading>
       <View style={[styles.result, stacked && styles.stacked]}>

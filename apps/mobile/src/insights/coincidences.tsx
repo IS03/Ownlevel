@@ -5,7 +5,8 @@ import type { MobileApiClient } from '@/api/client';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { fetchCoincidenceEvidence,isFoodKind,type FoodKind,type CoincidenceSelection,type CoincidenceEvidence,type PeriodExploration } from '@/api/performance-insights';
 import { StyleSheet, View } from 'react-native';
-import { LinkRow, AppText, Heading, Button, SkeletonBlock, spacing } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { LinkRow, AppText, Heading, Button, spacing, BlockError, Skeleton, SkeletonRows } from '@/design-system';
 import { FEELING_LABELS } from '@/api/training-feelings';
 import { formatValue } from '@/progress/progress-format';
 import { FactRow } from './insights-screen';
@@ -133,10 +134,10 @@ function SessionEvidence({origin,kind,group,total,offset,renderRows,onPage,onRef
   const validPage=offset===0||offset<total;
   const {data,state,refresh}=useProgressResource(validPage?client:null,`coincidence-evidence|${asOf}|${revision}|${kind}|${group}|${offset}`,load);
   if(!validPage)return <View><AppText>Esta página ya no pertenece al grupo actualizado.</AppText><Button label="Volver a la primera página" onPress={()=>onPage(0)}/></View>;
-  if(!data)return state.status==='loading'?<SkeletonBlock height={96}/>:<View><AppText>No pudimos leer la evidencia. No significa que el grupo esté vacío.</AppText><Button label="Reintentar evidencia" onPress={()=>void refresh()}/></View>;
+  if(!data)return state.status==='loading'?<Skeleton label="Cargando sesiones"><SkeletonRows count={2}/></Skeleton>:isDeniedRead(state)?<View><AppText>No pudimos leer la evidencia. No significa que el grupo esté vacío.</AppText><Button label="Reintentar evidencia" onPress={()=>void refresh()}/></View>:<BlockError message="No pudimos leer la evidencia. No significa que el grupo esté vacío." onRetry={()=>void refresh()} testID="coincidence-evidence-error"/>;
   if(data.status==='revision_changed'||data.sourceRevision!==revision)return <View><AppText>Los registros cambiaron. Actualizá el resumen antes de abrir su evidencia.</AppText><Button label="Actualizar resumen" onPress={onRefresh}/></View>;
   return <View style={styles.detail}>
-    {state.status!=='ready'?<View><AppText>No pudimos actualizar esta página. Mostramos su lectura anterior.</AppText><Button label="Reintentar evidencia" onPress={()=>void refresh()}/></View>:null}
+    {state.status!=='ready'?<BlockError message="No pudimos actualizar esta página. Mostramos su lectura anterior." onRetry={()=>void refresh()} testID="coincidence-evidence-error"/>:null}
     <AppText numeric>{data.total===0?'Sin registros en este grupo.':`Registros ${offset+1}–${offset+data.sessionRows.length} de ${data.total}`}</AppText>
     {renderRows(data.sessionRows)}
     {offset>0?<LinkRow kind="back" label="Página anterior de evidencia" onPress={()=>onPage(Math.max(0,offset-25))}/>:null}

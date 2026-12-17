@@ -2,14 +2,7 @@ import { useCallback } from 'react';
 
 import { fetchMobileHome, useApiResource, useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import {
-  AppText,
-  Button,
-  Heading,
-  brandTokens,
-  SkeletonBlock,
-  UnavailableState,
-} from '@/design-system';
+import { AppText, Button, Heading, brandTokens, UnavailableState, Skeleton, SkeletonRows } from '@/design-system';
 import { EditorialRow, EditorialScreen, useEditorialLayout } from '@/settings/editorial';
 
 function displayTimestamp(value: number | undefined): string {
@@ -71,7 +64,7 @@ function ApiDiagnosticsContent() {
       ) : null}
 
       {state.status === 'loading' ? (
-        <SkeletonBlock height={96} />
+        <Skeleton label="Comprobando conexión"><SkeletonRows count={2} /></Skeleton>
       ) : null}
 
       <>

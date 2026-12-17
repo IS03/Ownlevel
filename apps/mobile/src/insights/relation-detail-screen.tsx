@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsRelation, type InsightsRelationDetail } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 import { addDays } from '@/progress/progress-range';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -63,7 +63,7 @@ export function RelationDetailScreen() {
   };
   const refreshControl = <PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />;
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Relación"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="relation-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block} testID="relation-loading"><SkeletonBlock height={72} /><SkeletonBlock height={PLOT} /><SkeletonBlock height={120} /></View>);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando la relación" testID="relation-loading"><View><SkeletonText variant="title2" width="64%" /><SkeletonText variant="footnote" width="42%" /></View><SkeletonBlock height={PLOT} /><SkeletonRows count={2} /></Skeleton>);
   const retry = <Button label="Reintentar" onPress={() => void refresh()} />;
   if (!data || data.integrity !== 'valid' || (data.partial && data.partial.integrity !== 'valid')) return scroll(<UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={retry} />);
   const { item, pairs } = data;
@@ -76,7 +76,7 @@ export function RelationDetailScreen() {
   const checklist = exploratoryChecklist(data);
   const pairedRange = pairs.length ? exactPeriodRange({ start: pairs[0]!.date, end: pairs.at(-1)!.date }) : null;
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}>
       <Heading level={2}>{name}</Heading>
       <AppText muted variant="footnote" testID="relation-lane">{relationState(item)} · {LANE_TITLE[lane]}</AppText>

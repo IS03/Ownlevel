@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, type ScrollViewProps } fr
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ScrollHeader } from './scroll-header';
+import * as glass from './glass';
 import { ScrollEdgeBlur } from './scroll-edge';
 import { OwnlevelThemeProvider } from './theme';
 
@@ -43,6 +44,30 @@ describe('ScrollHeader', () => {
     expect(view.UNSAFE_getByType(ScrollEdgeBlur).props.visible).toBe(false);
     act(() => fireEvent.scroll(view.getByTestId('reader'), { nativeEvent: { contentOffset: { y: 120, x: 0 } } }));
     expect(view.UNSAFE_getByType(ScrollEdgeBlur).props.visible).toBe(true);
+  });
+
+  describe.each(['light', 'dark'] as const)('a two-line title (%s)', mode => {
+    const open = (reduced: boolean) => {
+      const spy = jest.spyOn(glass, 'useReduceTransparency').mockReturnValue(reduced);
+      const view = wrap(<ScrollView testID="reader"><Text>contenido</Text></ScrollView>, 'Cambiar pauta', mode);
+      fireEvent(view.getByTestId('detail-header-bar'), 'layout', { nativeEvent: { layout: { height: 140 } } });
+      const edge = view.UNSAFE_getByType(ScrollEdgeBlur).props;
+      const wash = StyleSheet.flatten(view.getByTestId('detail-scroll-edge-wash', { includeHiddenElements: true }).props.style).opacity;
+      spy.mockRestore();
+      return { edge, wash };
+    };
+
+    it('with Reduce Transparency is fully opaque over its whole height, and fades only below it', () => {
+      const { edge, wash } = open(true);
+      expect(wash).toBe(1);
+      expect(edge.height - edge.fade!).toBe(47 + 140);
+    });
+
+    it('without Reduce Transparency keeps the blur and its light wash', () => {
+      const { edge, wash } = open(false);
+      expect(wash).toBe(0.35);
+      expect(edge.height).toBe(47 + 140 + 8);
+    });
   });
 
   it('keeps pull to refresh working below the bar', () => {

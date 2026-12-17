@@ -6,7 +6,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsPeriodFeelings, validPeriodAnchor } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { FeelingOutcomeSections } from './feeling-outcome-sections';
 import { InsightRow } from './insight-row';
@@ -24,10 +24,10 @@ export function PeriodFeelingsScreen() {
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Sensaciones del período"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="period-feelings-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll}
     refreshControl={<PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
   if (!asOf) return scroll(<UnavailableState title="No pudimos identificar el período" description="Abrí el detalle desde el resumen de tres meses." action={<Button label="Volver al resumen" onPress={() => router.navigate(periodSummaryHref(undefined,insightsOriginOf(params)))} />} />);
-  if (state.status === 'loading' && !data) return scroll(<SkeletonBlock height={176} />);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando sensaciones"><SkeletonSection titleWidth="48%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>);
   if (!data || data.integrity !== 'valid') return scroll(<UnavailableState title="No pudimos leer las sensaciones" description="Tus respuestas siguen guardadas." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura completa." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura completa." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}><Heading level={2}>Energía y fatiga del período</Heading><AppText numeric testID="period-detail-range">{exactPeriodRange(data.period)}</AppText></View>
     {typeof params.revision === 'string' && params.revision !== data.sourceRevision ? <AppText muted testID="period-detail-revised">Los registros cambiaron desde el resumen. Esta lectura está actualizada; al volver se actualiza el resumen.</AppText> : null}
     <FeelingOutcomeSections outcomes={data.outcomes} prefix="period-detail" />

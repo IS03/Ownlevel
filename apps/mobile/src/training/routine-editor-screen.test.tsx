@@ -200,6 +200,15 @@ describe('routine editor sheets and native list', () => {
     mockCatalog.mockResolvedValue({ status: 'ok', data: { catalog: { status: 'unavailable' } }, meta }); const view = screen(); await ready(view); press(view, 'Agregar ejercicios');
     await waitFor(() => expect(view.getByText('No pudimos cargar la biblioteca.')).toBeTruthy()); expect(view.queryByText(/Crear “/)).toBeNull(); expect(view.getByRole('button', { name: 'Agregar 0 ejercicios' })).toBeDisabled();
   });
+  it.each([
+    ['401', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }, false],
+    ['403', { status: 'unavailable', reason: 'http', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }, false],
+    ['503', { status: 'unavailable', reason: 'http', meta: { ...meta, httpStatus: 503, outcome: 'unavailable' } }, true],
+  ])('a %s on the library read offers a block retry only when retrying can fix it', async (_code, result, block) => {
+    mockCatalog.mockResolvedValue(result); const view = screen(); await ready(view); press(view, 'Agregar ejercicios');
+    await waitFor(() => expect(view.getByText('No pudimos cargar la biblioteca.')).toBeTruthy());
+    expect(Boolean(view.queryByTestId('routine-picker-error'))).toBe(block);
+  });
   it('reorders accessibly with CAS and returns to server order on conflict', async () => {
     const two = twoItems(); mockFetch.mockResolvedValue(loaded(two)); mockTemplate.mockResolvedValue({ status: 'conflict', code: 'ROUTINE_TEMPLATE_CHANGED', message: 'changed', meta });
     const view = screen(); await ready(view); fireEvent(view.getByRole('button', { name: 'Editar Fondos' }), 'accessibilityAction', { nativeEvent: { actionName: 'moveUp' } });

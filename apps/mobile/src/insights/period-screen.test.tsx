@@ -291,7 +291,7 @@ describe('#714 T2: comparative reports load independently on demand', () => {
     expect(query(mockRead.mock.calls[2]![0]).get('asOf')).toBe('2026-08-01');
 
     failMonthly = false;
-    fireEvent.press(view.getByRole('button', { name: 'Reintentar mes a mes' }));
+    fireEvent.press(within(view.getByTestId('period-monthly-error')).getByRole('button', { name: 'Reintentar' }));
     await view.findByTestId('period-monthly-comparison');
     expect(mockRead).toHaveBeenCalledTimes(4);
     expect(query(mockRead.mock.calls[3]![0]).get('view')).toBe('period-explore');
@@ -317,7 +317,7 @@ describe('#714 T2: comparative reports load independently on demand', () => {
     expect(mockRead).toHaveBeenCalledTimes(3);
 
     failPrevious = false;
-    fireEvent.press(view.getByRole('button', { name: 'Reintentar trimestre anterior' }));
+    fireEvent.press(within(view.getByTestId('period-previous-error')).getByRole('button', { name: 'Reintentar' }));
     await view.findByTestId('period-previous-comparison');
     expect(mockRead).toHaveBeenCalledTimes(4);
     expect(query(mockRead.mock.calls[3]![0]).get('view')).toBe('period-at');

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, LoadingState, Surface, useOwnlevelTheme, brandTokens, useFieldSurface } from '@/design-system';
+import { AppText, Button, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { QuickNutrients, QuickOption } from '@/api/nutrition-quick';
 import { displayNutritionDate } from './day-format';
@@ -85,7 +85,7 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
       {draft.option.source.kind === 'food' ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{[1, 2, 3, 4].map(m => Math.round(draft.option.items[0].quantity * m * 1000) / 1000).map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Cantidad ${n}`} disabled={locked} onPress={() => controller.change(draft.option.items[0].id, String(n))} style={[styles.chip, { backgroundColor: Number(draft.quantities[draft.option.items[0].id]?.replace(',', '.')) === n ? colors.brandSubtle : colors.surface }]}><AppText numeric>{n}</AppText></Pressable>)}</View> : null}
       {state.previousDraft?.option.items.length ? <Surface><AppText variant="label">Tus cantidades anteriores, para revisar</AppText>{state.previousDraft.option.items.map(i => <AppText key={i.id}>{`${i.label}: ${state.previousDraft!.quantities[i.id]} ${i.unit}`}</AppText>)}</Surface> : null}
       {/* The same blocks stay put: an instant estimate first, then the server's confirmed preview. */}
-      {state.preview ? <MealNutrients value={state.preview.snapshot} /> : estimate && !state.message ? <MealNutrients value={estimate} pending /> : state.previewLoading ? <LoadingState label="Calculando vista previa" /> : null}
+      {state.preview ? <MealNutrients value={state.preview.snapshot} /> : estimate && !state.message ? <MealNutrients value={estimate} pending /> : state.previewLoading ? <Skeleton label="Calculando vista previa"><SkeletonRows count={2} detail={false} card /></Skeleton> : null}
       {multipliable(draft.option) ? <View style={styles.portions} testID="quick-portions">
         <View style={shared.text}><AppText variant="headline">Porciones</AppText>
           {draft.times ? <AppText muted variant="caption">{`Se registra como ${timesTitle(draft.option.name, draft.times)}`}</AppText> : null}</View>

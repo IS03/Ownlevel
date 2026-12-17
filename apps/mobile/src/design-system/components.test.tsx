@@ -94,6 +94,50 @@ describe('Selection', () => {
   });
 });
 
+describe('SegmentedControl with large text', () => {
+  const days = [{ value: 'today', label: 'Hoy' }, { value: 'tomorrow', label: 'Mañana' }, { value: 'other', label: 'Otra fecha' }] as const;
+  const laidOut = (view: ReturnType<typeof inTheme>, label: string, lines: string[]) =>
+    fireEvent(view.getByText(label), 'textLayout', { nativeEvent: { lines: lines.map(text => ({ text })) } });
+  const direction = (view: ReturnType<typeof inTheme>) => flat(view.getByTestId('segmented-options').props.style)?.flexDirection ?? 'column';
+
+  it('stays in one line while every label fits', () => {
+    const view = inTheme(<SegmentedControl accessibilityLabel="Empieza" options={days} value="tomorrow" onChange={() => undefined} />);
+    laidOut(view, 'Mañana', ['Mañana']);
+    expect(direction(view)).toBe('row');
+  });
+
+  it.each([['Otra ', 'fecha'], ['Otra\n', 'fecha']])('wrapping between words keeps the line (%j)', (...lines) => {
+    const view = inTheme(<SegmentedControl accessibilityLabel="Empieza" options={days} value="tomorrow" onChange={() => undefined} />);
+    laidOut(view, 'Otra fecha', lines);
+    expect(direction(view)).toBe('row');
+  });
+
+  it.each(['light', 'dark'] as const)('stacks the options as soon as a word would be cut (%s)', mode => {
+    const view = inTheme(<SegmentedControl accessibilityLabel="Empieza" options={days} value="tomorrow" onChange={() => undefined} />, mode);
+    laidOut(view, 'Mañana', ['Mañan', 'a']);
+    expect(direction(view)).toBe('column');
+    for (const { label } of days) expect(view.getByText(label).props.numberOfLines).toBeUndefined();
+    expect(view.getAllByTestId('segmented-thumb')).toHaveLength(1);
+  });
+
+  it('stacked, it is still the same radio group and still changes the value', () => {
+    const onChange = jest.fn();
+    const view = inTheme(<SegmentedControl accessibilityLabel="Empieza" options={days} value="tomorrow" onChange={onChange} />);
+    laidOut(view, 'Mañana', ['Mañan', 'a']);
+    expect(view.getByRole('radio', { name: 'Mañana' }).props.accessibilityState).toEqual({ checked: true, disabled: false });
+    expect(flat(view.getByRole('radio', { name: 'Hoy' }).props.style).minHeight).toBe(44);
+    fireEvent.press(view.getByRole('radio', { name: 'Otra fecha' }));
+    expect(onChange).toHaveBeenCalledWith('other');
+  });
+
+  it('tries one line again when the options change', () => {
+    const view = inTheme(<SegmentedControl accessibilityLabel="Empieza" options={days} value="tomorrow" onChange={() => undefined} />);
+    laidOut(view, 'Mañana', ['Mañan', 'a']);
+    view.rerender(<OwnlevelThemeProvider initialMode="light"><SegmentedControl accessibilityLabel="Empieza" options={days.slice(0, 2)} value="tomorrow" onChange={() => undefined} /></OwnlevelThemeProvider>);
+    expect(direction(view)).toBe('row');
+  });
+});
+
 describe('Rows, surfaces and sheets', () => {
   it('pressable rows are buttons with min touch 44; groups separate rows', () => {
     const onPress = jest.fn();

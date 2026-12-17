@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchProgressBody, progressRequestKey, type ProgressBody, type ProgressBodyMetric } from '@/api/progress';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, InlineUnavailable, SegmentedControl, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, SegmentedControl, UnavailableState, brandTokens, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useNutritionStages } from '@/stages/stages-provider';
 import { chartBands } from './stages-model';
 import { FittedChart } from './fitted-chart';
@@ -280,10 +280,10 @@ function BodyTrends() {
     {params.insightsReturn === '1' ? <AppText muted variant="footnote" testID="body-from-insights">El peso de un día no dice si te pesaste antes o después de entrenar.</AppText> : null}
     {!detail && !journal ? <SegmentedControl accessibilityLabel="Qué querés ver en Cuerpo" value={tab} options={TAB_OPTIONS} onChange={switchTab} /> : null}
     {body ? <BodyStatus state={body.state} controller={body.controller} /> : null}
-    {state.status === 'loading' ? <SkeletonBlock height={200} />
+    {state.status === 'loading' ? <Skeleton label="Cargando Cuerpo"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       : !data ? <UnavailableState title="No pudimos cargar Cuerpo" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
       : <>
-        {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+        {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
         {journal ? <BodyJournal key={`${owner}|${readKey}`} data={data} /> : <>
           {tab === 'measures' && !detail ? <>
             <BodyZones data={data} onRegister={body ? register : undefined} disabled={!editable} />
@@ -301,7 +301,7 @@ function BodyTrends() {
 /** A link can bring a period along (from Insights, the month of a day or the days of a relation). It applies before the first read. */
 export function BodyTrendsScreen() {
   const applied = useProgressRouteRange();
-  return applied ? <BodyTrends /> : <SkeletonBlock height={200} />;
+  return applied ? <BodyTrends /> : <Skeleton label="Cargando Cuerpo"><SkeletonBlock height={200} /></Skeleton>;
 }
 const styles = StyleSheet.create({
   summaryCard: { padding: brandTokens.layout.cardPadding, borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, gap: spacing.md },

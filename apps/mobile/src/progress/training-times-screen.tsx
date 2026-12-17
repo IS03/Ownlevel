@@ -7,7 +7,8 @@ import { useMobileApi } from '@/api';
 import { useCachedRead } from '@/api/use-cached-read';
 import { fetchTrainingTimes, trainingTimesKey, type ProgressTrainingTimes, type TrainingTimeMetric, type TrainingTimeSelection, type TrainingTimeSession } from '@/api/training-times';
 import { progressQueryParams, type ProgressQuery } from '@/api/progress';
-import { AppSheet, AppText, Button, GlassSurface, Heading, InlineUnavailable, LinkRow, ListRow, SkeletonBlock, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppSheet, AppText, Button, GlassSurface, Heading, LinkRow, ListRow, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { ProgressScroll } from './progress-scroll';
 import { useProgressRange } from './progress-range-context';
@@ -42,7 +43,9 @@ function TimingReader({ query }: { query: ProgressQuery }) {
   const shell = (children: React.ReactNode) => <ProgressScroll title="Tus horarios" testID="training-times-screen" comparisonControls={false}
     refreshControl={<RefreshControl refreshing={state.status === 'ready' && state.refreshing} onRefresh={() => void refresh()} />}>{children}</ProgressScroll>;
   if (!data) return shell(<>
-    {state.status === 'loading' ? <><SkeletonBlock height={64} /><SkeletonBlock height={180} /><SkeletonBlock height={180} /></> : <InlineUnavailable message="No pudimos traer tus horarios." actionLabel="Reintentar" onAction={() => void refresh()} />}
+    {state.status === 'loading' ? <Skeleton label="Cargando tus horarios"><SkeletonText variant="footnote" width="62%" /><SkeletonBlock height={180} /><SkeletonSection titleWidth="48%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
+      : isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer tus horarios." actionLabel="Reintentar" onAction={() => void refresh()} />
+      : <BlockError message="No pudimos traer tus horarios." onRetry={() => void refresh()} />}
     {selection.routine !== null || selection.execution !== null ? <Button label="Quitar filtros" variant="quiet" onPress={reset} /> : null}
   </>);
   const execution = data.executions.find(e => e.key === selection.execution), unit = execution?.unit;
@@ -50,7 +53,8 @@ function TimingReader({ query }: { query: ProgressQuery }) {
   const unknown = data.coverage.sessions - data.coverage.timed;
   const openSession = (row: TrainingTimeSession) => router.push({ pathname: '/(tabs)/progress/training-session/[id]', params: { id: row.id } });
   return shell(<>
-    {state.status === 'unavailable' ? <InlineUnavailable message="No pudimos actualizar. Esta es la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'unavailable' ? null : isDeniedRead(state) ? <InlineUnavailable message="No pudimos actualizar. Esta es la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} />
+      : <BlockError message="No pudimos actualizar. Esta es la última lectura." onRetry={() => void refresh()} />}
     <AppText muted variant="footnote" numeric>{data.coverage.timed} de {data.coverage.sessions} sesiones con inicio utilizable · hora de Córdoba</AppText>
     <GlassSurface style={styles.controls}>
       <LinkRow label="Rutina" value={data.routines.find(r => r.id === selection.routine)?.name ?? 'Todas'} onPress={() => { haptics.selection(); setSheet('routine'); }} testID="training-time-routine" />
@@ -80,7 +84,7 @@ function TimingReader({ query }: { query: ProgressQuery }) {
     </>}
     {metric !== 'load' || execution ? <View style={styles.block}>
       <Heading level={2}>Las sesiones detrás</Heading>
-      {!pageReady ? <><AppText muted variant="footnote">{state.status === 'unavailable' ? 'No pudimos traer las sesiones de esta selección.' : 'Actualizando sesiones…'}</AppText><SkeletonBlock height={64} /></> : <>
+      {!pageReady ? <><AppText muted variant="footnote">{state.status === 'unavailable' ? 'No pudimos traer las sesiones de esta selección.' : 'Actualizando sesiones…'}</AppText><Skeleton label="Cargando sesiones"><SkeletonRows count={2} /></Skeleton></> : <>
       {data.page.total && data.page.rows.length ? <AppText muted variant="footnote" numeric>{selection.offset + 1}–{selection.offset + data.page.rows.length} de {data.page.total}{selection.bin !== null ? ` · ${timeRange(group)}` : ''}</AppText> : <AppText muted>Sin sesiones con inicio utilizable para esta selección.</AppText>}
       {data.page.rows.map(row => <SessionRow key={row.id} row={row} metric={metric} unit={unit} onPress={() => openSession(row)} />)}
       <View style={styles.pagination}>
