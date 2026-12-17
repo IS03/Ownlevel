@@ -49,6 +49,8 @@ it('covers the account-key inventory; new prefixes require a cleanup decision', 
     'ownlevel.supplements.catalog.v1.',
     // #537: silenced load patterns, removed with the account like the rest.
     'ownlevel.training.load-pattern-silence.v1.',
+    // #803: the quick actions picked for the app icon's menu, removed with the account like the rest.
+    'ownlevel.integrations.quick-actions.v1.',
   ].sort());
   templates.forEach(template => expect(belongsToAccount(template.replace('${encodeURIComponent(userId)}', USER).replace('${encodeURIComponent(sessionId)}', 'session'), USER)).toBe(true));
 });
