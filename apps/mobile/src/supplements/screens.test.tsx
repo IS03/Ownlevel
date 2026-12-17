@@ -1,8 +1,9 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Alert } from 'react-native';
-import type { SupplementVersion } from '@/api/supplements';
+import { SUPPLEMENT_ICON_KEYS, type SupplementVersion } from '@/api/supplements';
 import { OwnlevelThemeProvider } from '@/design-system';
+import { iconRows } from './icon-picker';
 import type { SupplementState } from './controller';
 import { SupplementCreateScreen, SupplementDetailScreen, SupplementEditScreen, SupplementScheduleScreen, SupplementsListScreen } from './screens';
 import { catalog, foodId, secondId, supplement, supplementId } from './fixture.test-helper';
@@ -116,6 +117,54 @@ describe('Crear suplemento', () => {
     fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('secciones opcionales del formulario (#801)', () => {
+  it('start closed when empty, with their summary on the row, and open on tap', () => {
+    const view = show(<SupplementCreateScreen />);
+    expect(view.getByLabelText('Equivalencia, Sin equivalencia').props.accessibilityState.expanded).toBe(false);
+    expect(view.getByLabelText('Alimento vinculado, Sin alimento').props.accessibilityState.expanded).toBe(false);
+    expect(view.queryByText('Agregar equivalencia')).toBeNull();
+    expect(view.queryByText('Elegir alimento')).toBeNull();
+    fireEvent.press(view.getByTestId('supplement-equivalence-section'));
+    fireEvent.press(view.getByTestId('supplement-nutrition-section'));
+    expect(view.getByText('Agregar equivalencia')).toBeTruthy();
+    expect(view.getByText('Elegir alimento')).toBeTruthy();
+  });
+  it('start open when they hold a value; closed again they show it and still send it', () => {
+    const view = show(<SupplementScheduleScreen />);
+    expect(view.getByLabelText('1 cápsula equivale a').props.value).toBe('500');
+    fireEvent.press(view.getByTestId('supplement-equivalence-section'));
+    expect(view.queryByLabelText('1 cápsula equivale a')).toBeNull();
+    expect(view.getByLabelText('Equivalencia, 1 cápsula = 500 mg')).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-save'));
+    expect(mockController.submit).toHaveBeenCalledWith(expect.objectContaining({ schedule: expect.objectContaining({ equivalence: { quantity: 500, unit: 'mg' } }) }), expect.any(String));
+  });
+  it('turning the equivalence off inside the section does not fold it under the user', () => {
+    const view = show(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Agregar equivalencia'));
+    expect(view.getByTestId('supplement-equivalence-section').props.accessibilityState.expanded).toBe(true);
+  });
+  it('a validation error opens a section the user had closed', () => {
+    const view = show(<SupplementCreateScreen />);
+    fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
+    fireEvent.press(view.getByTestId('supplement-equivalence-section'));
+    fireEvent.press(view.getByText('Agregar equivalencia'));
+    fireEvent.press(view.getByTestId('supplement-equivalence-section'));
+    expect(view.getByLabelText('Equivalencia, Falta la cantidad')).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-save'));
+    expect(mockController.submit).not.toHaveBeenCalled();
+    expect(view.getByTestId('supplement-equivalence-section').props.accessibilityState.expanded).toBe(true);
+    expect(view.getByText(/mayor que cero/)).toBeTruthy();
+  });
+});
+
+describe('grilla de íconos (#801)', () => {
+  it.each([[370, [7, 6]], [343, [5, 4, 4]], [0, [7, 6]], [720, [13]]])('at %i pt splits the 13 icons into balanced rows %j', (width, sizes) => {
+    const rows = iconRows(SUPPLEMENT_ICON_KEYS, width);
+    expect(rows.map(row => row.length)).toEqual(sizes);
+    expect(rows.flat()).toEqual([...SUPPLEMENT_ICON_KEYS]);
   });
 });
 

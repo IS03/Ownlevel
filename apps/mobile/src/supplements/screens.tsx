@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import {
-  AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, spacing,
+  AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, Separator, spacing,
   TextField, useOwnlevelTheme,
 } from '@/design-system';
 import type { Supplement, SupplementOperation } from '@/api/supplements';
@@ -82,7 +82,7 @@ export function SupplementsListScreen() {
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Activos" />
               {shown.length === 0 ? <AppText muted variant="subheadline">No tenés suplementos activos.</AppText> : (
-                <ListGroup>
+                <Rows>
                   {shown.map((s, index) => {
                     const version = currentVersion(s, catalog.today);
                     return (
@@ -96,7 +96,7 @@ export function SupplementsListScreen() {
                         ) : undefined} />
                     );
                   })}
-                </ListGroup>
+                </Rows>
               )}
               {shown.length > 1 && !reorder ? (
                 <LinkRow disabled={!writable} label="Cambiar el orden"
@@ -114,20 +114,27 @@ export function SupplementsListScreen() {
                 </View>
               ) : null}
             </View>
+            {/* The add action stays with the active list it grows; archived ones are a separate group at the end. */}
+            {!reorder ? <Button disabled={!writable} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" variant="secondary" /> : null}
             {archived.length > 0 ? (
               <View style={{ gap: spacing.sm }}>
+                <Separator />
                 <SectionHeader title="Archivados" subtitle="No aparecen en tu día. Conservan su historial." />
-                <ListGroup>
+                <Rows>
                   {archived.map(s => <ListRow key={s.id} icon={supplementIcon(s.iconKey)} onPress={() => router.push({ pathname: `${base}/[id]`, params: { id: s.id } } as never)} title={s.name} />)}
-                </ListGroup>
+                </Rows>
               </View>
             ) : null}
-            {!reorder ? <Button disabled={!writable} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" variant="secondary" /> : null}
           </>
         ) : null}
       </CatalogGate>
     </ScrollScreen>
   );
+}
+
+/** Editorial rows: straight on the background, separated by hairlines (Nutrición uses no cards, IDENTIDAD.md § Vidrio). */
+function Rows({ children }: { children: React.ReactElement[] }) {
+  return <View>{children.map((row, index) => <Fragment key={row.key}>{index > 0 ? <Separator /> : null}{row}</Fragment>)}</View>;
 }
 
 // ------------------------------------------------------------------ crear
@@ -157,7 +164,9 @@ export function SupplementCreateScreen() {
               <SectionHeader title="Ícono" />
               <IconPicker disabled={fieldsBusy} onChange={iconKey => setDraft({ ...draft, iconKey })} value={draft.iconKey} />
             </View>
+            <Separator />
             <EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />
+            <Separator />
             <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
             <Button disabled={!canSave(state)} label="Guardar suplemento" loading={state.write === 'pending'} testID="supplement-save"
               onPress={() => {
@@ -382,6 +391,7 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
     <>
       <Heading level={2}>{supplement.name}</Heading>
       <EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />
+      <Separator />
       <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote} />
       <Button disabled={!canSave(state) || blocked} label="Guardar pauta" loading={state.write === 'pending'} testID="supplement-save"
         onPress={() => {

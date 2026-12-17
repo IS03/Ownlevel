@@ -89,19 +89,21 @@ export function NutritionDayPanel({ data, onDetail, onMetric }: {
 export function NutritionDayDetailSheet({ data, onClose, onContext }: {
   data: MobileNutritionDayResponse; onClose: () => void; onActivity?: (data: MobileNutritionDayResponse) => void; onContext?: DayContextAction;
 }) {
-  const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets();
+  const { colors } = useOwnlevelTheme();
   return <AppSheet onClose={onClose} closeLabel="Cerrar detalle del día desde el fondo" testID="nutrition-day-detail-sheet"
-    style={[styles.detailSheet, { backgroundColor: colors.background, paddingBottom: Math.max(insets.bottom, 16) }]}>
+    style={[styles.detailSheet, { backgroundColor: colors.background }]}>
     <ScreenGlow />
     <DetailBody data={data} onContext={onContext} />
   </AppSheet>;
 }
 function DetailBody({ data, onContext }: { data: MobileNutritionDayResponse; onContext?: DayContextAction }) {
-  const dismiss = useAppSheetDismiss();
+  const dismiss = useAppSheetDismiss(), insets = useSafeAreaInsets();
   // A value row opens the context editor focused on that number once this sheet is fully gone (no sheet over sheet).
   const adjust: DayContextAction = (day, field) => dismiss(() => onContext?.(day, field));
   const canAdjust = onContext && canWriteDay('context', data);
-  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.detailContent}>
+  // The safe area is padding of the content, not of the sheet: outside the scroll it was a solid strip that cut the rows (#801).
+  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="nutrition-day-detail-scroll"
+    contentContainerStyle={[styles.detailContent, { paddingBottom: brandTokens.space.md + Math.max(insets.bottom, brandTokens.space.md) }]}>
     <View style={styles.detailHeader}><AppText accessibilityRole="header" variant="title2" style={{ flex: 1 }}>Tu día</AppText>
       <RoutineSheetButton label="Cerrar Detalle del día" icon="close" onPress={() => dismiss()} />
     </View>
