@@ -17,6 +17,7 @@ const mockViews = jest.fn<(c: unknown, q: ProgressQuery) => Promise<unknown>>();
 const mockCreate = jest.fn<(c: unknown, input: unknown) => Promise<unknown>>();
 const mockDelete = jest.fn<(c: unknown, id: string, version: number) => Promise<unknown>>();
 const mockReorder = jest.fn<(c: unknown, input: unknown) => Promise<unknown>>();
+const mockRename = jest.fn<(c: unknown, id: string, input: unknown) => Promise<unknown>>();
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: () => undefined, useLocalSearchParams: () => ({}), Stack: { Screen: () => null } }));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
@@ -32,6 +33,7 @@ jest.mock('@/api/progress-views', () => ({ ...jest.requireActual<object>('@/api/
   createProgressView: (c: unknown, input: unknown) => mockCreate(c, input),
   deleteProgressView: (c: unknown, id: string, version: number) => mockDelete(c, id, version),
   reorderProgressViews: (c: unknown, input: unknown) => mockReorder(c, input),
+  renameProgressView: (c: unknown, id: string, input: unknown) => mockRename(c, id, input),
   viewIntentKey: () => 'key-1' }));
 
 const TODAY = '2026-10-05';
@@ -143,6 +145,39 @@ describe('Mis vistas', () => {
     expect(mockViews).toHaveBeenCalledTimes(2);
     fireEvent(view.getByTestId(`edit-view-drag-${A}`), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); await flush();
     expect(mockReorder).toHaveBeenLastCalledWith(mockClient, { viewIds: [B, A], expectedListVersion: 3, idempotencyKey: 'key-1' });
+  });
+  describe('the rename sheet', () => {
+    async function renaming() {
+      const view = wrap(<ViewsEditScreen />); await flush();
+      fireEvent.press(view.getByTestId(`edit-view-rename-${A}`));
+      fireEvent.changeText(view.getByTestId('rename-view-name'), 'Otro nombre');
+      return view;
+    }
+    it('shows the save running on the button, and nothing says it was saved before the server answers', async () => {
+      let resolve!: (value: unknown) => void;
+      mockRename.mockReturnValue(new Promise(done => { resolve = done; }));
+      const view = await renaming();
+      fireEvent.press(view.getByTestId('rename-view-save')); await flush();
+      expect(view.getByTestId('rename-view-save').props.accessibilityState).toEqual({ disabled: true, busy: true });
+      expect(view.queryByRole('button', { name: 'Guardado' })).toBeNull();
+      resolve(ok({})); await flush();
+      expect(view.queryByTestId('rename-view-save')).toBeNull();
+    });
+    it('a refusal from the server marks the button, until the name is edited', async () => {
+      mockRename.mockResolvedValue({ status: 'validation', message: 'Ese nombre no se puede usar.', meta });
+      const view = await renaming();
+      fireEvent.press(view.getByTestId('rename-view-save')); await flush();
+      expect(view.getByTestId('rename-view-save').props.accessibilityHint).toBe('Ese nombre no se puede usar.');
+      fireEvent.changeText(view.getByTestId('rename-view-name'), 'Uno más');
+      expect(view.getByTestId('rename-view-save').props.accessibilityHint).toBeUndefined();
+    });
+    it('a lost connection is not an error on the button: the outcome is unknown', async () => {
+      mockRename.mockResolvedValue({ status: 'unavailable', reason: 'network', meta });
+      const view = await renaming();
+      fireEvent.press(view.getByTestId('rename-view-save')); await flush();
+      expect(view.getByText('No pudimos cambiar el nombre. Probá de nuevo.')).toBeTruthy();
+      expect(view.getByTestId('rename-view-save').props.accessibilityHint).toBeUndefined();
+    });
   });
   it('P1-B5: whole names and figures, one tile per row when they do not fit two, and 44 pt edit targets', async () => {
     const rn = jest.requireActual<typeof import('react-native')>('react-native');

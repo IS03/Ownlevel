@@ -1,6 +1,6 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import {Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet} from 'react-native';
-import { LinkRow, AppText, Button, ChipGroup, Heading, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState } from '@/design-system';
+import { LinkRow, AppText, Button, ChipGroup, Heading, SaveButton, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState } from '@/design-system';
 import {useRouter} from 'expo-router';
 import {activities,sexes} from '@/settings/settings-model';
 import type {ConfigOperation,NutritionConfig} from '@/api/nutrition-config';
@@ -39,6 +39,8 @@ export function ConfigurationEditor({controller,state}:{controller:Configuration
  const leave=(action:()=>void)=>{if(pending)return;if(controller.dirty()&&!state.intent)Alert.alert('¿Descartar cambios?','Estos cambios todavía no están guardados.',[{text:'Seguir revisando',style:'cancel'},{text:'Descartar',style:'destructive',onPress:action}]);else action();};
  const field=(key:string,label:string,numeric=true)=><Field key={key} label={label} value={state.draft![key]} disabled={locked} error={state.errors[key]} numeric={numeric} onChange={v=>controller.change(key,v)}/>;
  const op=state.operation,draft=state.draft,config=state.config;
+ // Only the server's receipt is «done». An unknown outcome is not an error: it keeps «Comprobar cambio» instead of this button.
+ const received=!!state.intent?.receipt&&(pending||state.phase==='confirmed');
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>leave(()=>controller.close())}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollScreen safeAreaEdges={['top','left','right','bottom']} testID="nutrition-config-editor">
  <Heading level={2}>{op?titles[op]:'Configurar nutrición'}</Heading><AppText variant="label">Desde hoy{config?` · ${config.today}`:''}</AppText>
  <AppText muted>Configuración general. Los ajustes de un día y el historial permanecen independientes.</AppText>
@@ -62,12 +64,12 @@ export function ConfigurationEditor({controller,state}:{controller:Configuration
   </>:null}
   {op==='physical'?<PhysicalProfileFields draft={draft} change={(k,v)=>controller.change(k,v)} locked={locked} errors={state.errors} hasHistory={config?.physical.status==='ok'&&config.physical.data.hasWeightHistory}/>:null}
   {state.errors.form?<AppText accessibilityRole="alert">{state.errors.form}</AppText>:null}
-  {!locked?<Button label={`Guardar ${titles[op].toLowerCase()}`} onPress={()=>void controller.save()}/>:null}
+  {!locked||pending||received?<SaveButton label={`Guardar ${titles[op].toLowerCase()}`} state={received?'done':pending?'saving':'idle'} onPress={()=>void controller.save()}/>:null}
  </>:null}
  {state.message?<AppText accessibilityRole="alert">{state.message}</AppText>:null}
  {state.phase==='conflict'&&op?<Surface><Heading level={2}>Así quedaron tus datos</Heading>{config?<Truth config={config} op={op}/>:null}<Button label="Actualizar valores actuales" onPress={()=>void controller.load()} variant="secondary"/><Button label="Revisar mi cambio" disabled={state.loading||state.readError||!config||config[op].status!=='ok'} onPress={()=>controller.reviewTruth()}/></Surface>:null}
  {['uncertain','confirmed','blocked'].includes(state.phase)?<Button label={state.intent?.receipt?'Mostrar datos actualizados':'Comprobar cambio'} onPress={()=>void controller.recover()}/>:null}
- {pending?<LoadingState label="Guardando configuración"/>:null}
+ {pending&&!(op&&draft)?<LoadingState label="Guardando configuración"/>:null}
  {op&&!state.intent?<Button label="Volver a configuración" disabled={pending} variant="quiet" onPress={()=>leave(()=>controller.back())}/>:null}
  <Button label={state.intent?'Cerrar · retomar después':'Cerrar configuración'} disabled={pending} variant="quiet" onPress={()=>leave(()=>controller.close())}/>
  </ScrollScreen></KeyboardAvoidingView></Modal>;
