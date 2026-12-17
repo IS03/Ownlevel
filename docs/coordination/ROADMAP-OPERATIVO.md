@@ -2,7 +2,7 @@
 
 > **Corte inicial: 2026-11-09, Córdoba (Argentina).** Este documento es una guía operativa versionada, NO una prueba de que una tarea quedó ejecutada. Revalidar GitHub y el dispositivo antes de tomar decisiones. No modificar producción por el mero hecho de leer este plan.
 >
-> **Tablero ejecutivo canónico:** [Notion — OWNLEVEL Product Roadmap · Web + Mobile](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634). **Ejecución técnica:** [GitHub Issues](https://github.com/IS03/Ownlevel/issues) y [PRs](https://github.com/IS03/Ownlevel/pulls). **Prompts de arranque:** [PROMPTS-DE-CHATS.md](PROMPTS-DE-CHATS.md).
+> **Tablero canónico:** [ROADMAP.md](../../ROADMAP.md) (punto de situación vigente); GitHub es la fuente de verdad (decisión del PO, 17/12/2026). [Notion](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) es secundario. **Ejecución técnica:** [GitHub Issues](https://github.com/IS03/Ownlevel/issues) y [PRs](https://github.com/IS03/Ownlevel/pulls). **Prompts de arranque:** [PROMPTS-DE-CHATS.md](PROMPTS-DE-CHATS.md).
 >
 > Este archivo complementa [AGENTS.md](../../AGENTS.md), no modifica su arquitectura, convenciones, ni reglas de seguridad.
 
@@ -11,7 +11,7 @@
 ## 1. Regla de coordinación: una sola fuente por tipo de verdad
 
 - **GitHub `main`**: implementación integrada; **PR**: cambios propuestos; **issue**: alcance y criterios pendientes; **worktree local**: posible trabajo no publicado que NO es visible desde conectores remotos.
-- **Notion Roadmap principal**: visión ejecutiva, prioridades, dependencias, decisiones y bloqueos. No convertir un snapshot antiguo en estado actual sin comprobar las fuentes.
+- **ROADMAP.md** (desde el 17/12/2026): prioridades, dependencias, decisiones y bloqueos; manda sobre Notion. **Notion**: secundario, puede ir atrasado. No convertir un snapshot antiguo en estado actual sin comprobar las fuentes.
 - **Este documento**: procedimiento compartido entre chats/agentes y contexto compacto para reinicios. Actualizar cuando cambien la estrategia, los límites o la secuencia, no después de cada mensaje.
 - **El chat**: intercambio temporal; no único depósito de estados ni acuerdos.
 - **No automatizar cierres**: "programado" ≠ "PR creado" ≠ "mergeado" ≠ "Web READY" ≠ "binario iOS instalado" ≠ "probado físicamente".
@@ -130,7 +130,7 @@ Para decir **implementado**, exigir PR/commit y pruebas aplicables. Para decir *
 
 ## 9. Mantenimiento y autoridad
 
-- El **roadmap ejecutivo se mantiene en Notion**, y este archivo comparte el protocolo estable con agentes que trabajan desde GitHub. El estado vigente y lo siguiente se registran en el punto de situación de [ROADMAP.md](../../ROADMAP.md); Notion puede ir atrasado.
+- El **roadmap canónico es [ROADMAP.md](../../ROADMAP.md)** y GitHub es la fuente de verdad (decisión del PO, 17/12/2026). Notion es secundario y puede ir atrasado. Este archivo comparte el protocolo estable con agentes que trabajan desde GitHub.
 - **No duplicar el issue** completo en Notion o en este documento. Mantener links, etapa, dependencia y síntesis.
-- Si cambia la prioridad, actualizar **Notion**; si cambia el alcance/estado técnico, actualizar **issue/PR**; si cambia el protocolo de colaboración, actualizar **este Markdown / AGENTS** con revisión.
+- Si cambia la prioridad, actualizar **ROADMAP.md**; si cambia el alcance/estado técnico, actualizar **issue/PR**; si cambia el protocolo de colaboración, actualizar **este Markdown / AGENTS** con revisión.
 - Este snapshot queda fechado. El SHA `0b4a256` es la base del 09/11, **no una orden permanente para revertir commits posteriores**.
