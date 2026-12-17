@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { layout, motion } from './brand';
 import { AppIcon, appIconSize } from './icons';
 import { useReduceMotion } from './motion';
-import { Button } from './primitives';
+import { AppText, Button } from './primitives';
 import { radius } from './tokens';
 import { useOwnlevelTheme } from './theme';
 
@@ -18,11 +18,15 @@ const HEIGHT = layout.buttonHeight;
  * result. Visual only: the caller owns the write, when it is confirmed and how it is recovered; `done` is never assumed here, and an
  * unknown outcome is not an `error` (that flow keeps its own «Comprobar» / «Reintentar»). With Reduce Motion nothing narrows.
  */
-export function SaveButton({ label, state, error, disabled, onPress, testID, capsule = false, numeric = false }: {
+export function SaveButton({ label, accessibilityLabel, state, error, disabled, onPress, testID, capsule = false, compact = false, numeric = false }: {
   label: string; state: SaveButtonState;
   /** What failed, in the screen's own words. Announced on entering `error`; the screen keeps showing it. */
   error?: string | null;
   disabled?: boolean; onPress: () => void; testID?: string; capsule?: boolean; numeric?: boolean;
+  /** For a sheet's header bar: a small capsule as wide as its label, which keeps its size while the spinner or the check is in it. */
+  compact?: boolean;
+  /** When the visible label needs its object for VoiceOver (e.g. «Guardar fijadas»). Only used by `compact`. */
+  accessibilityLabel?: string;
 }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
   const [width, setWidth] = useState(0);
@@ -44,6 +48,17 @@ export function SaveButton({ label, state, error, disabled, onPress, testID, cap
     width: width - (width - HEIGHT) * shrink.value,
     borderRadius: capsule ? radius.full : radius.button + (HEIGHT / 2 - radius.button) * shrink.value,
   } : {});
+  if (compact) {
+    const off = !!disabled || working, ink = colors.onAction;
+    return <Pressable accessibilityRole="button" accessibilityLabel={state === 'saving' ? 'Guardando' : state === 'done' ? 'Guardado' : accessibilityLabel ?? label}
+      accessibilityHint={state === 'error' ? error || 'No se guardó' : undefined}
+      accessibilityState={{ disabled: off, busy: state === 'saving' }} disabled={off} onPress={onPress} testID={testID} style={styles.touch}>
+      <View style={[styles.small, { backgroundColor: colors.action, opacity: disabled && !working ? 0.4 : 1 }]}>
+        <AppText variant="subheadline" style={[styles.smallLabel, { color: ink, opacity: working ? 0 : 1 }]}>{label}</AppText>
+        {working ? <View style={styles.over}>{state === 'saving' ? <ActivityIndicator color={ink} size="small" /> : <AppIcon name="checkmark" color={ink} size={appIconSize.row} />}</View> : null}
+      </View>
+    </Pressable>;
+  }
   if (!working) return <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <Button capsule={capsule} numeric={numeric} label={label} icon={state === 'error' ? 'warning' : undefined} disabled={disabled}
       accessibilityHint={state === 'error' ? error || 'No se guardó' : undefined} onPress={onPress} testID={testID} />
@@ -58,5 +73,9 @@ export function SaveButton({ label, state, error, disabled, onPress, testID, cap
 
 const styles = StyleSheet.create({
   row: { alignItems: 'center' },
+  touch: { minHeight: layout.minTouch, minWidth: layout.minTouch, justifyContent: 'center', alignItems: 'flex-end' },
+  small: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: 'center' },
+  smallLabel: { fontWeight: '600' },
+  over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   pill: { height: HEIGHT, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });
