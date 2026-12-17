@@ -50,5 +50,6 @@ export type { NoticeAction, NoticePlacement, NoticeState } from './transient-not
 export { ScrollEdgeBlur } from './scroll-edge';
 export { ScrollHeader } from './scroll-header';
 export { BlockError } from './block-error';
+export { FieldRow, FormGroup } from './form-rows';
 export { SaveButton, type SaveButtonState } from './save-button';
 export { Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText } from './skeleton';
