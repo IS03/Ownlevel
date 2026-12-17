@@ -29,6 +29,8 @@ const unitNames: Record<SupplementUnit, [string, string]> = {
 export const unitOptionLabel = (unit: SupplementUnit) => {
   if (unit === 'custom') return 'Otra';
   const name = unitNames[unit][1];
+  // Symbols keep their case: uppercasing «µg» gives «Μg», which reads exactly like «Mg».
+  if (unit === 'g' || unit === 'mg' || unit === 'mcg' || unit === 'ml') return name;
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 export const formatAmount = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 4 }).format(value);
