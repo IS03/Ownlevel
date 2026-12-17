@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useNavigation, useRouter, useIsFocused, useFocusEffect } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { LinkRow, AppText, Button, Heading, TextField, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { BodyEditors, BodyStatus } from '@/body/body-screen';
@@ -199,15 +199,17 @@ export function ConfigurationScreen({ operation }: { operation: Operation }) {
   );
   const bmr = energy?.bmrKcal ?? null;
   const field = (key: string, label: string) => (
-    <TextField
-      label={label}
-      value={draft?.[key] ?? ''}
-      disabled={locked}
-      numeric
-      keyboardType="decimal-pad"
-      error={state?.errors[key]}
-      onChangeText={(v) => change(key, v)}
-    />
+    <FormGroup>
+      <FieldRow
+        label={label}
+        value={draft?.[key] ?? ''}
+        disabled={locked}
+        numeric
+        keyboardType="decimal-pad"
+        error={state?.errors[key]}
+        onChangeText={(v) => change(key, v)}
+      />
+    </FormGroup>
   );
   const openControl = (key: typeof control) => {
     if (locked) return;
