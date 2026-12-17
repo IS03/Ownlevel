@@ -300,7 +300,7 @@ Split work only for real reasons such as:
 
 - Manual operativo, estado histórico y protocolo de traspaso: [docs/coordination/ROADMAP-OPERATIVO.md](docs/coordination/ROADMAP-OPERATIVO.md).
 - Prompts de contexto para chats de Dirección, iOS/QA, Producto, Investigación y para retomar #402 con un único agente de código: [docs/coordination/PROMPTS-DE-CHATS.md](docs/coordination/PROMPTS-DE-CHATS.md).
-- Prioridades de producto: roadmap principal de Notion; el estado vigente y lo siguiente están en el último punto de situación de [ROADMAP.md](ROADMAP.md), y Notion puede ir atrasado. Estado de implementación: GitHub issues, PRs, commits y código; código local no publicado puede diferir y debe inspeccionarse antes de cambiar de rama.
+- Prioridades de producto y estado vigente: [ROADMAP.md](ROADMAP.md) (último punto de situación) manda sobre Notion; GitHub es la fuente de verdad (decisión del PO, 17/12/2026). Notion es secundario y puede ir atrasado. Estado de implementación: GitHub issues, PRs, commits y código; código local no publicado puede diferir y debe inspeccionarse antes de cambiar de rama.
 - WIP: un solo agente escribiendo código de producto para la tarea activa. QA e investigación pueden correr en paralelo sin editar archivos compartidos ni producción.
 - Los checkpoints de #402 y #441 de noviembre son antecedentes históricos; revalidar GitHub antes de retomar cualquier trabajo relacionado. No incorporar resultados experimentales sin un gate autorizado.
 - Diferenciar test automatizado, merge, despliegue Web, build de OWNLEVEL Diario, instalación y QA física. La QA física no bloquea merges por defecto pero nunca se supone realizada.
@@ -315,7 +315,7 @@ Split work only for real reasons such as:
 
 ## Documentation
 
-Notion contains:
+Notion contains (secondary; ROADMAP.md and GitHub win, PO decision 17/12/2026):
 - Product Roadmap;
 - Mobile milestone pages;
 - Implementation History.

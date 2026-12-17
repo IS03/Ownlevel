@@ -15,6 +15,17 @@ Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los 
 
 **Revisión 1 · 2026-12-03 · Especificación de producto aprobada.** Pendiente de autorización de ejecución y preflight F4.0. No implica fuente aprobada, licencia verificada para distribución, importación ni rendimiento medido. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [Biblioteca M9 y QA](../../mobile/m9-exercise-library-qa.md) · [Identidad](../../brand/ownlevel-marca/IDENTIDAD.md).
 
+## Decisiones vigentes del 17/12/2026 (F4.0)
+
+Registro completo en la [auditoría F4.0, «Decisiones del 17/12/2026»](../f4-0-audit-2026-12-17.md). Prevalecen sobre lo que se oponga más abajo, sin reescribirlo:
+
+- **Fuente y repo (D1, D2):** ningún contenido de RepDB en el repo público; datos e imágenes empaquetados en la build iOS desde una copia local fuera de git, con script y manifiesto de IDs y hashes. Reemplaza «recursos visuales bajo demanda con caché» de §1 y §9 para F4.1. Fallback: catálogo textual propio.
+- **Contenido de F4.1 (D3, D4):** nombre, alias, músculos e imágenes; sin técnica (§6, vista Técnica «no disponible») hasta un voseo revisado. Sin etiquetas de «seguridad» ni MET.
+- **Imágenes (D5, D6):** recuadro con su fondo, igual en claro y oscuro; sin imagen en las filas de la lista; original en la ficha.
+- **Atribución (D7):** créditos en Ajustes y una línea al pie de Explorar, «Exercise data by RepDB (repdb.co)».
+- **Sustitución (D8):** en F4 solo «agregar destino». El reemplazo de la tabla de §8 queda bloqueado hasta un EXPAND (serie no realizada) diseñado en F4.5.
+- **Spike (D9):** autorizado en simulador sin medición acreditada; la medición Release de §10–§11 espera el iPhone. Excepción al orden R1 aprobada por el PO.
+
 ## 1. Propósito, decisiones y alcance
 
 Enriquecer Entrenar con una biblioteca que permita descubrir ejercicios, aprender su ejecución y consultar rendimiento personal. Conservar la rapidez de la biblioteca habitual, identidad de ejercicios personales, rutinas, series, cargas, unidades, registros y récords. No sustituir Entrenar ni desarrollar un motor de estadísticas paralelo.

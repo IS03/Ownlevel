@@ -22,7 +22,7 @@ OWNLEVEL es una herramienta personal para entrenar, registrar alimentación y h�
 | [AGENTS.md](AGENTS.md) y [CLAUDE.md](CLAUDE.md) | Instrucciones de ingeniería, arquitectura, marca y seguridad obligatorias. |
 | Este ROADMAP.md | Visión de evolución, secuencia propuesta, límites, decisiones de producto y forma de colaboración. |
 | [Manual operativo](docs/coordination/ROADMAP-OPERATIVO.md) | Coordinación, traspasos, QA, trabajo local y builds. Los cortes fechados son históricos. |
-| [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Tablero ejecutivo e ideas; conciliar prioridades con este documento cuando cambien, no copiar estados antiguos. |
+| [Notion Roadmap](https://app.notion.com/p/3dba0fc666a481a0bf7fc3320ecdb634) | Secundario: ideas y tablero de consulta. Este documento manda sobre Notion y GitHub es la fuente de verdad (decisión del PO, 17/12/2026). |
 | [docs/product/specs/](docs/product/specs/) | Especificaciones aprobadas y revisiones de decisiones de nuevas funcionalidades. F1 Suplementos, F2 Integraciones nativas, F3 Widgets, F4 Biblioteca y F5 Intelligence. |
 | [GitHub Issues](https://github.com/IS03/Ownlevel/issues) | Alcance ejecutable, criterios, dependencias, referencias al spec y evidencia de resolución. |
 | Código, tests, migraciones, PRs y commits | Estado técnico comprobable; GitHub main no demuestra despliegue, binario instalado ni QA física. |
@@ -128,7 +128,7 @@ No iniciar F3 por leer el spec; reutilizar F1/F2 sin duplicar dominio, crear iss
 
 ### F4 — Biblioteca de ejercicios 2.0
 
-**Estado: especificación de producto aprobada y documentada (03/12/2026). F4.0 documental en PR [#820](https://github.com/IS03/Ownlevel/pull/820) ([auditoría](docs/product/f4-0-audit-2026-12-17.md)); spike, medición e importación pendientes de autorización.** Fuente canónica: [docs/product/specs/exercise-library.md](docs/product/specs/exercise-library.md). [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md) documenta la base personal existente.
+**Estado: especificación de producto aprobada y documentada (03/12/2026). F4.0 documental cerrada ([#820](https://github.com/IS03/Ownlevel/pull/820), [auditoría y decisiones del 17/12](docs/product/f4-0-audit-2026-12-17.md)); spike en simulador en curso (D9); medición Release pendiente del iPhone.** Fuente canónica: [docs/product/specs/exercise-library.md](docs/product/specs/exercise-library.md). [M9 biblioteca](docs/mobile/m9-exercise-library-qa.md) documenta la base personal existente.
 
 - Mis ejercicios + Explorar, catálogo curado de aproximadamente 150 ejercicios, ficha General/Rendimiento/Técnica, favoritos en ambas bibliotecas, búsqueda local y filtros, anatomía interactiva, músculos principales/secundarios, alternativas, historial/récords y notas.
 - Crear desde catálogo o vincular existentes mediante confirmación manual y desvinculación reversible; conservar IDs personales, rutinas, series, cargas, modos históricos y estadísticas. No fusionar por nombre ni sobrescribir datos personales.
