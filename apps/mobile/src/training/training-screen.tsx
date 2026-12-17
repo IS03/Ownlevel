@@ -9,7 +9,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useMobileApi } from '@/api';
 import type { ResourceRefreshTrigger } from '@/api/resource';
-import { ScrollScreen, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { ScrollScreen, spacing, useOwnlevelTheme, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
 import { homeDay, weekDates, mondayOf } from '@/home/home-day';
 import { homeResource } from '@/home/home-resource';
 import { useSharedHomeRead } from '@/home/shared-home-read';
@@ -138,9 +138,9 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
       scrollEdge edgeExtra={CALENDAR_TOP_GAP + 56}
       refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling}
         tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.surface} testID="training-refresh-control" />} testID="training-screen">
-      {home.status === 'loading' && currentCalendar.status === 'loading' ? <View style={{ gap: 12 }} testID="training-loading">
-        <SkeletonBlock height={140} /><SkeletonBlock height={190} /><SkeletonBlock height={160} />
-      </View> : <TrainingHubDashboard calendar={currentCalendar} home={home} now={clock.getTime()} observedSessions={cache.observedSessions(today)}
+      {home.status === 'loading' && currentCalendar.status === 'loading' ? <Skeleton label="Cargando Entrenar" testID="training-loading">
+        <SkeletonText variant="largeTitle" width="42%" /><SkeletonButton /><SkeletonSection titleWidth="30%"><SkeletonRows count={3} /></SkeletonSection>
+      </Skeleton> : <TrainingHubDashboard calendar={currentCalendar} home={home} now={clock.getTime()} observedSessions={cache.observedSessions(today)}
         onContinue={id => toSession(id)} onLibrary={onLibrary} onCompare={params => router.push({ pathname: '/(tabs)/train/insights', params })} onOpenDay={openDay} onPlay={id => starter.start({ routineId: id })} onRefresh={refresh}
         onRoutine={id => router.push(`/(tabs)/train/routines/${id}`)} onSession={id => router.push(`/(tabs)/train/history/${id}`)}
         onStart={newSession.open} today={today} week={week} />}

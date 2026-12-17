@@ -6,7 +6,7 @@ import { settledWrites } from '@/api/confirmed-read-cache';
 import { readHistorySession } from '@/api/history-session';
 import type { MobileApiClient } from '@/api/client';
 import { fetchTrainingDay, fetchTrainingHistory, fetchTrainingHistoryExercises, fetchTrainingHistoryMonth, type TrainingHistoryExercise, type TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, EmptyState, SkeletonBlock, Surface, TextField, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, EmptyState, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { formatDuration } from '@/home/format';
 import { historyReturnParams } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -81,7 +81,7 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
     <AppText variant="title2">{historyDayLabel(date, today)}</AppText>
     <Pressable accessibilityRole="button" hitSlop={8} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></Pressable>
   </View>;
-  if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? null
+  if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? <Skeleton label="Cargando el día"><SkeletonRows count={2} /></Skeleton>
     : <Surface><AppText muted variant="caption">No pudimos cargar este día.</AppText><Button label="Reintentar" variant="secondary" onPress={() => void reload()} /></Surface>}</View>;
   const { sessions, summary } = state.data, volume = volumeLabel(summary.volumeKg), duration = formatDuration(summary.durationMilliseconds);
   return <View style={styles.group} testID="history-day">
@@ -107,7 +107,7 @@ function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: Mo
   const { state, reload } = useFocusedRead(load);
   const [more, setMore] = useState<More | null>(null);
   useEffect(() => { if (refreshKey) void reload(); }, [refreshKey, reload]);
-  if (state.status !== 'ready') return state.status === 'loading' ? null : <Surface style={styles.group}>
+  if (state.status !== 'ready') return state.status === 'loading' ? <Skeleton label="Cargando sesiones"><SkeletonText variant="caption" width="30%" /><SkeletonRows count={5} /></Skeleton> : <Surface style={styles.group}>
     <AppText muted>No pudimos cargar tus sesiones. Tus datos siguen seguros.</AppText><Button label="Reintentar" onPress={() => void reload()} /></Surface>;
   const extra = more?.base === state.data ? more : null;
   const sessions = extra ? mergeHistoryPage(state.data.sessions, extra.sessions) : state.data.sessions;

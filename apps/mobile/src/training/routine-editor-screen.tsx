@@ -9,7 +9,7 @@ import { fetchRoutineDetail, replaceRoutineTemplate, setMobileTrainingRoutineSta
 import type { RoutineDetail, RoutineTemplatePayload } from '@/api/routine-editor';
 import type { MobileApiMutationResult } from '@/api/results';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { appendExercises, draftFromTargets, isTargetsDirty, targetsFromDraft, templatePayload, validateTargetsDraft, type TargetsDraft } from './routine-editor-model';
@@ -196,7 +196,7 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
   // NativeTabs includes its bar in the iOS safe area. Count that obstruction once.
   const overlayBottom = Platform.OS === 'ios' ? insets.bottom + spacing.sm : footerInset;
   const content = !detail ? <View style={[styles.state, { backgroundColor: colors.background }]}>
-    {state.status === 'loading' && !notFound ? <View testID="routine-editor-loading"><SkeletonBlock height={64} /><SkeletonBlock height={150} /></View>
+    {state.status === 'loading' && !notFound ? <Skeleton label="Cargando rutina" testID="routine-editor-loading"><SkeletonText variant="subheadline" width="40%" /><SkeletonButton /><SkeletonSection titleWidth="36%"><SkeletonRows card count={4} /></SkeletonSection></Skeleton>
       : <UnavailableState title={notFound ? 'No encontramos la rutina' : 'No pudimos cargar la rutina'} description={notFound ? 'Esta rutina ya no está disponible.' : 'Tu rutina sigue segura. Revisá la conexión e intentá nuevamente.'}
         action={<Button label={notFound ? 'Volver a Rutinas' : 'Reintentar'} onPress={() => { if (notFound) router.dismissTo('/(tabs)/train/routines'); else void refresh(); }} />} />}
   </View> : <DragScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled"

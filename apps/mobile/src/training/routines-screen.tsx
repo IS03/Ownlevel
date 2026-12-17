@@ -11,11 +11,7 @@ import { isDeniedRead } from '@/api/resource';
 import { useCachedRead } from '@/api/use-cached-read';
 import type { MobileTrainingRoutine } from '@/api/routines';
 import type { MobileApiMutationResult } from '@/api/results';
-import {
-  PullRefreshControl,
-  AppIcon, AppText, Button, EmptyState, GlassSurface, InlineUnavailable,
-  Separator, SkeletonBlock, Surface, UnavailableState, motionDurations, pressedStyle, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion,
-} from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, Separator, Surface, UnavailableState, motionDurations, pressedStyle, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
@@ -294,7 +290,7 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
   </>;
 
   const content = !current && state.status === 'loading' ? <RoutinesScrollScreen testID="routines-loading">
-    <SkeletonBlock height={24} width={120} /><Surface><SkeletonBlock height={64} /><SkeletonBlock height={64} /><SkeletonBlock height={64} /></Surface>
+    <Skeleton label="Cargando rutinas"><SkeletonSection titleWidth="32%"><SkeletonRows card count={4} /></SkeletonSection></Skeleton>
   </RoutinesScrollScreen> : !current ? <RoutinesScrollScreen testID="routines-unavailable">
     <UnavailableState action={<Button label="Reintentar" onPress={runRefresh} />} description="Revisá la conexión e intentá de nuevo." title={`No pudimos cargar ${title}`} />
   </RoutinesScrollScreen> : <RoutinesScrollScreen canCancelContentTouches={!orderDraft}

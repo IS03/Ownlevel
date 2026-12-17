@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { exerciseSetLabel } from './exercise-detail-model';
 import { GroupChip } from './group-chip';
 import { HistoryScroll, ReadStateScreen, StaleNotice } from './history-components';
@@ -30,6 +30,16 @@ function ExerciseHistoryScope({ exerciseId, initialRoutineId }: { exerciseId: st
   // A fresh scope never presents old highlights as if they belonged to the new filter.
   return <ExerciseHistoryContent key={routineId ?? 'all'} exerciseId={exerciseId} routineId={routineId} options={options} overallBest={overallBest} name={name}
     onRead={(routines, best, exerciseName) => { setOptions(routines); setName(exerciseName); if (routineId === null) setOverallBest(best); }} onRoutineChange={setRoutineId} />;
+}
+
+function HistoryLoading() {
+  return <>
+    <SkeletonText variant="subheadline" width="55%" />
+    <View style={styles.last}><SkeletonText variant="caption" width="35%" /><SkeletonText variant="heroNumber" width="70%" /></View>
+    <SkeletonBlock height={CHART_H} />
+    <SkeletonText variant="caption" width="25%" />
+    <SkeletonRows count={4} />
+  </>;
 }
 
 /** «Última vez» as the screen's one big number, with «Récord» beside it when it is. */
@@ -129,7 +139,7 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
     <GroupChip label="Todas" selected={routineId === null} onPress={() => onRoutineChange(null)} />
     {options.map(option => <GroupChip key={option.id} label={option.name} selected={routineId === option.id} onPress={() => onRoutineChange(option.id)} />)}
   </ScrollView> : null;
-  if (state.status !== 'ready') return <>{screen}<ReadStateScreen frame={scroll => <ScrollHeaderScreen title={name} fallback="/(tabs)/train">{scroll}</ScrollHeaderScreen>} header={filters} state={state} onRetry={() => void reload()} testID="exercise-history" notFoundTitle="Ejercicio no disponible" /></>;
+  if (state.status !== 'ready') return <>{screen}<ReadStateScreen frame={scroll => <ScrollHeaderScreen title={name} fallback="/(tabs)/train">{scroll}</ScrollHeaderScreen>} header={filters} loading={<HistoryLoading />} state={state} onRetry={() => void reload()} testID="exercise-history" notFoundTitle="Ejercicio no disponible" /></>;
   const { exercise, latest, best, sessions, hasMore } = state.data;
   const mode = exercise.weightMode ?? 'Peso total', unit = weightModeUnit(exercise.weightMode);
   const markText = (mark: TrainingHistoryMark | null) => mark ? exerciseSetLabel({ actualWeightKg: mark.weightKg, actualReps: mark.reps }, mode) : '—';

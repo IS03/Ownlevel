@@ -1,6 +1,6 @@
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, InlineUnavailable, SkeletonBlock, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, InlineUnavailable, Skeleton, SkeletonRows, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { trainingRoutineColor } from './routine-colors';
 import { plural, sessionRowTiming, sessionTotals, volumeLabel } from './history-model';
 import type { ReadState } from './use-read';
@@ -53,15 +53,17 @@ export function HistoryScroll({ children, testID, contentContainerStyle, content
 }
 
 /** Loading / unavailable / not-found screens shared by history reads. Returns null when ready. */
-export function ReadStateScreen<T>({ state, onRetry, notFoundTitle = 'No disponible', testID, header, frame = scroll => scroll }: {
+export function ReadStateScreen<T>({ state, onRetry, notFoundTitle = 'No disponible', testID, header, loading, frame = scroll => scroll }: {
   state: ReadState<T>; onRetry: () => void; notFoundTitle?: string; testID: string; header?: React.ReactNode;
+  /** The shape of the screen being read; a short list when not given. */
+  loading?: React.ReactNode;
   /** Wraps the scroller, for a screen that draws its own header over it. */
   frame?: (scroll: React.ReactElement<ScrollViewProps>) => React.ReactElement;
 }) {
   if (state.status === 'ready') return null;
   return frame(<HistoryScroll testID={`${testID}-${state.status}`}>
     {header}
-    {state.status === 'loading' ? <><SkeletonBlock height={72} /><SkeletonBlock height={88} /><SkeletonBlock height={88} /></>
+    {state.status === 'loading' ? <Skeleton>{loading ?? <SkeletonRows count={4} />}</Skeleton>
       : state.status === 'not_found' ? <UnavailableState title={notFoundTitle} description="Puede que se haya eliminado o que no pertenezca a tu cuenta." />
         : <UnavailableState title="No pudimos cargar los datos" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
           action={<Button label="Reintentar" onPress={onRetry} />} />}

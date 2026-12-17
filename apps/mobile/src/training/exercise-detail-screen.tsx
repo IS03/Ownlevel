@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'rea
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useApiResource } from '@/api';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, Heading, InlineUnavailable, ListRow, Separator, SkeletonBlock, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppText, Heading, InlineUnavailable, ListRow, Separator, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -57,7 +57,7 @@ export function ExerciseDetailScreen() {
         updateCompactTitle();
       }}
       refreshControl={<PullRefreshControl tintColor={colors.primary} onRefresh={() => locked ? undefined : Promise.all([refresh(), last.refresh()])} />}>
-      {!exercise ? !library.current && library.state.status === 'loading' ? <SkeletonBlock height={200} /> : !library.catalog ? <InlineUnavailable message="No pudimos cargar el ejercicio." actionLabel="Reintentar" onAction={() => void refresh()} /> : <UnavailableState title="No encontramos el ejercicio" description="Ya no está disponible en tu biblioteca." /> : <>
+      {!exercise ? !library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicio"><SkeletonText variant="largeTitle" width="66%" /><SkeletonText variant="subheadline" width="45%" /><SkeletonSection titleWidth="60%"><SkeletonRows count={2} detail={false} /></SkeletonSection><SkeletonSection titleWidth="34%" /></Skeleton> : !library.catalog ? <InlineUnavailable message="No pudimos cargar el ejercicio." actionLabel="Reintentar" onAction={() => void refresh()} /> : <UnavailableState title="No encontramos el ejercicio" description="Ya no está disponible en tu biblioteca." /> : <>
         <AppText key={titleKey} accessibilityRole="header" variant="largeTitle" testID="exercise-full-name" onLayout={({ nativeEvent: { layout } }) => {
           if (titleKey === null) return;
           measuredTitle.current = { key: titleKey, bottom: layout.y + layout.height };
@@ -88,7 +88,7 @@ export function ExerciseDetailScreen() {
         </View>
         <View style={styles.section} testID="exercise-detail-last">
           <Heading level={2}>Última vez</Heading>
-          {!lastRead && last.state.status === 'loading' ? <SkeletonBlock height={80} /> : !lastRead ? <InlineUnavailable message="No pudimos cargar la última vez." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : <>
+          {!lastRead && last.state.status === 'loading' ? <Skeleton label="Cargando la última vez"><SkeletonText variant="subheadline" width="55%" /><SkeletonRows count={3} detail={false} /></Skeleton> : !lastRead ? <InlineUnavailable message="No pudimos cargar la última vez." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : <>
             {last.state.status !== 'ready' ? <InlineUnavailable message="Mostramos la última lectura confirmada del historial." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : null}
             {!lastRead.data.latest ? <AppText muted>Todavía no lo hiciste.</AppText> : <>
               <AppText muted numeric variant="subheadline">{dayHeading(lastRead.data.latest.logDate)} · {lastRead.data.latest.routineName}</AppText>
