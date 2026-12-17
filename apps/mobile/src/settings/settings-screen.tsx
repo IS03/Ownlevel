@@ -3,7 +3,7 @@ import { openLegal } from '@/platform/legal';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
 import { AppText, Heading, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
@@ -162,6 +162,13 @@ export function SettingsScreen() {
             title="Avisos"
             onPress={() => router.push('/settings/notices')}
           >{notices.ready ? noticesSummary(notices.preferences) : session ? 'Cargando preferencias' : 'Preferencias no disponibles'}</EditorialRow>,
+          // Deep links and, later, App Intents and the icon menu: iOS only.
+          ...(Platform.OS === 'ios' ? [<EditorialRow
+            key="integrations"
+            large
+            title="Integraciones"
+            onPress={() => router.push('/settings/integrations')}
+          >Atajos y enlaces</EditorialRow>] : []),
           <EditorialRow
             key="account"
             large

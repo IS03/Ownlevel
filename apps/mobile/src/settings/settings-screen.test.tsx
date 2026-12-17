@@ -185,6 +185,7 @@ describe('Editorial settings', () => {
       ['Datos físicos', '/settings/physical'],
       ['Métricas', '/settings/metrics'],
       ['App', '/settings/app'],
+      ['Integraciones', '/settings/integrations'],
     ] as const) {
       fireEvent.press(view.getByLabelText(label));
       expect(mockPush).toHaveBeenCalledWith(path);

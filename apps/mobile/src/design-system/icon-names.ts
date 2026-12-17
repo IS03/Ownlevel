@@ -29,6 +29,8 @@ export type AppIconName =
   | 'chevronDown'
   | 'chevronLeft'
   | 'chevronRight'
+  | 'chevronUp'
+  | 'share'
   | 'clockOutline'
   | 'clock'
   | 'hourglass'
@@ -107,6 +109,8 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   chevronDown: 'chevron.down',
   chevronLeft: 'chevron.left',
   chevronRight: 'chevron.right',
+  chevronUp: 'chevron.up',
+  share: 'square.and.arrow.up',
   clockOutline: 'clock',
   clock: 'clock.fill',
   hourglass: 'hourglass',

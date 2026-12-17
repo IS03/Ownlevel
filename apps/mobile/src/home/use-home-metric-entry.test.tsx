@@ -1,8 +1,10 @@
+// First import on purpose: the hoisted mock factories below use `jest` from here, and `@/design-system` already loads
+// `@/nutrition/day-format` (app-sheet → integrations/open-surfaces → integrations/store), which runs one of them.
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import type { MobileApiClient } from '@/api/client';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import { clearConfirmedReads, confirmedReads } from '@/api/confirmed-read-cache';
