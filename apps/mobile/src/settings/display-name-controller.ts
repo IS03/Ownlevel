@@ -1,4 +1,4 @@
-import type { MobileApiReadResult, MobileApiRequestResult } from '@/api/results';
+import { isDeniedResult, type MobileApiReadResult, type MobileApiRequestResult } from '@/api/results';
 import { normalizeDisplayName, type DisplayNameIntent, type DisplayNameReceipt, type ProfileIdentity } from '@/api/profile-identity';
 import type { DisplayNameIntentRepository, StoredDisplayNameIntent } from './display-name-storage';
 
@@ -8,7 +8,8 @@ export type DisplayNameApi = {
 };
 export type DisplayNameEditor = { baseline: ProfileIdentity; draft: string };
 export type DisplayNameState = {
-  read: { status: 'loading' | 'ready' | 'unavailable'; identity: ProfileIdentity | null; stale: boolean };
+  /** `denied`: the server answered 401 or 403, so the name read before is dropped. */
+  read: { status: 'loading' | 'ready' | 'unavailable' | 'denied'; identity: ProfileIdentity | null; stale: boolean };
   phase: 'loading' | 'idle' | 'pending' | 'uncertain' | 'confirmed' | 'conflict' | 'blocked';
   editor: DisplayNameEditor | null; intent: StoredDisplayNameIntent | null; message: string | null; notice: string | null;
 };
@@ -41,6 +42,12 @@ export class DisplayNameController {
     try { result = await this.api.read(); } catch { result = unavailable; }
     if (this.disposed || generation !== this.generation) return false;
     if (result.status === 'ok') { this.update({ read: { status: 'ready', identity: result.data, stale: false } }); return true; }
+    if (isDeniedResult(result)) {
+      // An editor without a sent change holds only what was read and typed here; a durable intent stays for its recovery.
+      this.update({ read: { status: 'denied', identity: null, stale: false },
+        ...(this.state.intent ? {} : { editor: null, message: null, phase: this.state.phase === 'conflict' ? 'idle' : this.state.phase }) });
+      return false;
+    }
     this.update({ read: this.state.read.identity ? { ...this.state.read, stale: true } : { status: 'unavailable', identity: null, stale: false } });
     return false;
   }

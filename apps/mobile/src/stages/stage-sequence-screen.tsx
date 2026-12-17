@@ -7,7 +7,8 @@ import {
   AppText,
   Button,
   LinkRow,
-  TextField,
+  FieldRow,
+  FormGroup,
   brandTokens,
   pressedStyle,
   useOwnlevelTheme,
@@ -122,13 +123,16 @@ export function StageSequenceScreen() {
           )
         ) : (
           <>
-            <TextField
-              label="Nombre de la secuencia"
-              value={sequence.name}
-              maxLength={80}
-              disabled={locked}
-              onChangeText={(name) => setSequence({ ...sequence, name })}
-            />
+            <FormGroup>
+              <FieldRow
+                wide
+                label="Nombre de la secuencia"
+                value={sequence.name}
+                maxLength={80}
+                disabled={locked}
+                onChangeText={(name) => setSequence({ ...sequence, name })}
+              />
+            </FormGroup>
             <EditorialRow
               title="Inicio"
               disabled={locked}

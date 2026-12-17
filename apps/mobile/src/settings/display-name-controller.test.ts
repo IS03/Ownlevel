@@ -135,6 +135,30 @@ describe('Display name controller', () => {
     expect(x.controller.getSnapshot().read).toMatchObject({ status: 'ready', stale: true, identity: { displayName: 'Nacho' } });
   });
 
+  it.each([
+    ['401', { status: 'unauthorized' as const, meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' as const } }],
+    ['403', { status: 'unavailable' as const, reason: 'auth' as const, meta: { ...meta, httpStatus: 403, outcome: 'unavailable' as const } }],
+  ])('a %s drops the name read before and its open editor; a later read brings it back', async (_code, denied) => {
+    const truth = { displayName: 'Nacho', version: v1 };
+    const read = jest.fn<DisplayNameApi['read']>().mockResolvedValue(ok(truth));
+    const controller = new DisplayNameController({ read, write: jest.fn<DisplayNameApi['write']>() }, { read: async () => null, write: async () => {}, clear: async () => {} } as unknown as DisplayNameIntentRepository);
+    await controller.initialize();
+    controller.open();
+    expect(controller.getSnapshot().editor).not.toBeNull();
+    read.mockResolvedValueOnce(denied);
+    await expect(controller.load()).resolves.toBe(false);
+    expect(controller.getSnapshot()).toMatchObject({ read: { status: 'denied', identity: null, stale: false }, editor: null, phase: 'idle' });
+    await expect(controller.load()).resolves.toBe(true);
+    expect(controller.getSnapshot().read).toEqual({ status: 'ready', identity: truth, stale: false });
+  });
+  it('a network failure after a confirmed read keeps the name, as stale', async () => {
+    const truth = { displayName: 'Nacho', version: v1 };
+    const read = jest.fn<DisplayNameApi['read']>().mockResolvedValueOnce(ok(truth)).mockResolvedValue(unavailable);
+    const controller = new DisplayNameController({ read, write: jest.fn<DisplayNameApi['write']>() }, { read: async () => null, write: async () => {}, clear: async () => {} } as unknown as DisplayNameIntentRepository);
+    await controller.initialize();
+    await controller.load();
+    expect(controller.getSnapshot().read).toEqual({ status: 'ready', identity: truth, stale: true });
+  });
   it('intents are namespaced per user', async () => {
     const storage = memoryStorage();
     const owner = setup('owner', storage);

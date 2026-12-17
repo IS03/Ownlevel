@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
+import { useDeniedReads } from '@/api/use-denied-reads';
 import type { ProgressEditorialFinding, ProgressOverview, ProgressDestination, ProgressSpark } from '@/api/progress';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, GlassSurface, brandTokens, radius, useOwnlevelTheme, ChipGroup, SegmentedControl, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, usePullRefresh, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, GlassSurface, brandTokens, radius, useOwnlevelTheme, ChipGroup, SegmentedControl, SkeletonBlock, UnavailableState, spacing, usePullRefresh, useReduceMotion } from '@/design-system';
 import { exactPeriodRange } from '@/insights/period-model';
 import { progressStateForRange, shortRange, type DateRange } from './progress-range';
 import { usePanoramaReads } from './panorama-resource';
@@ -152,6 +153,7 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
     const refreshAll = useCallback(async () => { await Promise.all([refresh(), refreshHistory(), refreshReport(), refreshViews()]); },
       [refresh, refreshHistory, refreshReport, refreshViews]);
     const pull = usePullRefresh(refreshAll);
+    const denied = useDeniedReads([summary, history, report, views]);
     const historyLoading = history.state.status === 'loading', reportLoading = report.state.status === 'loading';
     const waiting = state.status === 'loading' || historyLoading || reportLoading || views.state.status === 'loading';
     const [expiredWindow, setExpiredWindow] = useState<{ client: typeof client; today: string } | null>(null);
@@ -189,12 +191,16 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
         if (next) setState({ ...next, compare: { kind: 'none' } });
         router.push('/(tabs)/progress/trends/meal-times');
     };
+    if (denied) return <ProgressScroll root periodControls={false} title="Progreso" testID="progress-overview">
+      <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión."
+        action={<Button label="Reintentar" onPress={() => void refreshAll()} />} />
+    </ProgressScroll>;
     return <>
       <ProgressScroll root periodControls={false} title="Progreso" testID="progress-overview" refreshControl={<RefreshControl {...pull} />}>
         {holding ? <PanoramaSkeleton />
           : data ? <>
-            {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Conservamos la última lectura confirmada."
-              actionLabel="Reintentar" onAction={() => void refreshAll()} /> : null}
+            {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Conservamos la última lectura confirmada."
+              onRetry={() => void refreshAll()} /> : null}
             <Animated.View entering={reduced ? undefined : FadeIn.duration(brandTokens.motion.duration.fast)} style={styles.overview}>
               <ProgressPanorama data={data} daily={daily} onOpen={open} points={points} onPoint={onPoint}
                 previewKind={previewKind} onPreviewKind={onPreviewKind} expanded={contextOpen} onToggle={onContextToggle} />

@@ -48,7 +48,7 @@ describe('session exercise picker on the iOS body', () => {
     const create = () => view.getAllByTestId('native-Button').find(node => !node.props.label)!;
     expect(labelOf(create())).toBe('Crear ejercicio nuevo'); search(view, 'Nuevo'); expect(labelOf(create())).toBe('Crear “Nuevo”');
     fireEvent(create(), 'buttonPress'); expect(onCreate).toHaveBeenCalledWith('Nuevo'); view.unmount();
-    mockResource.mockReturnValue({ state: { status: 'unavailable' }, refresh: jest.fn() }); const failed = sheet().view;
+    mockResource.mockReturnValue({ state: { status: 'unavailable', reason: 'network', result: { status: 'unavailable', reason: 'network', meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' } } }, refresh: jest.fn() }); const failed = sheet().view;
     expect(failed.getByText('No pudimos cargar la biblioteca.')).toBeTruthy(); expect(failed.queryAllByTestId('native-LazyVStackView')).toHaveLength(0);
   });
   it('filters rows by the search without changing the others', () => {

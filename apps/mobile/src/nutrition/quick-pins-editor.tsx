@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { AppIcon, AppSheet, AppText, Surface, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, SaveButton, Surface, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { QUICK_PINS_MAX, type QuickOption } from '@/api/nutrition-quick';
 import type { QuickPinsController, QuickPinsDraftBase, QuickPinsState } from './quick-pins-controller';
@@ -102,12 +102,8 @@ function EditorBody({ controller, state, saved, start, saving, locked, onSaving,
       <Pressable accessibilityRole="button" accessibilityLabel="Cancelar" onPress={() => dismiss()} disabled={locked}
         accessibilityState={{ disabled: locked }} style={styles.barButton} testID="quick-pins-cancel"><AppText variant="body" style={{ color: colors.text }}>Cancelar</AppText></Pressable>
       <AppText accessibilityRole="header" variant="headline" style={styles.title}>Fijadas</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Guardar fijadas" accessibilityState={{ disabled: !dirty || !editable || conflict, busy }}
-        disabled={!dirty || !editable || conflict} onPress={() => void save()} style={[styles.barButton, styles.end]} testID="quick-pins-save">
-        <View style={[styles.capsule, { backgroundColor: colors.primary, opacity: !dirty || !editable || conflict ? 0.4 : 1 }]}>
-          <AppText variant="subheadline" style={{ color: colors.onPrimary, fontWeight: '600' }}>{busy ? 'Guardando…' : 'Guardar'}</AppText>
-        </View>
-      </Pressable>
+      <SaveButton compact label="Guardar" accessibilityLabel="Guardar fijadas" state={busy ? 'saving' : 'idle'}
+        disabled={!dirty || !editable || conflict} onPress={() => void save()} testID="quick-pins-save" />
     </View>
     {conflict ? <Surface style={styles.notice} testID="quick-pins-editor-conflict">
       <AppText accessibilityLiveRegion="polite" variant="footnote">{stale ? 'Tus fijadas cambiaron en otro dispositivo mientras editabas. No guardamos nada.' : state.message}</AppText>
@@ -226,9 +222,8 @@ function DraftRow({ id, name, detail, gone, index, count, disabled, order, onMov
 const styles = StyleSheet.create({
   top: { gap: 12, paddingBottom: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 52, paddingTop: 4 },
-  barButton: { minHeight: 44, minWidth: 44, justifyContent: 'center' }, end: { alignItems: 'flex-end' },
+  barButton: { minHeight: 44, minWidth: 44, justifyContent: 'center' },
   title: { flex: 1, textAlign: 'center' },
-  capsule: { minHeight: 34, paddingHorizontal: 14, borderRadius: brandTokens.radius.full, justifyContent: 'center' },
   notice: { gap: 8 }, actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16 }, action: { minHeight: 44, justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56, paddingVertical: 6 },
   text: { flex: 1, gap: 2 }, section: { paddingTop: 12 }, empty: { paddingVertical: 12 },

@@ -43,6 +43,19 @@ describe('FieldRow', () => {
     expect(StyleSheet.flatten(input(ui(field({ wide: true }))).props.style).textAlign).toBeUndefined();
   });
 
+  it('a multiline field goes under its label, with room for a few lines, at the default text size', () => {
+    const node = input(ui(<FieldRow label="Cantidad" multiline value="" onChangeText={onChangeText} />));
+    expect(node.props.multiline).toBe(true);
+    const style = StyleSheet.flatten(node.props.style);
+    expect(style.textAlign).toBeUndefined();
+    expect(style.textAlignVertical).toBe('top');
+    expect(style.minHeight).toBeGreaterThanOrEqual(88);
+  });
+
+  it('a field is single line unless it asks for more', () => {
+    expect(input(ui(field())).props.multiline).toBe(false);
+  });
+
   it('shows the hint, and the error in its place as an alert', () => {
     const view = ui(field({ hint: 'Sin hora se guarda la del registro.' }));
     expect(view.getByText('Sin hora se guarda la del registro.')).toBeTruthy();

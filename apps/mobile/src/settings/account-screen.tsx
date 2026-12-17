@@ -7,10 +7,13 @@ import { useMobileAuth } from '@/auth';
 import {
   AppIcon,
   AppText,
+  BlockError,
   Button,
   GlassSurface,
   Heading,
+  Skeleton,
   SkeletonBlock,
+  UnavailableState,
   brandTokens,
   pressedStyle,
   useOwnlevelTheme,
@@ -77,6 +80,32 @@ export function AccountScreen() {
         },
       },
     ]);
+  const signOutControl = leaving ? (
+    <ActivityIndicator accessibilityLabel="Cerrando sesión" />
+  ) : (
+    // A control, so native glass; destructive color because it takes you out of the app.
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Cerrar sesión"
+      onPress={logout}
+      style={({ pressed }) => pressedStyle(pressed, reduced)}
+    >
+      <GlassSurface interactive style={styles.signOut}>
+        <AppText variant="headline" style={{ color: colors.danger }}>
+          Cerrar sesión
+        </AppText>
+      </GlassSurface>
+    </Pressable>
+  );
+  // A denied read closes the screen; signing out stays at hand, since that is what may fix it.
+  if (state?.read.status === 'denied') return (
+    <EditorialScreen>
+      <ScreenTitle>Cuenta</ScreenTitle>
+      <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión."
+        action={<Button label="Reintentar" onPress={() => void controller?.load()} />} />
+      {signOutControl}
+    </EditorialScreen>
+  );
   return (
     <View style={{ flex: 1 }}>
       <EditorialScreen>
@@ -128,9 +157,9 @@ export function AccountScreen() {
             <Heading>{identity.displayName ?? 'Elegí tu nombre'}</Heading>
           </Pressable>
         ) : state?.read.status === 'unavailable' ? (
-          <Button label="Volver a buscar tu nombre" onPress={() => void controller?.load()} />
+          <BlockError message="No pudimos cargar tu nombre." onRetry={() => void controller?.load()} testID="account-name-error" />
         ) : (
-          <SkeletonBlock height={50} width="70%" />
+          <Skeleton label="Cargando tu nombre"><SkeletonBlock height={50} width="70%" /></Skeleton>
         )}
         {state?.phase === 'conflict' ? (
           <View accessibilityLiveRegion="polite" style={{ gap: 12 }}>
@@ -177,23 +206,7 @@ export function AccountScreen() {
             No pudimos comprobar tu sesión ahora. Seguís en tu cuenta.
           </AppText>
         ) : null}
-        {leaving ? (
-          <ActivityIndicator accessibilityLabel="Cerrando sesión" />
-        ) : (
-          // A control, so native glass; destructive color because it takes you out of the app.
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar sesión"
-            onPress={logout}
-            style={({ pressed }) => pressedStyle(pressed, reduced)}
-          >
-            <GlassSurface interactive style={styles.signOut}>
-              <AppText variant="headline" style={{ color: colors.danger }}>
-                Cerrar sesión
-              </AppText>
-            </GlassSurface>
-          </Pressable>
-        )}
+        {signOutControl}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Eliminar cuenta"

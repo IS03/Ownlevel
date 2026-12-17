@@ -147,3 +147,24 @@ it('respects the server stability classification instead of deriving a new progr
   expect(within(view.getByTestId('comparison-training')).getByText('Estable frente a la referencia')).toBeTruthy();
   expect(within(view.getByTestId('comparison-training')).queryByText('↗ 16 series')).toBeNull();
 });
+
+const deniedReads: [string, 'unauthorized' | 'unavailable', number][] = [['401', 'unauthorized', 401], ['403', 'unavailable', 403]];
+it.each(deniedReads)('a %s closes the comparison and drops what was loaded; Reintentar reads again', async (_code, status, httpStatus) => {
+  const view = render(tree()); await view.findByTestId('period-comparison-content');
+  read.mockImplementationOnce(async () => ({status, ...(status === 'unavailable' ? {reason: 'auth'} : {}), meta: {durationMs: 1, httpStatus, outcome: status}}) as never);
+  await act(async () => {view.UNSAFE_getByType(RefreshControl).props.onRefresh();});
+  expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+  expect(view.queryByTestId('period-comparison-content')).toBeNull();
+  expect(view.queryByText('No pudimos actualizar. Conservamos la última lectura confirmada de estos períodos.')).toBeNull();
+  await act(async () => {fireEvent.press(view.getByText('Reintentar'));});
+  await view.findByTestId('period-comparison-content');
+  expect(read).toHaveBeenCalledTimes(3);
+});
+it('after a network failure the block retries and the notice goes away', async () => {
+  const view = render(tree()); await view.findByTestId('period-comparison-content');
+  read.mockImplementationOnce(async () => ({status: 'unavailable', reason: 'network', meta: {durationMs: 1, httpStatus: null, outcome: 'unavailable'}}) as never);
+  await act(async () => {view.UNSAFE_getByType(RefreshControl).props.onRefresh();});
+  await act(async () => {fireEvent.press(view.getByRole('button', {name: 'Reintentar'}));});
+  expect(view.queryByText('No pudimos actualizar. Conservamos la última lectura confirmada de estos períodos.')).toBeNull();
+  expect(view.getByTestId('period-comparison-content')).toBeTruthy();
+});

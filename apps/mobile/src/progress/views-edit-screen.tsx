@@ -8,7 +8,7 @@ import {
   PROGRESS_VIEWS_MAX, deleteProgressView, fetchProgressViews, isInfluenceView, renameProgressView, reorderProgressViews, viewIntentKey, type ProgressViewsRead,
 } from '@/api/progress-views';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, Button, InlineNotice, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
+import { AppIcon, AppText, InlineNotice, SaveButton, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList } from '@/training/session-native-interactions';
 import { BREAKDOWN_LABELS, DAYS_LABELS } from './explore-model';
@@ -38,21 +38,24 @@ function detail(v: ViewRow): string {
 function RenameSheet({ view, onDone, onClose }: { view: ViewRow; onDone: (notice: string | null) => void; onClose: () => void }) {
   const { client } = useMobileApi();
   const [name, setName] = useState(view.name), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
+  // Only a refusal from the server marks the button: a lost connection may still have renamed it.
+  const [refused, setRefused] = useState(false);
   const save = async () => {
     const trimmed = name.trim();
     if (!client || busy || !trimmed) return;
     if (trimmed === view.name) { onClose(); return; }
-    setBusy(true);
+    setBusy(true); setRefused(false);
     const result = await renameProgressView(client, view.id, { name: trimmed.slice(0, 60), expectedVersion: view.version });
     setBusy(false);
     if (result.status === 'ok') { onDone(null); onClose(); return; }
     if (result.status === 'conflict' || result.status === 'not_found') { onDone(CHANGED); onClose(); return; }
+    setRefused(result.status === 'validation');
     setError(result.status === 'validation' ? result.message : 'No pudimos cambiar el nombre. Probá de nuevo.');
   };
   return <ExploreSheet title="Nombre" onClose={onClose}>
-    <TextField label="Nombre de la vista" value={name} maxLength={60} onChangeText={setName} testID="rename-view-name" />
+    <TextField label="Nombre de la vista" value={name} maxLength={60} onChangeText={value => { setName(value); setRefused(false); }} testID="rename-view-name" />
     {error ? <InlineNotice tone="neutral" message={error} /> : null}
-    <Button label={busy ? 'Guardando…' : 'Guardar'} disabled={busy || !name.trim()} onPress={() => void save()} testID="rename-view-save" />
+    <SaveButton label="Guardar" state={busy ? 'saving' : refused ? 'error' : 'idle'} error={error} disabled={!name.trim()} onPress={() => void save()} testID="rename-view-save" />
   </ExploreSheet>;
 }
 

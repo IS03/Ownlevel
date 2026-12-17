@@ -68,6 +68,37 @@ describe('SaveButton', () => {
     expect(announce).not.toHaveBeenCalled();
   });
 
+  describe('compact', () => {
+    const small = (state: SaveButtonState, disabled = false) => (
+      <OwnlevelThemeProvider initialMode="light"><SaveButton compact label="Guardar" accessibilityLabel="Guardar fijadas" state={state} disabled={disabled} onPress={onPress} /></OwnlevelThemeProvider>
+    );
+    it('takes the name the caller gives it while idle', () => {
+      const view = render(small('idle'));
+      fireEvent.press(view.getByRole('button', { name: 'Guardar fijadas' }));
+      expect(onPress).toHaveBeenCalledTimes(1);
+    });
+    it('respects the caller disabling it', () => {
+      const view = render(small('idle', true));
+      fireEvent.press(view.getByRole('button', { name: 'Guardar fijadas' }));
+      expect(onPress).not.toHaveBeenCalled();
+    });
+    it('while saving it is busy, named «Guardando» and cannot be pressed; the label stays laid out so it does not resize', () => {
+      const view = render(small('saving'));
+      const button = view.getByRole('button', { name: 'Guardando' });
+      expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+      fireEvent.press(button);
+      expect(onPress).not.toHaveBeenCalled();
+      expect(view.getByText('Guardar', { includeHiddenElements: true })).toHaveStyle({ opacity: 0 });
+    });
+    it('is named «Guardado» only once the caller says done', () => {
+      const view = render(small('saving'));
+      expect(view.queryByRole('button', { name: 'Guardado' })).toBeNull();
+      view.rerender(small('done'));
+      expect(view.getByRole('button', { name: 'Guardado' })).toBeTruthy();
+      expect(announce).toHaveBeenCalledWith('Guardado');
+    });
+  });
+
   it('mounting already in a result state does not speak', () => {
     render(ui('done'));
     expect(announce).not.toHaveBeenCalled();

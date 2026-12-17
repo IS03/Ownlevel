@@ -243,7 +243,7 @@ describe('#479 C / #516 · pins change only in «Administrar fijadas», as one s
     fireEvent.press(editor(pending.view).getByTestId(`quick-pins-choice-${ID(2)}`));
     act(() => { fireEvent.press(editor(pending.view).getByTestId('quick-pins-save')); });
     await waitFor(() => expect(pending.view.getByText('Guardando tus fijadas…')).toBeTruthy());
-    expect(editor(pending.view).getByText('Guardando…')).toBeTruthy(); expect(names(pending.view)[0]).toBe('Tostadas con palta');
+    expect(editor(pending.view).getByRole('button', { name: 'Guardando' }).props.accessibilityState).toEqual({ disabled: true, busy: true }); expect(names(pending.view)[0]).toBe('Tostadas con palta');
     await act(async () => { release(); });
     expect(editor(pending.view).getByTestId('quick-pins-editor-uncertain')).toBeTruthy(); expect(pending.view.getByTestId('quick-pins-uncertain')).toBeTruthy();
     expect(editor(pending.view).getByTestId('quick-pins-save').props.accessibilityState).toMatchObject({ disabled: true }); // No second save over it.

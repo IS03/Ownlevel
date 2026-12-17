@@ -41,13 +41,14 @@ type FieldRowProps = Omit<TextInputProps, 'editable' | 'style'> & {
 
 /**
  * One field as a row: label on the left, what is typed on the right. With large text (or `wide`) the input goes under the label.
- * The whole row focuses the input. Form logic stays in the caller.
+ * A `multiline` field (notes) always goes under its label, with room for a few lines. The whole row focuses the input. Form logic
+ * stays in the caller.
  */
-export function FieldRow({ disabled = false, error, hint, label, numeric = false, unit, wide = false, ...props }: FieldRowProps) {
+export function FieldRow({ disabled = false, error, hint, label, multiline = false, numeric = false, unit, wide = false, ...props }: FieldRowProps) {
   const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
   const input = useRef<TextInput>(null);
-  const stacked = wide || fontScale > 1.3;
+  const stacked = wide || multiline || fontScale > 1.3;
   return <View style={styles.field}>
     <Pressable accessible={false} disabled={disabled} onPress={() => input.current?.focus()} style={stacked ? styles.stacked : styles.inline}>
       <View style={!stacked && styles.label}>
@@ -60,9 +61,10 @@ export function FieldRow({ disabled = false, error, hint, label, numeric = false
         accessibilityLabel={label}
         accessibilityState={{ disabled }}
         editable={!disabled}
+        multiline={multiline}
         placeholderTextColor={colors.textMuted}
         {...props}
-        style={[styles.input, stacked ? styles.inputStacked : styles.inputInline, numeric && styles.numeric, { color: colors.text }, disabled && styles.disabled]}
+        style={[styles.input, stacked ? styles.inputStacked : styles.inputInline, multiline && styles.inputMultiline, numeric && styles.numeric, { color: colors.text }, disabled && styles.disabled]}
       />
     </Pressable>
     {hint && !error ? <AppText muted variant="footnote">{hint}</AppText> : null}
@@ -82,6 +84,7 @@ const styles = StyleSheet.create({
   input: { fontSize, minHeight: layout.minTouch, paddingVertical: spacing.xs },
   inputInline: { flex: 1, minWidth: 0, textAlign: 'right' },
   inputStacked: { alignSelf: 'stretch' },
+  inputMultiline: { minHeight: layout.inputHeight * 2, textAlignVertical: 'top' },
   numeric: { fontVariant: ['tabular-nums'] },
   disabled: { opacity: 0.6 },
 });

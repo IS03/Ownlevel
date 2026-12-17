@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { MobileApiClient } from '@/api/client';
+import { isDeniedResult } from '@/api/results';
 import { DEFAULT_MEAL_MOMENT_BANDS, fetchMealMomentBands, putMealMomentBands, type MealMomentBands, type MealMomentBandsSnapshot,
   type MealMomentBandsWrite } from '@/api/nutrition-moment-bands';
 import { adoptMealMomentBands } from './moment-bands-store';
@@ -9,6 +10,8 @@ import { adoptMealMomentBands } from './moment-bands-store';
 export type MealMomentBandsState = {
   /** `unavailable`: the person's bands could not be read; the fixed ones are used meanwhile and nothing can be saved. */
   availability: 'loading' | 'ok' | 'unavailable';
+  /** The read was denied (401/403): nothing read for this session is kept, and asking again is not a network retry. */
+  denied: boolean;
   snapshot: MealMomentBandsSnapshot | null;
   saving: boolean;
   /** A save whose outcome is unknown: retrying sends the same body with the same key (never applied twice). */
@@ -24,7 +27,7 @@ const MESSAGES = {
   session: 'Tu sesión venció. Entrá de nuevo para guardar.',
   unreadable: 'No pudimos leer tus horarios. Mientras tanto usamos los de siempre.',
 };
-const initial: MealMomentBandsState = { availability: 'loading', snapshot: null, saving: false, pending: null, message: null };
+const initial: MealMomentBandsState = { availability: 'loading', denied: false, snapshot: null, saving: false, pending: null, message: null };
 const Context = createContext<ContextValue | null>(null);
 const newKey = () => `moment-bands:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
 const same = (a: MealMomentBands, b: MealMomentBands) => JSON.stringify(a) === JSON.stringify(b);
@@ -50,10 +53,13 @@ export function MealMomentBandsProvider({ children }: PropsWithChildren) {
     if (result.status === 'ok' && result.data.status === 'ok') {
       const snapshot = { revision: result.data.revision, bands: result.data.bands };
       adoptMealMomentBands(snapshot.bands);
-      setState(s => ({ ...s, availability: 'ok', snapshot, message: s.message === MESSAGES.unreadable ? null : s.message }));
+      setState(s => ({ ...s, availability: 'ok', denied: false, snapshot, message: s.message === MESSAGES.unreadable ? null : s.message }));
+    } else if (result.status !== 'ok' && isDeniedResult(result)) {
+      adoptMealMomentBands(null);
+      setState(s => ({ ...s, availability: 'unavailable', denied: true, snapshot: null, message: null }));
     } else {
       adoptMealMomentBands(null);
-      setState(s => ({ ...s, availability: 'unavailable', message: MESSAGES.unreadable }));
+      setState(s => ({ ...s, availability: 'unavailable', denied: false, message: MESSAGES.unreadable }));
     }
   }, [setState]);
   useEffect(() => {
@@ -64,7 +70,7 @@ export function MealMomentBandsProvider({ children }: PropsWithChildren) {
   }, [client, load, userId]);
   const reload = useCallback(() => {
     if (!client || !userId) return;
-    setState(s => ({ ...s, availability: s.snapshot ? s.availability : 'loading' }));
+    setState(s => ({ ...s, denied: false, availability: s.snapshot ? s.availability : 'loading' }));
     void load(client, generation.current);
   }, [client, load, setState, userId]);
   const stateRef = useRef(state);

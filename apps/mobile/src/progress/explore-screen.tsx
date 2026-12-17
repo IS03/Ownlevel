@@ -9,7 +9,7 @@ import {
   exploreOptions, exploreRequestKey, fetchProgressExplore, parseExploreMeasure, progressRequestKey,
   type ExploreBreakdown, type ExploreBucket, type ExploreDays, type ExploreGroup, type ExploreRequest, type ProgressExplore,
 } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, SegmentedControl, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppIcon, AppText, BlockError, Button, Heading, SegmentedControl, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { BREAKDOWN_LABELS, DAYS_LABELS, IDEAS, STATIC_MEASURES, aggregationText, coverageLine, type ExploreChoice } from './explore-model';
 import { MeasureSheet, OptionSheet } from './explore-sheets';
 import { PinViewSheet } from './pin-view-sheet';
@@ -124,18 +124,18 @@ function Result({ request, onLoaded, onDenied }: { request: ExploreRequest; onLo
   const e = gone || denied ? undefined : data;
   useEffect(() => { onLoaded(e ?? null); }, [e, onLoaded]);
   useEffect(() => { onDenied(denied); }, [denied, onDenied]);
-  if (state.status === 'loading') return <SkeletonBlock height={220} />;
+  if (state.status === 'loading') return <Skeleton label="Cargando esta consulta" testID="explore-loading"><SkeletonText variant="largeTitle" width="45%" /><SkeletonRows count={3} /></Skeleton>;
   if (denied) return <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
   if (gone) return <UnavailableState title="Este suplemento ya no está" description="Se eliminó, así que esta medida no tiene qué mostrar. Elegí otra arriba." />;
   if (!e) return <UnavailableState title="No pudimos cargar esta consulta" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void refresh()} />} />;
   if (stat && e.current.supplement) return <View style={styles.section} testID="explore-result">
-    {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
     <SupplementResult e={e} stat={stat} />
   </View>;
   const c = e.current, r = e.reference;
   const dots = e.measure.aggregation === 'latest' || e.measure.aggregation === 'best';
   return <View style={styles.section} testID="explore-result">
-    {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
     <View style={styles.big}>
       <View style={styles.bigLine}>
         <AppText numeric variant="largeTitle" testID="explore-value">{c.value === null ? '—' : valueText(e, c.value)}</AppText>

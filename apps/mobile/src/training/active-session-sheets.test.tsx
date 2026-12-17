@@ -134,9 +134,27 @@ describe('session exercise picker', () => {
     expect(view.getByRole('button', { name: 'PRESS, En la sesión' })).toBeDisabled(); expect(view.queryByText('Agregar a la sesión')).toBeNull();
     await act(async () => { fireEvent.press(view.getByRole('button', { name: 'ROW' })); fireEvent.press(view.getByRole('button', { name: 'ROW' })); }); expect(add).toHaveBeenCalledTimes(1);
   });
+  const previous = { confirmedAt: 0, data: { catalog: { status: 'ok', data: { exercises: [exercise], routines: [] } } } };
+  it.each([
+    ['401', { status: 'unauthorized', previous, result: { status: 'unauthorized', meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' } } }],
+    ['403', { status: 'unavailable', reason: 'auth', previous, result: { status: 'unavailable', reason: 'auth', meta: { durationMs: 1, httpStatus: 403, outcome: 'unavailable' } } }],
+  ])('a %s closes the picker without the catalog read before it', (_code, state) => {
+    const refresh = jest.fn(); mockResource.mockReturnValue({ state, refresh }); const view = sheet();
+    expect(view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();
+    expect(view.queryByText('PRESS')).toBeNull(); expect(view.queryByLabelText('Buscar ejercicio')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); expect(refresh).toHaveBeenCalledTimes(1);
+  });
+  it('a network failure keeps the last catalog, read-only, and its block retries', () => {
+    const refresh = jest.fn();
+    mockResource.mockReturnValue({ state: { status: 'unavailable', reason: 'network', previous, result: { status: 'unavailable', reason: 'network', meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' } } }, refresh });
+    const view = sheet();
+    expect(view.getByText('Mostramos la última lectura confirmada. Actualizá antes de agregar.')).toBeTruthy();
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); expect(refresh).toHaveBeenCalledTimes(1);
+  });
   it('offers creation first, forwards the search name, and never treats an unavailable read as empty', () => {
     mockResource.mockReturnValue(ready([exercise])); const create = jest.fn(), view = sheet(jest.fn(), create);
     expect(view.getByText('Crear ejercicio nuevo')).toBeTruthy(); fireEvent.changeText(view.getByLabelText('Buscar ejercicio'), 'Nuevo'); fireEvent.press(view.getByRole('button', { name: 'Crear “Nuevo”' })); expect(create).toHaveBeenCalledWith('Nuevo');
-    view.unmount(); mockResource.mockReturnValue({ state: { status: 'unavailable' }, refresh: jest.fn() }); const failed = sheet(); expect(failed.getByText('No pudimos cargar la biblioteca.')).toBeTruthy(); expect(failed.queryByText('No hay ejercicios disponibles')).toBeNull();
+    view.unmount(); mockResource.mockReturnValue({ state: { status: 'unavailable', reason: 'network', result: { status: 'unavailable', reason: 'network', meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' } } }, refresh: jest.fn() }); const failed = sheet(); expect(failed.getByText('No pudimos cargar la biblioteca.')).toBeTruthy(); expect(failed.queryByText('No hay ejercicios disponibles')).toBeNull();
   });
 });
