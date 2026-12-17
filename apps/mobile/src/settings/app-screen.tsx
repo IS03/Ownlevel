@@ -3,6 +3,7 @@ import { AppText, useOwnlevelTheme, type ThemeMode } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
 import { SettingsSegmented } from './native-segmented';
 import { EditorialScreen, ScreenTitle } from './editorial';
+import { ThemePreview } from './theme-preview';
 const themes: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: 'Sistema' },
   { value: 'light', label: 'Claro' },
@@ -24,6 +25,7 @@ export function AppSettingsScreen() {
           value={mode}
           onChange={setMode}
         />
+        <ThemePreview />
       </View>
       <View
         style={{
