@@ -136,3 +136,12 @@ Referencias: [Expo: variantes simultáneas](https://docs.expo.dev/tutorial/eas/m
 - Redirect `ownlevel-daily://auth/callback` agregado en Supabase, confirmado por el usuario.
 - Se intentó resolver la cuenta desde la interfaz: se avanzó la preparación inicial de Xcode sin descargar el runtime opcional de simulador, pero luego la automatización de su ventana agotó el tiempo de respuesta. `xcodebuild -checkFirstLaunchStatus` terminó correctamente. El iPhone siguió desconectado; no se puede sustituir desde la Mac el desbloqueo/conexión física del teléfono ni una verificación personal de Apple.
 - **Pendiente:** recuperar cuenta de Xcode, iPhone conectado/desbloqueado, firma gratuita, instalación y QA físico de login/restore/lecturas. No se declara validado el uso diario hasta completar esos pasos. No se instaló ni sobrescribió ninguna app, no se cambió la base de datos y no se hizo commit/push/PR.
+
+## Build verificada `45e20ffa` (diciembre 2026)
+
+Evidencia para [#805](https://github.com/IS03/Ownlevel/issues/805). Sin identificadores de equipo ni de dispositivo.
+
+- Fuente: `main` en `45e20ffa`, variante **Diario**, compilada y firmada localmente.
+- `verify`: OK.
+- Expiración del perfil, app y extensión: 23/12 23:31 de Córdoba (2026-12-24 02:31 UTC). Pasada esa fecha hay que volver a compilar; reinstalar este producto no la renueva.
+- **Instalada: no.** El owner decidió acumular varias tandas antes de la próxima instalación. La QA física de #805 está pendiente.
