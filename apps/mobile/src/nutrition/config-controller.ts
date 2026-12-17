@@ -1,11 +1,11 @@
-import type {MobileApiReadResult,MobileApiRequestResult} from '@/api/results';
+import {isDeniedResult,type MobileApiReadResult,type MobileApiRequestResult} from '@/api/results';
 import type {NutritionConfig,ConfigIntent,ConfigReceipt,ConfigOperation} from '@/api/nutrition-config';
 import {configurationDraft,validateConfigurationDraft,type ConfigDraft} from './config-model';
 import {ConfigurationIntentRepository,type StoredConfigIntent} from './config-storage';
-export type ConfigState={phase:'loading'|'idle'|'pending'|'uncertain'|'confirmed'|'conflict'|'blocked';open:boolean;presentation?:'modal'|'route';operation:ConfigOperation|null;config:NutritionConfig|null;baseline:NutritionConfig|null;draft:ConfigDraft|null;intent:StoredConfigIntent|null;loading:boolean;readError:boolean;message:string|null;errors:Record<string,string>};
+export type ConfigState={phase:'loading'|'idle'|'pending'|'uncertain'|'confirmed'|'conflict'|'blocked';open:boolean;presentation?:'modal'|'route';operation:ConfigOperation|null;config:NutritionConfig|null;baseline:NutritionConfig|null;draft:ConfigDraft|null;intent:StoredConfigIntent|null;loading:boolean;readError:boolean;/** A read answered 401/403: nothing read before it is kept, and only a new confirmed read clears this. */denied:boolean;message:string|null;errors:Record<string,string>};
 export type ConfigApi={read:()=>Promise<MobileApiReadResult<NutritionConfig>>;write:(i:ConfigIntent)=>Promise<MobileApiRequestResult<ConfigReceipt>>;refreshToday:(date:string)=>Promise<boolean>};
 export class ConfigurationController{
- private state:ConfigState={phase:'loading',open:false,operation:null,config:null,baseline:null,draft:null,intent:null,loading:false,readError:false,message:null,errors:{}};
+ private state:ConfigState={phase:'loading',open:false,operation:null,config:null,baseline:null,draft:null,intent:null,loading:false,readError:false,denied:false,message:null,errors:{}};
  private busy=false;private disposed=false;private requested:ConfigOperation|null=null;private generation=0;private listeners=new Set<()=>void>();
  constructor(private api:ConfigApi,private repository:ConfigurationIntentRepository,private invalidate:()=>void,private key:()=>string=()=>`config:${Date.now()}:${Math.random().toString(36).slice(2)}`){}
  getSnapshot=()=>this.state;subscribe=(f:()=>void)=>{this.listeners.add(f);return()=>{this.listeners.delete(f);};};
@@ -18,10 +18,14 @@ export class ConfigurationController{
  showRecovery(presentation:'modal'|'route'='modal'){if(!this.busy&&this.state.intent){this.update({open:true,presentation});void this.load();}}
  async load():Promise<boolean>{const g=++this.generation;this.update({loading:true});
   try{const r=await this.api.read();if(this.disposed||g!==this.generation)return false;
-   this.update(r.status==='ok'?{config:r.data,readError:false,loading:false}:{readError:true,loading:false});
+   if(r.status!=='ok'&&isDeniedResult(r)){this.revoke();return false;}
+   this.update(r.status==='ok'?{config:r.data,readError:false,denied:false,loading:false}:{readError:true,loading:false});
    if(r.status==='ok'&&this.requested&&this.state.open&&!this.state.operation){const op=this.requested;this.requested=null;this.begin(op);}
    return r.status==='ok';
   }catch{if(g===this.generation)this.update({readError:true,loading:false});return false;}}
+ // A draft goes with the reading it was made from. A save that is running, unknown or confirmed and not yet shown never does.
+ private revoke(){const keep=!!this.state.intent||['loading','pending','blocked'].includes(this.state.phase);
+  this.update({config:null,baseline:null,loading:false,readError:false,denied:true,...(keep?{}:{phase:'idle' as const,operation:null,draft:null,errors:{},message:null})});}
  begin(op:ConfigOperation){if(this.busy||this.state.intent||this.state.phase!=='idle'||this.state.loading||this.state.readError||!this.state.config)return;
   const draft=configurationDraft(op,this.state.config);if(draft)this.update({operation:op,draft,baseline:this.state.config,errors:{},message:null});}
  back(){if(this.busy||this.state.intent)return;this.requested=null;this.update({phase:'idle',operation:null,draft:null,baseline:null,errors:{},message:null});}

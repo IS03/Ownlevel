@@ -5,6 +5,7 @@ import { layout } from './brand';
 import { AppText } from './primitives';
 import { spacing, typography } from './tokens';
 import { useOwnlevelTheme } from './theme';
+import { useKeyboardDone } from './keyboard-done';
 
 /**
  * A form or a sheet as editorial rows, like Ajustes (Diseño 2.0): no card and no boxed inputs, only hairlines around and between
@@ -49,6 +50,7 @@ export function FieldRow({ disabled = false, error, hint, label, multiline = fal
   const { fontScale } = useWindowDimensions();
   const input = useRef<TextInput>(null);
   const stacked = wide || multiline || fontScale > 1.3;
+  const done = useKeyboardDone(props.keyboardType, props.inputAccessoryViewID);
   return <View style={styles.field}>
     <Pressable accessible={false} disabled={disabled} onPress={() => input.current?.focus()} style={stacked ? styles.stacked : styles.inline}>
       <View style={!stacked && styles.label}>
@@ -64,11 +66,13 @@ export function FieldRow({ disabled = false, error, hint, label, multiline = fal
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
         {...props}
+        inputAccessoryViewID={done.id}
         style={[styles.input, stacked ? styles.inputStacked : styles.inputInline, multiline && styles.inputMultiline, numeric && styles.numeric, { color: colors.text }, disabled && styles.disabled]}
       />
     </Pressable>
     {hint && !error ? <AppText muted variant="footnote">{hint}</AppText> : null}
     {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }} variant="footnote">{error}</AppText> : null}
+    {done.accessory}
   </View>;
 }
 

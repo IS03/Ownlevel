@@ -28,6 +28,7 @@ import { AppIcon, appIconSize, type AppIconName } from './icons';
 import { pressedStyle, useReduceMotion } from './motion';
 import { radius, sizes, spacing, typography } from './tokens';
 import { useOwnlevelTheme } from './theme';
+import { useWholeWords } from './whole-words';
 
 // Base components on the OWNLEVEL design system (IDENTIDAD.md § Sistema). Solid
 // surfaces only (no glass on cards, rows, inputs or hero), one champagne accent,
@@ -60,8 +61,11 @@ type HeadingProps = Omit<AppTextProps, 'variant'> & {
   level?: 1 | 2;
 };
 
-export function Heading({ level = 1, ...props }: HeadingProps) {
-  return <AppText accessibilityRole="header" variant={level === 1 ? 'largeTitle' : 'title2'} {...props} />;
+/** A title never cuts a word: see `useWholeWords`. */
+export function Heading({ level = 1, style, onTextLayout, ...props }: HeadingProps) {
+  const variant = level === 1 ? 'largeTitle' : 'title2';
+  const fitted = useWholeWords({ children: props.children, style: [typography[variant], style], enabled: !props.numberOfLines, onTextLayout });
+  return <AppText accessibilityRole="header" variant={variant} {...props} style={fitted.style} onTextLayout={fitted.onTextLayout} />;
 }
 
 /**
@@ -445,7 +449,7 @@ export function ScreenHeader({ subtitle, title, trailing }: ScreenHeaderProps) {
   return (
     <View style={styles.screenHeader}>
       <View style={styles.headerText}>
-        <AppText accessibilityRole="header" variant="largeTitle">{title}</AppText>
+        <Heading>{title}</Heading>
         {subtitle ? <AppText muted variant="subheadline">{subtitle}</AppText> : null}
       </View>
       {trailing}

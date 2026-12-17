@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { MobileHomeResponse, MobileHomeWorkoutStartRoutine } from '@/api/home';
 import type { MobileTrainingResponse } from '@/api/training';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, GlassSurface, InlineUnavailable, SkeletonBlock, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, SkeletonBlock, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens } from '@/design-system';
 import { Capsule, Hero } from '@/home/home-dashboard';
 import { elapsedMinutes, headerDate, WEEKDAY_LETTERS } from '@/home/home-day';
 import type { HomeResource } from '@/home/home-resource';
@@ -152,7 +152,7 @@ function DayBlock({ date, onOpenDay, onSession, onStart, onRetry, week }: {
       <View style={styles.block} testID="training-today-empty">
         <View>
           <AppText muted variant="subheadline">{hubDayMonth(date)}</AppText>
-          <AppText accessibilityRole="header" variant="largeTitle">{hubWeekday(date)}</AppText>
+          <Heading>{hubWeekday(date)}</Heading>
           <AppText muted variant="body">Elegí una rutina o entrená libre</AppText>
         </View>
         <NewSessionButton onPress={onStart} />

@@ -6,6 +6,7 @@ import { AppText } from './primitives';
 import { radius, spacing, typography } from './tokens';
 import { useOwnlevelTheme } from './theme';
 import { useFieldSurface } from './field-surface';
+import { useKeyboardDone } from './keyboard-done';
 
 type TextFieldProps = Omit<TextInputProps, 'editable' | 'style'> & {
   /** Visible label; also the input's accessibility label unless one is given. */
@@ -39,6 +40,7 @@ export function TextField({
 }: TextFieldProps) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
+  const done = useKeyboardDone(props.keyboardType, props.inputAccessoryViewID);
   return (
     <View style={[styles.field, style]}>
       {hideLabel ? null : (
@@ -58,6 +60,7 @@ export function TextField({
         placeholderTextColor={colors.textMuted}
         returnKeyType={search ? 'search' : props.returnKeyType}
         {...props}
+        inputAccessoryViewID={done.id}
         style={[
           styles.input,
           multiline && styles.multiline,
@@ -70,6 +73,7 @@ export function TextField({
       />
       {hint && !error ? <AppText muted variant="footnote">{hint}</AppText> : null}
       {error ? <AppText accessibilityRole="alert" style={{ color: colors.danger }} variant="footnote">{error}</AppText> : null}
+      {done.accessory}
     </View>
   );
 }

@@ -34,5 +34,12 @@ describe('Native Configuration',()=>{
   await act(async()=>{fireEvent.press(f.view.getByText('Guardar datos físicos'));});
   expect(f.view.queryByRole('button',{name:'Guardado'})).toBeNull();expect(f.view.queryByRole('button',{name:'Guardar datos físicos'})).toBeNull();expect(f.view.getByText('Comprobar cambio')).toBeTruthy();
  });
+ it('a 401 on the read closes the editor: no values, no form, and «Reintentar» brings it back',async()=>{const f=fixture();await f.open();act(()=>f.c.begin('physical'));
+  jest.mocked(f.api.read).mockResolvedValueOnce({status:'unauthorized',meta:{...meta,outcome:'unauthorized',httpStatus:401}} as unknown as Awaited<ReturnType<ConfigApi['read']>>);
+  await act(async()=>{await f.c.load();});
+  expect(f.view.getByText('Necesitás iniciar sesión de nuevo')).toBeTruthy();expect(f.view.queryByLabelText('Peso (kg)')).toBeNull();expect(f.view.queryByText(/Lo que escribiste sigue acá/)).toBeNull();expect(f.view.queryByText('Editar energía')).toBeNull();
+  await act(async()=>{fireEvent.press(f.view.getByText('Reintentar'));});
+  expect(f.view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();expect(f.view.getByText('Editar energía')).toBeTruthy();
+ });
  it('legacy adoption is explicit and unavailable is independent',async()=>{const f=fixture();jest.mocked(f.api.read).mockResolvedValue({status:'ok',data:{...configFixture,plan:configFixture.plan.status==='ok'?{status:'ok',data:{...configFixture.plan.data,source:'legacy'}}:configFixture.plan,energy:{status:'unavailable'}},meta});await f.open();expect(f.view.getByText(/Al guardar, estos valores rigen desde hoy/)).toBeTruthy();expect(f.view.queryByText('Editar energía')).toBeNull();expect(f.view.getByText('Editar datos físicos')).toBeTruthy();});
 });
