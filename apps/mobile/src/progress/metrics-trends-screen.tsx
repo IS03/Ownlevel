@@ -6,7 +6,7 @@ import { isDeniedRead } from '@/api/resource';
 import { nutritionToday } from '@/nutrition/day-format';
 import { useMobileApi } from '@/api';
 import { fetchProgressMetrics, progressRequestKey, type ProgressMetrics } from '@/api/progress';
-import { AppIcon, AppText, Button, Heading, GlassSurface, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, usePullRefresh, useReduceMotion, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, Button, Heading, GlassSurface, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, usePullRefresh, useReduceMotion, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { MetricTrendChart, type MetricInspection, type MetricPointSelection } from './metric-trend-chart';
 import { ProgressRow } from './progress-row';
@@ -170,27 +170,24 @@ function MetricsTrends() {
       : !data ? <UnavailableState title="No pudimos cargar tus métricas" description="Tus datos siguen guardados. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void refresh()} />} />
       : <>
-        {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+        {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
         {data.metric && data.summary ? <Detail data={data} inspection={inspection} />
           : <AppText muted>No hay métricas para analizar.</AppText>}
       </>}
   </ProgressScroll>;
 }
 function MetricDetailSkeleton() {
-  return <View style={styles.skeleton} accessible accessibilityLabel="Cargando la métrica" accessibilityState={{ busy: true }} testID="metric-detail-skeleton">
-    <SkeletonBlock height={brandTokens.layout.minTouch} width="40%" />
-    <SkeletonBlock height={spacing.md} width="50%" />
+  return <Skeleton label="Cargando la métrica" testID="metric-detail-skeleton">
+    <View><SkeletonText variant="heroNumber" width="40%" /><SkeletonText variant="footnote" width="50%" /></View>
     <SkeletonBlock height={brandTokens.layout.minTouch * 3} />
-    <View style={styles.trend}>{[0, 1, 2].map(index => <View key={index} style={styles.grow}>
-      <SkeletonBlock height={spacing.md} width="70%" /><SkeletonBlock height={spacing.lg} width="85%" />
-    </View>)}</View>
-  </View>;
+    <SkeletonRows count={3} />
+  </Skeleton>;
 }
 
 /** A link can bring a period along (from Insights, the month of that day). It applies before the first read. */
 export function MetricsTrendsScreen() {
   const applied = useProgressRouteRange();
-  return applied ? <MetricsTrends /> : <SkeletonBlock height={200} />;
+  return applied ? <MetricsTrends /> : <Skeleton label="Cargando Métricas"><SkeletonBlock height={200} /></Skeleton>;
 }
 const styles = StyleSheet.create({
   numbers: { gap: spacing.xs },

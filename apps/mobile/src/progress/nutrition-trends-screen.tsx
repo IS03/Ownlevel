@@ -4,17 +4,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchNutritionReport, reportQueryKey, type NutritionReport, type ReportQuery } from '@/api/nutrition-report';
 import { fetchProgressNutritionTiming, progressRequestKey } from '@/api/progress';
-import {
-  AppIcon,
-  AppText,
-  Button,
-  InlineUnavailable,
-  SkeletonBlock,
-  UnavailableState,
-  spacing,
-  typography,
-  useOwnlevelTheme,
-} from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, Button, UnavailableState, spacing, typography, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import type { DateRange } from './progress-range';
 import { nutritionRangeLabel } from './nutrition-topic-comparison';
@@ -168,13 +159,19 @@ function ReportWithReference({ report, referenceRange, selection, onSelect, refr
     <>
       {key && !sameReading && (state.status === 'loading' ? (
         <AppText muted variant="caption">Cargando el período de comparación…</AppText>
-      ) : state.status !== 'ready' ? (
+      ) : state.status !== 'ready' ? (isDeniedRead(state) ? (
         <InlineUnavailable
           message={reference ? 'No pudimos actualizar la comparación. Mostramos la última lectura confirmada.' : 'No pudimos cargar el período de comparación'}
           actionLabel="Reintentar comparación"
           onAction={() => void refresh()}
         />
-      ) : null)}
+      ) : (
+        <BlockError
+          message={reference ? 'No pudimos actualizar la comparación. Mostramos la última lectura confirmada.' : 'No pudimos cargar el período de comparación'}
+          onRetry={() => void refresh()}
+          testID="nutrition-comparison-error"
+        />
+      )) : null)}
       <ReportContent onCompare={onCompare} report={report} reference={reference} referenceRange={referenceRange}
         selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={onNutrient} stages={stages} onStages={onStages} />
     </>
@@ -223,15 +220,11 @@ function NutritionReportResource() {
       }
     >
       {state.status === 'loading' ? (
-        <SkeletonBlock height={240} />
+        <Skeleton label="Cargando Nutrición"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : data ? (
         <>
           {state.status !== 'ready' ? (
-            <InlineUnavailable
-              message="No se pudo actualizar. Mostramos la última lectura confirmada de este período."
-              actionLabel="Reintentar"
-              onAction={() => void refresh()}
-            />
+            <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} />
           ) : null}
           <ReportWithReference
             onCompare={() => setOpenCompare(true)} refreshRevision={referenceRevision}
@@ -251,7 +244,7 @@ function NutritionReportResource() {
 }
 export function NutritionTrendsScreen() {
   const applied = useProgressRouteRange();
-  return applied ? <NutritionReportResource /> : <SkeletonBlock height={200} />;
+  return applied ? <NutritionReportResource /> : <Skeleton label="Cargando Nutrición"><SkeletonBlock height={200} /></Skeleton>;
 }
 const styles = StyleSheet.create({
   section: { gap: spacing.xs },
