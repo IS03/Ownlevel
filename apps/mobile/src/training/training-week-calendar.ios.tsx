@@ -121,7 +121,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
   const { colors, isDark } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   const reduceTransparency = useReduceTransparency();
-  const { expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, years, intensity, selected = null } = props;
+  const { expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, onRetry, years, intensity, selected = null } = props;
   // The month/year wheel always starts closed when the calendar opens again.
   const [picking, setPicking] = useState(false);
   const [wasExpanded, setWasExpanded] = useState(expanded);
@@ -220,7 +220,11 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
                 </Grid>
               )}
               {monthStatus === 'unavailable' ? (
-                <Text modifiers={[font({ size: 13 }), foregroundStyle(palette.textMuted)]}>No pudimos cargar los días entrenados de este mes.</Text>
+                <HStack spacing={8}>
+                  <Text modifiers={[font({ size: 13 }), foregroundStyle(palette.textMuted)]}>No pudimos cargar los días entrenados de este mes.</Text>
+                  {onRetry ? <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(colors.primary), frame({ minHeight: 44 }), contentShape(shapes.rectangle()),
+                    onTapGesture(onRetry), accessibilityAddTraits(['isButton'])]}>Reintentar</Text> : null}
+                </HStack>
               ) : intensity && !picking ? (
                 <HStack modifiers={[frame({ height: 20 }), accessibilityLabel('Escala de intensidad: de menos a más')]} spacing={4}>
                   <Spacer />

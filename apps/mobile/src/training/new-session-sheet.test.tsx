@@ -7,7 +7,7 @@ import { OwnlevelThemeProvider } from '@/design-system';
 import { NewSessionSheet } from './new-session-sheet.ios';
 import type { NewSessionSheetProps } from './new-session-sheet.types';
 
-type MockProps = { children?: ReactNode; modifiers?: Record<string, unknown>[]; onPress?: () => void; role?: string; value?: string; isPresented?: boolean };
+type MockProps = { children?: ReactNode; label?: string; modifiers?: Record<string, unknown>[]; onPress?: () => void; role?: string; value?: string; isPresented?: boolean };
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@expo/ui/swift-ui/modifiers', () => {
   const marker = (key: string) => (value?: unknown) => ({ [key]: value });
@@ -32,7 +32,7 @@ jest.mock('@expo/ui/swift-ui', () => {
   const Toolbar = Object.assign(container, { Content: container });
   return {
     BottomSheet: ({ children, isPresented }: MockProps) => (isPresented ? <View testID="native-sheet">{children}</View> : null),
-    Button: ({ onPress, role }: MockProps) => <Pressable accessibilityLabel={role === 'close' ? 'Cerrar' : undefined} accessibilityRole="button" onPress={onPress} />,
+    Button: ({ label, onPress, role }: MockProps) => <Pressable accessibilityLabel={role === 'close' ? 'Cerrar' : label} accessibilityRole="button" onPress={onPress} />,
     Group: container, HStack: container, Host: container, Image: () => null, NavigationDestination: ({ children, value }: MockProps) => <View testID={`destination-${value}`}>{children}</View>,
     NavigationLink: ({ children, value }: MockProps) => <View testID={`link-${value}`}>{children}</View>,
     NavigationStack: container, ScrollView: container, Spacer: () => null, Text: ({ children, modifiers }: MockProps) => container({ children: <RNText>{children}</RNText>, modifiers }),
@@ -84,5 +84,19 @@ describe('New session sheet (iOS, SwiftUI)', () => {
     expect(view.queryByText('Elegí cómo empezar.')).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Crear rutina, Todavía no tenés rutinas.' }));
     expect(view.onCreateRoutine).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('rutinas que no se pudieron leer (#806)', () => {
+  it('offers Reintentar next to the message, and asks for the routines again', () => {
+    const onRetryRoutines = jest.fn();
+    const view = renderSheet({ page: 'routines', routines: { status: 'unavailable' }, onRetryRoutines });
+    expect(view.getByText('No pudimos cargar tus rutinas. Podés entrenar libre.')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Reintentar'));
+    expect(onRetryRoutines).toHaveBeenCalledTimes(1);
+  });
+  it('offers nothing when the caller has no retry, nor while the routines load', () => {
+    expect(renderSheet({ page: 'routines', routines: { status: 'unavailable' } }).queryByLabelText('Reintentar')).toBeNull();
+    expect(renderSheet({ page: 'routines', routines: { status: 'loading' }, onRetryRoutines: jest.fn() }).queryByLabelText('Reintentar')).toBeNull();
   });
 });

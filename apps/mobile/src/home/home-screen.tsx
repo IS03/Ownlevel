@@ -95,7 +95,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
   // "Arrancar rutina" / "+ Nueva sesión": the shared native sheet (same as Training). The start
   // flow owns verification, idempotency and conflicts; Home only follows the session it reports.
   const starter = useSessionStarter({ onSession: id => { refresh(); router.push(`/(tabs)/train/session/${id}`); } });
-  const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), start: starter.start, today: day.today });
+  const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), onRetryRoutines: () => { void refresh(); }, start: starter.start, today: day.today });
 
   const actions = useMemo(() => ({
     onConfigureNutrition: () => { if (configuration) configuration.controller.open(); },

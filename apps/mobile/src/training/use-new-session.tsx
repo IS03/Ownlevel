@@ -24,9 +24,9 @@ type Loaded = { at: number; writes: number; data: RecommendationData };
  * Picking closes the sheet; once it is gone, `start` (the screen's session starter) starts
  * that choice right away, with no chooser in between.
  */
-export function useNewSession({ client, home, onCreateRoutine, start, today }: {
+export function useNewSession({ client, home, onCreateRoutine, onRetryRoutines, start, today }: {
   client: MobileApiClient | null; home: HomeResource<MobileHomeResponse>; today: string;
-  onCreateRoutine: () => void; start: (request: SessionStartRequest) => void;
+  onCreateRoutine: () => void; onRetryRoutines?: () => void; start: (request: SessionStartRequest) => void;
 }): { open: () => void; element: ReactNode } {
   const [isOpen, setOpen] = useState(false);
   const [page, setPage] = useState<NewSessionPage>('start');
@@ -82,7 +82,7 @@ export function useNewSession({ client, home, onCreateRoutine, start, today }: {
 
   const element = (
     <NewSessionSheet onClose={() => setOpen(false)} onCreateRoutine={() => choose('create')} onDismissed={onDismissed} onFree={() => choose({ free: true })}
-      onPage={setPage} onPickRoutine={routineId => choose({ routineId })} open={isOpen} page={page} recommendation={recommendation} routines={routines} />
+      onPage={setPage} onPickRoutine={routineId => choose({ routineId })} onRetryRoutines={onRetryRoutines} open={isOpen} page={page} recommendation={recommendation} routines={routines} />
   );
   const open = () => {
     haptics.selection(); setPage('start'); setOpen(true);

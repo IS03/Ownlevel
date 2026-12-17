@@ -4,7 +4,7 @@ import { Stack, useRouter } from 'expo-router';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { ReduceMotion } from 'react-native-reanimated';
 import type { MobileTrainingExercise, MobileTrainingExerciseRoutine } from '@/api/exercises';
-import { PullRefreshControl, AppIcon, AppText, EmptyState, InlineUnavailable, SkeletonBlock, TextField, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, EmptyState, InlineUnavailable, Skeleton, SkeletonRows, TextField, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ExerciseEditorModal, type ExerciseEditorTarget } from './exercise-editor-modal';
 import { ExerciseFilterModal } from './exercise-filter-modal';
 import { activeFilterCount, DEFAULT_EXERCISE_LIBRARY_FILTERS, exerciseSummary, filterExercises, groupExercises, MUSCLE_GROUP_OPTIONS, toggleValue, type ExerciseLibraryFilters } from './exercise-library-model';
@@ -87,7 +87,7 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
       </ScrollView>
       {library.current && library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     </View>}
-    ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <View testID="exercise-library-loading"><SkeletonBlock height={100} /></View> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
+    ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicios" testID="exercise-library-loading"><SkeletonRows count={6} /></Skeleton> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
     renderSectionHeader={({ section }) => <View style={[styles.section, { backgroundColor: colors.background }]}><AppText variant="headline">{section.label}</AppText><AppText numeric muted variant="footnote">{section.data.length}</AppText></View>}
     renderItem={({ item, index }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} actions={actions} />} />
     <ExerciseFilterModal open={filtersOpen} filters={filters} exercises={library.exercises} query={query} onClose={() => setFiltersOpen(false)} onApply={next => { setFiltersOpen(false); applyFilters(() => next); }} />
