@@ -9,6 +9,7 @@ import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsDays, fetchInsightsRelations, fetchInsightsSummaryBefore, fetchSessionTemporal, type DayFact, type InsightsSummary, type PartialDayFact, type PartialRelationSummary, type RelationSummary, type SessionFact } from '@/api/performance-insights';
 import { isDeniedRead } from '@/api/resource';
+import { isDeniedResult } from '@/api/results';
 import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, SheetHeader, UnavailableState, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import type { AppIconName } from '@/design-system/icon-names';
 import { haptics } from '@/platform/haptics';
@@ -574,7 +575,7 @@ export function InsightsScreen() {
   const focusId = validSession(params.session) ? params.session : null, focusDate = origin.date ?? null;
   const before=origin.before;
   const loadSummary=useCallback((c:MobileApiClient,signal:AbortSignal)=>fetchInsightsSummaryBefore(c,before,signal),[before]);
-  const { state, data, refresh } = useProgressResource(client, `performance-insights${before?`|before|${before}`:''}`, loadSummary);
+  const { state, data, refresh, revoke } = useProgressResource(client, `performance-insights${before?`|before|${before}`:''}`, loadSummary);
   usePeriodReturn(refresh);
   // #518 · The read this screen first showed. Coming back (from evidence, Nutrition, a session) reads again; if the records
   // changed meanwhile, the screen says so once and shows the new reading, never the two mixed.
@@ -593,6 +594,8 @@ export function InsightsScreen() {
     if (!client || !data || !next || morePhase === 'loading') return;
     setMorePhase('loading');
     const result = await fetchInsightsDays(client, next);
+    // A page denied by 401/403 is not a page that failed: the days already read go too, and the screen closes.
+    if (isDeniedResult(result)) { setMore(null); setMorePhase('idle'); revoke(result); return; }
     if (result.status !== 'ok') { setMorePhase('failed'); return; }
     // Something changed since this list was read: its days must not be joined with newer ones.
     if (!sameRead(result.data, data)) { setMore({ base: data, days: extra?.days ?? [], partial: extra?.partial ?? [], next }); setMorePhase('idle'); void refresh(); return; }
@@ -611,12 +614,13 @@ export function InsightsScreen() {
     let live = true;
     void fetchInsightsDays(client, nextDate(focusDate), undefined, 1).then(result => {
       if (!live) return;
+      if (isDeniedResult(result)) { setMore(null); setFocusPage(null); revoke(result); return; }
       if (result.status !== 'ok') { setFocusPage({ key: focusKey, phase: 'failed', days: [] }); return; }
       if (!sameRead(result.data, data)) { void refresh(); return; }
       setFocusPage({ key: focusKey, phase: 'ready', days: joinDays(result.data.facts.days, result.data.partial.days) });
     });
     return () => { live = false; };
-  }, [client, data, focusDate, focusKey, refresh]);
+  }, [client, data, focusDate, focusKey, refresh, revoke]);
   const shownFocusPage = focusPage && focusPage.key === focusKey ? focusPage : null;
   const focus = onPage ?? (focusId && shownFocusPage ? focusOf(shownFocusPage.days, focusId) : null);
   const focusLoading = !!focusId && !focus && (!readSettled || (needsDay && !shownFocusPage));

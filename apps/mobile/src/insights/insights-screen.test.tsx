@@ -35,6 +35,10 @@ const EX = '93670000-0000-4000-8000-00000000000a', METRIC = '93670000-0000-4000-
 const meta = { durationMs: 1, httpStatus: 200, outcome: 'ok' as const };
 const ok = (data: unknown) => ({ status: 'ok' as const, data, meta });
 const lost = { status: 'unavailable' as const, reason: 'network' as const, meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' as const } };
+const denials: [string, MobileApiReadResult<unknown>][] = [
+  ['401', { status: 'unauthorized', meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' } }],
+  ['403', { status: 'unavailable', reason: 'auth', meta: { durationMs: 1, httpStatus: 403, outcome: 'unavailable' } }],
+];
 const dateAt = (day: number) => new Date(Date.UTC(2026, 0, 1 + day)).toISOString().slice(0, 10);
 
 function history(reps: readonly (number | null)[], configuration: string | null = null): InsightsSource {
@@ -149,6 +153,29 @@ describe('pantalla', () => {
     expect(view.getAllByRole('button').length).toBeGreaterThanOrEqual(before);
     expect(mockRead).toHaveBeenCalledTimes(2);
     expect(String(mockRead.mock.calls[1]![0].path)).toContain(`view=days&before=${model.facts.page.nextBefore}`);
+  });
+  it.each(denials)('a %s on another page closes the screen, and a confirmed retry reads it again', async (_name, denied) => {
+    const source = history(Array.from({ length: 20 }, (_, day) => 8 + day % 3));
+    mockRead.mockImplementationOnce(serve(source)).mockResolvedValueOnce(denied).mockImplementation(serve(source));
+    const view = await open(<InsightsScreen />);
+    fireEvent.press(view.getByTestId('comparisons-earlier')); await flush();
+    expect(view.getByText('Uy, no pudimos leer tus datos')).toBeTruthy();
+    expect(view.queryByTestId('comparisons-earlier')).toBeNull();
+    expect(view.queryByTestId('insights-hero')).toBeNull();
+    expect(view.queryByText('No pudimos traer más días.')).toBeNull();
+    expect(mockRead).toHaveBeenCalledTimes(2);
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
+    expect(view.queryByText('Uy, no pudimos leer tus datos')).toBeNull();
+    expect(view.getByTestId('comparisons-earlier')).toBeTruthy();
+  });
+  it('a page that failed by network is read again on retry', async () => {
+    const source = history(Array.from({ length: 20 }, (_, day) => 8 + day % 3));
+    mockRead.mockImplementationOnce(serve(source)).mockResolvedValueOnce(lost).mockImplementation(serve(source));
+    const view = await open(<InsightsScreen />);
+    fireEvent.press(view.getByTestId('comparisons-earlier')); await flush();
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
+    expect(mockRead).toHaveBeenCalledTimes(3);
+    expect(view.queryByText('No pudimos traer más días.')).toBeNull();
   });
   it('joins a page of the same read, and never one of a read that changed', async () => {
     const source = history(Array.from({ length: 20 }, (_, day) => 8 + day % 3));
@@ -309,6 +336,17 @@ describe('entrada desde el final de una sesión', () => {
     expect(absent.getByTestId('insights-session-absent')).toBeTruthy();
     expect(absent.queryByTestId('insights-empty')).toBeNull();
     expect(requests()).toHaveLength(1);
+  });
+  it.each(denials)('a %s on the day of the focused session closes the screen, and a confirmed retry opens the session', async (_name, denied) => {
+    mockParams = { session: SESSION, date: dateAt(1) };
+    const answer = serve(sessionsWithIds(20));
+    mockRead.mockImplementationOnce(answer).mockResolvedValueOnce(denied).mockImplementation(answer);
+    const view = await open(<InsightsScreen />);
+    expect(view.getByText('Uy, no pudimos leer tus datos')).toBeTruthy();
+    expect(view.queryByTestId('insights-session')).toBeNull();
+    expect(view.queryByText('No pudimos traer los hechos de esta sesión.')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
+    expect(view.getByTestId('insights-session')).toBeTruthy();
   });
   it('does not show a day from another read: it reads the list again', async () => {
     mockParams = { session: SESSION, date: dateAt(1) };
@@ -496,6 +534,19 @@ describe('detalle de una relación', () => {
     const view = await open(<RelationDetailScreen />);
     fireEvent.press(view.getByRole('button', { name: /^Ver los \d+ días$/ })); await flush();
     expect(view.getByText('No pudimos traer todos los días.')).toBeTruthy();
+    expect(view.getAllByRole('button', { name: /Abrir (sesión|día)$/ })).toHaveLength(60);
+  });
+  it.each(denials)('a %s when asking for every day closes the relation, and a confirmed retry reads it again', async (_name, denied) => {
+    mockParams = { relation: id };
+    const long = Array.from({ length: 90 }, (_, day) => 8 + (day % 2 ? 1 : -1) * (day % 5 + 1));
+    const answer = serve(withMetric(history(long)));
+    mockRead.mockImplementation(async (options: ReadOptions) => String(options.path).includes('pairs=all') ? denied : answer(options));
+    const view = await open(<RelationDetailScreen />);
+    fireEvent.press(view.getByRole('button', { name: /^Ver los \d+ días$/ })); await flush();
+    expect(view.getByText('Uy, no pudimos leer tus datos')).toBeTruthy();
+    expect(view.queryAllByRole('button', { name: /Abrir (sesión|día)$/ })).toHaveLength(0);
+    expect(view.queryByText('No pudimos traer todos los días.')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
     expect(view.getAllByRole('button', { name: /Abrir (sesión|día)$/ })).toHaveLength(60);
   });
   it('an answer of a newer read replaces the whole relation: its days are never joined to the older ones', async () => {

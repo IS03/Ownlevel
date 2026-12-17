@@ -128,7 +128,7 @@ const tree = (child: React.ReactNode, state = MONTH) => <SafeAreaProvider initia
 const open = async (state = MONTH) => { const view = render(tree(<ProgressOverviewScreen />, state)); await flush(); return view; };
 const connectionCalls = () => mockRead.mock.calls.map(([o]) => o).filter(o => o.path.startsWith('/api/mobile/v1/progress/connections?'));
 function direct(dto: ProgressConnections) {
-  return render(tree(<ConnectionsSection resource={{ data: dto, refresh: async () => {},
+  return render(tree(<ConnectionsSection resource={{ data: dto, refresh: async () => {}, revoke: () => {},
     state: { status: 'ready', refreshing: false, trigger: 'initial', current: { data: dto, confirmedAt: 1 }, result: ok(dto) } }} />));
 }
 
@@ -277,7 +277,7 @@ describe('connections editorial stories', () => {
     expect(within(view.getByTestId('connection-carbs_energy')).getByText('Energía al terminar: sin dato')).toBeTruthy();
     expect(view.queryByText('0 g')).toBeNull(); expect(view.queryByText('0 de 5')).toBeNull();
     protein.food.current = 0;
-    view.rerender(tree(<ConnectionsSection resource={{ data: dto, refresh: async () => {},
+    view.rerender(tree(<ConnectionsSection resource={{ data: dto, refresh: async () => {}, revoke: () => {},
       state: { status: 'ready', refreshing: false, trigger: 'initial', current: { data: dto, confirmedAt: 1 }, result: ok(dto) } }} />));
     await flush();
     expect(within(view.getByTestId('connection-protein_strength')).getByText('Proteína: 124 → 0 g por día')).toBeTruthy();
