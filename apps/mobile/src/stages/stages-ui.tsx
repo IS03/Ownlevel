@@ -11,7 +11,8 @@ import Animated, {
 import {
   AppText,
   Button,
-  SkeletonBlock,
+  Skeleton,
+  SkeletonRows,
   brandTokens,
   useOwnlevelTheme,
   useReduceMotion,
@@ -126,26 +127,16 @@ export function StageProgressBar({ value }: { value: number }) {
 }
 export function StagesSkeleton() {
   return (
-    <View
-      accessibilityLabel="Cargando etapas"
-      accessibilityState={{ busy: true }}
-      testID="stages-skeleton"
-      style={{ gap: 24 }}
-    >
+    <Skeleton label="Cargando etapas" testID="stages-skeleton">
       {["AHORA", "PRÓXIMAS", "ANTES"].map((name, i) => (
         <View key={name} style={{ gap: 12 }}>
           <AppText muted variant="caption">
             {name}
           </AppText>
-          {Array.from({ length: i === 2 ? 2 : 1 }, (_, n) => (
-            <View key={n} style={{ gap: 8 }}>
-              <SkeletonBlock height={28} width="80%" />
-              <SkeletonBlock height={18} width="65%" />
-            </View>
-          ))}
+          <SkeletonRows count={i === 2 ? 2 : 1} />
         </View>
       ))}
-    </View>
+    </Skeleton>
   );
 }
 export function StagesStatus({
