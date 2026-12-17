@@ -4,7 +4,8 @@ import { createMobileTrainingExercise, fetchMobileTrainingExercises, useApiResou
 import type { MobileApiClient } from '@/api/client';
 import type { MobileTrainingExercise, MobileTrainingMuscleGroup } from '@/api/exercises';
 import type { RoutineDetail } from '@/api/routine-editor';
-import { AppText, brandTokens, Button, InlineUnavailable, SkeletonBlock, spacing } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppText, brandTokens, Button, spacing, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { pickerExercises } from './routine-editor-model';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { RoutineEditorSheet } from './routine-editor-sheet';
@@ -38,8 +39,10 @@ export function RoutineExercisePicker({ client, detail, onAdd, onClose, pending,
       <View style={styles.root} testID="routine-exercise-picker">
         <View style={styles.header}><RoutineSheetButton label="Cerrar agregar ejercicios" icon="close" disabled={pending || createPending} onPress={close} />
           <AppText accessibilityRole="header" style={styles.title} variant="headline">Agregar ejercicios</AppText><View style={{ width: brandTokens.layout.minTouch }} /></View>
-        {!current && state.status === 'loading' ? <SkeletonBlock height={200} /> : catalog?.status !== 'ok' ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar la biblioteca." onAction={() => void refresh()} /> : <>
-          {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+        {!current && state.status === 'loading' ? <Skeleton label="Cargando la biblioteca" style={styles.state}><SkeletonRows count={6} /></Skeleton> : catalog?.status !== 'ok' ? isDeniedRead(state) ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar la biblioteca." onAction={() => void refresh()} />
+          : <BlockError message="No pudimos cargar la biblioteca." onRetry={() => void refresh()} style={styles.state} testID="routine-picker-error" /> : <>
+          {state.status === 'ready' ? null : isDeniedRead(state) || state.status === 'loading' ? <InlineUnavailable actionLabel="Reintentar" message="Mostramos la última lectura confirmada." onAction={() => void refresh()} />
+            : <BlockError message="Mostramos la última lectura confirmada." onRetry={() => void refresh()} style={styles.state} testID="routine-picker-stale" />}
           <RoutineExercisePickerBody canCreate={state.status === 'ready'} key={`created-${created.length}`} query={query} onQuery={setQuery} group={group} onGroup={setGroup} rows={rows} existing={existing} selected={selected}
             disabled={pending || createPending} onToggle={toggle} onCreate={() => { if (state.status === 'ready' && catalog?.status === 'ok' && !pending) setCreating(true); }} />
         </>}
@@ -66,4 +69,5 @@ export function RoutineExercisePicker({ client, detail, onAdd, onClose, pending,
       }} /> : null}
   </>;
 }
-const styles = StyleSheet.create({ root: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }, title: { flex: 1, textAlign: 'center' }, footer: { padding: spacing.lg, gap: spacing.sm } });
+const styles = StyleSheet.create({
+  state: { paddingHorizontal: brandTokens.layout.screenPadding }, root: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg }, title: { flex: 1, textAlign: 'center' }, footer: { padding: spacing.lg, gap: spacing.sm } });

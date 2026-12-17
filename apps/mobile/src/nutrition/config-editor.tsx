@@ -1,6 +1,6 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import {Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet} from 'react-native';
-import { LinkRow,AppText,Button,ChipGroup,Heading,LoadingState,ScrollScreen,Surface,TextField} from '@/design-system';
+import { LinkRow, AppText, Button, ChipGroup, Heading, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState } from '@/design-system';
 import {useRouter} from 'expo-router';
 import {activities,sexes} from '@/settings/settings-model';
 import type {ConfigOperation,NutritionConfig} from '@/api/nutrition-config';
@@ -42,7 +42,7 @@ export function ConfigurationEditor({controller,state}:{controller:Configuration
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>leave(()=>controller.close())}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollScreen safeAreaEdges={['top','left','right','bottom']} testID="nutrition-config-editor">
  <Heading level={2}>{op?titles[op]:'Configurar nutrición'}</Heading><AppText variant="label">Desde hoy{config?` · ${config.today}`:''}</AppText>
  <AppText muted>Configuración general. Los ajustes de un día y el historial permanecen independientes.</AppText>
- {state.loading?<LoadingState label="Actualizando configuración"/>:null}
+ {state.loading?config?<LoadingState label="Actualizando configuración"/>:<Skeleton label="Actualizando configuración" testID="nutrition-config-loading"><SkeletonSection titleWidth="46%"><SkeletonRows count={3} card/></SkeletonSection><SkeletonSection titleWidth="30%"><SkeletonRows count={2} card/></SkeletonSection></Skeleton>:null}
  {state.readError?<Surface><AppText accessibilityRole="alert">No pudimos actualizar la configuración. Lo que escribiste sigue acá.</AppText><Button label="Reintentar" onPress={()=>void controller.load()}/></Surface>:null}
  {!op&&config?(['plan','energy','physical'] as const).map(key=><Surface key={key}><Heading level={2}>{titles[key]}</Heading>{config[key].status==='ok'?<>
   {key!=='physical'?<AppText muted>{config[key].data.source==='v2'?'Tu plan actual':config[key].data.source==='legacy'?'Al guardar, estos valores rigen desde hoy. Tus días anteriores no cambian.':'Todavía no hay configuración guardada.'}</AppText>:null}

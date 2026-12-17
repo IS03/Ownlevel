@@ -7,7 +7,8 @@ import { progressRequestKey } from '@/api/progress';
 import {
   PROGRESS_VIEWS_MAX, deleteProgressView, fetchProgressViews, isInfluenceView, renameProgressView, reorderProgressViews, viewIntentKey, type ProgressViewsRead,
 } from '@/api/progress-views';
-import { AppIcon, AppText, Button, InlineNotice, InlineUnavailable, ScrollScreen, SkeletonBlock, TextField, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, Button, InlineNotice, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList } from '@/training/session-native-interactions';
 import { BREAKDOWN_LABELS, DAYS_LABELS } from './explore-model';
@@ -97,8 +98,9 @@ export function ViewsEditScreen() {
   };
   return <ScrollHeaderScreen title="Mis vistas"><ScrollScreen testID="views-edit-screen">
     {notice ? <InlineNotice tone="neutral" message={notice} /> : null}
-    {state.status === 'loading' ? <SkeletonBlock height={160} />
-      : !data ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
+    {state.status === 'loading' ? <Skeleton label="Cargando tus vistas"><SkeletonRows count={4} /></Skeleton>
+      : !data ? isDeniedRead(state) ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
+        : <BlockError message="No pudimos cargar tus vistas." onRetry={() => void refresh()} testID="views-edit-error" />
       : <>
         {views.length ? <NativeReorderList ids={ids} onLift={() => !busy}
           onDrop={next => reorder(next)} onCancel={() => undefined}>
