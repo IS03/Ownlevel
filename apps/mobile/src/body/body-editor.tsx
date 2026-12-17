@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pre
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, TextField, brandTokens, pressedStyle, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, brandTokens, pressedStyle, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
@@ -205,12 +205,12 @@ export function MeasurementEditorSheet({ editor, state, controller, initialField
       <BodyDateField value={editor.draft.date} today={today} editable={editable} onChange={v => controller.change('date', v)} error={errors.date} compactLabel />
       <MeasurementFields scrollRef={scrollRef} initialField={initialField} editor={editor} state={{ ...state, errors }} controller={controller} editable={editable} />
       <LinkRow kind="disclosure" expanded={details} label={details ? 'Ocultar condición y notas' : 'Agregar condición o notas'} onPress={() => setDetails(v => !v)} />
-      {details || errors.condition || errors.notes ? <>
-        <TextField label="Condición" value={editor.draft.condition} onChangeText={v => controller.change('condition', v)} error={errors.condition}
+      {details || errors.condition || errors.notes ? <FormGroup>
+        <FieldRow wide label="Condición" value={editor.draft.condition} onChangeText={v => controller.change('condition', v)} error={errors.condition}
           disabled={!editable} placeholder="Ej.: en ayunas" autoCorrect={false} />
-        <TextField label="Notas" value={editor.draft.notes} onChangeText={v => controller.change('notes', v)} error={errors.notes}
+        <FieldRow label="Notas" value={editor.draft.notes} onChangeText={v => controller.change('notes', v)} error={errors.notes}
           disabled={!editable} placeholder="Opcional" multiline autoCorrect={false} />
-      </> : null}
+      </FormGroup> : null}
       {validation?.draft === editor.draft && errors.form ? <AppText accessibilityRole="alert" variant="footnote">{errors.form}</AppText> : null}
     </>}
     {legacy.length ? <AppText muted variant="footnote">

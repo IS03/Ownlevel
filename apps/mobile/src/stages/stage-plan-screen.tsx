@@ -7,7 +7,8 @@ import {
   LinkRow,
   Button,
   Heading,
-  TextField,
+  FieldRow,
+  FormGroup,
   brandTokens,
   useOwnlevelTheme,
   useReduceMotion,
@@ -176,13 +177,16 @@ function StagePlanBody({
             {draft?.mode === "replace" && draft.origin === "current" ? (
               <EditorialRow title="Nombre">{stage.name}</EditorialRow>
             ) : (
-              <TextField
-                label="Nombre del plan"
-                value={stage.name}
-                maxLength={80}
-                disabled={locked}
-                onChangeText={(v) => change("name", v)}
-              />
+              <FormGroup>
+                <FieldRow
+                  wide
+                  label="Nombre del plan"
+                  value={stage.name}
+                  maxLength={80}
+                  disabled={locked}
+                  onChangeText={(v) => change("name", v)}
+                />
+              </FormGroup>
             )}
             {!list.suggestions ? (
               <View style={{ gap: 8 }}>
@@ -273,24 +277,26 @@ function StagePlanBody({
               >{trainingSummary(stage)}</EditorialRow>
               {extras === "training" ? (
                 <Animated.View entering={appear} exiting={leave} style={{ gap: 12, paddingTop: 12 }}>
-                  <TextField
-                    label="Extra de calorías (kcal)"
-                    numeric
-                    keyboardType="number-pad"
-                    value={stage.trainingCalorieDeltaKcal}
-                    disabled={locked}
-                    onChangeText={(v) => change("trainingCalorieDeltaKcal", v)}
-                  />
-                  {hasProteinGoal(stage) ? (
-                    <TextField
-                      label="Extra de proteína (g)"
+                  <FormGroup>
+                    <FieldRow
+                      label="Extra de calorías (kcal)"
                       numeric
-                      keyboardType="decimal-pad"
-                      value={stage.trainingProteinDeltaG}
+                      keyboardType="number-pad"
+                      value={stage.trainingCalorieDeltaKcal}
                       disabled={locked}
-                      onChangeText={(v) => change("trainingProteinDeltaG", v)}
+                      onChangeText={(v) => change("trainingCalorieDeltaKcal", v)}
                     />
-                  ) : null}
+                    {hasProteinGoal(stage) ? (
+                      <FieldRow
+                        label="Extra de proteína (g)"
+                        numeric
+                        keyboardType="decimal-pad"
+                        value={stage.trainingProteinDeltaG}
+                        disabled={locked}
+                        onChangeText={(v) => change("trainingProteinDeltaG", v)}
+                      />
+                    ) : null}
+                  </FormGroup>
                   <AppText muted variant="footnote">
                     Se suma el día que terminás un entrenamiento.
                   </AppText>
