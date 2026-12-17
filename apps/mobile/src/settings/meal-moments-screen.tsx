@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, Button, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, BlockError, Button, Skeleton, SkeletonRows, UnavailableState, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { DEFAULT_MEAL_MOMENT_BANDS, MEAL_MOMENT_BAND_KEYS, type MealMomentBands } from '@/api/nutrition-moment-bands';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
@@ -53,6 +53,15 @@ export function MealMomentsScreen() {
   useEffect(() => { if (!justSaved) return; const t = setTimeout(() => setJustSaved(false), 1200); return () => clearTimeout(t); }, [justSaved]);
   if (!context) return null;
   const { state } = context;
+  if (state.denied) return <EditorialScreen>
+    <ScreenTitle>Horarios de comidas</ScreenTitle>
+    <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus horarios hasta revalidar la sesión."
+      action={<Button label="Reintentar" onPress={context.reload} />} />
+  </EditorialScreen>;
+  if (state.availability === 'loading') return <EditorialScreen>
+    <ScreenTitle>Horarios de comidas</ScreenTitle>
+    <Skeleton label="Cargando tus horarios" testID="moment-bands-loading"><SkeletonRows count={4} /></Skeleton>
+  </EditorialScreen>;
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const writable = state.availability === 'ok' && !state.saving;
   const isDefault = JSON.stringify(draft) === JSON.stringify(DEFAULT_MEAL_MOMENT_BANDS);
@@ -62,7 +71,6 @@ export function MealMomentsScreen() {
     <ScreenTitle>Horarios de comidas</ScreenTitle>
     <AppText muted>Cuando cargás una comida, la app sugiere el momento según la hora. Las que ya cargaste no cambian.</AppText>
     <DayBands bands={draft} />
-    {state.availability === 'loading' ? <ActivityIndicator color={colors.textMuted} accessibilityLabel="Cargando tus horarios" /> : null}
     <View>
       {ROWS.map(row => {
         const index = MEAL_MOMENT_BAND_KEYS.indexOf(row.key);
@@ -91,8 +99,8 @@ export function MealMomentsScreen() {
         <Stepper label={START_LABEL} value={draft.breakfastFrom} earlier={step(draft, 0, -1)} later={step(draft, 0, 1)} writable={writable} onChange={setDraft} reduceMotion={reduceMotion} />
       </View> : null}
     </View>
-    {state.message ? <AppText accessibilityRole="alert" accessibilityLiveRegion="polite">{state.message}</AppText> : null}
-    {state.availability === 'unavailable' ? <Button label="Reintentar" variant="quiet" onPress={context.reload} /> : null}
+    {state.availability === 'unavailable' ? <BlockError message="No pudimos leer tus horarios. Mientras tanto usamos los de siempre." onRetry={context.reload} testID="moment-bands-read-error" />
+      : state.message ? <AppText accessibilityRole="alert" accessibilityLiveRegion="polite">{state.message}</AppText> : null}
     <View style={{ gap: 8 }}>
       <SaveButton state={state.saving ? 'saving' : justSaved ? 'done' : 'idle'} label={state.pending ? 'Probar de nuevo' : 'Guardar'}
         disabled={!writable || (!dirty && !state.pending)} onPress={() => void save()} testID="moment-bands-save" />

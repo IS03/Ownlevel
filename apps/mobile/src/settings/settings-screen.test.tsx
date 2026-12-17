@@ -178,6 +178,25 @@ describe('Editorial settings', () => {
       expect(mockPush).toHaveBeenCalledWith('/settings/energy');
     },
   );
+  it.each([
+    ['401', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }],
+    ['403', { status: 'unavailable', reason: 'auth', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }],
+  ])('a %s closes Ajustes without the name or summaries, keeps Cuenta at hand, and Reintentar reads again', async (_code, denied) => {
+    const regular = mockRead.getMockImplementation()!;
+    let deny = true;
+    mockRead.mockImplementation(async (options) => (deny && options.path === '/api/mobile/v1/metrics/definitions?presentation=1'
+      ? denied as never : regular(options)));
+    const view = render(element());
+    await view.findByText('Necesitás iniciar sesión de nuevo');
+    expect(view.queryByText('Nacho')).toBeNull();
+    expect(view.queryByLabelText('Plan')).toBeNull();
+    fireEvent.press(view.getByLabelText('Cuenta'));
+    expect(mockPush).toHaveBeenCalledWith('/settings/account');
+    deny = false;
+    await act(async () => { fireEvent.press(view.getByText('Reintentar')); });
+    await view.findByText('Nacho');
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();
+  });
   it('routes every row; Plan opens stages and version opens diagnostics', async () => {
     const view = render(element());
     await view.findByText('Nacho');

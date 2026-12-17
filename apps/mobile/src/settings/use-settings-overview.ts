@@ -4,6 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { MobileApiClient } from '@/api/client';
+import { isDeniedResult } from '@/api/results';
 import { READ_REUSE_MS, settledWrites } from '@/api/confirmed-read-cache';
 import { shouldRefreshOnForeground } from '@/api/resource';
 import { fetchProfileIdentity, type ProfileIdentity } from '@/api/profile-identity';
@@ -20,6 +21,8 @@ type Overview = {
   metricsLoading: boolean;
   stagesLoading: boolean;
   identityLoading: boolean;
+  /** One of the three reads answered 401 or 403: none of them is shown until they are read again. */
+  denied: boolean;
 };
 const empty: Overview = {
   identity: null,
@@ -30,6 +33,7 @@ const empty: Overview = {
   metricsLoading: true,
   stagesLoading: true,
   identityLoading: true,
+  denied: false,
 };
 // Read-only memory cache, namespaced by authenticated client AND user. No private data on disk.
 // `confirmedAt`/`writes`: when the last complete read happened and the account's settled writes at its start.
@@ -71,6 +75,7 @@ export function useSettingsOverview() {
         userId,
         data: {
           ...base,
+          denied: false,
           refreshing: true,
           metricsLoading: true,
           stagesLoading: true,
@@ -82,6 +87,7 @@ export function useSettingsOverview() {
       let remaining = 3, failed = false;
       let current: Overview = {
         ...base,
+        denied: false,
         refreshing: true,
         metricsLoading: true,
         stagesLoading: true,
@@ -97,7 +103,9 @@ export function useSettingsOverview() {
             (patch.identityLoading ?? current.identityLoading) ||
             (patch.stagesLoading ?? current.stagesLoading),
           refreshing: remaining > 0,
+          denied: current.denied || !!patch.denied,
         };
+        if (current.denied) current = { ...current, identity: null, stages: null, metrics: null };
         // Only a complete, fully confirmed read opens the reuse window.
         cache.set(client, { userId, data: current, ...(remaining === 0 && !failed ? { confirmedAt: Date.now(), writes } : {}) });
         setSnapshot({ client, userId, data: current });
@@ -108,6 +116,7 @@ export function useSettingsOverview() {
           publish({
             identity: r.status === 'ok' ? r.data : (failed = true, base.identity),
             identityLoading: false,
+            denied: r.status !== 'ok' && isDeniedResult(r),
           }),
         )
         .catch(() => { failed = true; publish({ identityLoading: false }); });
@@ -116,6 +125,7 @@ export function useSettingsOverview() {
           publish({
             stages: r.status === 'ok' ? (rememberStages(client, userId, r.data), r.data) : (failed = true, null),
             stagesLoading: false,
+            denied: r.status !== 'ok' && isDeniedResult(r),
           }),
         )
         .catch(() => { failed = true; publish({ stages: null, stagesLoading: false }); });
@@ -124,6 +134,7 @@ export function useSettingsOverview() {
           publish({
             metrics: r.status === 'ok' ? r.data : (failed = true, base.metrics),
             metricsLoading: false,
+            denied: r.status !== 'ok' && isDeniedResult(r),
           }),
         )
         .catch(() => { failed = true; publish({ metricsLoading: false }); });
@@ -131,6 +142,7 @@ export function useSettingsOverview() {
     },
     [client, userId, controller],
   );
+  const retry = useCallback(() => refresh(new AbortController().signal), [refresh]);
   const visible = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -156,6 +168,7 @@ export function useSettingsOverview() {
   const confirmed = client ? cachedStages(client, userId) : null;
   return {
     ...data,
+    retry,
     stages:
       !data.stagesLoading && data.stages === null
         ? null

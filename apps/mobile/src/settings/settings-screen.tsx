@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
-import { AppText, Heading, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, Heading, SkeletonBlock, UnavailableState, useOwnlevelTheme } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
 import { clockOf } from './meal-moments-screen';
@@ -51,6 +51,15 @@ export function SettingsScreen() {
     ) : (
       children
     );
+  // A denied read closes the summaries; Cuenta stays reachable, since signing out may be what fixes it.
+  if (overview.denied) return (
+    <EditorialScreen>
+      <Heading>Ajustes</Heading>
+      <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión."
+        action={<Button label="Reintentar" onPress={overview.retry} />} />
+      <EditorialRow large title="Cuenta" onPress={() => router.push('/settings/account')}>Cerrar sesión o eliminar la cuenta</EditorialRow>
+    </EditorialScreen>
+  );
   return (
     <EditorialScreen>
       {/* Only who you are: your name and your photo (which opens Cuenta). The plan lives in its own row below. */}

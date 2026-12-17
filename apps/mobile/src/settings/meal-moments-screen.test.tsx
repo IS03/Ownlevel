@@ -45,7 +45,7 @@ describe('Horarios de comidas', () => {
     const view = render(element());
     await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1));
     expect(mockRead.mock.calls[0]![0].path).toBe('/api/mobile/v1/nutrition/moment-bands');
-    expect(value(view, 'breakfastFrom')).toBe('05:00'); expect(value(view, 'dinnerUntil')).toBe('23:00');
+    await waitFor(() => expect(value(view, 'breakfastFrom')).toBe('05:00')); expect(value(view, 'dinnerUntil')).toBe('23:00');
     expect(currentMealMomentBands()).toEqual(DEFAULT_MEAL_MOMENT_BANDS);
     view.unmount();
 
@@ -103,6 +103,34 @@ describe('Horarios de comidas', () => {
     expect(second!.idempotencyKey).toBe(first!.idempotencyKey); expect(second!.bands).toEqual(first!.bands);
     expect(view.getByText('Tus horarios cambiaron en otro dispositivo. Te mostramos los guardados.')).toBeTruthy();
     expect(currentMealMomentBands()).toEqual(truth);
+  });
+
+  it.each([
+    ['401', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }],
+    ['403', { status: 'unavailable', reason: 'auth', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }],
+  ])('a %s closes the screen without bands or a save button, and Reintentar reads again', async (_code, denied) => {
+    mockRead.mockResolvedValueOnce(denied as never);
+    const view = render(element());
+    await view.findByText('Necesitás iniciar sesión de nuevo');
+    expect(view.queryByTestId('moment-bands-save')).toBeNull();
+    expect(view.queryByTestId('moment-band-lunchFrom')).toBeNull();
+    expect(view.queryByTestId('moment-bands-read-error')).toBeNull();
+    expect(currentMealMomentBands()).toEqual(DEFAULT_MEAL_MOMENT_BANDS);
+    mockRead.mockResolvedValueOnce(read(1, mine) as never);
+    await act(async () => { fireEvent.press(view.getByText('Reintentar')); });
+    await waitFor(() => expect(value(view, 'lunchFrom')).toBe('12:00'));
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('a network failure is a block with Reintentar, not a closed screen', async () => {
+    mockRead.mockResolvedValueOnce(unknown as never);
+    const view = render(element());
+    await view.findByTestId('moment-bands-read-error');
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();
+    mockRead.mockResolvedValueOnce(read(1, mine) as never);
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); });
+    await waitFor(() => expect(value(view, 'lunchFrom')).toBe('12:00'));
+    expect(view.queryByTestId('moment-bands-read-error')).toBeNull();
   });
 
   it('unreadable bands are said as such: the fixed ones are used and nothing can be saved', async () => {
