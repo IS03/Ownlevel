@@ -4,7 +4,8 @@ import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { useCachedRead } from '@/api/use-cached-read';
 import { fetchInsightsPinnedPeriod, fetchPeriodExploration, type InsightsPinnedPeriodSummary } from '@/api/performance-insights';
-import { AppText, InlineUnavailable, LinkRow, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppText, LinkRow, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { ChartExplanation } from '@/progress/chart-reading';
 import { exactPeriodDate, exactPeriodRange, PERIOD_NUTRIENTS } from './period-model';
 import { matchesPeriodAnchor, monthlyPeriodFacts, samePeriodRevision } from './period-comparisons-model';
@@ -74,8 +75,9 @@ function MonthlyComparison({ current, refreshSummary }: { current: Summary; refr
   const months = useMemo(() => data ? monthlyPeriodFacts(data) : [], [data]);
   const retry = { label: 'Reintentar mes a mes', refresh: () => { void refresh(); } };
 
-  if (state.status === 'loading' && !data) return <SkeletonBlock height={112} />;
-  if (!data || data.integrity !== 'valid' || !matchesPeriodAnchor(data, asOf)) return <ReadingError message="No pudimos cargar mes a mes." {...retry} />;
+  if (state.status === 'loading' && !data) return <Skeleton label="Cargando mes a mes"><SkeletonRows count={3} /></Skeleton>;
+  if (!data || data.integrity !== 'valid' || !matchesPeriodAnchor(data, asOf)) return isDeniedRead(state) ? <ReadingError message="No pudimos cargar mes a mes." {...retry} />
+    : <BlockError message="No pudimos cargar mes a mes." onRetry={retry.refresh} testID="period-monthly-error" />;
   if (!samePeriodRevision(current, data)) return <RevisionNotice refreshSummary={refreshSummary} {...retry} />;
 
   const columns = months.map(({ start, end }) => ({
@@ -95,7 +97,7 @@ function MonthlyComparison({ current, refreshSummary }: { current: Summary; refr
     })) },
   ];
   return <View style={styles.section} testID="period-monthly-comparison">
-    {state.status !== 'ready' ? <ReadingError message="Mostramos la última lectura confirmada de mes a mes." {...retry} /> : null}
+    {state.status !== 'ready' ? <BlockError message="Mostramos la última lectura confirmada de mes a mes." onRetry={retry.refresh} testID="period-monthly-error" /> : null}
     <ComparisonTable columns={columns} rows={rows} />
     <AppText muted variant="footnote">Las medianas usan registros por fecha. Cada nutriente toma los días con el dato en todas las comidas registradas.</AppText>
     <AppText muted variant="footnote">Sensaciones y rutinas se detallan por semana en Semanas y días.</AppText>
@@ -109,8 +111,9 @@ function PreviousComparison({ current, refreshSummary }: { current: Summary; ref
   const load = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchInsightsPinnedPeriod(c, asOf, signal), [asOf]);
   const { state, data, refresh } = useCachedRead(client, 'progress-extra', `performance-insights|period-at|${asOf}`, load, { revalidateWhileOpen: false });
   const retry = { label: 'Reintentar trimestre anterior', refresh: () => { void refresh(); } };
-  if (state.status === 'loading' && !data) return <SkeletonBlock height={112} />;
-  if (!data || data.integrity !== 'valid' || !matchesPeriodAnchor(data, asOf)) return <ReadingError message="No pudimos cargar el trimestre anterior." {...retry} />;
+  if (state.status === 'loading' && !data) return <Skeleton label="Cargando el trimestre anterior"><SkeletonRows count={3} /></Skeleton>;
+  if (!data || data.integrity !== 'valid' || !matchesPeriodAnchor(data, asOf)) return isDeniedRead(state) ? <ReadingError message="No pudimos cargar el trimestre anterior." {...retry} />
+    : <BlockError message="No pudimos cargar el trimestre anterior." onRetry={retry.refresh} testID="period-previous-error" />;
   if (!samePeriodRevision(current, data)) return <RevisionNotice refreshSummary={refreshSummary} {...retry} />;
 
   const reports = [current, data];

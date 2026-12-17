@@ -4,7 +4,8 @@ import { useRouter } from 'expo-router';
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import type { MobileApiClient } from '@/api/client';
 import { fetchRoutineOrder, type InsightsRoutineOrderView, type OrderExercise, type OrderPosition } from '@/api/performance-insights';
-import { AppSheet, AppText, Chip, ExampleFrame, Heading, InlineUnavailable, LinkRow, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppSheet, AppText, Chip, ExampleFrame, Heading, LinkRow, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
@@ -193,14 +194,15 @@ export function RoutineOrderView({ client, initialRoutine, routines }: { client:
     {routines.map(option => <Chip key={option.value} label={option.label} selected={option.value.toLowerCase() === routine}
       onPress={() => { haptics.selection(); setOpen(null); setRoutine(option.value.toLowerCase()); }} />)}
   </ScrollView> : null;
-  if (!data && state.status === 'loading') return <View style={styles.block} testID="order-loading">
-    {chips}<SkeletonBlock height={56} /><SkeletonBlock height={34} />{[0, 1, 2, 3, 4].map(n => <SkeletonBlock key={n} height={46} />)}</View>;
-  if (!data) return <View style={styles.block}>{chips}<InlineUnavailable message="No pudimos traer el orden de la rutina. No significa que no haya datos." actionLabel="Reintentar" onAction={() => void refresh()} /></View>;
+  if (!data && state.status === 'loading') return <View style={styles.block}>
+    {chips}<Skeleton label="Cargando el orden de la rutina" testID="order-loading"><SkeletonText variant="title2" width="66%" /><SkeletonRows count={5} detail={false} /></Skeleton></View>;
+  if (!data) return <View style={styles.block}>{chips}{isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer el orden de la rutina. No significa que no haya datos." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer el orden de la rutina. No significa que no haya datos." onRetry={() => void refresh()} />}</View>;
   const reading = data.lenses[lens];
   const exercise = data.exercises.find(row => row.exerciseId === open);
   return <View style={styles.block} testID="routine-order">
     {chips}
-    {state.status !== 'ready' && state.status !== 'loading' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' && state.status !== 'loading' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <Animated.View key={`${data.routine.id}|${lens}|${reading.status}`} entering={reduced ? FadeIn.duration(200) : FadeIn.duration(300)} style={styles.head}>
       <AppText muted numeric variant="caption" style={styles.kicker}>{data.routine.name ?? 'Rutina'} · últimos 3 meses · {data.sessions} {data.sessions === 1 ? 'sesión' : 'sesiones'}</AppText>
       <AppText accessibilityRole="header" variant="title2" testID="order-headline">{orderHeadline(data, lens)}</AppText>

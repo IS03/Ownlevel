@@ -9,9 +9,10 @@ const ROUTINE = '60000000-0000-4000-8000-000000000900', OTHER = '60000000-0000-4
 const mockRead = jest.fn(), mockPush = jest.fn();
 let mockData: InsightsRoutineOrderView | undefined;
 let mockStatus = 'ready';
+let mockHttp: number | null = null;
 jest.mock('@/progress/use-progress-resource', () => ({ useProgressResource: (client: unknown, key: string) => {
   mockRead(key, client);
-  return { data: client ? mockData : undefined, state: { status: client ? mockStatus : 'loading' }, refresh: jest.fn() };
+  return { data: client ? mockData : undefined, state: { status: client ? mockStatus : 'loading', result: { status: mockStatus, meta: { httpStatus: mockHttp } } }, refresh: jest.fn() };
 } }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useSegments: () => ['(tabs)', 'train'] }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -44,7 +45,7 @@ function model(overrides: Partial<InsightsRoutineOrderView> = {}): InsightsRouti
 const client = {} as never;
 const wrap = (node: React.ReactNode) => render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
   <OwnlevelThemeProvider initialMode="light">{node}</OwnlevelThemeProvider></SafeAreaProvider>);
-beforeEach(() => { mockData = model(); mockStatus = 'ready'; mockRead.mockClear(); mockPush.mockClear(); });
+beforeEach(() => { mockData = model(); mockStatus = 'ready'; mockHttp = null; mockRead.mockClear(); mockPush.mockClear(); });
 
 describe('Comparaciones › Orden', () => {
   it('says the cuts in one sentence, draws the routine in order and marks each cut', () => {
@@ -96,6 +97,20 @@ describe('Comparaciones › Orden', () => {
     const loading = wrap(<RoutineOrderView client={client} initialRoutine={ROUTINE} routines={[{ value: ROUTINE, label: 'PULL' }, { value: OTHER, label: 'PUSH' }]} />);
     expect(loading.getByTestId('order-loading')).toBeTruthy();
     expect(loading.getByRole('radio', { name: 'PUSH' })).toBeTruthy();
+  });
+
+  it.each([['unauthorized', 401], ['unavailable', 403]])('a denied read (%s %i) keeps its own notice instead of a block error (#806)', (status, http) => {
+    mockData = undefined; mockStatus = status; mockHttp = http;
+    const view = wrap(<RoutineOrderView client={client} initialRoutine={ROUTINE} routines={[{ value: ROUTINE, label: 'PULL' }]} />);
+    expect(view.getByText(/No significa que no haya datos/)).toBeTruthy();
+    expect(view.queryByRole('alert')).toBeNull();
+  });
+
+  it('a read that failed for another reason offers Reintentar in its place (#806)', () => {
+    mockData = undefined; mockStatus = 'unavailable'; mockHttp = 503;
+    const view = wrap(<RoutineOrderView client={client} initialRoutine={ROUTINE} routines={[{ value: ROUTINE, label: 'PULL' }]} />);
+    expect(view.getByRole('alert')).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Reintentar' }).props.accessibilityHint).toBe('No pudimos traer el orden de la rutina. No significa que no haya datos.');
   });
 
   it('describes the states without a cut in plain words', () => {

@@ -2,7 +2,8 @@ import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useMobileApi } from '@/api';
-import { AppSheet, AppText, InlineUnavailable, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppSheet, AppText, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { ownSpoken } from './own-model';
@@ -18,12 +19,13 @@ export function OwnScreen() {
   const { state, data, refresh } = useOwnPerformance(client, null);
   const [method, setMethod] = useState(false);
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Tu rendimiento"><ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} testID="own-screen">{children}</ScrollView></ScrollHeaderScreen>;
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block}><SkeletonBlock height={64} /><SkeletonBlock height={140} /><SkeletonBlock height={160} /></View>);
-  if (!data) return scroll(<InlineUnavailable message="No pudimos traer tu rendimiento." actionLabel="Reintentar" onAction={() => void refresh()} />);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando tu rendimiento" testID="own-screen-loading"><View><SkeletonText variant="footnote" width="54%" /><SkeletonText variant="heroNumber" width="38%" /></View><SkeletonBlock height={160} /><SkeletonSection><SkeletonRows count={3} /></SkeletonSection></Skeleton>);
+  if (!data) return scroll(isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer tu rendimiento." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer tu rendimiento." onRetry={() => void refresh()} />);
   const recent = data.weeks.slice(-4).flatMap(week => week.mean === null ? [] : Array(week.measured).fill(week.mean) as number[]);
   const average = recent.length ? Math.round(recent.reduce((a, b) => a + b, 0) / recent.length * 10) / 10 : null;
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}>
       <AppText muted variant="footnote" style={styles.kicker}>Últimas 12 semanas · todas las rutinas</AppText>
       {average !== null ? <View style={styles.hero} testID="own-average">

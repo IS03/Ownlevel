@@ -3,7 +3,8 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 're
 import type { useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import type { InsightsSummary, OwnFactor } from '@/api/performance-insights';
-import { AppIcon, AppSheet, AppText, Chip, Heading, InlineUnavailable, ProgressBar, SegmentedControl, SkeletonBlock, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppSheet, AppText, Chip, Heading, ProgressBar, SegmentedControl, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { InsightRow } from './insight-row';
 import type { InsightsOrigin } from './navigation';
@@ -24,8 +25,9 @@ export function OwnTramosView({ client, metrics, router, origin, onStatistics, s
   const { state, data, refresh } = useOwnPerformance(client, routine);
   // The chips come from the read of all routines, so they do not change when one is chosen.
   const all = useOwnPerformance(client, null, routine !== null);
-  if (state.status === 'loading' && !data) return <View style={styles.block} testID="own-loading"><SkeletonBlock height={36} /><SkeletonBlock height={36} /><SkeletonBlock height={260} /></View>;
-  if (!data) return <InlineUnavailable message="No pudimos traer cómo llegaste." actionLabel="Reintentar" onAction={() => void refresh()} />;
+  if (state.status === 'loading' && !data) return <Skeleton label="Cargando cómo llegaste" testID="own-loading"><SkeletonSection titleWidth="50%"><SkeletonRows count={4} /></SkeletonSection></Skeleton>;
+  if (!data) return isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer cómo llegaste." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer cómo llegaste." onRetry={() => void refresh()} />;
   const routines = (routine ? all.data ?? data : data).routines;
   const total = routines.reduce((sum, row) => sum + row.sessions, 0);
   const routineName = routine ? routines.find(row => row.id === routine)?.name : null;
@@ -37,7 +39,7 @@ export function OwnTramosView({ client, metrics, router, origin, onStatistics, s
   const open = (factor: OwnFactor) => { haptics.selection(); setSheet(null);
     router.push({ pathname: '/(tabs)/train/insights/tramo', params: { ...origin, factor: factor.key, horizon, ...(routine ? { routine } : {}), label: ownLabel(factor, metrics) } }); };
   return <View style={styles.block} testID="own-tramos">
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <Heading level={2}>{routineName ? `Cómo llegaste en ${routineName}` : 'Cómo llegaste'}</Heading>
     {routines.length > 1 || routine !== null ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityLabel="Elegir rutina" accessibilityRole="radiogroup">
       <Chip label={`Todas · ${total}`} accessibilityLabel={`Todas las rutinas, ${total} sesiones`} selected={routine === null} onPress={() => { haptics.selection(); setRoutine(null); }} />

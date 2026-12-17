@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
-import { AppSheet, AppText, ExampleFrame, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppSheet, AppText, ExampleFrame, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { MISSING_TEXT, binLabel, measured, ownLabel, phrase, ready, type Horizon } from './own-model';
@@ -28,8 +29,9 @@ export function TramoScreen() {
   const [method, setMethod] = useState(false);
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Cómo llegaste"><ScrollView showsVerticalScrollIndicator={false} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} testID="tramo-screen">{children}</ScrollView></ScrollHeaderScreen>;
   if (!key) return scroll(<UnavailableState title="No encontramos este dato" description="Abrilo desde Comparaciones › Cómo llegaste." />);
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block}><SkeletonBlock height={56} /><SkeletonBlock height={210} /><SkeletonBlock height={120} /></View>);
-  if (!data) return scroll(<InlineUnavailable message="No pudimos traer este dato." actionLabel="Reintentar" onAction={() => void refresh()} />);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando el dato" testID="tramo-loading"><View><SkeletonText variant="footnote" width="48%" /><SkeletonText variant="title1" width="56%" /></View><SkeletonBlock height={210} /><SkeletonRows count={2} /></Skeleton>);
+  if (!data) return scroll(isDeniedRead(state) ? <InlineUnavailable message="No pudimos traer este dato." actionLabel="Reintentar" onAction={() => void refresh()} />
+    : <BlockError message="No pudimos traer este dato." onRetry={() => void refresh()} />);
   const factor = data.factors[horizon].find(row => row.key === key);
   if (!factor) return scroll(<UnavailableState title="Este dato ya no está" description="Puede que la métrica se haya archivado." />);
   const metrics = factor.metricId && typeof params.label === 'string' ? [{ id: factor.metricId, name: params.label.replace(/ (ayer|promedio)$/, '') }] : [];
@@ -39,7 +41,7 @@ export function TramoScreen() {
   const lacking = missing.reduce((sum, [, n]) => sum + n, 0);
   const chartLabel = `${label}: ${factor.bins.map(bin => `${binLabel(factor, bin)}, ${bin.mean === null ? 'sin dato suficiente' : formatPct(bin.mean)}, ${bin.n} sesiones`).join('; ')}`;
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <View style={styles.block}>
       <AppText muted variant="footnote" style={styles.kicker} numeric>{`${scope} · ${factor.valid} sesiones`}</AppText>
       <Heading level={1}>{label}</Heading>

@@ -1,11 +1,11 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsFeelings } from '@/api/performance-insights';
-import { PullRefreshControl, Button, InlineUnavailable, SkeletonBlock, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, Button, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { FeelingOutcomeSections } from './feeling-outcome-sections';
 
@@ -18,10 +18,10 @@ export function FeelingsScreen() {
   const { state, data, refresh } = useProgressResource(client, 'performance-insights|feelings', load);
   const refreshControl = <PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />;
   const scroll = (children: React.ReactNode) => <ScrollHeaderScreen title="Cómo terminaste"><ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="feelings-screen" contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.scroll} refreshControl={refreshControl}><ReturnToProgress/>{children}</ScrollView></ScrollHeaderScreen>;
-  if (state.status === 'loading' && !data) return scroll(<View style={styles.block} testID="feelings-loading"><SkeletonBlock height={72} /><SkeletonBlock height={176} /><SkeletonBlock height={176} /></View>);
+  if (state.status === 'loading' && !data) return scroll(<Skeleton label="Cargando sensaciones" testID="feelings-loading"><SkeletonSection titleWidth="34%"><SkeletonRows count={3} /></SkeletonSection><SkeletonSection titleWidth="30%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>);
   if (!data || data.integrity !== 'valid') return scroll(<UnavailableState title="Uy, no pudimos leer tus datos" description="Tranqui: está todo guardado." action={<Button label="Reintentar" onPress={() => void refresh()} />} />);
   return scroll(<>
-    {state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos la última lectura." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura." onRetry={() => void refresh()} /> : null}
     <FeelingOutcomeSections outcomes={data.outcomes} />
   </>);
 }
