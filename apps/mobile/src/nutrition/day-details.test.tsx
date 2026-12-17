@@ -175,6 +175,15 @@ describe('Nutrition day energy and explanation', () => {
       view.unmount();
     }
   });
+  it.each([[34, 50], [0, 32]])('the sheet scrolls to its bottom edge: a %i pt safe area is content padding, never a strip outside the scroll (#801)', (bottom, padding) => {
+    const view = render(
+      <SafeAreaInsetsContext.Provider value={{ top: 0, bottom, left: 0, right: 0 }}>
+        <OwnlevelThemeProvider initialMode="dark"><NutritionDayDetailSheet data={fixture()} onClose={() => undefined} /></OwnlevelThemeProvider>
+      </SafeAreaInsetsContext.Provider>,
+    );
+    expect(StyleSheet.flatten(view.getByTestId('nutrition-day-detail-sheet').props.style).paddingBottom).toBeUndefined();
+    expect(StyleSheet.flatten(view.getByTestId('nutrition-day-detail-scroll').props.contentContainerStyle).paddingBottom).toBe(padding);
+  });
   it('the sheet opens the existing context editor with the visible date, and has no metric editor', () => {
     const data = fixture(),
       onContext = jest.fn(),

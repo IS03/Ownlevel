@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import {
   activeSupplements, addDays, archivedSupplements, baseVersionFor, draftBaseFor, currentVersion, formatDisplayDate, parseDisplayDate, replacedVersions, sameSchedule, versionAt, dailyTotalText, doseText, emptyScheduleDraft, equivalenceText, newSupplementDraft, parseAmount,
-  scheduleDraftFrom, scheduleSummary, toggleWeekday, validateScheduleDraft, validateSupplementDraft, weekdaysText,
+  scheduleDraftFrom, scheduleSummary, toggleWeekday, unitOptionLabel, validateScheduleDraft, validateSupplementDraft, weekdaysText,
 } from './model';
 import { catalog, foodId, supplement, version } from './fixture.test-helper';
 
@@ -9,6 +9,10 @@ const today = '2026-12-15';
 const valid = () => ({ ...newSupplementDraft(today), name: '  Creatina   mono ' });
 
 describe('supplement form model', () => {
+  it('keeps unit symbols as written, so µg never reads like mg', () => {
+    expect((['g', 'mg', 'mcg', 'ml'] as const).map(unitOptionLabel)).toEqual(['g', 'mg', 'µg', 'ml']);
+    expect((['capsule', 'iu', 'custom'] as const).map(unitOptionLabel)).toEqual(['Cápsulas', 'UI', 'Otra']);
+  });
   it('parses amounts like the contract: > 0, ≤ 1.000.000, up to 4 decimals, comma or dot', () => {
     expect(parseAmount('1,5')).toBe(1.5);
     expect(parseAmount('0.0001')).toBe(0.0001);

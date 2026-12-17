@@ -1192,7 +1192,11 @@ describe('feelings capture at start and finish (#462, #473)', () => {
   });
   it('edits the note in its own sheet: autofocus, keyboard avoidance and the finish sheet kept above the home indicator', async () => {
     const { controller, view } = await openFinish();
-    expect(view.getByTestId('finish-session-sheet').props.edges).toMatchObject({ bottom: 'additive', top: 'off' });
+    // The actions float over the scroll (#801): they carry the home-indicator inset and the content reserves their measured height.
+    const controls = view.getByTestId('finish-floating-controls');
+    expect(StyleSheet.flatten(controls.props.style)).toMatchObject({ position: 'absolute', bottom: 0, paddingBottom: 83 });
+    fireEvent(controls, 'layout', { nativeEvent: { layout: { height: 207 } } });
+    expect(StyleSheet.flatten(view.getByTestId('finish-scroll').props.contentContainerStyle).paddingBottom).toBe(207);
     fireEvent.press(view.getByTestId('finish-open-note'));
     expect(view.getByTestId('finish-note-input').props.autoFocus).toBe(true);
     expect(view.UNSAFE_getAllByType(KeyboardAvoidingView).find(node => node.props.testID === 'finish-note-keyboard')?.props.behavior).toBe('padding');

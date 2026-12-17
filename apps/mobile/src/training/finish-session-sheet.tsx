@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppIcon, AppText, Button, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { isKgWeightMode } from '@/api/session-highlights';
 import { triggerHaptic } from '@/platform/haptics';
 import { formatTimeRange } from '@/home/format';
@@ -11,6 +11,7 @@ import type { ActiveSessionController } from './active-session-controller';
 import { durationLabel, exercisePayload, type SessionSummaryDraft } from './active-session-model';
 import { compactWeekdayDate } from './history-model';
 import { FinishPainControl, FinishScaleControl } from './finish-controls';
+import { FinishFloatingAction } from './finish-floating-action';
 import { FinishNoteSheet } from './finish-note-sheet';
 import { FinishSaveAnimation, type SaveOrigin } from './finish-save-animation';
 import { PostWorkoutContent, type FinishWeekLoader } from './post-workout-screen';
@@ -53,6 +54,9 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   readSummary?: SessionSummaryLoader; readWeek?: FinishWeekLoader; onDone: () => void; onViewSession: () => void; leavingReceipt?: boolean;
 }) {
   const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion(), window = useWindowDimensions();
+  // The actions float over the content: the scroll reserves their measured height, which already includes the safe area.
+  const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const [controlsHeight, setControlsHeight] = useState(0);
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   const progress = useSyncExternalStore(controller.subscribeProgress, controller.getProgress, controller.getProgress);
   const finishIntent = state.intent?.value.kind === 'finish' ? state.intent : null;
@@ -85,10 +89,10 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   return <Modal visible transparent presentationStyle="overFullScreen" animationType={animationType} onRequestClose={close}>
     <GestureHandlerRootView style={[styles.root, { backgroundColor: `${brandTokens.palette.dark.bg}66` }]}>
       <Animated.View style={[styles.sheet, { backgroundColor: colors.background, maxHeight: window.height * 0.94 }, sheetAnimation]}>
-        <SafeAreaView edges={['bottom']} style={styles.safe} testID="finish-session-sheet">
+        <View style={styles.flex} testID="finish-session-sheet">
           <View style={styles.header}><View style={styles.flex}><AppText accessibilityRole="header" variant="title1">{title}</AppText><AppText muted numeric variant="footnote">{subtitle}</AppText></View>
             <RoutineSheetButton label="Cerrar resumen" icon="close" onPress={close} disabled={running || confirmed} /></View>
-          <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: Math.max(controlsHeight, brandTokens.space.xl) }]} keyboardShouldPersistTaps="handled" testID="finish-scroll">
             <View style={[styles.stats, window.fontScale > 1.5 && { flexDirection: 'column' }, empty && styles.dim]}>
               <Stat value={durationLabel(detail ? Math.max(0, now - Date.parse(detail.session.startedAt)) : 0)} label="duración" />
               <View style={[styles.divider, { backgroundColor: colors.border }]} /><Stat value={`${progress.completedSets} / ${progress.totalSets}`} label="series" />
@@ -121,16 +125,17 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
               </Pressable>
             </View>}
           </ScrollView>
-          <View style={styles.footer}>
-            {status ? <AppText accessibilityLiveRegion="polite" style={{ color: finishIntent?.phase === 'uncertain' ? colors.text : colors.danger }} variant="footnote">{status}</AppText> : null}
-            <View ref={button} collapsable={false} style={running || confirmed ? { opacity: 0 } : undefined}>
-              {empty ? <Button label="← Volver a la sesión" onPress={close} /> : finishIntent && finishIntent.phase !== 'running'
-                ? <Button label="Comprobar entrenamiento" onPress={() => void controller.retryIntent()} />
-                : <Button label="Guardar entrenamiento" disabled={running || confirmed || blockedByOther || state.fenced || !state.summaryReady} onPress={() => { AccessibilityInfo.announceForAccessibility('Guardando entrenamiento'); void controller.finish(); }} />}
+          <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}
+            style={[styles.controls, { paddingBottom: Math.max(bottomInset, brandTokens.space.md) }]} testID="finish-floating-controls">
+            {status ? <View style={[styles.status, { backgroundColor: colors.surfaceRaised }]}><AppText accessibilityLiveRegion="polite" style={{ color: finishIntent?.phase === 'uncertain' ? colors.text : colors.danger }} variant="footnote">{status}</AppText></View> : null}
+            <View ref={button} collapsable={false}>
+              {empty ? <FinishFloatingAction label="← Volver a la sesión" onPress={close} hidden={running || confirmed} /> : finishIntent && finishIntent.phase !== 'running'
+                ? <FinishFloatingAction label="Comprobar entrenamiento" onPress={() => void controller.retryIntent()} hidden={running || confirmed} />
+                : <FinishFloatingAction label="Guardar entrenamiento" hidden={running || confirmed} disabled={running || confirmed || blockedByOther || state.fenced || !state.summaryReady} onPress={() => { AccessibilityInfo.announceForAccessibility('Guardando entrenamiento'); void controller.finish(); }} />}
             </View>
-            {empty && onDiscard ? <Pressable accessibilityRole="button" disabled={blockedByOther || state.fenced} onPress={onDiscard} style={styles.discard}><AppText style={{ color: colors.danger }} variant="headline">Descartar entrenamiento</AppText></Pressable> : <Button label="Seguir entrenando" variant="quiet" disabled={running || confirmed} onPress={close} />}
+            {empty && onDiscard ? <FinishFloatingAction label="Descartar entrenamiento" tone="destructive" disabled={blockedByOther || state.fenced} onPress={onDiscard} /> : <FinishFloatingAction label="Seguir entrenando" tone="neutral" disabled={running || confirmed} onPress={close} />}
           </View>
-        </SafeAreaView>
+        </View>
       </Animated.View>
       <FinishSaveAnimation running={running} confirmed={confirmed} origin={origin} reveal={reveal} onReady={showReceipt} />
       {receipt && state.finished ? <Animated.View entering={FadeIn.duration(reduceMotion ? brandTokens.motion.duration.fast : brandTokens.motion.duration.base)} style={StyleSheet.absoluteFill}>
@@ -142,13 +147,13 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   </Modal>;
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end' }, sheet: { height: '90%', borderTopLeftRadius: brandTokens.radius.sheet, borderTopRightRadius: brandTokens.radius.sheet }, safe: { flex: 1 }, flex: { flex: 1 },
+  root: { flex: 1, justifyContent: 'flex-end' }, sheet: { height: '90%', borderTopLeftRadius: brandTokens.radius.sheet, borderTopRightRadius: brandTokens.radius.sheet }, flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', padding: brandTokens.space.md, gap: brandTokens.space.sm }, content: { paddingHorizontal: brandTokens.space.md, paddingBottom: brandTokens.space.xl, gap: brandTokens.space.lg },
   stats: { flexDirection: 'row', gap: brandTokens.space.md }, stat: { flex: 1, gap: brandTokens.space.xxs }, divider: { width: StyleSheet.hairlineWidth }, dim: { opacity: 0.45 },
   empty: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.sm, padding: brandTokens.space.md, borderRadius: brandTokens.radius.inner },
   questions: { gap: brandTokens.space.lg }, between: { justifyContent: 'space-between' },
   shortcut: { borderRadius: brandTokens.radius.full }, shortcutPress: { minHeight: 32, justifyContent: 'center', paddingHorizontal: brandTokens.space.md },
   note: { flexDirection: 'row', gap: brandTokens.space.sm, alignItems: 'center', padding: brandTokens.space.md, borderRadius: brandTokens.radius.inner, minHeight: 64 },
-  discard: { minHeight: 50, alignItems: 'center', justifyContent: 'center' },
-  footer: { padding: brandTokens.space.md, gap: brandTokens.space.xxs },
+  controls: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: brandTokens.space.md, gap: brandTokens.space.xs },
+  status: { padding: brandTokens.space.sm, borderRadius: brandTokens.radius.inner },
 });

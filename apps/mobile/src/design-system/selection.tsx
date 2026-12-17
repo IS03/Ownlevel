@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { layout, motion, palette } from './brand';
@@ -19,10 +19,12 @@ type ChipProps = {
   accessibilityLabel?: string;
   /** radio = one of a group (default); toggle = independent on/off. */
   kind?: 'radio' | 'toggle';
+  /** Placement inside the caller's layout (a grid cell). */
+  style?: ViewStyle;
 };
 
 /** Chip: height 34, radius 10 (IDENTIDAD.md § Sistema). */
-export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', label, onPress, selected }: ChipProps) {
+export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', label, onPress, selected, style }: ChipProps) {
   const { colors } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   return (
@@ -35,6 +37,7 @@ export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', lab
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        style,
         {
           backgroundColor: selected ? colors.brandSubtle : colors.surfaceRaised,
           borderColor: selected ? colors.primary : 'transparent',
@@ -43,9 +46,17 @@ export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', lab
         pressedStyle(pressed && !disabled, reduceMotion),
       ]}
     >
-      <AppText style={selected ? styles.selectedText : null} variant="subheadline">{label}</AppText>
+      <AppText style={[style ? styles.cellText : null, selected ? styles.selectedText : null]} variant="subheadline">{label}</AppText>
     </Pressable>
   );
+}
+
+/**
+ * Style of a chip that takes part in complete rows: `columns` equal cells per row, and the cells of an incomplete last
+ * row grow to fill it, so a group never ends with a hole.
+ */
+export function chipCell(columns: number): ViewStyle {
+  return { flexBasis: `${Math.floor(100 / columns) - (columns > 3 ? 4 : 3)}%`, flexGrow: 1, paddingHorizontal: columns > 3 ? spacing.xs : spacing.sm };
 }
 
 export type SelectionOption<T extends string> = { value: T; label: string };
@@ -58,12 +69,17 @@ type GroupProps<T extends string> = {
   value: T | null;
 };
 
-/** Single choice as chips (wraps on small screens). */
-export function ChipGroup<T extends string>({ accessibilityLabel, disabled, onChange, options, value }: GroupProps<T>) {
+/**
+ * Single choice as chips (wraps on small screens). With `columns` they fill complete rows; large text takes one column
+ * less and accessibility sizes a single one, so long words don't break in the middle.
+ */
+export function ChipGroup<T extends string>({ accessibilityLabel, columns, disabled, onChange, options, value }: GroupProps<T> & { columns?: number }) {
+  const { fontScale } = useWindowDimensions();
+  const cell = columns ? chipCell(fontScale > 1.6 ? 1 : Math.max(1, columns - (fontScale > 1.3 ? 1 : 0))) : undefined;
   return (
     <View accessibilityLabel={accessibilityLabel} accessibilityRole="radiogroup" style={styles.group}>
       {options.map(option => (
-        <Chip key={option.value} disabled={disabled} label={option.label} onPress={() => onChange(option.value)} selected={option.value === value} />
+        <Chip key={option.value} disabled={disabled} label={option.label} onPress={() => onChange(option.value)} selected={option.value === value} style={cell} />
       ))}
     </View>
   );
@@ -137,5 +153,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   selectedText: { fontWeight: '600' },
+  cellText: { textAlign: 'center' },
   disabled: { opacity: 0.45 },
 });
