@@ -437,6 +437,40 @@ describe('Body Trends', () => {
     expect(view.queryByRole('button', { name: 'Ver registro original' })).toBeNull();
     expect(view.queryByTestId('body-trend-chart-2026-09-20-mark')).toBeNull();
   });
+  it.each([
+    ['401', 'the period read', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }],
+    ['403', 'the period read', { status: 'unavailable', reason: 'auth', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }],
+    ['401', 'the records read', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }],
+    ['403', 'the records read', { status: 'unavailable', reason: 'auth', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }],
+  ])('a %s on %s closes Cuerpo, and a confirmed retry opens it again', async (_status, source, denied) => {
+    const view = wrap(<BodyTrendsScreen />); await flush();
+    expect(view.getByTestId('body-trend-records')).toBeTruthy();
+    expect(view.getByTestId('body-add-menu')).toBeTruthy();
+    const records = mockBodyApis[0].overview;
+    const confirmed = await records();
+    if (source === 'the period read') mockBody.mockResolvedValue(denied);
+    else records.mockResolvedValue(denied as never);
+    act(() => view.UNSAFE_getByType(RefreshControl).props.onRefresh()); await flush();
+    expect(view.getByText('No pudimos cargar Cuerpo')).toBeTruthy();
+    expect(view.queryByTestId('body-trend-chart')).toBeNull();
+    expect(view.queryByTestId('body-trend-summary')).toBeNull();
+    expect(view.queryByTestId('body-trend-records')).toBeNull();
+    expect(view.queryByTestId('body-add-menu')).toBeNull();
+    expect(view.queryByText(/última lectura/)).toBeNull();
+    mockBody.mockResolvedValue(ok(body())); records.mockResolvedValue(confirmed);
+    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
+    expect(view.queryByText('No pudimos cargar Cuerpo')).toBeNull();
+    expect(view.getByTestId('body-trend-records')).toBeTruthy();
+    expect(view.getByTestId('body-add-menu')).toBeTruthy();
+  });
+  it('a network cut on both reads keeps Cuerpo on screen with its last confirmed reading', async () => {
+    const view = wrap(<BodyTrendsScreen />); await flush();
+    mockBody.mockResolvedValue(lost); mockBodyApis[0].overview.mockResolvedValue(lost);
+    act(() => view.UNSAFE_getByType(RefreshControl).props.onRefresh()); await flush();
+    expect(view.queryByText('No pudimos cargar Cuerpo')).toBeNull();
+    expect(view.getByTestId('body-trend-records')).toBeTruthy();
+    expect(view.getAllByText('No se pudo actualizar. Mostramos la última lectura confirmada.').length).toBeGreaterThan(0);
+  });
   it('retains a confirmed selection with an honest refresh error, then resets it for another period or account', async () => {
     const view = wrap(<BodyTrendsScreen />); await flush();
     pressFittedMark(view.getByTestId('body-trend-chart-2026-09-20-mark'));

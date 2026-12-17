@@ -19,6 +19,8 @@ import { useProgressRange } from './progress-range-context';
 import { PROGRESS_UNITS, addDays, periodHeading, shortRange, type DateRange, type ProgressUnit } from './progress-range';
 import { arrowDelta, formatValue, trendText } from './progress-format';
 import { useCachedRead } from '@/api/use-cached-read';
+import { isDeniedRead } from '@/api/resource';
+import { isDeniedResult } from '@/api/results';
 import { ReturnToInsights } from '@/insights/return-to-insights';
 import { useProgressRouteRange } from './use-progress-route-range';
 import { WeeklyWeights } from './weekly-weights';
@@ -226,7 +228,7 @@ function BodyTrends() {
   };
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressBody(c, query, signal, compare), [query, compare]);
   const readKey = progressRequestKey(query, compare);
-  const { state, data, refresh } = useCachedRead(client, 'body', readKey, load);
+  const { state, data, refresh, revoke } = useCachedRead(client, 'body', readKey, load);
   const scope = `${readKey}|${journal ? 'journal' : detail ?? tab}`;
   // `fromPortada`: the scope this screen opened with and nothing touched yet; anything else retires the portada point.
   const [inspection, setInspection] = useState({ client, owner: session?.user.id, scope, date: null as string | null, fromPortada: true });
@@ -245,6 +247,13 @@ function BodyTrends() {
   useWeightEntry(params.registrar === 'peso', body);
   useMeasurementEntry(params.registrar === 'medidas', body);
   useWeightRequest(body);
+  // Same rule as Inicio: a 401/403 on either read drops both and closes the screen, until a retry is confirmed.
+  const bodyDenied = body?.state.read.deniedBy;
+  const readDenied = isDeniedRead(state) && 'result' in state && isDeniedResult(state.result) ? state.result : undefined;
+  const bodyController = body?.controller;
+  useEffect(() => { if (bodyDenied) revoke(bodyDenied); }, [bodyDenied, revoke]);
+  useEffect(() => { if (readDenied) bodyController?.revoke(readDenied); }, [readDenied, bodyController]);
+  const denied = !!bodyDenied || isDeniedRead(state);
   // A saved weight or measurement re-reads Body; the period read follows it.
   const overview = body?.state.read.overview;
   const seen = useRef(overview);
@@ -265,8 +274,8 @@ function BodyTrends() {
     if (params.fromBodyMeasures === '1' && router.canGoBack()) router.back();
     else router.replace({ pathname: BODY_ROUTE, params: { section: 'measures' } });
   } : undefined;
-  return <><ProgressScroll periodPickerTestID="body-period-picker" compactPeriod title={title} testID="body-trends-screen" onBack={backToMeasures} comparisonControls={!journal}
-    bottomDock={body && !journal ? <Pressable accessibilityRole="button" accessibilityLabel={measure ? 'Registrar medidas' : 'Registrar peso'}
+  return <><ProgressScroll periodPickerTestID="body-period-picker" compactPeriod title={title} testID="body-trends-screen" onBack={backToMeasures} comparisonControls={!journal && !denied}
+    bottomDock={body && !journal && !denied ? <Pressable accessibilityRole="button" accessibilityLabel={measure ? 'Registrar medidas' : 'Registrar peso'}
       testID="body-add-menu" disabled={!editable} onPress={register}
       style={({ pressed }) => [pressedStyle(pressed, reduced), !editable && styles.addDisabled]}>
       <GlassSurface interactive tint={colors.brandSubtle} style={styles.add}>
@@ -276,6 +285,8 @@ function BodyTrends() {
     refreshControl={<RefreshControl refreshing={state.status === 'ready' && state.refreshing}
       onRefresh={() => { void refresh(); void body?.controller.load(); }} tintColor={colors.primary} />}>
     <ReturnToInsights />
+    {denied ? <UnavailableState title="No pudimos cargar Cuerpo" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
+      action={<Button label="Reintentar" onPress={() => { void refresh(); void body?.controller.load(); }} />} /> : <>
     {params.metric && !isBodyChartMetric(params.metric) ? <AppText muted>La medida del enlace no es válida.</AppText> : null}
     {params.insightsReturn === '1' ? <AppText muted variant="footnote" testID="body-from-insights">El peso de un día no dice si te pesaste antes o después de entrenar.</AppText> : null}
     {!detail && !journal ? <SegmentedControl accessibilityLabel="Qué querés ver en Cuerpo" value={tab} options={TAB_OPTIONS} onChange={switchTab} /> : null}
@@ -294,8 +305,9 @@ function BodyTrends() {
           <BodyMethod key={scope} weight={!measure} />
         </>}
       </>}
+    </>}
   </ProgressScroll>
-  {body ? <BodyEditors state={body.state} controller={body.controller} initialField={detail ? recordField(detail) : undefined} /> : null}</>;
+  {body && !denied ? <BodyEditors state={body.state} controller={body.controller} initialField={detail ? recordField(detail) : undefined} /> : null}</>;
 
 }
 /** A link can bring a period along (from Insights, the month of a day or the days of a relation). It applies before the first read. */

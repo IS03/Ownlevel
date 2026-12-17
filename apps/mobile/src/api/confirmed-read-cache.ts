@@ -100,6 +100,12 @@ export class ConfirmedReadCache {
       entry.resource.revoke(result);
     }
   }
+  /** Another read of the same protected data was denied (401/403): this reading is dropped and shows the denial. */
+  deny<T>(entry: RetainedRead<T>, result: MobileApiDeniedResult) {
+    if (this.retired) return;
+    entry.invalidated = true;
+    entry.resource.revoke(result);
+  }
   freshConfirmation<T>(entry: RetainedRead<T>) {
     if (this.retired || entry.invalidated) return undefined;
     const state = entry.resource.getSnapshot();

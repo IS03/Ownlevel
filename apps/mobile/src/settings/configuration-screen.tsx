@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useNavigation, useRouter, useIsFocused, useFocusEffect } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { BodyEditors, BodyStatus } from '@/body/body-screen';
@@ -496,6 +496,10 @@ function QuickWeight({ weightKg, latestDate, disabled, onHistory, onSaved }: {
   // The physical version includes the latest weight: re-read it so the next save here is not a needless conflict.
   const notice = body?.state.notice ?? null;
   useEffect(() => { if (notice) onSaved(); }, [notice, onSaved]);
+  // A 401/403 on Cuerpo leaves no weight on this row: not the one read there, nor the one the configuration brought.
+  if (body?.state.read.deniedBy) {
+    return <InlineUnavailable message="No pudimos cargar tu peso." actionLabel="Reintentar" onAction={() => void body.controller.load()} />;
+  }
   return (
     <>
       <EditorialRow
