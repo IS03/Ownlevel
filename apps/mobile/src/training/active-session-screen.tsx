@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summary';
 import { prefetchFinishWeek } from './finish-week';
 import type { QuickSessionHistoryDto, SessionDetailDto } from '@/api/active-session';
-import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, SkeletonBlock, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ActiveSessionController, sessionIntentKey } from './active-session-controller';
@@ -252,7 +252,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     {state.intent.phase === 'blocked' ? <Button label="Descartar intención y actualizar" onPress={() => void controller.discardBlockedIntent()} variant="quiet" /> : null}
   </Surface> : null;
   if (!detail || state.status === 'not_found') return <ScrollScreen glow={false} testID={state.status === 'loading' ? 'active-session-loading' : 'active-session-unavailable'}>
-    {state.status === 'loading' ? <><SkeletonBlock height={80} /><SkeletonBlock height={100} /><SkeletonBlock height={100} /></> : <>
+    {state.status === 'loading' ? <Skeleton label="Cargando la sesión"><SkeletonText variant="largeTitle" width="55%" /><SkeletonRows count={3} card /><SkeletonRows count={3} card /></Skeleton> : <>
       <UnavailableState title={state.status === 'not_found' ? 'Sesión no disponible' : 'No pudimos cargar la sesión'}
         description={state.notice ?? 'Reintentá para comprobar su estado. Los borradores locales se conservan.'}
         action={<Button label="Reintentar" onPress={() => void controller.refresh()} />} />

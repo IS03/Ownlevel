@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchMobileTrainingExercises, useApiResource } from '@/api';
+import { isDeniedRead } from '@/api/resource';
 import type { MobileApiClient } from '@/api/client';
 import type { QuickSessionHistoryDto, SessionDetailDto, SessionExerciseDto } from '@/api/active-session';
 import type { MobileTrainingExercise, MobileTrainingMuscleGroup } from '@/api/exercises';
-import { LinkRow, AppText, Chip, EmptyState, InlineUnavailable, SkeletonBlock, Surface, spacing, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, BlockError, Button, Chip, EmptyState, Skeleton, SkeletonRows, Surface, UnavailableState, spacing, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { pickerExercises } from './routine-editor-model';
 import { historyLoadLabel, quickHistoryDate, quickHistoryFold, quickHistoryRows, quickSessions, type QuickHistoryRow } from './active-session-model';
 import { RoutineExercisePickerBody } from './routine-exercise-picker-body';
@@ -33,14 +34,17 @@ function PickerBody({ client, existingIds, onClose, onCreate, onAdd }: {
   };
   const load = useCallback((signal: AbortSignal) => fetchMobileTrainingExercises(client, signal), [client]);
   const { state, refresh } = useApiResource(load);
-  const current = state.status === 'ready' ? state.current : state.status === 'loading' ? undefined : state.previous;
+  // A 401 or 403 drops the catalog read before it: asking again is all that is offered.
+  const denied = isDeniedRead(state);
+  const current = state.status === 'ready' ? state.current : state.status === 'loading' || denied ? undefined : state.previous;
   const catalog = current?.data.catalog;
   const rows = useMemo(() => catalog?.status === 'ok' ? pickerExercises(catalog.data.exercises, new Set(), search, group) : [], [catalog, group, search]);
   const fresh = state.status === 'ready' && catalog?.status === 'ok';
   return <View style={styles.root}>
     <View style={styles.header}><RoutineSheetButton label="Cerrar agregar ejercicio" icon="close" onPress={onClose} /><AppText accessibilityRole="header" variant="headline">Agregar ejercicio</AppText></View>
-    {!current && state.status === 'loading' ? <SkeletonBlock height={180} /> : catalog?.status !== 'ok' ? <InlineUnavailable message="No pudimos cargar la biblioteca." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
-      {!fresh ? <InlineUnavailable message="Mostramos la última lectura confirmada. Actualizá antes de agregar." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {denied ? <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tu biblioteca hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
+    : !current && state.status === 'loading' ? <Skeleton label="Cargando la biblioteca" style={styles.blocks}><SkeletonRows count={5} /></Skeleton> : catalog?.status !== 'ok' ? <BlockError message="No pudimos cargar la biblioteca." onRetry={() => void refresh()} style={styles.blocks} /> : <>
+      {!fresh ? <BlockError message="Mostramos la última lectura confirmada. Actualizá antes de agregar." onRetry={() => void refresh()} style={styles.blocks} /> : null}
       <RoutineExercisePickerBody session canCreate={fresh} query={search} onQuery={setSearch} group={group} onGroup={setGroup} rows={rows} existing={existingIds} selected={[]} disabled={!fresh || adding !== null} adding={adding}
         onCreate={() => { if (fresh && !tapped.current) { tapped.current = true; onCreate(search.trim()); } }} onToggle={id => {
           const exercise = rows.find(row => row.id === id);
@@ -84,7 +88,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
     </ScrollView>
     <ScrollView testID="quick-history-scroll" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
       contentContainerStyle={[styles.historyContent, { paddingBottom: Math.max(bottom, spacing.lg) + spacing.lg }]}>
-      {history.status === 'unavailable' ? <InlineUnavailable message="No pudimos consultar las últimas sesiones. Podés seguir entrenando." actionLabel="Reintentar" onAction={onRefresh} /> :
+      {history.status === 'unavailable' ? <BlockError message="No pudimos consultar las últimas sesiones. Podés seguir entrenando." onRetry={onRefresh} /> :
         visible.length === 0 ? <><EmptyState title={filter ? `Todavía no lo hiciste en ${routines.get(filter)}` : 'Todavía sin registros'} description={filter ? 'Estas son las últimas seis sesiones disponibles.' : 'No hay sesiones finalizadas con este ejercicio.'} />{filter ? <LinkRow label="Ver todas" onPress={() => setFilter(null)} /> : null}</> : visible.map(session =>
           <QuickHistoryCard key={session.sessionId} session={session} showRoutine={filter === null} expanded={expanded.has(session.sessionId)} large={large} numberWidth={numberWidth} canUse={canUse}
             onExpand={() => setExpanded(prev => new Set(prev).add(session.sessionId))} onUse={onUse} />)}
@@ -159,7 +163,7 @@ function UseAction({ date, disabled, onPress }: { date: string; disabled: boolea
     <AppText variant="headline" style={{ color: colors.primary }}>Usar</AppText>
   </Pressable>;
 }
-const styles = StyleSheet.create({ root: { flex: 1 }, header: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }, chips: { flexGrow: 0 }, chipContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md }, historyContent: { padding: spacing.lg, gap: spacing.md }, flex: { flex: 1 },
+const styles = StyleSheet.create({ root: { flex: 1 }, blocks: { marginHorizontal: spacing.lg }, header: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }, chips: { flexGrow: 0 }, chipContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md }, historyContent: { padding: spacing.lg, gap: spacing.md }, flex: { flex: 1 },
   // Local override of Surface (not global): tighter padding and inner gap than the default card.
   card: { paddingTop: spacing.md, paddingBottom: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
