@@ -38,7 +38,7 @@ describe('Mis suplementos', () => {
   it('shows loading, then unavailable with retry: never the empty state', () => {
     mockState = { ...ready(), load: 'loading', catalog: null };
     const view = show(<SupplementsListScreen />);
-    expect(view.getByText('Cargando suplementos')).toBeTruthy();
+    expect(view.getByLabelText('Cargando suplementos')).toBeTruthy();
     view.unmount();
     mockState = { ...ready(), load: 'error', catalog: null };
     const failed = show(<SupplementsListScreen />);
@@ -117,6 +117,47 @@ describe('Crear suplemento', () => {
     fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
+  });
+});
+
+describe('guardado en el botón (#806)', () => {
+  const press = () => {
+    const view = show(<SupplementCreateScreen />);
+    fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
+    fireEvent.press(view.getByTestId('supplement-save'));
+    const origin = mockController.submit.mock.calls[0][1] as string;
+    const settle = (patch: Partial<SupplementState>) => {
+      mockState = ready(patch);
+      view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementCreateScreen /></OwnlevelThemeProvider>);
+    };
+    return { view, origin, settle };
+  };
+  it('shows the save running and, only once the server confirmed it, the check', () => {
+    const { view, origin, settle } = press();
+    settle({ write: 'pending' });
+    expect(view.getByLabelText('Guardando').props.accessibilityState.busy).toBe(true);
+    settle({ completed: { seq: 1, operation: 'create', supplementId, origin, date: null, nutritionTouched: false, operationId: null } });
+    expect(view.getByLabelText('Guardado')).toBeTruthy();
+  });
+  it('comes back as an error when the save was refused', () => {
+    const { view, settle } = press();
+    settle({ write: 'pending' });
+    settle({ notice: { kind: 'error', message: 'Ya tenés un suplemento con ese nombre.' } });
+    expect(view.getByTestId('supplement-save').props.accessibilityHint).toBe('Ya tenés un suplemento con ese nombre.');
+  });
+  it('an unknown result is neither done nor an error: it keeps «Comprobar»', () => {
+    const { view, settle } = press();
+    settle({ write: 'pending' });
+    settle({ write: 'uncertain', notice: { kind: 'info', message: 'No sabemos si se guardó.' } });
+    expect(view.getByTestId('supplement-save').props.accessibilityHint).toBeUndefined();
+    expect(view.queryByLabelText('Guardado')).toBeNull();
+    expect(view.getByTestId('supplement-recover')).toBeTruthy();
+  });
+  it('a write of another screen does not move this button', () => {
+    mockState = ready({ write: 'pending' });
+    const view = show(<SupplementCreateScreen />);
+    expect(view.queryByLabelText('Guardando')).toBeNull();
+    expect(view.getByTestId('supplement-save').props.accessibilityState.disabled).toBe(true);
   });
 });
 

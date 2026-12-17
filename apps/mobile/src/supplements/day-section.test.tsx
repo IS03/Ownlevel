@@ -215,7 +215,7 @@ describe('quick registration', () => {
       view = open();
       expect(view.getByText(/No pudimos leer tus comidas de ese día/)).toBeTruthy();
       for (const id of ['supplement-choice-create', 'supplement-choice-link']) expect(view.getByTestId(id).props.accessibilityState?.disabled).toBe(true);
-      fireEvent.press(view.getByTestId('supplement-nutrition-retry'));
+      fireEvent.press(within(view.getByTestId('supplement-nutrition-retry')).getByRole('button', { name: 'Reintentar' }));
       expect(mockRetry).toHaveBeenCalled();
       fireEvent.press(view.getByTestId('supplement-choice-none'));
       fireEvent.press(view.getByTestId('supplement-consume-save'));

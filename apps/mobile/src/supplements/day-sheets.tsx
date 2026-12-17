@@ -5,7 +5,7 @@ import { useMobileApi } from '@/api';
 import { SUPPLEMENT_UNITS, type SupplementUnit } from '@/api/supplements';
 import type { NutritionDayMeal } from '@/api/nutrition-day';
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
-import { AppIcon, AppText, Button, ChipGroup, FieldRow, FormGroup, InlineNotice, ListRow, SectionHeader, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, ChipGroup, FieldRow, FormGroup, InlineNotice, ListRow, SectionHeader, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
 import { useNutritionDayResource } from '@/nutrition/day-resource';
 import type { SupplementController, SupplementState } from './controller';
 import {
@@ -141,9 +141,7 @@ export function ConsumeBody({ controller, state, date, dateText, origin, onBack,
           </FormGroup>
           {gate.status === 'loading' ? <AppText muted variant="footnote">Revisando tus comidas del día…</AppText> : null}
           {gate.status === 'unavailable' ? (
-            <InlineNotice message="No pudimos leer tus comidas de ese día, así que por ahora solo podés registrarlo como suplemento.">
-              <Button label="Reintentar" onPress={gate.retry} testID="supplement-nutrition-retry" variant="quiet" />
-            </InlineNotice>
+            <BlockError message="No pudimos leer tus comidas de ese día, así que por ahora solo podés registrarlo como suplemento." onRetry={gate.retry} testID="supplement-nutrition-retry" />
           ) : null}
           {gate.historical ? <AppText muted variant="footnote">Ese día tiene un resumen histórico: solo se puede registrar como suplemento.</AppText> : null}
           {choice === 'link' && nutritionOk ? <LinkMeals meals={gate.meals} mealId={mealPresent ? mealId : null} onPick={setMealId} /> : null}

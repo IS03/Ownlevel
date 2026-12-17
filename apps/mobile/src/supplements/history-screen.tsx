@@ -8,9 +8,10 @@ import { isUuid, SUPPLEMENT_ICON_KEYS } from '@/api/supplements';
 import { fetchSupplementHistory, historyReadKey, type HistoryDay, type SupplementHistory } from '@/api/supplements-history';
 import { useCachedRead } from '@/api/use-cached-read';
 import {
-  AppIcon, AppText, Button, EmptyState, Heading, InlineUnavailable, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader,
-  SegmentedControl, SkeletonBlock, spacing, UnavailableState, useOwnlevelTheme,
+  AppIcon, AppText, BlockError, Button, EmptyState, Heading, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader,
+  SegmentedControl, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, spacing, UnavailableState, useOwnlevelTheme,
 } from '@/design-system';
+import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { nutritionToday } from '@/nutrition/day-format';
 import { triggerHaptic } from '@/platform/haptics';
 import { DayRegisterSheet, PendingWrite } from './day-section';
@@ -173,22 +174,27 @@ export function SupplementHistoryScreen() {
 
   if (gone) {
     return (
+      <ScrollHeaderScreen title="Suplemento" fallback={base as never}>
       <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
         <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió, así que no tiene ficha para mostrar."
           action={<LinkRow label="Volver a la lista" onPress={() => router.dismissTo(base as never)} />} />
       </ScrollScreen>
+      </ScrollHeaderScreen>
     );
   }
   if (denied) {
     return (
+      <ScrollHeaderScreen title="Suplemento" fallback={base as never}>
       <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
         <PendingWrite controller={controller} state={state} />
         <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tu historial hasta revalidar la sesión."
           action={<Button label="Reintentar" onPress={() => { void controller?.load(); void read.refresh(); }} />} />
       </ScrollScreen>
+      </ScrollHeaderScreen>
     );
   }
   return (
+    <ScrollHeaderScreen title="Suplemento" fallback={base as never}>
     <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
       {identity ? (
         <View style={styles.identity}>
@@ -210,7 +216,7 @@ export function SupplementHistoryScreen() {
       </View>
       {history ? (
         <>
-          {read.state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos actualizar. Mostramos lo último que cargamos." onAction={() => void read.refresh()} /> : null}
+          {read.state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos lo último que cargamos." onRetry={() => void read.refresh()} /> : null}
           <View style={styles.section} testID="supplement-history-summary">
             <SectionHeader subtitle="Cuenta solo lo que registraste. Lo que no anotaste queda sin dato." title="Resumen" />
             <View>{summaryRows(history.metrics).map(row => <Figure key={row.key} row={row} />)}</View>
@@ -224,12 +230,16 @@ export function SupplementHistoryScreen() {
           <Dates key={window_} days={history.days} onOpen={setOpened} />
         </>
       ) : read.state.status === 'loading' ? (
-        <View testID="supplement-history-loading"><SkeletonBlock height={280} /></View>
+        <Skeleton label="Cargando el historial" testID="supplement-history-loading">
+          <SkeletonSection><SkeletonRows count={3} /></SkeletonSection>
+          <SkeletonSection titleWidth="34%"><SkeletonBlock height={200} /></SkeletonSection>
+        </Skeleton>
       ) : (
         <UnavailableState title="No pudimos cargar el historial" description="Lo que registraste sigue guardado. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void read.refresh()} testID="supplement-history-retry" />} />
       )}
       {opened ? <DaySheet date={opened} onClose={close} supplementId={id} /> : null}
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 

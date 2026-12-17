@@ -5,8 +5,7 @@ import { useMobileApi } from '@/api';
 import { fetchFoods, type PersonalFood } from '@/api/nutrition-food';
 import { EQUIVALENCE_UNITS, SUPPLEMENT_FREQUENCIES, SUPPLEMENT_MOMENTS, SUPPLEMENT_UNITS } from '@/api/supplements';
 import {
-  AppText, Button, Chip, ChipGroup, InlineNotice, LinkRow, ListGroup, ListRow, LoadingState, SearchField, SectionHeader, SegmentedControl, Separator, spacing,
-  TextField,
+  AppText, Button, Chip, ChipGroup, FieldRow, FormGroup, InlineNotice, LinkRow, ListGroup, ListRow, SearchField, SectionHeader, SegmentedControl, Separator, Skeleton, SkeletonRows, spacing,
 } from '@/design-system';
 import { chipCell } from '@/design-system/selection';
 import {
@@ -53,7 +52,9 @@ export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote =
         <SectionHeader title="Unidad" subtitle="En qué se mide cada toma." />
         <ChipGroup accessibilityLabel="Unidad" columns={3} disabled={disabled} onChange={unit => set({ unit })} options={options(SUPPLEMENT_UNITS, unitOptionLabel)} value={draft.unit} />
         {draft.unit === 'custom' ? (
-          <TextField disabled={disabled} error={errors.customUnitLabel} label="Nombre de la unidad" maxLength={24} onChangeText={customUnitLabel => set({ customUnitLabel })} placeholder="Ej.: sobre, medida" value={draft.customUnitLabel} />
+          <FormGroup>
+            <FieldRow disabled={disabled} error={errors.customUnitLabel} label="Nombre de la unidad" maxLength={24} onChangeText={customUnitLabel => set({ customUnitLabel })} placeholder="Ej.: sobre, medida" value={draft.customUnitLabel} wide />
+          </FormGroup>
         ) : null}
       </View>
 
@@ -68,12 +69,12 @@ export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote =
             <ChipGroup accessibilityLabel={`Momento de la toma ${index + 1}`} columns={2} disabled={disabled}
               onChange={moment => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, moment } : s) })}
               options={options(SUPPLEMENT_MOMENTS, v => momentLabels[v])} value={slot.moment} />
-            <View style={{ flexDirection: stacked ? 'column' : 'row', gap: spacing.md }}>
-              <TextField disabled={disabled} error={errors.doses[slot.id]} keyboardType="decimal-pad" label="Cantidad" numeric style={stacked ? undefined : { flex: 1 }}
+            <FormGroup>
+              <FieldRow disabled={disabled} error={errors.doses[slot.id]} keyboardType="decimal-pad" label="Cantidad" numeric
                 onChangeText={dose => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, dose } : s) })} unit={unitText(draft.unit, customLabel, 2)} value={slot.dose} />
-              <TextField disabled={disabled} error={errors.times[slot.id]} keyboardType="numbers-and-punctuation" label="Hora" maxLength={5} numeric placeholder="Opcional" style={stacked ? undefined : { flex: 1 }}
+              <FieldRow disabled={disabled} error={errors.times[slot.id]} keyboardType="numbers-and-punctuation" label="Hora" maxLength={5} numeric placeholder="Opcional"
                 onChangeText={text => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, localTime: text.trim() === '' ? null : text.trim() } : s) })} value={slot.localTime ?? ''} />
-            </View>
+            </FormGroup>
           </View>
         ))}
         {errors.slots ? <AppText accessibilityRole="alert" variant="footnote">{errors.slots}</AppText> : null}
@@ -119,7 +120,9 @@ function EquivalenceSection({ draft, error, disabled, onChange }: { draft: Sched
           </View>
           {draft.equivalenceOn ? (
             <View style={{ gap: spacing.sm }}>
-              <TextField disabled={disabled} error={error} keyboardType="decimal-pad" label={`1 ${unit} equivale a`} numeric onChangeText={equivalenceQuantity => onChange({ equivalenceQuantity })} value={draft.equivalenceQuantity} />
+              <FormGroup>
+                <FieldRow disabled={disabled} error={error} keyboardType="decimal-pad" label={`1 ${unit} equivale a`} numeric onChangeText={equivalenceQuantity => onChange({ equivalenceQuantity })} value={draft.equivalenceQuantity} />
+              </FormGroup>
               <ChipGroup accessibilityLabel="Unidad de la equivalencia" columns={3} disabled={disabled} onChange={equivalenceUnit => onChange({ equivalenceUnit })} options={options(EQUIVALENCE_UNITS, unitOptionLabel)} value={draft.equivalenceUnit} />
             </View>
           ) : null}
@@ -163,9 +166,11 @@ function NutritionSection({ draft, error, disabled, note, onChange }: { draft: S
           ) : null}
           {n.mode === 'food' && n.food.foodId ? (
             <View style={{ gap: spacing.sm }}>
-              <ListGroup><ListRow chevron icon="nutrition" onPress={() => setPicking(true)} subtitle="Tocá para cambiarlo" title={n.food.name} /></ListGroup>
-              <TextField disabled={disabled} error={error} keyboardType="decimal-pad" label={`Alimento por 1 ${unitText(draft.unit, customLabel, 1) || 'unidad'}`} numeric
-                onChangeText={quantityPerUnit => onChange({ ...n, quantityPerUnit })} unit={n.food.servingUnit} value={n.quantityPerUnit} />
+              <FormGroup>
+                <ListRow chevron icon="nutrition" onPress={() => setPicking(true)} subtitle="Tocá para cambiarlo" title={n.food.name} />
+                <FieldRow disabled={disabled} error={error} keyboardType="decimal-pad" label={`Alimento por 1 ${unitText(draft.unit, customLabel, 1) || 'unidad'}`} numeric
+                  onChangeText={quantityPerUnit => onChange({ ...n, quantityPerUnit })} unit={n.food.servingUnit} value={n.quantityPerUnit} />
+              </FormGroup>
             </View>
           ) : null}
           {error && !(n.mode === 'food' && n.food.foodId) ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
@@ -192,7 +197,7 @@ function FoodPicker({ onPick }: { onPick: (food: PersonalFood) => void }) {
     );
     return () => life.abort();
   }, [client, attempt]);
-  if (state.status === 'loading') return <LoadingState label="Cargando tus alimentos" />;
+  if (state.status === 'loading') return <Skeleton label="Cargando tus alimentos" testID="supplement-food-loading"><SkeletonRows count={4} /></Skeleton>;
   if (state.status === 'error') return <InlineNotice message="No pudimos cargar tus alimentos."><Button label="Reintentar" onPress={() => { setState({ status: 'loading' }); setAttempt(a => a + 1); }} variant="quiet" /></InlineNotice>;
   const needle = query.trim().toLowerCase();
   // The server rejects a food without calories (FOOD_WITHOUT_CALORIES): it is not offered.
@@ -228,8 +233,10 @@ export function EffectiveDateField({ today, value, disabled, error, onChange }: 
           else { setText(formatDisplayDate(value)); }
         }} />
       {mode === 'other' ? (
-        <TextField disabled={disabled} error={error} hint="Día/mes/año" keyboardType="numbers-and-punctuation" label="Fecha de inicio" maxLength={10} numeric placeholder="DD/MM/AAAA"
-          onChangeText={next => { setText(next); const iso = parseDisplayDate(next); if (iso) onChange(iso); else onChange(''); }} value={text} />
+        <FormGroup>
+          <FieldRow disabled={disabled} error={error} hint="Día/mes/año" keyboardType="numbers-and-punctuation" label="Fecha de inicio" maxLength={10} numeric placeholder="DD/MM/AAAA"
+            onChangeText={next => { setText(next); const iso = parseDisplayDate(next); if (iso) onChange(iso); else onChange(''); }} value={text} />
+        </FormGroup>
       ) : error ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
     </View>
   );
