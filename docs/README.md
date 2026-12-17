@@ -23,6 +23,32 @@ Cola F0 vigente, decisiones de producto, evolución F1–F5 y enlaces a especifi
 
 Define el propósito de OWNLEVEL, áreas funcionales, principios de UX y alcance actual.
 
+### [`product/decisions-2026-12-14.md`](./product/decisions-2026-12-14.md)
+
+Registro de las 20 decisiones de producto y planificación confirmadas por el PO el 14/12/2026.
+
+### `product/specs/`
+
+Especificaciones por fase:
+
+- [`product/specs/supplements.md`](./product/specs/supplements.md): F1, Suplementos.
+- [`product/specs/ios-integrations.md`](./product/specs/ios-integrations.md): F2, integraciones nativas de iOS.
+- [`product/specs/ios-integrations-routing.md`](./product/specs/ios-integrations-routing.md): F2.1, catálogo de acciones y routing autenticado.
+- [`product/specs/ios-widgets.md`](./product/specs/ios-widgets.md): F3, widgets de iOS.
+- [`product/specs/exercise-library.md`](./product/specs/exercise-library.md): F4, Biblioteca de ejercicios 2.0.
+- [`product/specs/intelligence.md`](./product/specs/intelligence.md): F5, OWNLEVEL Intelligence.
+
+### `product/research/`
+
+Banco de investigación de producto. Estar acá no asigna prioridad ni autoriza ejecución:
+
+- [`product/research/training-2.0.md`](./product/research/training-2.0.md)
+- [`product/research/nutrition-2.0.md`](./product/research/nutrition-2.0.md)
+- [`product/research/home-2.0.md`](./product/research/home-2.0.md)
+- [`product/research/design-2.0.md`](./product/research/design-2.0.md)
+- [`product/research/apple-health.md`](./product/research/apple-health.md)
+- [`product/research/ios-feature-lab.md`](./product/research/ios-feature-lab.md)
+
 ## Diseño / Product UX
 
 ### [`brand/ownlevel-marca/IDENTIDAD.md`](./brand/ownlevel-marca/IDENTIDAD.md)

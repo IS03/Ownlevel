@@ -225,6 +225,8 @@ Do not invent a Mobile workaround that weakens architecture.
 
 ## Current roadmap
 
+Current state is the latest situation point («Checkpoint operativo vigente») in [ROADMAP.md](ROADMAP.md): order R1, phase F2. The M0–M9 list further down is historical.
+
 For resuming work, read [ROADMAP.md](ROADMAP.md) — F0 for the current issue queue and checkpoints, F1–F5 for future product evolution and approved specs — and the current checkpoint in [the operating manual](docs/coordination/ROADMAP-OPERATIVO.md). Revalidate GitHub, local work and the authorized issue before starting. Historical milestones and old handoff prompts are not active assignments. The roadmap is not permission to implement future phases or merge/deploy.
 
 M0 Foundation audit: CLOSED
@@ -304,11 +306,11 @@ Split work only for real reasons such as:
 - Diferenciar test automatizado, merge, despliegue Web, build de OWNLEVEL Diario, instalación y QA física. La QA física no bloquea merges por defecto pero nunca se supone realizada.
 - Evitar recargar la documentación entera para cambios triviales: consultar el manual operativo cuando se planifique una nueva iniciativa, se transfiera trabajo o se reconcilien estados.
 
-### Duet — investigación y revisión independiente (14/12/2026)
+### Duet — Dirección integral (decisión del PO, 17/12/2026)
 
-- Dirección considera Duet al preparar cada iteración y revisión de PR: usarlo cuando una investigación acotada, decisión técnica compleja, comparación de alternativas o revisión independiente de alto riesgo aporte evidencia nueva o ahorre trabajo del agente principal. No es un paso obligatorio para correcciones triviales ni un segundo implementador.
-- Mientras Codex/Claude implementan el único frente de código autorizado, Duet puede investigar en paralelo en solo lectura un alcance independiente o preparar la siguiente fase. Enviar objetivo, SHA base, issue/spec y archivos concretos, preguntas, restricciones y criterios de salida; no pedir auditorías integrales repetidas. No asumir acceso al repositorio, al Mac ni a datos privados. Sin clones/worktrees adicionales, escrituras de producto, credenciales, datos reales, migraciones, deploys ni builds. Si no puede verificar algo, declararlo.
-- Dirección concilia cada resultado con el código vigente, registra evidencia, propuestas, decisiones pendientes y límites en el issue/spec/roadmap correspondiente y enlaza los PR relevantes. El agente principal reutiliza lo validado; una propuesta de Duet no equivale a aprobación del PO ni a QA ejecutada. En cada encargo/PR relevante indicar si se usó Duet, qué evidencia aporta o por qué no hace falta; no duplicar revisiones por rutina.
+- Roles: Duet ejerce la Dirección integral (prioridades, encargos, revisión de PR y continuidad). Claude Code ejecuta en el repositorio local. Nacho es el PO y hace la QA física.
+- Los encargos de Dirección llevan objetivo, SHA base, issue/spec y archivos concretos, preguntas, restricciones y criterios de salida; no pedir auditorías integrales repetidas. Duet no es un segundo implementador: puede investigar en solo lectura un alcance independiente o preparar la siguiente fase mientras avanza el único frente de código autorizado. No asumir acceso al repositorio, al Mac ni a datos privados. Sin clones/worktrees adicionales, escrituras de producto, credenciales, datos reales, migraciones, deploys ni builds. Si no puede verificar algo, declararlo.
+- Dirección concilia cada resultado con el código vigente, registra evidencia, propuestas, decisiones pendientes y límites en el issue/spec/roadmap correspondiente y enlaza los PR relevantes. El agente principal reutiliza lo validado; una propuesta de Duet no equivale a aprobación del PO ni a QA ejecutada.
 - F1–F5 ya tienen investigación anticipada en los specs (§13, PRs #736/#738); reutilizarla, hacer solo preflights o revisiones focalizadas ante incertidumbre real. Disponibilidad/cuota de Duet no bloquea la cola. Por decisión del PO, build, instalación y QA física quedan diferidas y no frenan el roadmap; no certificarlas ni saltar gates de seguridad/integridad.
 
 ## Documentation
