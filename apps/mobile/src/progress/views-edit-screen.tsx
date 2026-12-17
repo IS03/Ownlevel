@@ -8,7 +8,7 @@ import {
   PROGRESS_VIEWS_MAX, deleteProgressView, fetchProgressViews, isInfluenceView, renameProgressView, reorderProgressViews, viewIntentKey, type ProgressViewsRead,
 } from '@/api/progress-views';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, Button, InlineNotice, SaveButton, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
+import { AppIcon, AppText, InlineNotice, SaveButton, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList } from '@/training/session-native-interactions';
 import { BREAKDOWN_LABELS, DAYS_LABELS } from './explore-model';
