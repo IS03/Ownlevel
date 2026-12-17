@@ -6,7 +6,7 @@ import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import { fetchHistoryRange, type HistoryFact } from '@/api/history';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, brandTokens, GlassSurface, InlineUnavailable, ListRow, radius, ScrollScreen, Separator, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, BlockError, brandTokens, GlassSurface, InlineUnavailable, ListRow, radius, ScrollScreen, Separator, Skeleton, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { displayNutritionDate } from '@/nutrition/day-format';
 import { buildTrainingMonth, formatTrainingMonth } from '@/training/calendar';
@@ -91,8 +91,8 @@ export function HistoryCalendarScreen() {
       </View>
       <MonthButton icon="chevronRight" label="Mes siguiente" disabled={!canNext} onPress={() => go(1)} />
     </View> : null}
-    {!data ? state.status === 'loading' ? <SkeletonBlock height={300} /> : <InlineUnavailable message="No pudimos cargar este mes." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
-      {stale || partial ? <InlineUnavailable message={stale ? 'La última lectura de este mes no pudo actualizarse.' : 'Algunas áreas no se pudieron leer: sus puntos van vacíos.'} actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {!data ? state.status === 'loading' ? <Skeleton label="Cargando este mes" testID="history-calendar-loading"><SkeletonBlock height={300} /></Skeleton> : <InlineUnavailable message="No pudimos cargar este mes." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
+      {stale || partial ? <BlockError message={stale ? 'La última lectura de este mes no pudo actualizarse.' : 'Algunas áreas no se pudieron leer: sus puntos van vacíos.'} onRetry={() => void refresh()} /> : null}
       {fontScale > 1.3 ? <View testID="history-calendar-agenda">
         <AppText muted variant="footnote">Fechas del mes · vista con texto grande</AppText>
         {weeks.flat().filter(cell => !!cell).map(cell => <View key={cell!.date}>

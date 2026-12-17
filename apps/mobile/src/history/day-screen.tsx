@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import { fetchHistoryDay, historyHasActivity, shiftHistoryDate } from '@/api/history';
 import { isNutritionDate } from '@/api/nutrition-day';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, ListRow, ScrollScreen, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, BlockError, Button, Heading, InlineUnavailable, ListRow, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, useOwnlevelTheme } from '@/design-system';
 import { amount, displayNutritionDate, nutrientAmount, signedAmount } from '@/nutrition/day-format';
 import { metricValue } from '@/nutrition/day-content';
 import { formatKg, measurementBadges, measurementValues } from '@/body/body-model';
@@ -36,7 +36,7 @@ function Day({ date, month }: { date: string; month?: string }) {
     || !!nutrition?.summary.entryCount || (data?.body.weight.status === 'ok' && !!data.body.weight.data)
     || (data?.body.measurement.status === 'ok' && !!data.body.measurement.data)
     || (data?.metrics.status === 'ok' && data.metrics.data.metrics.some(m => m.value !== null));
-  const unavailable = <InlineUnavailable message="No pudimos leer esta sección." actionLabel="Reintentar" onAction={() => void refresh()} />;
+  const unavailable = <BlockError message="No pudimos leer esta sección." onRetry={() => void refresh()} />;
   return <ScrollHeaderScreen title="Registros del día"><ScrollScreen testID="global-history-day" refreshControl={<PullRefreshControl onRefresh={() => refresh()} tintColor={colors.primary} />}>
     <AppText muted variant="caption">REGISTROS DEL DÍA</AppText>
     <AppText muted variant="footnote">{displayNutritionDate(date).split(',')[0]}</AppText>
@@ -48,8 +48,8 @@ function Day({ date, month }: { date: string; month?: string }) {
       {data && date !== data.today ? <Button label="Hoy" accessibilityLabel="Volver a hoy" variant="quiet" onPress={() => router.replace(historyDayHref(data.today, month))} /> : null}
     </View>
     {month ? <HistoryLink label="Volver al calendario" onPress={() => router.navigate({ pathname: '/history/calendar', params: { month } })} /> : null}
-    {!data ? state.status === 'loading' ? <SkeletonBlock height={250} /> : <InlineUnavailable message="No pudimos cargar esta fecha. Elegí una fecha hasta hoy." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
-      {stale ? <InlineUnavailable message="Mostramos la última lectura de esta fecha. No pudo actualizarse." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {!data ? state.status === 'loading' ? <Skeleton label="Cargando los registros de esta fecha" testID="history-day-loading"><SkeletonSection><SkeletonRows count={2} /></SkeletonSection><SkeletonSection titleWidth="32%"><SkeletonRows count={2} /></SkeletonSection></Skeleton> : <InlineUnavailable message="No pudimos cargar esta fecha. Elegí una fecha hasta hoy." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
+      {stale ? <BlockError message="Mostramos la última lectura de esta fecha. No pudo actualizarse." onRetry={() => void refresh()} /> : null}
       {partial ? <AppText accessibilityRole="alert">Cobertura parcial. Los datos disponibles siguen visibles.</AppText> : null}
       {!partial && fact && historyHasActivity(fact) === false && !contentPresent ? <AppText testID="global-day-empty">No hay registros en esta fecha.</AppText> : null}
       <HistorySection title="Entrenamiento" actionText="Sesiones" actionLabel="Abrir Entrenamiento del día" onPress={() => router.navigate({ pathname: '/(tabs)/train/day/[date]', params: { date, ...origin } })}>

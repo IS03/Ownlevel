@@ -5,7 +5,8 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { fetchProgressConnections, type ConnectionStory } from '@/api/progress-connections';
 import { progressRequestKey } from '@/api/progress';
-import { AppIcon, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, Skeleton, SkeletonRows, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import {
   CONNECTION_NAMES, connectionAccessibilityLabel, connectionFacts, connectionMissingText,
@@ -46,11 +47,7 @@ function ReadyConnection({ story }: { story: ConnectionStory }) {
 }
 
 function ConnectionsSkeleton() {
-  return <View testID="connections-loading" accessibilityLabel="Cargando las historias de este período" accessibilityRole="progressbar">
-    {[0, 1].map(i => <View key={i} style={[styles.story, styles.value]}>
-      <SkeletonBlock height={22} width="85%" /><SkeletonBlock height={16} width="60%" /><SkeletonBlock height={16} width="70%" />
-    </View>)}
-  </View>;
+  return <Skeleton testID="connections-loading" label="Cargando las historias de este período"><SkeletonRows count={2} /></Skeleton>;
 }
 
 /** C1/C4. Editorial facts; each ready story opens its detail (C2/C3). */
@@ -68,10 +65,12 @@ export function ConnectionsSection({ resource }: { resource: ConnectionsResource
     <Heading level={2}>Lo que se movió junto</Heading>
     <AppText muted variant="footnote">{connectionsPeriodText(state, today)}</AppText>
     {status.status === 'loading' ? <ConnectionsSkeleton /> : !data
-      ? <InlineUnavailable message="No pudimos cargar lo que se movió junto." actionLabel="Reintentar" onAction={() => void refresh()} />
+      // A denied read is not something asking again fixes: it keeps its own notice.
+      ? isDeniedRead(status) ? <InlineUnavailable message="No pudimos cargar lo que se movió junto." actionLabel="Reintentar" onAction={() => void refresh()} />
+        : <BlockError message="No pudimos cargar lo que se movió junto." onRetry={() => void refresh()} />
       : <>
-        {status.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar estas historias. Mostramos los últimos datos de este período."
-          actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+        {status.status !== 'ready' ? <BlockError message="No pudimos actualizar estas historias. Mostramos los últimos datos de este período."
+          onRetry={() => void refresh()} /> : null}
         {ready.map(story => <ReadyConnection key={story.key} story={story} />)}
         {insufficient.length ? <View style={styles.insufficient} testID="connections-insufficient">
           {insufficient.map(story => {

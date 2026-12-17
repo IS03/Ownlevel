@@ -6,7 +6,8 @@ import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
-import { AppIcon, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
@@ -120,15 +121,16 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
         <AppText variant="headline" style={{ color: colors.primary }}>Editar</AppText>
       </Pressable> : null}
     </View>
-    {state.status !== 'ready' && data ? <InlineUnavailable actionLabel="Reintentar"
-      message="Mostramos tus últimas vistas confirmadas." onAction={() => void refresh()} /> : null}
+    {state.status !== 'ready' && data ? <BlockError
+      message="Mostramos tus últimas vistas confirmadas." onRetry={() => void refresh()} /> : null}
     {state.status === 'loading' ? <View style={styles.grid} testID="my-views-skeleton">
       {Array.from({ length: fontScale > 1.3 ? 1 : 2 }, (_, index) => <View key={index} style={fontScale > 1.3 ? styles.single : styles.cell}>
         <SkeletonBlock height={spacing.xl} width="68%" />
         <SkeletonBlock height={spacing.xxl} width="85%" style={{ marginTop: spacing.xs }} />
       </View>)}
     </View>
-      : !data ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
+      : !data ? isDeniedRead(state) ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
+        : <BlockError message="No pudimos cargar tus vistas." onRetry={() => void refresh()} />
       : views.length ? <View style={styles.grid} testID="my-views-grid">{views.map(v => <View key={v.id} style={single ? styles.single : styles.cell} testID={`my-view-cell-${v.id}`}>
         <Tile view={v} onPress={() => {
           if (isInfluenceView(v.definition)) {

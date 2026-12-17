@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { fetchHistoryRange, historyHasActivity } from '@/api/history';
 import type { MobileApiClient } from '@/api/client';
-import { PullRefreshControl, LinkRow, AppText, EmptyState, InlineUnavailable, ListRow, ScrollScreen, Separator, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, BlockError, EmptyState, InlineUnavailable, ListRow, ScrollScreen, Separator, Skeleton, SkeletonRows, useOwnlevelTheme } from '@/design-system';
 import { formatBodyDate } from '@/body/body-model';
 import { useHistoryResource } from './use-history-resource';
 import { historyDayHref } from './navigation';
@@ -29,9 +29,9 @@ export function HistoryScreen() {
       <LinkRow label="Calendario" onPress={() => router.push('/history/calendar')} />
       {data ? <LinkRow label="Abrir hoy" onPress={() => router.push(historyDayHref(data.today))} /> : null}
     </View>
-    {!data ? state.status === 'loading' ? <SkeletonBlock height={180} /> : <InlineUnavailable message="No pudimos cargar el historial." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
-      {stale ? <InlineUnavailable message="Mostramos la última lectura confirmada. No se pudo actualizar." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
-      {partial ? <InlineUnavailable message="Cobertura parcial: algunos dominios no están disponibles." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {!data ? state.status === 'loading' ? <Skeleton label="Cargando tu historial" testID="history-loading"><SkeletonRows count={4} /></Skeleton> : <InlineUnavailable message="No pudimos cargar el historial." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
+      {stale ? <BlockError message="Mostramos la última lectura confirmada. No se pudo actualizar." onRetry={() => void refresh()} /> : null}
+      {partial ? <BlockError message="Cobertura parcial: algunos dominios no están disponibles." onRetry={() => void refresh()} /> : null}
       {!days.length ? partial ? <AppText muted>No hay actividad confirmada en las fuentes disponibles.</AppText>
         : <EmptyState title="Sin actividad reciente" description="Podés explorar fechas anteriores en el calendario." /> : <View>{days.map(d =>
         <View key={d.date}>
