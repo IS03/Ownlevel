@@ -1,6 +1,6 @@
 # F4.1 · Contrato del catálogo y del vínculo propio ↔ catálogo
 
-Estado: **diseño, sin implementar.** Nada de esto está aplicado: ni migración, ni API, ni script de importación. La migración se aplica solo con autorización aparte del PO. Fuentes: [spec de la biblioteca](exercise-library.md) (§5, §9, §11, §12 y decisiones vigentes), [auditoría F4.0](../f4-0-audit-2026-12-17.md) §1 (baseline) y el spike [#821](https://github.com/IS03/Ownlevel/pull/821) (`apps/mobile/src/catalog-spike/catalog-identity.ts`, sin mergear).
+Estado: **diseño aprobado (decisiones del 17/12 en §6), sin implementar.** Nada de esto está aplicado: ni migración, ni API, ni script de importación. La migración se aplica solo con autorización aparte del PO. Fuentes: [spec de la biblioteca](exercise-library.md) (§5, §9, §11, §12 y decisiones vigentes), [auditoría F4.0](../f4-0-audit-2026-12-17.md) §1 (baseline) y el spike [#821](https://github.com/IS03/Ownlevel/pull/821) (`apps/mobile/src/catalog-spike/catalog-identity.ts`, sin mergear).
 
 Marcas: **[V]** verificado en el código de `main` (`a15e3b93`), **[I]** inferido, **[D]** decisión menor tomada en este documento (el PO puede revertirla), **[PO]** decisión material abierta (§6).
 
@@ -165,7 +165,16 @@ PR 2 y PR 4 son independientes y pueden avanzar en paralelo; el resto va en orde
 
 ## 6. Decisiones
 
-### Materiales, para el PO
+### Materiales: decididas por Dirección el 17/12/2026
+
+| # | Decisión | Elegida |
+|---|---|---|
+| 1 | Dónde se guarda el vínculo | **(a)** tabla aparte `exercise_catalog_links` |
+| 2 | Tamaño de las imágenes con D5 (b) | **(a)** dos variantes a 512 px (≈ 9,2 MB para 150) |
+| 3 | Herramienta del recolor | **(a)** Python con Pillow en un entorno fuera del repo |
+
+Las opciones que se evaluaron quedan abajo como antecedente.
+
 
 1. **Dónde se guarda el vínculo.**
    (a) Tabla aparte `exercise_catalog_links` (§1.1); (b) columnas nuevas en `exercises`; (c) tabla con historial de cada cambio.
