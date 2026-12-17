@@ -60,6 +60,10 @@ describe('FieldRow', () => {
 });
 
 describe('FormGroup', () => {
+  it('draws nothing without rows: no lonely hairlines', () => {
+    expect(ui(<FormGroup testID="group">{[]}{null}</FormGroup>).queryByTestId('group')).toBeNull();
+  });
+
   it('puts a hairline around and between its rows, and no card', () => {
     const view = ui(<FormGroup testID="group"><Text>Uno</Text><Text>Dos</Text>{null}<Text>Tres</Text></FormGroup>);
     const group = view.getByTestId('group');

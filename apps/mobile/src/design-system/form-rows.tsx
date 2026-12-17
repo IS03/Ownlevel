@@ -13,6 +13,7 @@ import { useOwnlevelTheme } from './theme';
 export function FormGroup({ children, testID }: PropsWithChildren<{ testID?: string }>) {
   const { colors } = useOwnlevelTheme();
   const rows = Children.toArray(children).filter(isValidElement);
+  if (!rows.length) return null;
   const line = { backgroundColor: colors.border };
   return <View testID={testID}>
     <View style={[styles.line, line]} />
