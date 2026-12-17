@@ -617,6 +617,8 @@ describe('history: one screen with calendar, day and exercises (HI1–HI3)', () 
     const unavailable = wrap(<HistoryScreen now={now} />);
     await flush();
     expect(unavailable.getByText(/No pudimos cargar tus sesiones/)).toBeTruthy(); expect(unavailable.queryByText('Todavía no terminaste ningún entrenamiento')).toBeNull();
+    expect(unavailable.getByTestId('history-sessions-error')).toBeTruthy();
+    expect(unavailable.getByRole('button', { name: 'Reintentar' }).props.accessibilityHint).toBe('No pudimos cargar tus sesiones. Tus datos siguen seguros.');
     fireEvent.press(unavailable.getByRole('button', { name: 'Semana' }));
     expect(unavailable.getByText(/No pudimos cargar los días entrenados/)).toBeTruthy(); expect(unavailable.queryByLabelText(/sin entrenamiento/)).toBeNull();
   });
