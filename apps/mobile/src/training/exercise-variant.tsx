@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore, type Ref } from 're
 import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { LinkRow, AppIcon, AppSheet, AppText, brandTokens, Button, Chip, Surface, TextField, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, brandTokens, Button, Chip, SaveButton, Surface, TextField, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
 import { CONFIGURATION_AFTER_NOTE, CONFIGURATION_HINT, CONFIGURATION_LABEL_MAX, CONFIGURATION_MIXED_NOTE, ExerciseConfigurationJournal, exerciseConfigurationApi, normalizeConfigurationLabel, sameConfiguration,
   type ConfigurationValue, type ConfigurationView, type PreviousConfiguration } from '@/api/training-exercise-configuration';
@@ -79,7 +79,7 @@ function VariantForm({ name, view, onSave }: { name: string; view: Configuration
   const current = view.value;
   const previous: PreviousConfiguration | null = view.item?.previous ?? null;
   const [text, setText] = useState(current?.kind === 'recorded' ? current.label : '');
-  const [saving, setSaving] = useState(false), [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false), [saved, setSaved] = useState(false), [error, setError] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
   const stacked = variantComposerStacked(width, fontScale);
   const label = normalizeConfigurationLabel(text);
@@ -87,7 +87,7 @@ function VariantForm({ name, view, onSave }: { name: string; view: Configuration
     if (saving) return;
     setSaving(true); setError(null);
     try {
-      if (await onSave(value)) { haptics.selection(); dismiss(); return; }
+      if (await onSave(value)) { setSaved(true); haptics.selection(); dismiss(); return; }
       setError('No pudimos confirmar la variante. Revisala en el ejercicio; entrenar no depende de esto.');
     } finally { setSaving(false); }
   };
@@ -124,7 +124,8 @@ function VariantForm({ name, view, onSave }: { name: string; view: Configuration
         <TextField hideLabel label="¿Cómo la hiciste hoy?" placeholder="Ej.: agarre neutro" value={text} onChangeText={setText} maxLength={CONFIGURATION_LABEL_MAX}
           disabled={saving} autoCapitalize="sentences" returnKeyType="done" onSubmitEditing={() => { if (typed && !sameConfiguration(current, typed)) void save(typed); }}
           style={stacked ? undefined : styles.flex} testID="exercise-variant-input" />
-        <Button disabled={saving || !typed || sameConfiguration(current, typed) && current?.label === typed.label} loading={saving} label="Guardar" onPress={() => { if (typed) void save(typed); }} />
+        {/* An unconfirmed write is not a failure: the message says so and the button stays a plain «Guardar». */}
+        <SaveButton state={saved ? 'done' : saving ? 'saving' : 'idle'} disabled={!typed || sameConfiguration(current, typed) && current?.label === typed.label} label="Guardar" onPress={() => { if (typed) void save(typed); }} />
       </View>
     </View>
   </View>;

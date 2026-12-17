@@ -669,13 +669,46 @@ describe('Home screen', () => {
     expect(view.getByTestId('home-avatar-photo', { includeHiddenElements: true }).props.source).toEqual({ uri: 'https://lh3.googleusercontent.com/a/p' });
   });
 
-  it('without any confirmed Home read, shows the unavailable state with an explicit retry', async () => {
-    mockFetchHome.mockImplementation(() => Promise.resolve({ status: 'unavailable', reason: 'network', meta }));
+  it('without any confirmed Home read at all, shows the unavailable state with an explicit retry', async () => {
+    const offline = () => Promise.resolve({ status: 'unavailable', reason: 'network', meta });
+    for (const fetcher of allFetchers()) fetcher.mockImplementation(offline as never);
     const view = await renderScreen();
     expect(view.getByTestId('home-unavailable')).toBeTruthy();
     fireEvent.press(view.getByRole('button', { name: 'Reintentar' }));
     await settle();
     expect(mockFetchHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('when only the summary fails, its blocks say so with a retry and the rest of Inicio stays', async () => {
+    mockFetchHome.mockImplementation(() => Promise.resolve({ status: 'unavailable', reason: 'network', meta }));
+    const view = await renderScreen();
+    expect(view.queryByTestId('home-unavailable')).toBeNull();
+    expect(view.getByTestId('home-partial')).toBeTruthy();
+    expect(view.getByTestId('home-progress')).toBeTruthy();
+    expect(view.getByTestId('home-nutrition-error')).toBeTruthy();
+    // No reading of the active session: never an offer to start one.
+    expect(view.getByTestId('home-training-unavailable')).toBeTruthy();
+    expect(view.queryByTestId('home-start-routine')).toBeNull();
+    fireEvent.press(within(view.getByTestId('home-nutrition-error')).getByRole('button', { name: 'Reintentar' }));
+    await settle();
+    expect(mockFetchHome).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['401', { status: 'unauthorized', meta }],
+    ['an expired session', { status: 'auth_required', meta }],
+  ])('after %s on the summary nothing of the other blocks stays on screen', async (_name, denied) => {
+    mockFetchHome.mockImplementation(() => Promise.resolve(denied as never));
+    const view = await renderScreen();
+    expect(view.getByTestId('home-unavailable')).toBeTruthy();
+    expect(view.queryByTestId('home-progress')).toBeNull();
+  });
+
+  it('a denied read of another block also keeps the whole screen closed', async () => {
+    mockFetchHome.mockImplementation(() => Promise.resolve({ status: 'unavailable', reason: 'network', meta }));
+    mockFetchProgressBody.mockImplementation((() => Promise.resolve({ status: 'unauthorized', meta })) as never);
+    const view = await renderScreen();
+    expect(view.getByTestId('home-unavailable')).toBeTruthy();
   });
 
   describe('supplements block (F1.2b)', () => {

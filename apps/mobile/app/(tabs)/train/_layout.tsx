@@ -21,7 +21,7 @@ export default function TrainLayout() {
       <Stack.Screen name="session/[id]" options={{ title: 'Entrenar' }} />
       <Stack.Screen name="history/index" options={{ title: 'Historial' }} />
       <Stack.Screen name="history/[id]" options={{ title: '', headerLargeTitleEnabled: false }} />
-      <Stack.Screen name="history/exercise/[id]" options={{ title: 'Ejercicio' }} />
+      <Stack.Screen name="history/exercise/[id]" options={{ headerShown: false, title: 'Ejercicio' }} />
       <Stack.Screen name="insights/index" options={{ headerShown: false, title: 'Comparaciones' }} />
       <Stack.Screen name="insights/[relation]" options={{ headerShown: false, title: 'Relación' }} />
       <Stack.Screen name="insights/evidence" options={{ headerShown: false, title: 'Ejercicio' }} />
@@ -35,7 +35,7 @@ export default function TrainLayout() {
       <Stack.Screen name="insights/weeks" options={{ headerShown: false, title: 'Semanas y días' }} />
       <Stack.Screen name="calendar" options={{ title: 'Calendario' }} />
       <Stack.Screen name="day/[date]" options={{ title: 'Día' }} />
-      <Stack.Screen name="correct/[id]" options={{ title: 'Corregir sesión' }} />
+      <Stack.Screen name="correct/[id]" options={{ headerShown: false, title: 'Corregir sesión' }} />
     </Stack>
   );
 }

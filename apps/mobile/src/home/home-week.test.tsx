@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { fireEvent, render, within } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
 
@@ -25,12 +25,31 @@ const ready = (data: NutritionReport): HomeResource<NutritionReport> => ({ data,
 function week(resource = ready(report), theme: 'light' | 'dark' = 'light') {
   const onOpenCalories = jest.fn();
   const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeWeek calories={resource}
-    habits={{ data: undefined, status: 'loading', confirmedAt: null }} onOpenHabit={() => undefined} onMetrics={() => undefined}
+    habits={{ data: undefined, status: 'loading', confirmedAt: null }} onOpenHabit={() => undefined} onMetrics={() => undefined} onRetry={() => undefined}
     onOpenCalories={onOpenCalories} onOpenDay={() => undefined} onProgress={() => undefined} today={today} weekStart={weekStart}
     training={{ data: undefined, status: 'loading', confirmedAt: null }} week={undefined} /></OwnlevelThemeProvider>);
   fireEvent.press(view.getByTestId('home-week-page-1'));
   return { ...view, onOpenCalories };
 }
+
+describe('a block of the week that could not be read', () => {
+  const draw = (week: { status: 'unavailable' } | undefined, calories: HomeResource<NutritionReport>, onRetry: () => void) => render(<OwnlevelThemeProvider initialMode="light"><HomeWeek calories={calories}
+    habits={{ data: undefined, status: 'unavailable', confirmedAt: null }} onOpenHabit={() => undefined} onMetrics={() => undefined} onRetry={onRetry}
+    onOpenCalories={() => undefined} onOpenDay={() => undefined} onProgress={() => undefined} today={today} weekStart={weekStart}
+    training={{ data: undefined, status: 'loading', confirmedAt: null }} week={week as never} /></OwnlevelThemeProvider>);
+
+  it.each([
+    ['Entrenos', 0, 'home-week-training-error'],
+    ['Nutrición', 1, 'home-week-nutrition-error'],
+    ['Hábitos', 2, 'home-habits-error'],
+  ])('%s offers its own retry', (_name, page, testID) => {
+    const onRetry = jest.fn();
+    const view = draw({ status: 'unavailable' }, { data: undefined, status: 'unavailable', confirmedAt: null }, onRetry);
+    if (page) fireEvent.press(view.getByTestId(`home-week-page-${page}`));
+    fireEvent.press(within(view.getByTestId(testID, { includeHiddenElements: true })).getByRole('button', { name: 'Reintentar', includeHiddenElements: true }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe('weekly nutrition', () => {
   it.each(['light', 'dark'] as const)('keeps missing, zero, today and future distinct in %s', theme => {

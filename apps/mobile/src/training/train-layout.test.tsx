@@ -24,4 +24,18 @@ describe('Training stack', () => {
     render(<TrainLayout />);
     expect(mockScreen).toHaveBeenCalledWith('session/[id]', { title: 'Entrenar' });
   });
+
+  it.each([
+    ['history/exercise/[id]', 'Ejercicio'],
+    ['correct/[id]', 'Corregir sesión'],
+  ])('%s hides the native bar: the app draws its header', (name, title) => {
+    render(<TrainLayout />);
+    expect(mockScreen).toHaveBeenCalledWith(name, { headerShown: false, title });
+  });
+
+  it.each(['exercises/index', 'exercises/[id]', 'history/[id]', 'routines/[id]'])('%s stays on the native bar (search, menus or large-title math)', name => {
+    render(<TrainLayout />);
+    const options = mockScreen.mock.calls.filter(call => call[0] === name).at(-1)?.[1] as { headerShown?: boolean };
+    expect(options.headerShown).toBeUndefined();
+  });
 });

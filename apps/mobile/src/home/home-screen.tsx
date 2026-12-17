@@ -3,6 +3,7 @@ import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useMobileApi } from '@/api';
+import { isDeniedRead } from '@/api/resource';
 import { prefetchSessionSummary } from '@/api/session-summary';
 import { useMobileAuth } from '@/auth';
 import { markFirstData } from '@/entry/first-data';
@@ -132,8 +133,12 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
     },
   }), [client, configuration, day.today, day.weekStart, router, openMetric]);
 
+  // A failed summary takes only its own blocks with it. The whole screen gives way when no other read has or may still get
+  // something to show, and always after a denied read: nothing protected stays on screen behind a 401/403.
   if (!home.data && home.status === 'unavailable') {
-    return <HomeUnavailable onRetry={refresh} />;
+    const others = [resources.today, resources.calories, resources.habits, resources.training, resources.progressBody, resources.progressRecords].map(read => read.state);
+    const denied = [resources.home.state, ...others].some(isDeniedRead);
+    if (denied || !others.some(state => state.status === 'loading' || homeResource<unknown>(state).data !== undefined)) return <HomeUnavailable onRetry={refresh} />;
   }
 
   return (
@@ -154,7 +159,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
         contentContainerStyle={styles.content}
         safeAreaEdges={['bottom']}
         scrollEdge
-        testID={home.data ? 'home-screen' : 'home-loading'}
+        testID={home.data ? 'home-screen' : home.status === 'unavailable' ? 'home-partial' : 'home-loading'}
       >
         <HomeDashboard
           {...actions}

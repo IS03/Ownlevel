@@ -6,7 +6,7 @@ import { settledWrites } from '@/api/confirmed-read-cache';
 import { readHistorySession } from '@/api/history-session';
 import type { MobileApiClient } from '@/api/client';
 import { fetchTrainingDay, fetchTrainingHistory, fetchTrainingHistoryExercises, fetchTrainingHistoryMonth, type TrainingHistoryExercise, type TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, EmptyState, SkeletonBlock, Surface, TextField, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, EmptyState, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonText } from '@/design-system';
 import { formatDuration } from '@/home/format';
 import { historyReturnParams } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -81,8 +81,8 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
     <AppText variant="title2">{historyDayLabel(date, today)}</AppText>
     <Pressable accessibilityRole="button" hitSlop={8} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></Pressable>
   </View>;
-  if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? null
-    : <Surface><AppText muted variant="caption">No pudimos cargar este día.</AppText><Button label="Reintentar" variant="secondary" onPress={() => void reload()} /></Surface>}</View>;
+  if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? <Skeleton label="Cargando el día"><SkeletonRows count={2} /></Skeleton>
+    : <BlockError message="No pudimos cargar este día." onRetry={() => void reload()} testID="history-day-error" />}</View>;
   const { sessions, summary } = state.data, volume = volumeLabel(summary.volumeKg), duration = formatDuration(summary.durationMilliseconds);
   return <View style={styles.group} testID="history-day">
     {header}
@@ -102,13 +102,12 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
 type More = { base: unknown; sessions: TrainingHistorySession[]; cursor: string | null; loading: boolean; failed: boolean };
 /** HI1: every finished session, grouped by day with the day's totals. */
 function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: MobileApiClient | null; today: string; refreshKey: number; endKey: number; onOpen: (id: string) => void; }) {
-  const { colors } = useOwnlevelTheme();
   const load = useCallback((signal: AbortSignal) => client ? fetchTrainingHistory(client, null, signal) : Promise.resolve(UNAVAILABLE), [client]);
   const { state, reload } = useFocusedRead(load);
   const [more, setMore] = useState<More | null>(null);
   useEffect(() => { if (refreshKey) void reload(); }, [refreshKey, reload]);
-  if (state.status !== 'ready') return state.status === 'loading' ? null : <Surface style={styles.group}>
-    <AppText muted>No pudimos cargar tus sesiones. Tus datos siguen seguros.</AppText><Button label="Reintentar" onPress={() => void reload()} /></Surface>;
+  if (state.status !== 'ready') return state.status === 'loading' ? <Skeleton label="Cargando sesiones"><SkeletonText variant="caption" width="30%" /><SkeletonRows count={5} /></Skeleton>
+    : <BlockError message="No pudimos cargar tus sesiones. Tus datos siguen seguros." onRetry={() => void reload()} testID="history-sessions-error" />;
   const extra = more?.base === state.data ? more : null;
   const sessions = extra ? mergeHistoryPage(state.data.sessions, extra.sessions) : state.data.sessions;
   const cursor = extra ? extra.cursor : state.data.nextCursor;
@@ -130,7 +129,7 @@ function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: Mo
           <AppText muted numeric variant="footnote">{dayTotalsLabel(group.sessions)}</AppText></View>
         <View>{group.sessions.map((session, index) => <SessionRow key={session.id} session={session} divided={index > 0} onPress={() => onOpen(session.id)} />)}</View>
       </View>)}
-    {extra?.failed ? <><AppText style={{ color: colors.danger }} variant="caption">No pudimos cargar más sesiones.</AppText><Button label="Reintentar" variant="secondary" onPress={() => void loadMore()} /></>
+    {extra?.failed ? <BlockError message="No pudimos cargar más sesiones." onRetry={() => void loadMore()} testID="history-more-error" />
       : extra?.loading ? <AppText muted variant="caption" style={styles.loadingMore}>Cargando más sesiones…</AppText> : null}
   </>;
 }
@@ -223,8 +222,8 @@ function ExercisesTab({ refreshKey, sort, onOpen }: { refreshKey: number; sort: 
       normalize([exercise.name, exercise.muscleGroup, exercise.muscleLabel, exercise.implement].filter(Boolean).join(' ')).includes(needle));
     return sort === 'az' ? [...filtered].sort((left, right) => left.name.localeCompare(right.name, 'es-AR')) : filtered;
   }, [group, query, sort, state]);
-  if (state.status !== 'ready') return <View style={styles.tab} testID={`history-exercises-${state.status}`}>{state.status === 'loading' ? <><SkeletonBlock height={48} /><SkeletonBlock height={200} /></>
-    : <Surface style={styles.group}><AppText muted>No pudimos cargar tus ejercicios. Tus datos siguen seguros.</AppText><Button label="Reintentar" onPress={() => void reload()} /></Surface>}</View>;
+  if (state.status !== 'ready') return <View style={styles.tab} testID={`history-exercises-${state.status}`}>{state.status === 'loading' ? <Skeleton label="Cargando ejercicios"><SkeletonRows count={5} /></Skeleton>
+    : <BlockError message="No pudimos cargar tus ejercicios. Tus datos siguen seguros." onRetry={() => void reload()} testID="history-exercises-error" />}</View>;
   return <View style={styles.tab} testID="history-exercises">
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
     {state.data.length === 0 ? <EmptyState title="Todavía no hay ejercicios registrados" description="Aparecen acá cuando completás series en una sesión finalizada." /> : <>
