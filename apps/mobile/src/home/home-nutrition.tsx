@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AppIcon, AppText, brandTokens, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, BlockError, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
 import { formatDecimal, formatInteger } from './format';
@@ -74,32 +74,34 @@ function useBandColors(): BandColors {
 }
 
 export function HomeNutrition({
-  home, onConfigure, onMealEntry, today,
+  home, onConfigure, onMealEntry, onRetry, today,
 }: {
   home: HomeResource<MobileHomeResponse>;
   onConfigure: () => void;
   onMealEntry: (entry: HomeMealEntry) => void;
+  onRetry: () => void;
   today: HomeResource<HistoryDay>;
 }) {
   const { colors } = useOwnlevelTheme();
   const band = useBandColors();
   const gutter = useHomeGutter();
   const nutrition = home.data?.nutrition;
+  const failed = !nutrition ? home.status === 'unavailable' : nutrition.status === 'unavailable';
   // Transparent section: keep the screen's upper-right glow, without a second backdrop.
   return (
-    <View style={[styles.band, gutter]} testID={!nutrition ? 'home-nutrition-loading' : 'home-nutrition'}>
+    <View style={[styles.band, gutter]} testID={!nutrition && !failed ? 'home-nutrition-loading' : 'home-nutrition'}>
       <HomeSectionTitle title="Nutrición">
         <HomeAddMenu onFood={() => onMealEntry('food')} onManual={() => onMealEntry('manual')} onPlate={() => onMealEntry('plate')} onQuick={() => onMealEntry('quick')} />
       </HomeSectionTitle>
       <View style={styles.body}>
-        {!nutrition ? (
+        {!nutrition && !failed ? (
           <View style={styles.loading}>
             <SkeletonBlock height={41} style={{ backgroundColor: band.track }} width={180} />
             <SkeletonBlock height={8} style={{ backgroundColor: band.track }} />
             <SkeletonBlock height={44} style={{ backgroundColor: band.track }} />
           </View>
-        ) : nutrition.status === 'unavailable' ? (
-          <InlineUnavailable message="No pudimos cargar Nutrición." />
+        ) : nutrition?.status !== 'ok' ? (
+          <BlockError message="No pudimos cargar Nutrición." onRetry={onRetry} testID="home-nutrition-error" />
         ) : (
           <NutritionBody key={home.data?.date} band={band} colors={{ primary: colors.primary }} n={nutrition.data} onConfigure={onConfigure} today={today} />
         )}

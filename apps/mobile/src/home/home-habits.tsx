@@ -5,7 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { ProgressHabitWeek, ProgressMetricHabit } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, InlineUnavailable, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, BlockError, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 
 import { homeMetricIcon } from './home-metric-icons';
@@ -18,8 +18,8 @@ export function habitDirection(item: ProgressMetricHabit): string | null {
   return item.comparison.change === 'increased' ? '↗' : item.comparison.change === 'decreased' ? '↘' : null;
 }
 
-export function HomeHabits({ habits, onOpen, onMetrics, today, weekStart }: {
-  habits: HomeResource<ProgressHabitWeek>; onOpen: (metricId: string) => void; onMetrics: () => void; today: string; weekStart: string;
+export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStart }: {
+  habits: HomeResource<ProgressHabitWeek>; onOpen: (metricId: string) => void; onMetrics: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
   const { colors } = useOwnlevelTheme();
   const definitions=useMetricPresentations();
@@ -31,7 +31,7 @@ export function HomeHabits({ habits, onOpen, onMetrics, today, weekStart }: {
   const limit = fontScale > 2 ? 1 : fontScale > 1.3 || width < 375 ? 2 : 3;
   if (!data) return habits.status === 'loading'
     ? <View style={styles.loading} testID="home-habits-loading">{Array.from({ length: limit }, (_, index) => <SkeletonBlock height={44} key={index} />)}</View>
-    : <InlineUnavailable message="No pudimos cargar Hábitos de esta semana." />;
+    : <BlockError message="No pudimos cargar Hábitos de esta semana." onRetry={onRetry} testID="home-habits-error" />;
   const stale = habits.status === 'unavailable';
   if (data.items.length === 0) return <View style={styles.empty} testID="home-habits-empty">
     <AppText variant="headline">Tus hábitos, semana a semana</AppText>

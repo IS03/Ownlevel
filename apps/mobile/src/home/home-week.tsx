@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AppText, ExampleFrame, InlineUnavailable, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, ExampleFrame, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 
 import { formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
@@ -83,15 +83,15 @@ export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; un
   );
 }
 
-function TrainingSummary({ dates, onOpenDay, today, training, week }: {
-  dates: string[]; onOpenDay: (date: string) => void; today: string; training: HomeResource<HomeTrainingWeek>;
+function TrainingSummary({ dates, onOpenDay, onRetry, today, training, week }: {
+  dates: string[]; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<HomeTrainingWeek>;
   week: MobileHomeResponse['training']['week'] | undefined;
 }) {
   if (!week) {
     return <View style={styles.summary}><SkeletonBlock height={41} width={140} /><SkeletonBlock height={18} width={180} /><SkeletonBlock height={CAPSULE_HEIGHT} /></View>;
   }
   if (week.status === 'unavailable') {
-    return <View style={styles.summary} testID="home-week-training"><InlineUnavailable message="No pudimos cargar la semana." /></View>;
+    return <View style={styles.summary} testID="home-week-training"><BlockError message="No pudimos cargar la semana." onRetry={onRetry} testID="home-week-training-error" /></View>;
   }
   const s = week.data.summary;
   const history = training.data?.weekStart === dates[0] ? training.data : undefined;
@@ -110,13 +110,13 @@ function TrainingSummary({ dates, onOpenDay, today, training, week }: {
   );
 }
 
-function NutritionSummary({ calories, onOpen, today, weekStart }: {
-  calories: HomeResource<NutritionReport>; onOpen: () => void; today: string; weekStart: string;
+function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
+  calories: HomeResource<NutritionReport>; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
   const data = calories.data?.range.start === weekStart && calories.data.range.end === today && calories.data.today === today ? calories.data : undefined;
   if (!data) return calories.status === 'loading'
     ? <View style={styles.nutrition} testID="home-week-nutrition-loading"><SkeletonBlock height={41} width={180} /><SkeletonBlock height={52} /><SkeletonBlock height={18} /></View>
-    : <InlineUnavailable message="No pudimos cargar Nutrición de esta semana." />;
+    : <BlockError message="No pudimos cargar Nutrición de esta semana." onRetry={onRetry} testID="home-week-nutrition-error" />;
   const stat = data.summary.metrics.calories;
   const average = stat.value === null ? '—' : formatInteger(Math.round(stat.value));
   const coverage = `${stat.denominator} de 7 días`;
@@ -205,8 +205,9 @@ function ExampleWeek({ dates, today }: { dates: string[]; today: string }) {
 }
 
 export function HomeWeek({
-  calories, habits, onOpenHabit, onMetrics, onOpenCalories, onOpenDay, onProgress, today, training, week, weekStart,
+  calories, habits, onOpenHabit, onMetrics, onOpenCalories, onOpenDay, onProgress, onRetry, today, training, week, weekStart,
 }: {
+  onRetry: () => void;
   calories: HomeResource<NutritionReport>;
   habits: HomeResource<ProgressHabitWeek>;
   onOpenHabit: (metricId: string) => void;
@@ -229,9 +230,9 @@ export function HomeWeek({
             <ExampleWeek dates={dates} today={today} />
             <AppText muted variant="footnote">Con tu primer entrenamiento, esto pasa a ser tuyo.</AppText>
           </>
-        ) : <TrainingSummary dates={dates} onOpenDay={onOpenDay} today={today} training={training} week={week} /> },
-        { label: 'Nutrición', content: <NutritionSummary calories={calories} onOpen={onOpenCalories} today={today} weekStart={weekStart} /> },
-        { label: 'Hábitos', content: <HomeHabits habits={habits} onOpen={onOpenHabit} onMetrics={onMetrics} today={today} weekStart={weekStart} /> },
+        ) : <TrainingSummary dates={dates} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} week={week} /> },
+        { label: 'Nutrición', content: <NutritionSummary calories={calories} onOpen={onOpenCalories} onRetry={onRetry} today={today} weekStart={weekStart} /> },
+        { label: 'Hábitos', content: <HomeHabits habits={habits} onOpen={onOpenHabit} onMetrics={onMetrics} onRetry={onRetry} today={today} weekStart={weekStart} /> },
       ]} />
     </HomeSection>
   );

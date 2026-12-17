@@ -23,7 +23,7 @@ const items = [base.items[0],
 const ready = (data: ProgressHabitWeek): HomeResource<ProgressHabitWeek> => ({ data, status: 'ready', confirmedAt: 1 });
 function habits(resource = ready({ ...base, items }), theme: 'dark' | 'light' = 'light') {
   const onOpen = jest.fn(), onMetrics = jest.fn();
-  const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeHabits habits={resource} onOpen={onOpen} onMetrics={onMetrics}
+  const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeHabits habits={resource} onOpen={onOpen} onMetrics={onMetrics} onRetry={() => undefined}
     today={base.today} weekStart={base.weekStart} /></OwnlevelThemeProvider>);
   return { ...view, onOpen, onMetrics };
 }

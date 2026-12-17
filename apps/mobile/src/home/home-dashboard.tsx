@@ -182,14 +182,15 @@ function TrainedToday({ onOpenCompletedSession, onStartWorkout, sessions }: {
  * Today's training, by priority: active session → trained today → "Arrancar rutina"
  * (opens the start sheet; with no routines the sheet offers creating one or training free).
  */
-function TodayTraining({ home, now, onOpenCompletedSession, onOpenSession, onRefresh, onStartWorkout }: {
-  home: MobileHomeResponse | undefined; now: () => number; onOpenCompletedSession: (id: string) => void;
+function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenSession, onRefresh, onStartWorkout }: {
+  /** The summary could not be read and there is no earlier reading of it. */
+  failed: boolean; home: MobileHomeResponse | undefined; now: () => number; onOpenCompletedSession: (id: string) => void;
   onOpenSession: (id: string) => void; onRefresh: () => void; onStartWorkout: () => void;
 }) {
-  if (!home) return <SkeletonBlock height={50} style={styles.skeleton} />;
-  const { activeSession, week } = home.training;
+  if (!home && !failed) return <SkeletonBlock height={50} style={styles.skeleton} />;
 
-  if (activeSession.status === 'unavailable') {
+  // Without a reading of the active session there is no «Arrancar rutina»: it could start a second one.
+  if (!home || home.training.activeSession.status === 'unavailable') {
     return (
       <View accessibilityLabel="Entrenamiento" style={styles.today} testID="home-training-unavailable">
         <View>
@@ -201,6 +202,8 @@ function TodayTraining({ home, now, onOpenCompletedSession, onOpenSession, onRef
     );
   }
 
+  const { activeSession, week } = home.training;
+  if (activeSession.status !== 'ok') return null;
   const active = activeSession.data;
   if (active) {
     const detail = `${elapsedMinutes(active.startedAt, now())} min · ${active.exercisesCompleted} de ${active.totalExercises} ejercicios`;
@@ -242,6 +245,7 @@ export function HomeDashboard(props: HomeDashboardProps) {
   const now = props.now ?? Date.now;
   const data = home.data;
   const stale = home.status === 'unavailable' && !!data;
+  const failed = home.status === 'unavailable' && !data;
   const date = data?.date ?? day.today;
   const weekStart = data?.training.week.status === 'ok' ? data.training.week.data.summary.weekStart : day.weekStart;
   return (
@@ -253,16 +257,16 @@ export function HomeDashboard(props: HomeDashboardProps) {
       {/* sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off. */}
       <View style={stale && styles.stale}>
         <HomeGutter>
-          <TodayTraining home={data} now={now} onOpenCompletedSession={props.onOpenCompletedSession}
+          <TodayTraining failed={failed} home={data} now={now} onOpenCompletedSession={props.onOpenCompletedSession}
             onOpenSession={props.onOpenSession} onRefresh={onRefresh} onStartWorkout={props.onStartWorkout} />
         </HomeGutter>
         <View style={styles.beforeBand}>
-          <HomeNutrition home={home} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} today={today} />
+          <HomeNutrition home={home} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} onRetry={onRefresh} today={today} />
         </View>
         <HomeSupplements surface={props.supplements} />
         <View style={styles.afterBand}>
-          <HomeWeek calories={calories} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} today={date}
-            training={training} week={data?.training.week} weekStart={weekStart} />
+          <HomeWeek calories={calories} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} onRetry={onRefresh} today={date}
+            training={training} week={failed ? { status: 'unavailable' } : data?.training.week} weekStart={weekStart} />
         </View>
         <View style={styles.headedBlock}><HomeRegister date={day.today} onRegister={props.onRegister} today={today} metricDefinitions={props.metricDefinitions} metricBusyId={props.metricBusyId} metricsLocked={props.metricsLocked}/></View>
         <View style={styles.headedBlock}>
