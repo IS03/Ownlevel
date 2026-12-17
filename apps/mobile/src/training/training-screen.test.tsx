@@ -492,6 +492,27 @@ describe('Training native hub', () => {
     const month = within(view.getByTestId('training-month-calendar'));
     expect(month.queryByText(/^\d+ días entrenados/)).toBeNull(); expect(month.getByText('No pudimos cargar los días entrenados de este mes.')).toBeTruthy();
   });
+  it('a month that could not be read offers Reintentar in place, and reads it again (#806)', async () => {
+    const failure = { status: 'unavailable', reason: 'network', meta };
+    mockTraining.mockResolvedValue(failure); mockHistory.mockResolvedValue(failure);
+    const view = renderScreen(); await waitFor(() => expect(view.getByTestId('training-stale')).toBeTruthy());
+    fireEvent.press(view.getByTestId('training-week-strip'));
+    const block = within(view.getByTestId('training-month-error'));
+    mockTraining.mockClear();
+    mockTraining.mockImplementation(async (_client, month) => ok({ activeSession: { status: 'ok', data: null }, calendar: { status: 'ok', data: { month, days: [] } } }));
+    fireEvent.press(block.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(view.queryByTestId('training-month-error')).toBeNull());
+    expect(mockTraining).toHaveBeenCalled();
+  });
+  it('a denied month keeps its notice, without a retry (#806)', async () => {
+    const denied = { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } };
+    mockTraining.mockResolvedValue(denied as never);
+    const view = renderScreen();
+    fireEvent.press(await waitFor(() => view.getByTestId('training-week-strip')));
+    const month = within(view.getByTestId('training-month-calendar'));
+    await waitFor(() => expect(month.getByText('No pudimos cargar los días entrenados de este mes.')).toBeTruthy());
+    expect(month.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+  });
   it('month: navigates with cached monthly reads (always six weeks, no footer); a past day closes the calendar and opens History; future days are inert', async () => {
     const view = renderScreen(); await waitFor(() => expect(view.getByRole('button', { name: 'Iniciar PUSH' })).toBeTruthy());
     fireEvent.press(view.getByTestId('training-week-strip'));

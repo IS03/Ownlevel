@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useId, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 
-import { AppText, Button, InlineNotice, InlineUnavailable, LoadingState, spacing, Surface } from '@/design-system';
+import { AppText, Button, InlineNotice, InlineUnavailable, Skeleton, SkeletonRows, spacing, Surface } from '@/design-system';
 import type { SupplementController, SupplementState } from './controller';
 
 /** Saving needs a free write queue and a catalogue confirmed by the last read: stale data is shown, marked, and never written from. */
@@ -31,7 +31,7 @@ export function CatalogGate({ controller, state, children }: PropsWithChildren<{
       </>
     );
   }
-  if (!controller || state.load === 'loading') return <LoadingState label="Cargando suplementos" />;
+  if (!controller || state.load === 'loading') return <Skeleton label="Cargando suplementos" testID="supplements-loading"><SkeletonRows count={4} /></Skeleton>;
   if (state.load === 'denied') {
     return <InlineUnavailable message="Necesitás iniciar sesión de nuevo para ver tus suplementos." actionLabel="Reintentar" onAction={() => void controller.load()} />;
   }

@@ -6,7 +6,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { fetchProgressStages, type ProgressStages, type ProgressStageSummary } from '@/api/progress-stages';
 import { LinkRow,
-  ScrollScreen, AppText, Button, ChipGroup, EmptyState, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme, useReduceMotion,
+  ScrollScreen, AppText, BlockError, Button, ChipGroup, EmptyState, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, useReduceMotion,
 } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { Reveal } from '@/settings/editorial';
@@ -128,11 +128,11 @@ export function ProgressStagesScreen() {
   const { state, data, refresh } = useProgressResource(client, 'stages', load);
   return <ScrollHeaderScreen title="Tus etapas"><ScrollScreen contentContainerStyle={{ gap: spacing.xl }}>
     <AppText muted>Lo que pasó de verdad en cada una, por día o por semana.</AppText>
-    {state.status === 'loading' ? <View style={styles.section} testID="stages-loading"><SkeletonBlock height={120} /><SkeletonBlock height={180} /></View>
+    {state.status === 'loading' ? <Skeleton label="Cargando tus etapas" testID="stages-loading"><SkeletonSection><SkeletonRows count={3} card /></SkeletonSection></Skeleton>
       : !data ? <UnavailableState title="No pudimos cargar tus etapas" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void refresh()} />} />
       : <>
-        {state.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /> : null}
+        {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
         {data.stages.length ? <Content data={data} /> : <EmptyState title="Todavía no tenés etapas"
           description="Cuando armes tu plan por etapas, acá vas a ver cómo te fue en cada una."
           action={<Button label="Armar mi plan" variant="secondary" onPress={() => router.push('/settings/stages')} />} />}

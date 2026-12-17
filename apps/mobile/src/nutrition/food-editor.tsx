@@ -1,7 +1,8 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect } from 'react';
 import { Alert, Modal, View } from 'react-native';
-import { AppText, Button, LinkRow, LoadingState, useReduceMotion } from '@/design-system';
+import { AppText, Button, LinkRow, LoadingState, SaveButton, Skeleton, SkeletonRows, useReduceMotion } from '@/design-system';
+import { useSaveButtonState } from './use-save-button-state';
 import type { PersonalFood } from '@/api/nutrition-food';
 import { foodLabels, scaleFoodDraftTo, tooPrecise, validateFoodDraft, type FoodDraft } from './food-model';
 import { UnitMenu } from './unit-menu';
@@ -53,6 +54,7 @@ export function FoodEditor({
     notice = useLibraryNotice(controller);
   const pending = state.phase === 'pending' || state.phase === 'loading',
     locked = state.phase !== 'idle' || !!state.intent;
+  const saveState = useSaveButtonState(state.phase, state.message);
   useEffect(() => {
     if (state.open && state.mode === 'register' && !quick.state.open) controller.close();
   }, [state.open, state.mode, quick.state.open, controller]);
@@ -174,10 +176,13 @@ export function FoodEditor({
           <>
             {notice.notice}
             {!browse && draft ? (
-              <Button
-                label={pending ? 'Guardando…' : 'Guardar'}
+              <SaveButton
+                label="Guardar"
+                state={saveState}
+                error={state.message}
                 disabled={saveDisabled}
                 onPress={() => void controller.save()}
+                testID="food-save"
               />
             ) : null}
           </>
@@ -195,7 +200,7 @@ export function FoodEditor({
             label="Nuevo alimento"
             onPress={locked ? undefined : () => controller.begin()}
           />
-          {state.listLoading && !state.foods ? <LoadingState label="Cargando alimentos" /> : null}
+          {state.listLoading && !state.foods ? <Skeleton label="Cargando alimentos" testID="food-list-loading"><SkeletonRows count={5} /></Skeleton> : null}
           {state.listError ? (
             <View style={styles.section}>
               <AppText accessibilityRole="alert">
@@ -297,7 +302,8 @@ export function FoodEditor({
           onPress={() => void controller.recover()}
         />
       ) : null}
-      {pending ? <LoadingState label="Guardando alimento" /> : null}
+      {/* While the form's own button shows the save, it is the only progress on screen. */}
+      {pending && (browse || !draft || state.phase !== 'pending') ? <LoadingState label="Guardando alimento" /> : null}
       {state.intent ? (
         <Button disabled={pending} label="Volver · conservar intento" onPress={close} variant="quiet" />
       ) : null}

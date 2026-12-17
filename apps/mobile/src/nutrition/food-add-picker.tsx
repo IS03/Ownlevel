@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { AppIcon, AppText, Heading, LoadingState, Button, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Heading, Skeleton, SkeletonRows, Button, useOwnlevelTheme } from '@/design-system';
 import type { PersonalFood } from '@/api/nutrition-food';
 import type { FoodController, FoodState } from './food-controller';
 import { MealSheet, MealSearch, mealShown, mealSheetStyles as shared } from './meal-sheet';
@@ -10,7 +10,7 @@ export function FoodAddPicker({ controller, state, onChoose, onClose }: { contro
   return <MealSheet embedded title="Alimento" onClose={onClose} testID="food-add-picker" right={<MealDateControl date={state.date!} disabled={locked} onChange={date => controller.changeDate(date)} />}>
     <MealSearch label="Buscar alimento" value={state.search} onChange={search => controller.query(search)} />
     <Heading level={2}>Tus alimentos</Heading>
-    {state.listLoading && !state.foods ? <LoadingState label="Cargando alimentos" /> : null}
+    {state.listLoading && !state.foods ? <Skeleton label="Cargando alimentos" testID="food-add-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}
     {state.listError ? <><AppText accessibilityRole="alert">No pudimos actualizar tus alimentos.</AppText><Button label="Reintentar catálogo" onPress={() => void controller.load()} /></> : null}
     {!state.listLoading && !state.listError && state.foods?.length === 0 ? <AppText muted>{state.search.trim() ? 'No encontramos alimentos con esa búsqueda.' : 'Todavía no tenés alimentos. Podés crear uno.'}</AppText> : null}
     <View>{state.foods?.map(food => <Pressable key={food.id} accessibilityRole="button" accessibilityLabel={`Usar ${food.name}`} disabled={locked || (state.listLoading && !state.foods) || state.listError || !food.isActive || food.calories === null || food.calories <= 0} onPress={() => onChoose(food)} style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>

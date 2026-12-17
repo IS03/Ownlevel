@@ -8,7 +8,9 @@ import {
   Heading,
   atmosphere,
   glowGradient,
-  SkeletonBlock,
+  Skeleton,
+  SkeletonRows,
+  SkeletonText,
   useOwnlevelTheme,
   useReduceMotion,
   pressedStyle,
@@ -199,19 +201,9 @@ export function EditorialRow({
 }
 export function EditorialSkeleton() {
   return (
-    <View
-      accessibilityLabel="Cargando ajustes"
-      accessibilityState={{ busy: true }}
-      style={{ gap: 24 }}
-      testID="settings-skeleton"
-    >
-      <SkeletonBlock height={82} width="90%" />
-      {[0, 1, 2].map((i) => (
-        <View key={i} style={{ gap: 12 }}>
-          <SkeletonBlock height={28} width="52%" />
-          <SkeletonBlock height={18} width="70%" />
-        </View>
-      ))}
-    </View>
+    <Skeleton label="Cargando ajustes" testID="settings-skeleton">
+      <SkeletonText variant="largeTitle" width="72%" />
+      <SkeletonRows count={3} />
+    </Skeleton>
   );
 }

@@ -1,7 +1,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent, type ViewToken } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { LinkRow, AppIcon, AppText, Button, SkeletonBlock, Surface, brandTokens, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, Skeleton, SkeletonRows, Surface, brandTokens, useOwnlevelTheme, useFieldSurface } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { QuickOption } from '@/api/nutrition-quick';
 import type { QuickController, QuickState } from './quick-controller';
@@ -286,9 +286,7 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
   const header = <View style={styles.header}>
     <MealSearch label="Buscar en tus comidas" value={search} onChange={setSearch} />
     {status}
-    {state.optionsLoading && !confirmed ? <View accessible accessibilityLabel="Cargando opciones rápidas" accessibilityState={{ busy: true }} testID="quick-options-skeleton" style={{ gap: brandTokens.space.sm }}>
-      {[0, 1, 2, 3].map(row => <SkeletonBlock key={row} height={brandTokens.layout.minTouch} />)}
-    </View> : null}
+    {state.optionsLoading && !confirmed ? <Skeleton label="Cargando opciones rápidas" testID="quick-options-skeleton"><SkeletonRows count={4} /></Skeleton> : null}
     {state.optionsError ? <AppText accessibilityRole="alert">{confirmed ? 'No pudimos actualizar. Mostramos lo último que cargó.' : 'No pudimos actualizar las opciones.'}</AppText> : null}
     {state.options?.saved.status === 'unavailable' ? <AppText accessibilityRole="alert">No pudimos cargar estas opciones.</AppText> : null}
     {/* The retry sits next to the error it answers, not after the last row. */}

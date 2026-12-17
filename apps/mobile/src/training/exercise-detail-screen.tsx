@@ -3,7 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'rea
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useApiResource } from '@/api';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, Heading, InlineUnavailable, ListRow, Separator, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
+import { PullRefreshControl, AppText, BlockError, Heading, InlineUnavailable, ListRow, Separator, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -88,8 +88,8 @@ export function ExerciseDetailScreen() {
         </View>
         <View style={styles.section} testID="exercise-detail-last">
           <Heading level={2}>Última vez</Heading>
-          {!lastRead && last.state.status === 'loading' ? <Skeleton label="Cargando la última vez"><SkeletonText variant="subheadline" width="55%" /><SkeletonRows count={3} detail={false} /></Skeleton> : !lastRead ? <InlineUnavailable message="No pudimos cargar la última vez." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : <>
-            {last.state.status !== 'ready' ? <InlineUnavailable message="Mostramos la última lectura confirmada del historial." actionLabel="Reintentar" onAction={() => void last.refresh()} /> : null}
+          {!lastRead && last.state.status === 'loading' ? <Skeleton label="Cargando la última vez"><SkeletonText variant="subheadline" width="55%" /><SkeletonRows count={3} detail={false} /></Skeleton> : !lastRead ? <BlockError message="No pudimos cargar la última vez." onRetry={() => void last.refresh()} /> : <>
+            {last.state.status !== 'ready' ? <BlockError message="Mostramos la última lectura confirmada del historial." onRetry={() => void last.refresh()} /> : null}
             {!lastRead.data.latest ? <AppText muted>Todavía no lo hiciste.</AppText> : <>
               <AppText muted numeric variant="subheadline">{dayHeading(lastRead.data.latest.logDate)} · {lastRead.data.latest.routineName}</AppText>
               {lastRead.data.sets.length ? <View>

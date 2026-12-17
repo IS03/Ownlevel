@@ -20,7 +20,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, Button, LinkRow, SkeletonBlock, NoticeOutlet, ScrollScreen, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, LinkRow, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -51,19 +51,13 @@ import { UnfinishedMealContext, useUnfinishedMeals } from './use-unfinished-meal
 import { PlateEditor } from './plate-editor';
 
 function NutritionDaySkeleton() {
-  const { layout, space } = brandTokens;
-  return <View testID="nutrition-day-skeleton" accessible accessibilityLabel="Cargando día nutricional" accessibilityState={{ busy: true }} style={{ gap: space.lg }}>
+  return <Skeleton testID="nutrition-day-skeleton" label="Cargando día nutricional">
     <View style={styles.header}>
-      <SkeletonBlock height={layout.minTouch} width="38%" />
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        {[0, 1, 2].map(index => <View key={index} style={{ flex: 1 }}><SkeletonBlock height={layout.minTouch} /></View>)}
-      </View>
+      <SkeletonText variant="heroNumber" width="38%" />
+      <SkeletonText variant="footnote" width="54%" />
     </View>
-    <View style={styles.header}>
-      <SkeletonBlock height={space.lg} width="30%" />
-      {[0, 1, 2].map(index => <SkeletonBlock key={index} height={layout.minTouch} />)}
-    </View>
-  </View>;
+    <SkeletonSection titleWidth="30%"><SkeletonRows count={3} /></SkeletonSection>
+  </Skeleton>;
 }
 
 function NutritionDayView({ revision, date, today, bottomClearance, onSelect, onServerToday, onAdd, addChoices, addControl, highlightedMeal, removal, onManageFoods, onManageSaved, onConfigure, mealActions, onActivity, onContext, onMetric }: {
@@ -131,10 +125,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         description={state.status === 'auth_required' || state.status === 'unauthorized' ? 'No pudimos confirmar tu sesión.' : 'Revisá la conexión e intentá nuevamente.'}
         action={<Button label="Reintentar" onPress={runRefresh} />} />
       : <>
-        {state.status !== 'ready' ? <View style={styles.header}>
-          <AppText accessibilityRole="alert">No pudimos actualizar. Mostramos la última lectura de esta fecha.</AppText>
-          <Button label="Reintentar" onPress={runRefresh} variant="secondary" />
-        </View> : null}
+        {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura de esta fecha." onRetry={runRefresh} testID="nutrition-day-stale" /> : null}
         <NutritionDayContent data={current.data} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
         <NutritionSupplements surface={supplements} />

@@ -3,7 +3,7 @@ import { BottomSheet, Host, RNHostView } from '@expo/ui';
 import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, InlineUnavailable, SkeletonBlock, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, BlockError, InlineUnavailable, Skeleton, SkeletonRows, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 
 import { NEW_SESSION_COPY as COPY, routineDetail, type NewSessionRoutine, type NewSessionSheetProps } from './new-session-sheet.types';
 
@@ -63,13 +63,15 @@ function Header({ onBack, onClose, subtitle, title }: { onBack?: () => void; onC
   );
 }
 
-export function NewSessionSheetContent({ onClose, onCreateRoutine, onFree, onPage, onPickRoutine, page, recommendation, routines }: Omit<NewSessionSheetProps, 'open' | 'onDismissed'>) {
+export function NewSessionSheetContent({ onClose, onCreateRoutine, onFree, onPage, onPickRoutine, onRetryRoutines, page, recommendation, routines }: Omit<NewSessionSheetProps, 'open' | 'onDismissed'>) {
   if (page === 'routines') {
     return (
       <View style={styles.content} testID="new-session-routines">
         <Header onBack={() => onPage('start')} onClose={onClose} subtitle={COPY.routinesSubtitle} title={COPY.chooseTitle} />
-        {routines.status === 'loading' ? <SkeletonBlock height={64} /> : null}
-        {routines.status === 'unavailable' ? <InlineUnavailable message={COPY.routinesUnavailable} /> : null}
+        {routines.status === 'loading' ? <Skeleton label="Cargando tus rutinas" testID="new-session-routines-loading"><SkeletonRows count={3} /></Skeleton> : null}
+        {routines.status === 'unavailable' ? onRetryRoutines
+          ? <BlockError message={COPY.routinesUnavailable} onRetry={onRetryRoutines} testID="new-session-routines-error" />
+          : <InlineUnavailable message={COPY.routinesUnavailable} /> : null}
         {routines.status === 'ok' && routines.items.length === 0 ? (
           <Row icon="plus" onPress={onCreateRoutine} subtitle={COPY.noRoutines} testID="new-session-create" title={COPY.createRoutine} />
         ) : null}

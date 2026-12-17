@@ -21,6 +21,8 @@ export type TrainingWeekCalendarProps = {
   onExpand: () => void;
   onMonth: (month: string) => void;
   onOpenDay: (date: string) => void;
+  /** Reads the shown month again, offered when it could not be read. */
+  onRetry?: () => void;
   /**
    * History: the brand 5-step intensity colors (index = level). Days are painted by their
    * `level` instead of the trained dot, the chosen day gets a ring and a legend is shown.

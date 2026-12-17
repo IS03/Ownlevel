@@ -2,7 +2,7 @@ import { ChartBar } from './chart-marks';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CONNECTION_KEYS, type ConnectionKey, type ConnectionStory, type ConnectionWeek } from '@/api/progress-connections';
-import { AppIcon, AppText, Button, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { CONNECTION_NAMES, connectionDelta, connectionMissingText, connectionTitle, connectionsPeriodNames, connectionsPeriodText, spokenDelta } from './connections-model';
 import { figuresFitInRow, useMeasuredWidth } from './figure-layout';
@@ -158,11 +158,11 @@ export function ConnectionDetailScreen() {
   return <ProgressScroll title={title} testID="connection-detail-screen"
     refreshControl={<RefreshControl refreshing={status.status === 'ready' && status.refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} />}>
     {!key ? <UnavailableState title="No encontramos esta historia" description="Volvé a Progreso y elegila de nuevo." />
-      : status.status === 'loading' ? <><SkeletonBlock height={90} /><SkeletonBlock height={200} /></>
+      : status.status === 'loading' ? <Skeleton label="Cargando esta historia" testID="connection-detail-loading"><SkeletonSection titleWidth="70%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       : !data || !story ? <UnavailableState title="No pudimos cargar esta historia" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void refresh()} />} />
       : <>
-        {status.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Mostramos los últimos datos de este período." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+        {status.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos los últimos datos de este período." onRetry={() => void refresh()} /> : null}
         {story.status === 'ready' ? <>
           <View style={styles.lead}>
             <AppText variant="title2">{connectionTitle(story)}</AppText>
@@ -176,7 +176,7 @@ export function ConnectionDetailScreen() {
         </> : story.status === 'insufficient' && story.missing ? <View style={styles.block} testID="connection-detail-missing">
           <AppText variant="headline">Todavía no alcanza</AppText>
           <AppText muted>{connectionMissingText(story.missing, state.unit)}</AppText>
-        </View> : <InlineUnavailable message={`No pudimos cargar ${title.toLocaleLowerCase('es-AR')}.`} actionLabel="Reintentar" onAction={() => void refresh()} />}
+        </View> : <BlockError message={`No pudimos cargar ${title.toLocaleLowerCase('es-AR')}.`} onRetry={() => void refresh()} />}
         <View style={styles.block}>
           <AppText muted variant="footnote">Pasaron al mismo tiempo: no quiere decir que una cosa cause la otra.</AppText>
           {influence ? <Pressable accessibilityRole="button" testID="connection-influence" style={styles.link}

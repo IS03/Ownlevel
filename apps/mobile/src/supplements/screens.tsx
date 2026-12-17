@@ -3,9 +3,10 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import {
-  AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, Separator, spacing,
-  TextField, useOwnlevelTheme,
+  AppIcon, AppText, Button, EmptyState, FieldRow, FormGroup, Heading, InlineNotice, LinkRow, ListGroup, ListRow, SaveButton, ScrollScreen, SectionHeader, Separator, spacing,
+  useOwnlevelTheme, type SaveButtonState,
 } from '@/design-system';
+import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import type { Supplement, SupplementOperation } from '@/api/supplements';
 import type { SupplementController, SupplementState } from './controller';
 import { IconPicker } from './icon-picker';
@@ -38,6 +39,22 @@ function useWhenConfirmed(state: SupplementState, origin: string, operation: Sup
   }, [completed, origin, operation, supplementId]);
 }
 
+/** Where «volver» goes when the screen was opened cold, without a stack behind it. */
+const listFallback = base as never, dayFallback = '/(tabs)/nutrition' as never;
+
+/**
+ * What the save button of this screen shows. Only the write this screen sent: saving while it runs, done once the server
+ * confirmed it, error when it came back refused. An unknown result keeps its own «Comprobar» and is neither.
+ */
+function useSaveState(state: SupplementState, origin: string, operation: SupplementOperation) {
+  const [sent, setSent] = useState(false);
+  const done = state.completed?.origin === origin && state.completed.operation === operation;
+  const value: SaveButtonState = done ? 'done'
+    : sent && state.write === 'pending' ? 'saving'
+    : sent && state.write === 'idle' && state.notice?.kind === 'error' ? 'error' : 'idle';
+  return { value, error: state.notice?.message, markSent: () => setSent(true) };
+}
+
 const startError = (date: string, today: string) => date === '' ? 'Escribí una fecha válida, con día/mes/año.' : date < today ? 'La pauta puede empezar hoy o más adelante.' : undefined;
 
 // ------------------------------------------------------------------ «Mis suplementos»
@@ -65,8 +82,8 @@ export function SupplementsListScreen() {
     setReorder({ ...reorder, order: ids });
   };
   return (
+    <ScrollHeaderScreen title="Mis suplementos" fallback={dayFallback}>
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplements-list">
-      <Heading>Mis suplementos</Heading>
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {catalog && catalog.supplements.length === 0 ? (
@@ -129,6 +146,7 @@ export function SupplementsListScreen() {
         ) : null}
       </CatalogGate>
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 
@@ -150,16 +168,20 @@ export function SupplementCreateScreen() {
   if (today && !initial) setInitial(newSupplementDraft(today));
   const draft = edited ?? initial;
   const [submitted, setSubmitted] = useState(false);
+  const save = useSaveState(state, origin, 'create');
   useWhenConfirmed(state, origin, 'create', id => { if (id) router.replace({ pathname: `${base}/[id]`, params: { id } } as never); else router.back(); });
   const fieldsBusy = state.write !== 'idle';
   const result = draft && today ? validateSupplementDraft(draft, today) : null;
   return (
+    <ScrollHeaderScreen title="Nuevo suplemento" fallback={listFallback}>
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-create-screen">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {draft && today ? (
           <>
-            <TextField disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} label="Nombre" maxLength={80} onChangeText={name => setDraft({ ...draft, name })} placeholder="Ej.: Creatina" value={draft.name} />
+            <FormGroup>
+              <FieldRow disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} label="Nombre" maxLength={80} onChangeText={name => setDraft({ ...draft, name })} placeholder="Ej.: Creatina" value={draft.name} wide />
+            </FormGroup>
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Ícono" />
               <IconPicker disabled={fieldsBusy} onChange={iconKey => setDraft({ ...draft, iconKey })} value={draft.iconKey} />
@@ -168,15 +190,18 @@ export function SupplementCreateScreen() {
             <EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />
             <Separator />
             <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
-            <Button disabled={!canSave(state)} label="Guardar suplemento" loading={state.write === 'pending'} testID="supplement-save"
+            <SaveButton disabled={!canSave(state)} label="Guardar suplemento" state={save.value} error={save.error} testID="supplement-save"
               onPress={() => {
                 setSubmitted(true);
-                if (result?.fields) void controller?.submit({ operation: 'create', ...result.fields }, origin);
+                if (!result?.fields) return;
+                save.markSent();
+                void controller?.submit({ operation: 'create', ...result.fields }, origin);
               }} />
           </>
         ) : null}
       </CatalogGate>
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 
@@ -203,6 +228,7 @@ export function SupplementDetailScreen() {
   const archived = Boolean(supplement?.archivedAt);
   const goto = (path: string) => router.push({ pathname: `${base}/[id]${path}`, params: { id: supplement!.id } } as never);
   return (
+    <ScrollHeaderScreen title="Configuración" fallback={listFallback}>
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-detail">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
@@ -270,6 +296,7 @@ export function SupplementDetailScreen() {
         )}
       </CatalogGate>
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 
@@ -282,6 +309,7 @@ export function SupplementEditScreen() {
   if (supplement && !snapshot) setSnapshot(supplement);
   const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.updatedAt);
   return (
+    <ScrollHeaderScreen title="Nombre e ícono" fallback={listFallback}>
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-edit">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
@@ -297,6 +325,7 @@ export function SupplementEditScreen() {
         ) : null}
       </CatalogGate>
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 
@@ -306,20 +335,25 @@ function EditForm({ snapshot, controller, state, blocked }: { snapshot: Suppleme
   const origin = useOrigin();
   const [form, setForm] = useState({ name: snapshot.name, iconKey: snapshot.iconKey });
   const [submitted, setSubmitted] = useState(false);
+  const save = useSaveState(state, origin, 'edit');
   useWhenConfirmed(state, origin, 'edit', () => router.back(), snapshot.id);
   const name = form.name.replace(/\s+/g, ' ').trim();
   const error = submitted && (name.length < 1 || name.length > 80) ? 'El nombre tiene que tener entre 1 y 80 caracteres.' : undefined;
   return (
     <>
-      <TextField disabled={state.write !== 'idle'} error={error} label="Nombre" maxLength={80} onChangeText={n => setForm({ ...form, name: n })} value={form.name} />
+      <FormGroup>
+        <FieldRow disabled={state.write !== 'idle'} error={error} label="Nombre" maxLength={80} onChangeText={n => setForm({ ...form, name: n })} value={form.name} wide />
+      </FormGroup>
       <View style={{ gap: spacing.sm }}>
         <SectionHeader title="Ícono" />
         <IconPicker disabled={state.write !== 'idle'} onChange={iconKey => setForm({ ...form, iconKey })} value={form.iconKey} />
       </View>
-      <Button disabled={!canSave(state) || blocked} label="Guardar" loading={state.write === 'pending'} testID="supplement-save"
+      <SaveButton disabled={!canSave(state) || blocked} label="Guardar" state={save.value} error={save.error} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);
-          if (name.length >= 1 && name.length <= 80) void controller?.submit({ operation: 'edit', supplementId: snapshot.id, expectedUpdatedAt: snapshot.updatedAt, name, iconKey: form.iconKey }, origin);
+          if (name.length < 1 || name.length > 80) return;
+          save.markSent();
+          void controller?.submit({ operation: 'edit', supplementId: snapshot.id, expectedUpdatedAt: snapshot.updatedAt, name, iconKey: form.iconKey }, origin);
         }} />
     </>
   );
@@ -335,6 +369,7 @@ export function SupplementScheduleScreen() {
   if (supplement && today && !supplement.archivedAt && !snapshot) setSnapshot({ supplement, today });
   const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.supplement.updatedAt);
   return (
+    <ScrollHeaderScreen title="Cambiar pauta" fallback={listFallback}>
     <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-schedule">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
@@ -352,6 +387,7 @@ export function SupplementScheduleScreen() {
         ) : null}
       </CatalogGate>
     </ScrollScreen>
+    </ScrollHeaderScreen>
   );
 }
 
@@ -370,6 +406,7 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
   const [base, setBase] = useState(() => draftBaseFor(supplement, firstDate, snapshot.today));
   const [draft, setDraft] = useState(base.draft);
   const [submitted, setSubmitted] = useState(false);
+  const save = useSaveState(state, origin, 'schedule');
   useWhenConfirmed(state, origin, 'schedule', () => router.back(), supplement.id);
   const changeDate = (next: string) => {
     if (next === '' || next < liveToday) { setDate(next); return; }
@@ -393,10 +430,12 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
       <EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />
       <Separator />
       <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote} />
-      <Button disabled={!canSave(state) || blocked} label="Guardar pauta" loading={state.write === 'pending'} testID="supplement-save"
+      <SaveButton disabled={!canSave(state) || blocked} label="Guardar pauta" state={save.value} error={save.error} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);
-          if (result.schedule && !dateError) void controller?.submit({ operation: 'schedule', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, effectiveFrom: date, schedule: result.schedule }, origin);
+          if (!result.schedule || dateError) return;
+          save.markSent();
+          void controller?.submit({ operation: 'schedule', supplementId: supplement.id, expectedUpdatedAt: supplement.updatedAt, effectiveFrom: date, schedule: result.schedule }, origin);
         }} />
     </>
   );

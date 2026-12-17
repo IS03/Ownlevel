@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchSessionDetail, type SessionDetailDto } from '@/api/active-session';
 import { correctSession, type SessionCorrectionInput } from '@/api/training-history';
 import { forgetSessionSummary } from '@/api/session-summary';
-import { AppText, Button, SaveButton, ScrollScreen, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppText, Button, SaveButton, ScrollScreen, SkeletonButton, SkeletonRows, SkeletonSection, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { compactHistoryDate } from './active-session-model';
 import { SummaryScale } from './finish-session-sheet';
 import { correctionDraft, correctionInput, correctionIsDirty, type CorrectionDraft } from './history-model';
@@ -151,7 +151,8 @@ export function SessionCorrectionScreen() {
   const { state, reload } = useRead(load);
   // A new read remounts the form, discarding local edits only on explicit reload.
   const [generation, setGeneration] = useState(0);
-  if (state.status !== 'ready' || !client) return <ReadStateScreen frame={framed} header={<ReturnToHistoryDay />} state={state} onRetry={() => void reload()} testID="session-correction" notFoundTitle="Sesión no disponible" />;
+  if (state.status !== 'ready' || !client) return <ReadStateScreen frame={framed} header={<ReturnToHistoryDay />} state={state} onRetry={() => void reload()} testID="session-correction" notFoundTitle="Sesión no disponible"
+    loading={<><SkeletonSection><SkeletonRows count={4} detail={false} /></SkeletonSection><SkeletonButton /></>} />;
   if (state.data.session.status !== 'completed') return framed(<ScrollScreen testID="session-correction-closed">
     <ReturnToHistoryDay />
     <UnavailableState title="No se puede corregir" description={state.data.session.status === 'discarded' ? 'La sesión fue eliminada.' : 'Sólo se pueden corregir sesiones finalizadas.'}

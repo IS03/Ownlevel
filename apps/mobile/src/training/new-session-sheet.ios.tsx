@@ -70,7 +70,7 @@ function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneTo
  * "Elegir rutina" pushes with the system transition and back button; the close button is
  * the system's (Liquid Glass on iOS 26).
  */
-export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, open, page, recommendation, routines }: NewSessionSheetProps) {
+export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, onRetryRoutines, open, page, recommendation, routines }: NewSessionSheetProps) {
   useBlocksExternalEntry(open);
   const { colors, isDark } = useOwnlevelTheme();
   const palette: Palette = { border: colors.border, muted: colors.textMuted, onPrimary: colors.onPrimary, primary: colors.primary, soft: colors.brandSubtle,
@@ -124,6 +124,8 @@ export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree,
                   <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: 20, top: 4 })]} spacing={10}>
                     <Text modifiers={[font({ size: 15 }), foregroundStyle(palette.muted)]}>{COPY.routinesSubtitle}</Text>
                     {routines.status === 'unavailable' ? <Text modifiers={[font({ size: 15 }), foregroundStyle(palette.muted)]}>{COPY.routinesUnavailable}</Text> : null}
+                    {routines.status === 'unavailable' && onRetryRoutines
+                      ? <Button label="Reintentar" modifiers={[frame({ minHeight: 44 }), foregroundStyle(palette.primary)]} onPress={onRetryRoutines} /> : null}
                     {routines.status === 'ok' && routines.items.length === 0
                       ? <Row icon="plus" onPress={onCreateRoutine} palette={palette} subtitle={COPY.noRoutines} title={COPY.createRoutine} /> : null}
                     {routines.status === 'ok' ? routines.items.map(routine => (

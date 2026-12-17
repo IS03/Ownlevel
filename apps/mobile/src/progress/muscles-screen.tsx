@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useMobileApi } from '@/api';
 import { fetchTrainingHistoryExercises } from '@/api/training-history';
-import { AppText, Button, EmptyState, ScrollScreen, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, EmptyState, ScrollScreen, Skeleton, SkeletonRows, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { homeDay } from '@/home/home-day';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useFocusedRead } from '@/training/use-read';
@@ -21,7 +21,7 @@ export function MusclesScreen() {
   const rows = state.status === 'ready' ? muscleRecency(state.data) : [];
   return <ScrollHeaderScreen title="Músculos"><ScrollScreen contentContainerStyle={{ gap: spacing.lg }}>
     <AppText muted>La última vez que cada grupo tuvo series, según tus ejercicios registrados.</AppText>
-    {state.status === 'loading' ? <View style={styles.list} testID="muscles-loading"><SkeletonBlock height={48} /><SkeletonBlock height={48} /><SkeletonBlock height={48} /></View>
+    {state.status === 'loading' ? <Skeleton label="Cargando tus músculos" testID="muscles-loading"><SkeletonRows count={6} /></Skeleton>
       : state.status !== 'ready' ? <UnavailableState title="No pudimos cargar tus músculos" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void reload()} />} />
       : !rows.length ? <EmptyState title="Todavía no hay grupos con series" description="Aparecen acá cuando completás series de ejercicios con grupo muscular." />

@@ -1,3 +1,4 @@
+import { isDeniedRead } from '@/api/resource';
 import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
@@ -112,7 +113,7 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
   // Starts with no chooser in between: ▶ (after its confirmation) and every "Nueva sesión" option.
   const starter = useSessionStarter({ onSession: id => toSession(id, true) });
   const confirmPointerEvents = useStartConfirmPointerEvents();
-  const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), start: starter.start, today });
+  const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), onRetryRoutines: () => { void sharedHome.reload(); }, start: starter.start, today });
   // `train.start` from outside (F2.1): the same sheet; the person picks and starts.
   useIntegrationRequest(['train.start'], () => {
     if (home.status === 'loading') return 'wait';
@@ -156,6 +157,8 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
         <TrainingWeekCalendar expanded={calendar.open} marks={weekMarks(dates, today, strip.trained, strip.months)} month={shownMonth}
           monthCells={monthCells(buildTrainingMonth(shownMonth), today, shownDays ? new Set(shownDays) : null)}
           monthStatus={shownDays ? 'ready' : shownCalendar.status === 'loading' ? 'loading' : 'unavailable'}
+          // A denied month is not something asking again fixes.
+          onRetry={isDeniedRead(cache.month(shownMonth).getSnapshot()) ? undefined : () => { void cache.month(shownMonth).refresh('manual'); }}
           onCollapse={collapse} onExpand={expand} onMonth={value => setCalendar(current => ({ ...current, month: value }))} onOpenDay={openDay}
           onCollapsedHeight={height => setCollapsedHeight(current => (Math.abs(current - height) < 1 ? current : height))} today={today} years={pickerYears(today)} />
       </View>

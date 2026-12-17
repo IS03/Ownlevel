@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchSessionDetail, type SessionDetailDto, type SessionFinishedDto } from '@/api/active-session';
 import { discardSession, type SessionDiscardedDto } from '@/api/training-history';
 import type { MobileApiRequestResult } from '@/api/results';
-import { AppText, Button, ScrollScreen, Surface, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, ScrollScreen, SkeletonRows, SkeletonSection, SkeletonText, Surface, UnavailableState, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { compactHistoryDate } from './active-session-model';
 import { readSessionSummary, type SessionSummaryLoader } from '@/api/session-summary';
 import { loadSessionPresentation, peekHistorySession, readHistorySession, type SessionPresentation } from '@/api/history-session';
@@ -74,7 +74,8 @@ export function CompletedSessionScreen({ api, sessionId, initialDetail, initialP
       </View> : null });
   }, [navigation, compactTitle, headerSession, width, fontScale]);
   const returnHeader = <><ReturnToHistoryDay /><ReturnToExerciseChart /></>;
-  if (state.status !== 'ready') return <ReadStateScreen header={returnHeader} state={state} onRetry={() => void reload()} testID="history-session" notFoundTitle="Sesión no disponible" />;
+  if (state.status !== 'ready') return <ReadStateScreen header={returnHeader} state={state} onRetry={() => void reload()} testID="history-session" notFoundTitle="Sesión no disponible"
+    loading={<><View><SkeletonText variant="largeTitle" width="64%" /><SkeletonText variant="subheadline" width="42%" /></View><SkeletonSection><SkeletonRows count={4} card /></SkeletonSection></>} />;
   const presentation = state.data, detail = presentation.detail;
   if (detail.session.status === 'in_progress') {
     return <ScrollScreen testID="history-session-in-progress">{returnHeader}<UnavailableState title="La sesión está en curso" description="Abrila para seguir entrenando o finalizarla."
@@ -127,7 +128,7 @@ export function CompletedSessionScreen({ api, sessionId, initialDetail, initialP
   // #475: recorded feelings stay in the summary; variants move after the exercises, folded, through the same journal.
   return <>{menu}<CompletedSessionView onTitleVisibilityChange={setCompactTitle} initialExerciseId={sourceExerciseId} detail={detail} finished={finished} readSummary={api.summary} summaryRead={presentation.summary ?? null} onHome={onHome} onTraining={onTraining} actions={actions}
     extraSummary={<>
-      {presentation.summary && presentation.summary.status !== 'ok' ? <Surface><AppText muted variant="footnote">La comparación con la última sesión no está disponible.</AppText><Button label="Reintentar comparación" variant="quiet" onPress={() => void reload()} /></Surface> : null}
+      {presentation.summary && presentation.summary.status !== 'ok' ? <BlockError message="La comparación con la última sesión no está disponible." onRetry={() => void reload()} testID="history-session-comparison-error" /> : null}
       {api.feelings ? <RecordedTrainingFeelings key={sessionId} result={presentation.feelings ?? { status: 'loading' }} read={api.feelings} session={detail.session} onRetry={() => void reload()} /> : null}
     </>}
     variants={configurations ? { journal: configurations, editable: completed && !discarding } : undefined}

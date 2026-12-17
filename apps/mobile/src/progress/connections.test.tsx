@@ -103,15 +103,16 @@ function unavailable(dto: ProgressConnections, key: ConnectionStory['key']) {
   dto.ranking = dto.ranking.filter(k => k !== key); return dto;
 }
 let mockTransform: (d: ProgressConnections) => ProgressConnections;
-let mockFailure: boolean, mockPending: boolean;
+let mockFailure: boolean, mockPending: boolean, mockDenied: boolean;
 let mockReleases: (() => void)[];
 beforeEach(() => { clearConfirmedReads(mockClient as never);
-  jest.clearAllMocks(); mockTransform = d => d; mockFailure = false; mockPending = false; mockReleases = [];
+  jest.clearAllMocks(); mockTransform = d => d; mockFailure = false; mockPending = false; mockDenied = false; mockReleases = [];
   mockRead.mockImplementation(async options => {
     const url = new URL(options.path, 'https://www.ownlevel.fit');
     const range = { start: url.searchParams.get('from')!, end: url.searchParams.get('to')! };
     const previous = url.searchParams.has('compareFrom') ? { start: url.searchParams.get('compareFrom')!, end: url.searchParams.get('compareTo')! } : undefined;
     const connections = url.pathname.endsWith('/connections');
+    if (connections && mockDenied) return { status: 'unauthorized' as const, meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' as const } };
     if (connections && mockFailure) return lost;
     const result = () => {
       const raw = connections ? mockTransform(fixture(range, previous)) : overview(range, previous);
@@ -185,6 +186,17 @@ describe('connections client and independent resource', () => {
     fireEvent.press(section.getByRole('button', { name: 'Reintentar' })); await flush();
     expect(mockRead.mock.calls.length).toBe(before + 1);
     expect(view.getByTestId('connection-protein_strength')).toBeTruthy();
+  });
+  it('a denied connection read keeps its own notice instead of the retryable block', async () => {
+    mockFailure = true;
+    const failed = await open();
+    expect(within(failed.getByTestId('progress-connections')).getByRole('button', { name: 'Reintentar' }).props.accessibilityHint).toBe('No pudimos cargar lo que se movió junto.');
+    failed.unmount(); clearConfirmedReads(mockClient as never);
+    mockFailure = false; mockDenied = true;
+    const view = await open();
+    const section = within(view.getByTestId('progress-connections'));
+    expect(section.getByText('No pudimos cargar lo que se movió junto.')).toBeTruthy();
+    expect(section.getByRole('button', { name: 'Reintentar' }).props.accessibilityHint).toBeUndefined();
   });
   it('shows unavailable stories separately and lets the remaining ready stories render', async () => {
     mockTransform = d => unavailable(d, 'kcal_weight');

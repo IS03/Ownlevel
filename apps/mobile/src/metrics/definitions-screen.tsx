@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppIcon, AppText, Button, SkeletonBlock, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, Button, Skeleton, SkeletonRows, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { NutritionGlassButton } from '@/nutrition/day-controls';
 import { EditorialExpansion, EditorialMove, EditorialScreen, Reveal, ScreenTitle } from '@/settings/editorial';
 import { NutritionToast } from '@/nutrition/nutrition-toast';
@@ -46,14 +46,9 @@ export function DefinitionsView({
         </AppText>
         {!read.definitions ? (
           read.status === 'loading' ? (
-            <View testID="metric-definitions-loading" style={{ gap: 24 }}>
-              {[0, 1, 2, 3].map((i) => (
-                <View key={i} style={{ gap: 8 }}>
-                  <SkeletonBlock height={24} width="60%" />
-                  <SkeletonBlock height={16} width="85%" />
-                </View>
-              ))}
-            </View>
+            <Skeleton label="Cargando tus métricas" testID="metric-definitions-loading">
+              <SkeletonRows count={4} />
+            </Skeleton>
           ) : (
             <View testID="metric-definitions-unavailable">
               <AppText>No pudimos cargar tus métricas.</AppText>
@@ -195,8 +190,9 @@ function UserDefinitions({ userId }: { userId: string }) {
   ) : (
     <EditorialScreen>
       <ScreenTitle>Métricas</ScreenTitle>
-      <SkeletonBlock height={24} />
-      <SkeletonBlock height={16} />
+      <Skeleton label="Cargando tus métricas">
+        <SkeletonRows count={4} />
+      </Skeleton>
     </EditorialScreen>
   );
 }

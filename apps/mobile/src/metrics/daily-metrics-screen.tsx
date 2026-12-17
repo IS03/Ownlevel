@@ -13,7 +13,7 @@ import { metricsChartOrigin, ReturnToMetricChart } from '@/progress/metrics-char
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, InlineUnavailable, ScrollScreen, SkeletonBlock, Surface, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, BlockError, Button, Heading, InlineUnavailable, ScrollScreen, Skeleton, SkeletonRows, Surface, spacing, useOwnlevelTheme } from '@/design-system';
 import { NutritionDateSelector } from '@/nutrition/date-selector';
 import { metricValue } from '@/nutrition/day-content';
 import { displayNutritionDate, inputNutritionDate, nutritionToday, shiftNutritionDate } from '@/nutrition/day-format';
@@ -97,12 +97,12 @@ function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onOpenMetric, o
       <Button label="Revisar intento guardado" onPress={() => writes.controller.showRecovery()} />
     </Surface> : null}
     {writes?.state.phase === 'blocked' && !writes.state.draft ? <Surface><AppText style={{ color: colors.danger }} variant="caption">{writes.state.message}</AppText></Surface> : null}
-    {!data ? state.status === 'loading' ? <><SkeletonBlock height={72} /><SkeletonBlock height={72} /></>
+    {!data ? state.status === 'loading' ? <Skeleton label="Cargando las métricas de esta fecha" testID="daily-metrics-loading"><SkeletonRows count={3} card /></Skeleton>
       : <Surface><InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar las métricas de esta fecha." onAction={() => void refresh()} /></Surface>
       : <>
-        {state.status === 'unavailable' ? <Surface><InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void refresh()} /></Surface> : null}
+        {state.status === 'unavailable' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
         {future ? <Surface testID="daily-metrics-future"><AppText muted variant="caption">Sólo se pueden registrar métricas hasta hoy.</AppText></Surface> : null}
-        {data.activity.status === 'unavailable' ? <Surface><InlineUnavailable actionLabel="Reintentar" message="Las métricas de esta fecha no están disponibles." onAction={() => void refresh()} /></Surface>
+        {data.activity.status === 'unavailable' ? <BlockError message="Las métricas de esta fecha no están disponibles." onRetry={() => void refresh()} />
           : data.activity.data.metrics.length === 0 ? <Surface><AppText muted>No hay métricas disponibles para esta fecha.</AppText></Surface>
           : <Surface style={styles.list}>
             <Heading level={2}>Métricas</Heading>

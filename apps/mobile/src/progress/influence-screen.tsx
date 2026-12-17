@@ -6,7 +6,8 @@ import { exactPeriodRange } from '@/insights/period-model';
 import { progressRequestKey } from '@/api/progress';
 import { fetchProgressInfluenceSuggested, type InfluenceDefinition } from '@/api/progress-influence';
 import { useMetricPresentations } from '@/metrics/presentation-provider';
-import { AppIcon, AppText, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, Skeleton, SkeletonRows, spacing, useOwnlevelTheme } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { ProgressRow } from './progress-row';
 import { useProgressRange } from './progress-range-context';
@@ -49,9 +50,9 @@ export function InfluenceScreen() {
         Período de la pregunta · {exactPeriodRange(data.period)}. Se usan resultados de días cerrados.
       </AppText> : null}
     </View>
-    {state.status === 'loading' ? <SkeletonBlock height={48} /> : state.status !== 'ready'
-      ? <InlineUnavailable message={data ? 'Mostramos las últimas sugerencias confirmadas.' : 'No pudimos cargar las sugerencias.'}
-        actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {state.status === 'loading' ? <Skeleton label="Cargando las sugerencias" testID="influence-loading"><SkeletonRows count={1} /></Skeleton> : state.status === 'ready' ? null : isDeniedRead(state)
+      ? <InlineUnavailable message="No pudimos cargar las sugerencias." actionLabel="Reintentar" onAction={() => void refresh()} />
+      : <BlockError message={data ? 'Mostramos las últimas sugerencias confirmadas.' : 'No pudimos cargar las sugerencias.'} onRetry={() => void refresh()} />}
     {data && highlights.length ? <InfluenceHighlightSection batch={data} highlights={highlights}
       onOpen={reading => open(reading.definition, { key: reading.key })} /> : null}
     {INFLUENCE_AREAS.map(area => {

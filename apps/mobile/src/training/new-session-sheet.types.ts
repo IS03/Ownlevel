@@ -34,6 +34,8 @@ export type NewSessionSheetProps = {
   onFree: () => void;
   onPage: (page: NewSessionPage) => void;
   onPickRoutine: (routineId: string) => void;
+  /** Reads the routines again, offered when they could not be read. */
+  onRetryRoutines?: () => void;
 };
 
 export const routineDetail = (routine: Pick<NewSessionRoutine, 'exerciseCount' | 'setCount'>) =>

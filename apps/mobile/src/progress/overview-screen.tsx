@@ -5,7 +5,7 @@ import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchProgressOverview, progressRequestKey, type MetricValueType, type ProgressDestination, type ProgressOverview } from '@/api/progress';
-import { AppIcon, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { MiniChart } from './mini-chart';
 import { InsightRow } from './insight-row';
@@ -146,9 +146,9 @@ export function ProgressPeriodOverviewScreen() {
   return <ProgressScroll openSheet={askedSheet} sheetProposal={proposal} onSheetOpened={sheetOpened} title="Explorar período" testID="progress-overview" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.primary} />}>
     {focusConnections ? <ConnectionsSection resource={connections} /> : null}
     <MyViews />
-    {status.status === 'loading' ? <><SkeletonBlock height={240} /><SkeletonBlock height={96} /></>
+    {status.status === 'loading' ? <Skeleton label="Cargando el resumen de este período" testID="overview-loading"><SkeletonSection><SkeletonRows count={3} card /></SkeletonSection><SkeletonRows count={2} /></Skeleton>
       : data ? <>
-        {status.status !== 'ready' ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onAction={() => void refresh()} /> : null}
+        {status.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} /> : null}
         <View style={styles.section}>
           <Heading level={2}>{periodHeading(state, today)}</Heading>
           <Areas data={data} open={open} />

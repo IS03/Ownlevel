@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, GlassSurface, InlineUnavailable, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppIcon, AppText, BlockError, GlassSurface, InlineUnavailable, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { WEEKDAY_LETTERS } from '@/home/home-day';
 
 import { shiftHubMonth } from './training-hub-data';
@@ -14,7 +14,7 @@ export const WEEK_CALENDAR_RADIUS = 32;
  * surface (no Liquid Glass, no blur). The month/year wheel is iOS-only; here the arrows
  * change months.
  */
-export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, intensity, selected = null }: TrainingWeekCalendarProps) {
+export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, onRetry, intensity, selected = null }: TrainingWeekCalendarProps) {
   const { colors } = useOwnlevelTheme();
   // History: circles painted by intensity level; 3–4 take the background color as text.
   const levelDay = (date: string, level: number | undefined, isToday: boolean, future: boolean, size: number) => <View style={[styles.day, { width: size, height: size, borderWidth: 2,
@@ -71,7 +71,9 @@ export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, mon
               })}
             </View>
           ))}
-          {monthStatus === 'unavailable' ? <InlineUnavailable message="No pudimos cargar los días entrenados de este mes." /> : intensity ? (
+          {monthStatus === 'unavailable' ? onRetry
+            ? <BlockError message="No pudimos cargar los días entrenados de este mes." onRetry={onRetry} style={styles.retry} testID="training-month-error" />
+            : <InlineUnavailable message="No pudimos cargar los días entrenados de este mes." /> : intensity ? (
             <View accessible accessibilityLabel="Escala de intensidad: de menos a más" style={styles.legend}>
               <AppText muted variant="caption">Menos</AppText>
               {intensity.map(color => <View key={color} style={[styles.swatch, { backgroundColor: color, borderColor: colors.border }]} />)}
@@ -95,6 +97,7 @@ const styles = StyleSheet.create({
   letter: { fontSize: brandTokens.typeScale.footnote.fontSize, lineHeight: brandTokens.typeScale.footnote.lineHeight },
   letterCell: { alignItems: 'center', flex: 1, paddingBottom: spacing.xs },
   month: { paddingHorizontal: spacing.xs },
+  retry: { paddingHorizontal: spacing.sm },
   row: { flexDirection: 'row' },
   stripCell: { alignItems: 'center', flex: 1, gap: spacing.sm },
   legend: { alignItems: 'center', flexDirection: 'row', gap: 4, justifyContent: 'flex-end', paddingTop: spacing.xs, paddingHorizontal: spacing.sm },
