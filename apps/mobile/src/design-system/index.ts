@@ -48,3 +48,4 @@ export { NoticeStack, TransientNotice } from './transient-notice';
 export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from './notice-host';
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';
 export { ScrollEdgeBlur } from './scroll-edge';
+export { ScrollHeader } from './scroll-header';
