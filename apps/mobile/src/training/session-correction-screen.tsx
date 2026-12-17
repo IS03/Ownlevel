@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchSessionDetail, type SessionDetailDto } from '@/api/active-session';
 import { correctSession, type SessionCorrectionInput } from '@/api/training-history';
 import { forgetSessionSummary } from '@/api/session-summary';
-import { AppText, Button, ScrollScreen, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppText, Button, SaveButton, ScrollScreen, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { compactHistoryDate } from './active-session-model';
 import { SummaryScale } from './finish-session-sheet';
 import { correctionDraft, correctionInput, correctionIsDirty, type CorrectionDraft } from './history-model';
@@ -133,7 +133,8 @@ function CorrectionForm({ client, detail, onReload }: { client: MobileApiClient;
       </> : phase.kind === 'closed' ? <>
         <AppText style={{ color: colors.text }} variant="caption">{phase.message}</AppText>
         <Button label="Volver" onPress={() => { setSaved(true); requestAnimationFrame(() => router.back()); }} />
-      </> : <Button label={phase.kind === 'saving' ? 'Guardando…' : 'Guardar corrección'} disabled={phase.kind === 'saving' || !dirty} onPress={save} />}
+      </> : <SaveButton label="Guardar corrección" state={phase.kind === 'saving' ? saved ? 'done' : 'saving' : error ? 'error' : 'idle'} error={error}
+        disabled={!dirty} onPress={save} />}
     </View>
   </ScrollView>);
 }

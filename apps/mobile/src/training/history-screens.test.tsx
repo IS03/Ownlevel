@@ -421,6 +421,31 @@ describe('historical correction screen', () => {
     fireEvent.press(view.getByRole('button', { name: 'Guardar corrección' }));
     expect(view.getByText(/reps de la serie 1 de PRESS/)).toBeTruthy(); expect(mockCorrect).not.toHaveBeenCalled();
   });
+  it('shows the save in the button itself while it is in flight, without a second request', async () => {
+    mockFetchDetail.mockResolvedValue(ok(completedDetail()));
+    mockCorrect.mockReturnValue(new Promise(() => undefined));
+    const view = wrap(<SessionCorrectionScreen />);
+    await flush();
+    fireEvent.changeText(view.getByLabelText('Reps serie 1 de PRESS'), '9');
+    fireEvent.press(view.getByRole('button', { name: 'Guardar corrección' }));
+    const button = view.getByRole('button', { name: 'Guardando' });
+    expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(view.queryByRole('button', { name: 'Guardar corrección' })).toBeNull();
+    expect(mockCorrect).toHaveBeenCalledTimes(1); expect(mockBack).not.toHaveBeenCalled();
+  });
+  it('a confirmed rejection comes back to the button, with the message as its hint, and editing clears it', async () => {
+    mockFetchDetail.mockResolvedValue(ok(completedDetail()));
+    mockCorrect.mockResolvedValue({ status: 'validation', code: 'INVALID', message: 'Ese peso no es válido.', meta });
+    const view = wrap(<SessionCorrectionScreen />);
+    await flush();
+    fireEvent.changeText(view.getByLabelText('Reps serie 1 de PRESS'), '9');
+    fireEvent.press(view.getByRole('button', { name: 'Guardar corrección' }));
+    await flush();
+    expect(view.getByRole('button', { name: 'Guardar corrección' }).props.accessibilityHint).toBe('Ese peso no es válido.');
+    expect(view.getByText('Ese peso no es válido.')).toBeTruthy(); expect(mockBack).not.toHaveBeenCalled();
+    fireEvent.changeText(view.getByLabelText('Reps serie 1 de PRESS'), '10');
+    expect(view.getByRole('button', { name: 'Guardar corrección' }).props.accessibilityHint).toBeUndefined();
+  });
   it('refuses to correct a session that is not completed', async () => {
     const detail = completedDetail(); detail.session.status = 'discarded';
     mockFetchDetail.mockResolvedValue(ok(detail));
