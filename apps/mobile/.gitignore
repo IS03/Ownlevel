@@ -42,3 +42,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# F4 spike: local copy of the exercise provider's data and images (D1/D2). Never commit it.
+/assets-local/
