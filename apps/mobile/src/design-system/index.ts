@@ -49,5 +49,6 @@ export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from 
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';
 export { ScrollEdgeBlur } from './scroll-edge';
 export { ScrollHeader } from './scroll-header';
+export { BlockError } from './block-error';
 export { SaveButton, type SaveButtonState } from './save-button';
 export { Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText } from './skeleton';
