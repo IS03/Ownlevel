@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Share, type ShareAction } from 'react-native';
+import { AccessibilityInfo, Share, StyleSheet, type ShareAction } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { INTEGRATION_CATALOG, type IntegrationActionId } from '@/integrations/catalog';
 import { classifyExternalUrl } from '@/integrations/link';
@@ -10,6 +10,11 @@ import { IntegrationsSettingsScreen } from './integrations-screen';
 
 let mockUser: string | null = 'owner';
 let mockVariant: 'development' | 'daily' = 'development';
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
+}));
 jest.mock('@/auth', () => ({
   useMobileAuth: () => ({ session: mockUser ? { user: { id: mockUser } } : null }),
 }));
@@ -37,6 +42,7 @@ beforeEach(async () => {
   resetQuickActionsForTests();
   mockUser = 'owner';
   mockVariant = 'development';
+  mockFontScale = 1;
   share.mockResolvedValue({ action: 'sharedAction' } as ShareAction);
   announce.mockImplementation(() => undefined);
 });
@@ -65,7 +71,7 @@ describe('Ajustes › Integraciones', () => {
 
   it('explains «Abrir URL» and promises nothing about Siri or Spotlight', () => {
     const view = render(element());
-    expect(view.getByText(/agregá la acción «Abrir URL»/)).toBeTruthy();
+    expect(view.getByText(/agregá la acción «Abrir direcciones URL»\. La encontrás buscando «Abrir URL»/)).toBeTruthy();
     expect(view.queryByText(/Siri|Spotlight|Widget|Centro de control|Actividad de integraciones/i)).toBeNull();
   });
 
@@ -123,7 +129,7 @@ describe('Acciones rápidas section', () => {
   const press = (view: ReturnType<typeof render>, name: string) =>
     act(async () => { fireEvent.press(view.getByRole('button', { name })); });
   const order = (view: ReturnType<typeof render>) =>
-    view.getAllByTestId(/^quick-action-/).map(node => String(node.props.testID).replace('quick-action-', ''));
+    view.getAllByTestId(/^quick-action-(?!line-)/).map(node => String(node.props.testID).replace('quick-action-', ''));
 
   it('starts with the four defaults and a preview of the menu', async () => {
     const view = await open();
@@ -142,6 +148,12 @@ describe('Acciones rápidas section', () => {
     await press(view, 'Bajar Iniciar o continuar entrenamiento');
     expect(order(view)).toEqual(['food.log', 'train.start', 'water.log', 'supplement.log']);
     expect(await stored()).toEqual(['food.log', 'train.start', 'water.log', 'supplement.log']);
+  });
+
+  it.each([[1, 'row'], [2, 'column']])('at font scale %s the reorder controls sit in a %s with the name', async (fontScale, direction) => {
+    mockFontScale = fontScale as number;
+    const view = await open();
+    expect(StyleSheet.flatten(view.getByTestId('quick-action-line-train.start').props.style).flexDirection).toBe(direction);
   });
 
   it('Subir is disabled on the first row and Bajar on the last', async () => {

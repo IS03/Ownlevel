@@ -24,7 +24,7 @@ import {
   type QuickActionId,
 } from '@/integrations/quick-actions';
 import { useQuickActions } from '@/integrations/quick-actions-storage';
-import { EditorialScreen, ScreenTitle } from './editorial';
+import { EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
 
 /** The section is built and tested, and stays hidden until F2.2b publishes the icon menu: no action that does not exist yet. */
 const SHOW_QUICK_ACTIONS = false;
@@ -61,13 +61,14 @@ function IconButton({ icon, label, disabled = false, onPress }: { icon: AppIconN
   );
 }
 
-function Line({ children }: PropsWithChildren) {
+function Line({ children, stacked = false, testID }: PropsWithChildren<{ stacked?: boolean; testID?: string }>) {
   const { colors } = useOwnlevelTheme();
   return (
     <View
+      testID={testID}
       style={{
-        flexDirection: 'row',
-        alignItems: 'center',
+        flexDirection: stacked ? 'column' : 'row',
+        alignItems: stacked ? 'stretch' : 'center',
         gap: space.xs,
         minHeight: layout.minTouch,
         paddingVertical: space.sm,
@@ -98,7 +99,7 @@ function ShortcutLinks({ scheme }: { scheme: string }) {
       <View style={{ gap: space.xs, paddingTop: space.xs }}>
         <AppText accessibilityRole="header" variant="headline">Cómo usarlos en Atajos</AppText>
         <AppText>1. Tocá compartir en la acción que quieras y elegí Copiar.</AppText>
-        <AppText>2. En la app Atajos, creá un atajo y agregá la acción «Abrir URL».</AppText>
+        <AppText>2. En la app Atajos, creá un atajo y agregá la acción «Abrir direcciones URL». La encontrás buscando «Abrir URL».</AppText>
         <AppText>3. Pegá el enlace y ponele un nombre al atajo.</AppText>
         <AppText muted variant="footnote">
           Si tenés algo abierto, como un formulario o estos Ajustes, el enlace no te saca de ahí. Volvé a una pestaña y probá de nuevo.
@@ -137,6 +138,8 @@ const pickerTitle = (id: QuickActionId) => id === 'train.start' ? 'Iniciar o con
 
 function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: string }) {
   const { snapshot, store } = useQuickActions(owner);
+  // With large text the three controls of a row would squeeze its name until words break: they go below it.
+  const { largeText } = useEditorialLayout();
   if (!store) return null;
   if (snapshot.status === 'loading') {
     return <Section title="Acciones rápidas"><AppText muted>Cargando tus acciones</AppText></Section>;
@@ -167,11 +170,13 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
         <AppText accessibilityRole="header" muted numeric variant="footnote">{`Elegidas · ${favorites.length} de ${QUICK_ACTION_LIMIT}`}</AppText>
         {favorites.map((id, index) => (
           <View key={id} testID={`quick-action-${id}`}>
-            <Line>
-              <AppText variant="headline" style={{ flex: 1 }}>{pickerTitle(id)}</AppText>
-              <IconButton icon="chevronUp" label={`Subir ${pickerTitle(id)}`} disabled={index === 0} onPress={() => move(id, -1)} />
-              <IconButton icon="chevronDown" label={`Bajar ${pickerTitle(id)}`} disabled={index === favorites.length - 1} onPress={() => move(id, 1)} />
-              <IconButton icon="close" label={`Quitar ${pickerTitle(id)}`} onPress={() => void store.update(current => removeQuickAction(current, id))} />
+            <Line stacked={largeText} testID={`quick-action-line-${id}`}>
+              <AppText variant="headline" style={largeText ? undefined : { flex: 1 }}>{pickerTitle(id)}</AppText>
+              <View style={{ flexDirection: 'row', gap: space.xs }}>
+                <IconButton icon="chevronUp" label={`Subir ${pickerTitle(id)}`} disabled={index === 0} onPress={() => move(id, -1)} />
+                <IconButton icon="chevronDown" label={`Bajar ${pickerTitle(id)}`} disabled={index === favorites.length - 1} onPress={() => move(id, 1)} />
+                <IconButton icon="close" label={`Quitar ${pickerTitle(id)}`} onPress={() => void store.update(current => removeQuickAction(current, id))} />
+              </View>
             </Line>
           </View>
         ))}
