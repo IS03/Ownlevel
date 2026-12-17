@@ -284,7 +284,7 @@ it('uses a single compatibility fallback on an old-server 400, but never retries
     read.mockClear();
     nextSummary(async () => ({ status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }));
     const error = render(wrap());
-    await error.findByText('No pudimos leer tu progreso');
+    await error.findByText('Necesitás iniciar sesión de nuevo');
     expect(read).toHaveBeenCalledTimes(4);
     expect(error.queryByText('Sin sesiones registradas en esta ventana.')).toBeNull();
 });
@@ -354,7 +354,7 @@ it('replaces confirmed findings after invalidation, keeps them during refresh an
     expect(view.queryByText('Récord · Press banca')).toBeNull();
     expect(view.getByText('No hay hallazgos para destacar en esta ventana.')).toBeTruthy();
     mockClient = {read: jest.fn<MobileApiClient['read']>().mockResolvedValue({status: 'auth_required', meta: {...meta, httpStatus: null, outcome: 'auth_required'}})} as unknown as MobileApiClient;
-    view.rerender(wrap()); await view.findByText('No pudimos leer tu progreso');
+    view.rerender(wrap()); await view.findByText('Necesitás iniciar sesión de nuevo');
     expect(view.queryByTestId('progress-findings')).toBeNull();
 });
 
@@ -606,4 +606,31 @@ it('shows a single expanded chart, switches domains locally and opens the select
     expect(view.queryByRole('button', { name: 'Abrir nutrición' })).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Ver alimentación y objetivos' }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/progress/trends/nutrition', params: expect.objectContaining({ point: expect.any(String), from: '2026-10-11', to: PANORAMA_TODAY }) });
+});
+
+const deniedReads: [string, 'unauthorized' | 'unavailable', number][] = [['401', 'unauthorized', 401], ['403', 'unavailable', 403]];
+it.each(deniedReads)('a %s in one of the four reads closes Progreso and drops the other three; Reintentar reads again', async (_code, status, httpStatus) => {
+    const view = render(wrap());
+    await view.findByTestId('progress-panorama');
+    nextSummary(async () => ({ status, ...(status === 'unavailable' ? { reason: 'auth' } : {}), meta: { ...meta, httpStatus, outcome: status } }) as never);
+    await act(async () => { view.UNSAFE_getByType(RefreshControl).props.onRefresh(); });
+    await view.findByText('Necesitás iniciar sesión de nuevo');
+    expect(view.queryByTestId('progress-panorama')).toBeNull();
+    expect(view.queryByText('79,8 kg')).toBeNull();
+    expect(view.queryByText('No pudimos actualizar. Conservamos la última lectura confirmada.')).toBeNull();
+    read.mockClear();
+    await act(async () => { fireEvent.press(view.getByText('Reintentar')); });
+    await view.findByTestId('progress-panorama');
+    expect(read).toHaveBeenCalledTimes(4);
+    expect(view.queryByText('Necesitás iniciar sesión de nuevo')).toBeNull();
+});
+it('a network failure keeps the confirmed portada and its block retries', async () => {
+    const view = render(wrap());
+    await view.findByTestId('progress-panorama');
+    nextSummary(async () => ({ status: 'unavailable', reason: 'network', meta: { ...meta, httpStatus: null, outcome: 'unavailable' } }));
+    await act(async () => { view.UNSAFE_getByType(RefreshControl).props.onRefresh(); });
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); });
+    expect(view.queryByText('No pudimos actualizar. Conservamos la última lectura confirmada.')).toBeNull();
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
 });

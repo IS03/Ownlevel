@@ -4,8 +4,9 @@ import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchProgressOverview, progressRequestKey, type MetricValueType, type ProgressComparison, type ProgressDestination, type ProgressOverview } from '@/api/progress';
+import { isDeniedRead } from '@/api/resource';
 import { useCachedRead } from '@/api/use-cached-read';
-import { LinkRow, AppIcon, AppText, Button, ChipGroup, GlassSurface, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, atmosphere, brandTokens, glowGradient, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, BlockError, Button, ChipGroup, GlassSurface, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, atmosphere, brandTokens, glowGradient, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { CompareSheet } from './period-sheets';
 import { ComparisonChart } from './comparison-chart';
@@ -151,8 +152,9 @@ function ComparisonReading({ view, onView }: { view: ViewState; onView: (next: V
           {daysBetween(current.start, current.end) !== daysBetween(compare.start, compare.end) ? <AppText muted variant="footnote">Distinta duración: los totales no son equivalentes. Los promedios conservan sus días utilizados.</AppText> : null}
           {current.start <= compare.end && compare.start <= current.end ? <AppText muted variant="footnote">Los períodos se superponen.</AppText> : null}
           <ChipGroup accessibilityLabel="Tema de la comparación" options={[...TOPICS]} value={view.topic} onChange={next => { haptics.selection(); onView({ ...view, topic: next }); }} />
-          {data ? <>{state.status !== 'ready' ? <InlineUnavailable message="No pudimos actualizar. Conservamos la última lectura confirmada de estos períodos." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}<PeriodComparisonContent data={data} view={view} onView={onView} onOpen={open} /></>
-            : state.status === 'loading' ? <SkeletonBlock height={240} /> : <UnavailableState title="No pudimos leer la comparación" description="Tus registros siguen guardados." action={<Button label="Reintentar" onPress={() => void refresh()} />} />}
+          {isDeniedRead(state) ? <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
+            : data ? <>{state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Conservamos la última lectura confirmada de estos períodos." onRetry={() => void refresh()} /> : null}<PeriodComparisonContent data={data} view={view} onView={onView} onOpen={open} /></>
+            : state.status === 'loading' ? <Skeleton label="Cargando la comparación" testID="comparison-loading"><SkeletonSection><SkeletonRows count={4} card /></SkeletonSection></Skeleton> : <UnavailableState title="No pudimos leer la comparación" description="Tus registros siguen guardados." action={<Button label="Reintentar" onPress={() => void refresh()} />} />}
           <Button variant="quiet" label="Quitar comparación" onPress={() => { haptics.selection(); setState({ ...rangeState, compare: { kind: 'none' } }); }} />
         </> : <Button label="Elegir períodos" icon="calendar" onPress={() => setEditing(true)} />}
       </View>

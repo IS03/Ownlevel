@@ -6,7 +6,8 @@ import { exactPeriodRange } from '@/insights/period-model';
 import { progressRequestKey } from '@/api/progress';
 import type { InfluenceViewDefinition } from '@/api/progress-views';
 import { fetchProgressInfluence, influenceDefinitionKey, validInfluenceDefinition, type InfluenceDefinition, type InfluenceReading, type ProgressInfluence } from '@/api/progress-influence';
-import { AppIcon, AppText, Button, Heading, InlineUnavailable, SkeletonBlock, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { isDeniedRead } from '@/api/resource';
+import { AppIcon, AppText, BlockError, Button, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { ProgressRow } from './progress-row';
 import { ProgressRangeProvider, useProgressRange } from './progress-range-context';
@@ -87,8 +88,9 @@ function Reading({ definition, questionKey }: { definition: InfluenceDefinition;
   const template = INFLUENCE_TEMPLATES.find(row => row.id === questionKey);
   const title = template?.title ?? (data ? questionText(definition, data.measure.split, data.measure.outcome) : 'Tu pregunta');
   return <ProgressScroll comparisonControls={false} title={title} multilineTitle compactTitle="Qué influye" testID="influence-answer-screen">
-    {state.status === 'loading' ? <SkeletonBlock height={240} /> : data ? <>
-      {state.status !== 'ready' ? <InlineUnavailable message="No se pudo actualizar. Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+    {isDeniedRead(state) ? <UnavailableState title="Necesitás iniciar sesión de nuevo" description="No mostramos tus datos hasta revalidar la sesión." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
+    : state.status === 'loading' ? <Skeleton label="Cargando la respuesta" testID="influence-answer-loading"><SkeletonSection titleWidth="60%"><SkeletonRows count={3} /></SkeletonSection></Skeleton> : data ? <>
+      {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
       <AppText muted numeric variant="footnote" testID="influence-answer-period">Período de la pregunta · {exactPeriodRange(data.period)}. Se usan resultados de días cerrados.</AppText>
       <View style={styles.group}>
         <AppText muted>{data.measure.split.label} · {data.measure.outcome.label}</AppText>

@@ -171,6 +171,19 @@ describe('Qué influye', () => {
     expect(view.getByTestId('influence-build')).toBeTruthy();
     expect(view.queryByText('Todavía no hay preguntas para tus datos. Podés armar la tuya.')).toBeNull();
   });
+  it.each([
+    ['401', { status: 'unauthorized', meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' } }, 'Necesitás iniciar sesión de nuevo'],
+    ['403', { status: 'unavailable', reason: 'auth', meta: { ...meta, httpStatus: 403, outcome: 'unavailable' } }, 'Necesitás iniciar sesión de nuevo'],
+    ['corte de red', { status: 'unavailable', reason: 'network', meta: { ...meta, httpStatus: null, outcome: 'unavailable' } }, 'No pudimos cargar la respuesta'],
+  ])('la respuesta ante %s muestra «%s» sin datos, y Reintentar la trae', async (_case, result, title) => {
+    mockRead.mockResolvedValueOnce(result);
+    const view = wrap(InfluenceAnswerScreen); await flush();
+    expect(view.getByText(title as string)).toBeTruthy();
+    expect(view.queryByTestId('influence-answer-text')).toBeNull();
+    fireEvent.press(view.getByText('Reintentar')); await flush();
+    expect(view.getByTestId('influence-answer-text')).toBeTruthy();
+    expect(view.queryByText(title as string)).toBeNull();
+  });
   it('ok shows group means, counts, descriptive difference, coverage and the closed-period caveat', async () => {
     const view = wrap(InfluenceAnswerScreen); await flush();
     expect(view.getByTestId('influence-answer-period')).toHaveTextContent(/01\/10\/2026 – 15\/10\/2026/);
