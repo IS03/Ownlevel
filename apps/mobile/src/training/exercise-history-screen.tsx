@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
+import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
 import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { exerciseSetLabel } from './exercise-detail-model';
@@ -122,13 +123,13 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
   // eslint-disable-next-line react-hooks/exhaustive-deps -- onRead is a fresh closure each render; reading again for it would loop.
   [client, exerciseId, limit, routineId]);
   const { state, reload } = useFocusedRead(load);
-  const screen = <Stack.Screen options={{ title: name, headerLargeTitleEnabled: Platform.OS === 'ios', headerLargeTitleStyle: { color: colors.text },
-    headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.background }, headerLargeStyle: { backgroundColor: 'transparent' } }} />;
+  // The app draws the header (Diseño 2.0, D2); the title stays on the route for the back label of the screens pushed from here.
+  const screen = <Stack.Screen options={{ title: name, headerShown: false }} />;
   const filters = options.length ? <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters} style={styles.filterScroll} accessibilityLabel="Filtrar historial por rutina">
     <GroupChip label="Todas" selected={routineId === null} onPress={() => onRoutineChange(null)} />
     {options.map(option => <GroupChip key={option.id} label={option.name} selected={routineId === option.id} onPress={() => onRoutineChange(option.id)} />)}
   </ScrollView> : null;
-  if (state.status !== 'ready') return <>{screen}<ReadStateScreen header={filters} state={state} onRetry={() => void reload()} testID="exercise-history" notFoundTitle="Ejercicio no disponible" /></>;
+  if (state.status !== 'ready') return <>{screen}<ReadStateScreen frame={scroll => <ScrollHeaderScreen title={name} fallback="/(tabs)/train">{scroll}</ScrollHeaderScreen>} header={filters} state={state} onRetry={() => void reload()} testID="exercise-history" notFoundTitle="Ejercicio no disponible" /></>;
   const { exercise, latest, best, sessions, hasMore } = state.data;
   const mode = exercise.weightMode ?? 'Peso total', unit = weightModeUnit(exercise.weightMode);
   const markText = (mark: TrainingHistoryMark | null) => mark ? exerciseSetLabel({ actualWeightKg: mark.weightKg, actualReps: mark.reps }, mode) : '—';
@@ -136,7 +137,7 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
   const record = !!best && (routineId === null || sameMark(best.mark, overallBest));
   const identity = ['Historial', exercise.implement, exercise.weightMode].filter(Boolean).join(' · ');
   const single = !!latest && !!best && latest.sessionId === best.sessionId;
-  return <>{screen}<HistoryScroll testID="exercise-history" refreshControl={<PullRefreshControl onRefresh={() => reload()} tintColor={colors.primary} />}>
+  return <>{screen}<ScrollHeaderScreen title={name} fallback="/(tabs)/train"><HistoryScroll testID="exercise-history" refreshControl={<PullRefreshControl onRefresh={() => reload()} tintColor={colors.primary} />}>
     <AppText muted variant="subheadline">{identity}</AppText>
     {filters}
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
@@ -150,7 +151,7 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
         onPress={() => router.push(`/(tabs)/train/history/${session.sessionId}`)} />)}</View>}
     {hasMore && limit < 100 ? <LinkRow kind="disclosure" label={state.refreshing ? 'Cargando…' : 'Ver más'} disabled={state.refreshing}
       onPress={() => setLimit(current => Math.min(current + 20, 100))} /> : null}
-  </HistoryScroll></>;
+  </HistoryScroll></ScrollHeaderScreen></>;
 }
 const styles = StyleSheet.create({
   // flexGrow 0: a horizontal ScrollView grows by default and stretched the chips while loading.

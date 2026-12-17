@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
+import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { usePreventRemove } from 'expo-router/build/react-navigation/core/usePreventRemove';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
@@ -16,6 +17,7 @@ import { ReadStateScreen } from './history-components';
 import { SummarySlider } from './summary-slider';
 import { useRead } from './use-read';
 
+const framed = (scroll: React.ReactElement<ScrollViewProps>) => <ScrollHeaderScreen title="Corregir sesión" fallback="/(tabs)/train">{scroll}</ScrollHeaderScreen>;
 const newKey = () => typeof globalThis.crypto?.randomUUID === 'function' ? globalThis.crypto.randomUUID()
   : `correct-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 type Phase =
@@ -83,8 +85,9 @@ function CorrectionForm({ client, detail, onReload }: { client: MobileApiClient;
       style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, opacity: editable ? 1 : 0.6 }]} />;
   // The actions live inside the scroll content: iOS insets it for the native tab
   // bar and the keyboard, so a fixed footer would end up hidden behind them.
-  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
+  return framed(<ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"
     contentInsetAdjustmentBehavior="automatic" automaticallyAdjustKeyboardInsets testID="session-correction">
+      <ReturnToHistoryDay />
       <View style={styles.header}>
         <AppText variant="label" style={styles.title}>{detail.session.name}</AppText>
         <AppText muted variant="caption">{compactHistoryDate(detail.session.logDate)}</AppText>
@@ -132,7 +135,7 @@ function CorrectionForm({ client, detail, onReload }: { client: MobileApiClient;
         <Button label="Volver" onPress={() => { setSaved(true); requestAnimationFrame(() => router.back()); }} />
       </> : <Button label={phase.kind === 'saving' ? 'Guardando…' : 'Guardar corrección'} disabled={phase.kind === 'saving' || !dirty} onPress={save} />}
     </View>
-  </ScrollView>;
+  </ScrollView>);
 }
 
 /** Route entry: /train/correct/[id]. Always edits a fresh server read (CAS versions). */
@@ -147,14 +150,13 @@ export function SessionCorrectionScreen() {
   const { state, reload } = useRead(load);
   // A new read remounts the form, discarding local edits only on explicit reload.
   const [generation, setGeneration] = useState(0);
-  if (state.status !== 'ready' || !client) return <ReadStateScreen header={<ReturnToHistoryDay />} state={state} onRetry={() => void reload()} testID="session-correction" notFoundTitle="Sesión no disponible" />;
-  if (state.data.session.status !== 'completed') return <ScrollScreen testID="session-correction-closed">
+  if (state.status !== 'ready' || !client) return <ReadStateScreen frame={framed} header={<ReturnToHistoryDay />} state={state} onRetry={() => void reload()} testID="session-correction" notFoundTitle="Sesión no disponible" />;
+  if (state.data.session.status !== 'completed') return framed(<ScrollScreen testID="session-correction-closed">
     <ReturnToHistoryDay />
     <UnavailableState title="No se puede corregir" description={state.data.session.status === 'discarded' ? 'La sesión fue eliminada.' : 'Sólo se pueden corregir sesiones finalizadas.'}
       action={<Button label="Volver" onPress={() => router.back()} />} />
-  </ScrollScreen>;
+  </ScrollScreen>);
   return <View style={[styles.screen, { backgroundColor: colors.background }]}>
-    <ReturnToHistoryDay />
     <CorrectionForm key={`${state.data.session.updatedAt}:${generation}`} client={client} detail={state.data}
       onReload={() => { setGeneration(value => value + 1); void reload(); }} />
   </View>;
