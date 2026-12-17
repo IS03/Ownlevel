@@ -190,7 +190,9 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
   if (candidate && !candidate.error) {
     preview = candidate.value === null ? 'Quedaría sin registro' : `Quedaría en ${metricValue(metric, candidate.value)}`;
   } else if (blank && action !== 'clear') {
-    preview = mode === 'add' ? 'Escribí cuánto sumar' : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor';
+    preview = mode === 'add' ? 'Escribí cuánto sumar'
+      : duration ? metric.value === null ? `Elegí cuánto fue ${relative}. El 0 también cuenta.` : 'Elegí el nuevo valor'
+      : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor';
   }
   return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={reserveBody && styles.reservedBody}>
       <View style={[{ paddingBottom: restInset }, reserveBody && styles.reservedBody]} testID="nutrition-metric-sheet">
@@ -206,15 +208,13 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
           {metric.value !== null ? <View pointerEvents={locked ? 'none' : 'auto'} accessibilityElementsHidden={locked} style={styles.mode}>
             <ExerciseSegmented accessibilityLabel="Cómo cargar la métrica" value={mode} options={[{ value: 'add', label: `Sumar a ${relative}` }, { value: 'replace', label: 'Reemplazar' }]} onChange={changeMode} />
           </View> : null}
-          {metric.valueType === 'duration' ? <MetricDuration value={raw} disabled={locked} onChange={next => apply(next, mode)} />
+          {metric.valueType === 'duration' ? <MetricDuration value={raw} disabled={locked} allowEmpty={mode === 'replace' && metric.value === null} onChange={next => apply(next, mode)} />
             : <View style={[styles.numberRow, reserveBody && fontScale > 1.3 && styles.largeNumberRow]}><TextInput ref={input} accessibilityLabel={`Valor de ${metric.label}`} autoFocus={!reserveBody && Platform.OS !== 'ios'} editable={!locked} keyboardType={metric.valueType === 'decimal' ? 'decimal-pad' : 'number-pad'}
               value={raw.value} placeholder={mode === 'replace' && metric.value !== null ? metricRaw(metric.value, false).value : '0'} placeholderTextColor={colors.textMuted} onChangeText={value => apply({ ...raw, value }, mode)}
               style={[styles.number, { color: colors.text }]} /><AppText muted variant="title2">{metric.unit}</AppText></View>}
           <AppText accessibilityLiveRegion="polite" muted numeric variant="footnote" style={styles.center} testID="nutrition-metric-preview">
             {preview}
           </AppText>
-          {duration && mode === 'replace' && candidate?.value !== 0 ? <Button label="Registrar 0 min" variant="quiet" numeric disabled={locked}
-            onPress={() => apply(metricRaw(0, true), 'replace')} /> : null}
           {mode === 'replace' && metric.isActive && metric.value !== null && action !== 'clear' ? <Button label="Quitar el valor" variant="destructive" disabled={locked}
             onPress={() => apply(metricRaw(null, duration), 'clear')} /> : null}
           {state.errors[id] || state.errors.form ? <AppText accessibilityRole="alert">{state.errors[id] ?? state.errors.form}</AppText> : null}

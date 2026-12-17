@@ -376,7 +376,7 @@ describe('individual metric sheet and existing writer', () => {
     expect(view.getByText('Quedaría en 1 h 30 min')).toBeTruthy(); await save(view, 'Sueño');
     expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 90 }] });
   });
-  it.each([null, 90])('requires explicit zero for duration starting at %s and restores the previous reading on undo', async before => {
+  it.each([null, 90])('#815: saves a chosen 0 with the check for a duration starting at %s and restores the previous reading on undo', async before => {
     const { f, view } = await open(setup(before, 'duration'));
     if (before !== null) fireEvent.press(view.getByText('Reemplazar'));
     else {
@@ -384,7 +384,9 @@ describe('individual metric sheet and existing writer', () => {
       expect(view.getByLabelText('Minutos').props.value).toBe('');
     }
     expect(view.getByLabelText('Guardar Sueño').props.accessibilityState.disabled).toBe(true);
-    fireEvent.press(view.getByRole('button', { name: 'Registrar 0 min' }));
+    expect(view.queryByRole('button', { name: 'Registrar 0 min' })).toBeNull();
+    fireEvent.changeText(view.getByLabelText('Horas'), '0');
+    fireEvent.changeText(view.getByLabelText('Minutos'), '0');
     expect(view.getByText('Quedaría en 0 h 0 min')).toBeTruthy();
     expect(f.mutate).not.toHaveBeenCalled();
     await save(view, 'Sueño');
@@ -392,6 +394,56 @@ describe('individual metric sheet and existing writer', () => {
     expect(await view.findByText('Sueño: 0 h 0 min')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
     expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: before, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
+  });
+  it('#815: an untouched duration without a reading writes nothing, on the check or on close', async () => {
+    const { f, view } = await open(setup(null, 'duration'));
+    expect(view.getByText(/El 0 también cuenta/)).toBeTruthy();
+    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState.disabled).toBe(true);
+    await save(view, 'Sueño');
+    fireEvent.press(view.getByLabelText('Cerrar Sueño sin guardar'));
+    expect(f.mutate).not.toHaveBeenCalled();
+    expect(recordedMetric(f).value).toBeNull();
+  });
+  it('#815: closing with a chosen 0 and without the check writes nothing', async () => {
+    const { f, view } = await open(setup(null, 'duration'));
+    fireEvent.changeText(view.getByLabelText('Minutos'), '0');
+    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState.disabled).toBe(false);
+    fireEvent.press(view.getByLabelText('Cerrar Sueño sin guardar'));
+    expect(f.mutate).not.toHaveBeenCalled();
+    expect(recordedMetric(f).value).toBeNull();
+  });
+  it('#815: adding 0 to a recorded duration stays disabled', async () => {
+    const { f, view } = await open(setup(90, 'duration'));
+    expect(view.getByLabelText('Horas').props.value).toBe('0');
+    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState.disabled).toBe(true);
+    await save(view, 'Sueño');
+    expect(f.mutate).not.toHaveBeenCalled();
+  });
+  it('#815: removing a recorded duration still sends null, not 0', async () => {
+    const { f, view } = await open(setup(90, 'duration'));
+    fireEvent.press(view.getByText('Reemplazar'));
+    fireEvent.press(view.getByRole('button', { name: /^Quitar el valor/ }));
+    expect(view.getByText('Quedaría sin registro')).toBeTruthy();
+    await save(view, 'Sueño');
+    expect(f.mutate).toHaveBeenCalledTimes(1);
+    expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: null }] });
+  });
+  it('#815: a 0 is not shown as saved until the server confirms it', async () => {
+    const f = setup(null, 'duration');
+    let answer!: (result: typeof failure) => void;
+    f.mutate.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const { view } = await open(f);
+    fireEvent.changeText(view.getByLabelText('Minutos'), '0');
+    await save(view, 'Sueño');
+    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
+    await act(async () => { answer(failure); });
+    expect(await view.findByText('Comprobar cambio')).toBeTruthy();
+    expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
+    expect(recordedMetric(f).value).toBeNull();
+    await act(async () => { fireEvent.press(view.getByText('Comprobar cambio')); });
+    expect(await view.findByText('Sueño: 0 h 0 min')).toBeTruthy();
+    expect(f.mutate.mock.calls[1][0]).toEqual(f.mutate.mock.calls[0][0]);
   });
   it('sums a positive value over recorded zero and restores zero rather than missing on undo', async () => {
     const { f, view } = await open(setup(0, 'integer'));
