@@ -26,6 +26,16 @@ Registro completo en la [auditoría F4.0, «Decisiones del 17/12/2026»](../f4-0
 - **Sustitución (D8):** en F4 solo «agregar destino». El reemplazo de la tabla de §8 queda bloqueado hasta un EXPAND (serie no realizada) diseñado en F4.5.
 - **Spike (D9):** autorizado en simulador sin medición acreditada; la medición Release de §10–§11 espera el iPhone. Excepción al orden R1 aprobada por el PO.
 
+### Decisiones de Dirección del 17/12/2026 tras el spike ([#821](https://github.com/IS03/Ownlevel/pull/821))
+
+- **D5 pasa a (b):** en oscuro se recolorea el fondo celeste de las ilustraciones a un tono oscuro neutro de la paleta (término 4 de la licencia); en claro queda el original. El recolor lo hace el script de empaquetado sobre la copia local, nunca en el repo.
+- **Mapa muscular:** más contraste en oscuro, con principales y secundarios en tonos claramente distintos, también para daltonismo, sin cambiar el dibujo.
+- **Fila tras vincular o agregar:** siempre el nombre completo con implemento («Press de banca con barra»), nunca el nombre corto.
+- **Texto interno** (códigos como `add_existing`, UUID): prohibido en cualquier pantalla de producto.
+- **Búsqueda (§4.2):** los músculos secundarios cuentan, pero rankean debajo de nombre, alias y músculo principal.
+- **Fuentes duplicadas:** una sola referencia por ejercicio. Por ahora la única fuente es RepDB; la deduplicación es parte del script de importación.
+- **Vínculo propio ↔ catálogo (§5):** se persiste en backend y se diseña en F4.1 ([contrato](f4-1-catalog-contract.md)). La migración se aplica solo con autorización aparte del PO.
+
 ## 1. Propósito, decisiones y alcance
 
 Enriquecer Entrenar con una biblioteca que permita descubrir ejercicios, aprender su ejecución y consultar rendimiento personal. Conservar la rapidez de la biblioteca habitual, identidad de ejercicios personales, rutinas, series, cargas, unidades, registros y récords. No sustituir Entrenar ni desarrollar un motor de estadísticas paralelo.
