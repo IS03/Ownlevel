@@ -51,6 +51,8 @@ Para retomar, leer primero [AGENTS.md](../../AGENTS.md) y el punto de situación
 
 ## 3. Orden de prioridades y dependencias
 
+> **Histórico (noviembre 2026).** La cola vigente está en el punto de situación de [ROADMAP.md](../../ROADMAP.md); no ejecutar desde esta tabla.
+
 | Secuencia | Iniciativa | Propietario operativo | Estado/condición de cierre |
 | --- | --- | --- | --- |
 | **AHORA A, paralelo** | Build de **OWNLEVEL Diario** y captura de observaciones (#432) | Usuario + chat iOS/QA | Commit exacto, identidad, firma, instalación, login y observaciones; sin desinstalar ni sobrescribir otra variante. |
@@ -65,6 +67,8 @@ Para retomar, leer primero [AGENTS.md](../../AGENTS.md) y el punto de situación
 **WIP limit**: solo **un agente de escritura sobre código/producto**, un frente activo de implementación. Investigación y QA son paralelos **sin tocar los mismos archivos ni producción**. Si surge un problema P0 (seguridad o pérdida de datos), suspender la prioridad en curso hasta resolver o contener.
 
 ## 4. Cuatro chats y un ejecutor
+
+> **Histórico (noviembre 2026).** Roles vigentes desde el 17/12/2026: [AGENTS.md › Duet — Dirección integral](../../AGENTS.md) (Duet dirige, Claude Code ejecuta en el repositorio local, el PO hace la QA física).
 
 **Títulos exactos para las conversaciones del proyecto ChatGPT OWNLEVEL** (establecer manualmente si el título automático no coincide):
 
@@ -126,7 +130,7 @@ Para decir **implementado**, exigir PR/commit y pruebas aplicables. Para decir *
 
 ## 9. Mantenimiento y autoridad
 
-- El **roadmap ejecutivo se mantiene en Notion**, y este archivo comparte el protocolo estable con agentes que trabajan desde GitHub.
+- El **roadmap ejecutivo se mantiene en Notion**, y este archivo comparte el protocolo estable con agentes que trabajan desde GitHub. El estado vigente y lo siguiente se registran en el punto de situación de [ROADMAP.md](../../ROADMAP.md); Notion puede ir atrasado.
 - **No duplicar el issue** completo en Notion o en este documento. Mantener links, etapa, dependencia y síntesis.
 - Si cambia la prioridad, actualizar **Notion**; si cambia el alcance/estado técnico, actualizar **issue/PR**; si cambia el protocolo de colaboración, actualizar **este Markdown / AGENTS** con revisión.
 - Este snapshot queda fechado. El SHA `0b4a256` es la base del 09/11, **no una orden permanente para revertir commits posteriores**.

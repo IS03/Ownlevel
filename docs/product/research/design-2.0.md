@@ -1,6 +1,6 @@
 # Diseño 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base 24e3c3e, revisión focalizada de Dirección en 2e34284c1188897bd1712046fade3241da4a321a. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**.
+14/12/2026. Informe base 24e3c3e, revisión focalizada de Dirección en 2e34284c1188897bd1712046fade3241da4a321a. Estado: **dirección de producto aprobada por el PO el 14/12/2026. Ejecutada el 17/12/2026 fuera del orden R1 con autorización del PO:** tandas 1 ([#807](https://github.com/IS03/Ownlevel/pull/807)), 1b ([#809](https://github.com/IS03/Ownlevel/pull/809)), 1c ([#810](https://github.com/IS03/Ownlevel/pull/810)), 2 ([#813](https://github.com/IS03/Ownlevel/pull/813)) y 3 ([#816](https://github.com/IS03/Ownlevel/pull/816)), más la corrección de sesión vencida ([#812](https://github.com/IS03/Ownlevel/pull/812)). Residuales y decisiones abiertas en [#814](https://github.com/IS03/Ownlevel/issues/814). R1 no cambia.
 
 ## Fuente y dirección
 
@@ -72,5 +72,7 @@ P3 B1 navegación/sesión: barra y accesorio dos tamaños, conservar acceso y no
 Tanda 1 sistema base: #1/#8/#9/#10/#11/#12/#20, y jerarquía #6 vinculada al piloto. Primero inventario de componentes y tokens reales, componentes aditivos, una pantalla piloto por frontera y adopción posterior. Evitar un PR transversal de toda la app.
 Tanda 2 datos: #15/#14/#7, reutilizar componentes actuales y medir, no reabrir reportes aprobados por estética.
 Tanda 3 detalles: #2/#3/#4/#5/#13/#17/#18/#19/#21/#22 según dependencias, #16 diferido. Resolver densidad con Inicio 2.0, feedback con Entrenamiento 2.0 y ajustes ya existentes. No activar experimentos sin gates, no imponer secuencia a F1–F5.
+
+Nota de numeración (17/12/2026): los PR ejecutados no siguen estas tandas. La «tanda 2» ejecutada (#811, PR #813) fue el resto de la adopción de la tanda 1; la tanda 2 de datos de esta secuencia (#15/#14/#7) no se hizo y figura en [#814](https://github.com/IS03/Ownlevel/issues/814).
 
 Criterios al activar: tipos grandes y ancho real (no solo umbral fontScale 1.3), texto normal >=4.5:1, iconos/controles esenciales >=3:1 contra superficies pertinentes, pruebas de pares y estados, voz y orden de foco, 44 pt, claro/oscuro/tema forzado, Reduce Motion/Transparency, fallback no glass. Animación breve como máximo presupuestado, nunca retrasar guardado; no colorear resultados del usuario como éxito/fracaso. Cero distinto de ausencia, snapshots y fórmulas intactos. Fixtures sintéticos, pruebas focalizadas, typecheck/lint, regresiones de navegación/lecturas y rendimiento medido antes de afirmar mejora. Capturas y QA física diferidas según decisión del PO; experimentos nativos no certificados ni activados hasta validación autorizada. No se midió dispositivo, no se instalaron dependencias, no se ejecutaron pruebas ni código en esta investigación. Codex continúa #723 sin interrupción.
