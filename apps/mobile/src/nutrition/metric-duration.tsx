@@ -1,7 +1,11 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 import { AppText, useOwnlevelTheme, brandTokens, useFieldSurface } from '@/design-system';
 import type { MetricInput } from './day-write-model';
-export type MetricDurationProps = { value: MetricInput; disabled: boolean; onChange: (value: MetricInput) => void };
+export type MetricDurationProps = {
+  value: MetricInput; disabled: boolean; onChange: (value: MetricInput) => void;
+  /** There is no reading to start from: the wheels keep a "sin dato" row (#815). Text fields are simply empty. */
+  allowEmpty?: boolean;
+};
 /** Numeric fallback outside iOS; canonical durations are always whole minutes. */
 export function MetricDuration({ value, disabled, onChange }: MetricDurationProps) {
   const { colors } = useOwnlevelTheme();
