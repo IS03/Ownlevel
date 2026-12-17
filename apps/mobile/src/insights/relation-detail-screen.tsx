@@ -7,7 +7,7 @@ import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsRelation, type InsightsRelationDetail } from '@/api/performance-insights';
 import { isDeniedResult } from '@/api/results';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 import { addDays } from '@/progress/progress-range';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -136,7 +136,7 @@ export function RelationDetailScreen() {
       })}
       {newestFirst.length > listed ? <LinkRow kind="disclosure" label="Mostrar más días" onPress={() => setListed(current => current + LIST_STEP)} />
         : some ? <LinkRow kind="disclosure" label={everyPhase === 'loading' ? 'Cargando…' : `Ver los ${data.pairsTotal} días`} disabled={everyPhase === 'loading'} onPress={() => void loadEvery()} /> : null}
-      {everyPhase === 'failed' ? <InlineUnavailable message="No pudimos traer todos los días." actionLabel="Reintentar" onAction={() => void loadEvery()} /> : null}
+      {everyPhase === 'failed' ? <BlockError message="No pudimos traer todos los días." onRetry={() => void loadEvery()} testID="relation-every-error" /> : null}
     </View> : null}
   </>);
 }

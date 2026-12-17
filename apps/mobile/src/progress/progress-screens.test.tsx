@@ -465,11 +465,16 @@ describe('Body Trends', () => {
   });
   it('a network cut on both reads keeps Cuerpo on screen with its last confirmed reading', async () => {
     const view = wrap(<BodyTrendsScreen />); await flush();
-    mockBody.mockResolvedValue(lost); mockBodyApis[0].overview.mockResolvedValue(lost);
+    const records = mockBodyApis[0].overview, confirmed = await records();
+    mockBody.mockResolvedValue(lost); records.mockResolvedValue(lost);
     act(() => view.UNSAFE_getByType(RefreshControl).props.onRefresh()); await flush();
     expect(view.queryByText('No pudimos cargar Cuerpo')).toBeNull();
     expect(view.getByTestId('body-trend-records')).toBeTruthy();
-    expect(view.getAllByText('No se pudo actualizar. Mostramos la última lectura confirmada.').length).toBeGreaterThan(0);
+    const notice = within(view.getByTestId('body-stale-error'));
+    expect(notice.getByText('No se pudo actualizar. Mostramos la última lectura confirmada.')).toBeTruthy();
+    mockBody.mockResolvedValue(ok(body())); records.mockResolvedValue(confirmed);
+    fireEvent.press(notice.getByText('Reintentar')); await flush();
+    expect(view.queryByTestId('body-stale-error')).toBeNull();
   });
   it('retains a confirmed selection with an honest refresh error, then resets it for another period or account', async () => {
     const view = wrap(<BodyTrendsScreen />); await flush();

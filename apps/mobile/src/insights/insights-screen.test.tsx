@@ -173,7 +173,7 @@ describe('pantalla', () => {
     mockRead.mockImplementationOnce(serve(source)).mockResolvedValueOnce(lost).mockImplementation(serve(source));
     const view = await open(<InsightsScreen />);
     fireEvent.press(view.getByTestId('comparisons-earlier')); await flush();
-    fireEvent.press(view.getByRole('button', { name: 'Reintentar' })); await flush();
+    fireEvent.press(within(view.getByTestId('insights-more-error')).getByText('Reintentar')); await flush();
     expect(mockRead).toHaveBeenCalledTimes(3);
     expect(view.queryByText('No pudimos traer más días.')).toBeNull();
   });
@@ -325,7 +325,7 @@ describe('entrada desde el final de una sesión', () => {
     const source = sessionsWithIds(20), answer = serve(source);
     mockRead.mockImplementationOnce(answer).mockResolvedValueOnce(lost).mockImplementation(answer);
     const failed = await open(<InsightsScreen />);
-    expect(failed.getByText('No pudimos traer los hechos de esta sesión.')).toBeTruthy();
+    expect(within(failed.getByTestId('insights-focus-error')).getByText('No pudimos traer los hechos de esta sesión.')).toBeTruthy();
     expect(failed.queryByTestId('insights-session-absent')).toBeNull();
     fireEvent.press(failed.getByText('Reintentar')); await flush();
     expect(failed.getByTestId('insights-session')).toBeTruthy();
@@ -533,7 +533,7 @@ describe('detalle de una relación', () => {
     mockRead.mockImplementation(async (options: ReadOptions) => String(options.path).includes('pairs=all') ? lost : answer(options));
     const view = await open(<RelationDetailScreen />);
     fireEvent.press(view.getByRole('button', { name: /^Ver los \d+ días$/ })); await flush();
-    expect(view.getByText('No pudimos traer todos los días.')).toBeTruthy();
+    expect(within(view.getByTestId('relation-every-error')).getByText('No pudimos traer todos los días.')).toBeTruthy();
     expect(view.getAllByRole('button', { name: /Abrir (sesión|día)$/ })).toHaveLength(60);
   });
   it.each(denials)('a %s when asking for every day closes the relation, and a confirmed retry reads it again', async (_name, denied) => {

@@ -712,12 +712,12 @@ export function InsightsScreen() {
         {routineOptions.length > 2 ? <ChipGroup accessibilityLabel="Filtrar por rutina" value={routine} options={routineOptions} onChange={setRoutine} /> : null}
         <SessionChart sessions={strip} selected={selectedSession} onEarlier={next ? () => void loadMore() : undefined} loadingEarlier={morePhase === 'loading'}
           onSelect={session => router.setParams({ session: session.sessionId, date: session.date })} />
-        {morePhase === 'failed' ? <InlineUnavailable message="No pudimos traer más días." actionLabel="Reintentar" onAction={() => void loadMore()} /> : null}
+        {morePhase === 'failed' ? <BlockError message="No pudimos traer más días." onRetry={() => void loadMore()} testID="insights-more-error" /> : null}
         {pagesDropped ? <AppText muted variant="footnote" accessibilityLiveRegion="polite" testID="insights-changed">Tus datos cambiaron, así que actualizamos la lista.</AppText> : null}
       </> : null}
       {readingFocus ? <SessionReading routine={routine} focus={readingFocus} model={data} router={router} origin={origin} actions={actions} onOther={openOther} />
         : focusLoading ? <Skeleton label="Cargando la sesión" testID="insights-session-loading"><SkeletonSection titleWidth="54%"><SkeletonRows count={4} card /></SkeletonSection></Skeleton>
-        : focusFailed ? <InlineUnavailable message="No pudimos traer los hechos de esta sesión." actionLabel="Reintentar" onAction={() => setFocusAttempt(current => current + 1)} />
+        : focusFailed ? <BlockError message="No pudimos traer los hechos de esta sesión." onRetry={() => setFocusAttempt(current => current + 1)} testID="insights-focus-error" />
         : focusId ? <View style={styles.block} testID="insights-session-absent">
           <Heading level={2}>Esta sesión todavía no aparece</Heading>
           <AppText muted>Esta lectura no la incluye. Puede haber cambiado o haberse eliminado. Podés actualizar o volver al detalle.</AppText>
