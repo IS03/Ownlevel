@@ -20,6 +20,18 @@ El lock versionado es una captura del proyecto regenerado en esta base. El lock 
 
 El snapshot de Xcode 27.2 se generó en el checkout local definido por la política. Alinea `ExpoAsset` con la versión ya resuelta por npm. CocoaPods calcula los checksums de `ExpoModulesCore` y `ExpoWidgets` a partir de podspecs JSON generados que incluyen rutas absolutas del checkout. Si cambia la ubicación, esos dos checksums pueden variar aunque las versiones coincidan. El modo `--deployment` seguirá rechazando cualquier diferencia del lock.
 
+### Baseline Xcode 27.3 (#798, 16/12/2026)
+
+`toolchain.json` pasó de Xcode 27.2 a 27.3 (27C47, SDK iphoneos 27.3, macOS 27.2.1); Node, npm, CocoaPods, Expo, React Native y dependencias no cambiaron. Evidencia, en el mismo checkout físico:
+
+- El `ios/` anterior (generado con 27.2) se movió completo a `.local/798-native/ios-original`, ignorado por Git, y se verificó por hash. Para volver: mover el `ios/` actual a otra ruta de `.local/`, mover ese respaldo de nuevo a `apps/mobile/ios` y revertir el valor de Xcode en `toolchain.json`.
+- `npm run ios:prepare-locked` terminó con el valor nuevo. `ios/Podfile.lock` y `ios/Pods/Manifest.lock` quedaron idénticos byte a byte al snapshot versionado, así que **el lock no se modificó**.
+- Fuera de `Pods/` y `build/`, el proyecto regenerado es igual al anterior salvo los UUID aleatorios de `project.pbxproj`: mismos bundle IDs (`fit.ownlevel.app.dev` y `.dev.live`), schemes, App Group, entitlements, deployment target 16.4 y scene delegate de Expo.
+- **Compilación y firma con 27.3: acreditadas.** Build de control de Dev sobre `6c69513b`, Release, firma automática con Personal Team, destino el iPhone físico: `BUILD SUCCEEDED` en 284 s, app y extensión con firma válida, bundle IDs `fit.ownlevel.app.dev` y `.dev.live`, App Group `group.fit.ownlevel.app.dev` en ambos. Los intentos previos (sin cuenta, y después sin App Group asignado) cortaron en la firma, antes del primer paso de compilación. El producto de control no se instaló; QA física pendiente.
+- **Primera firma de una variante con App Group:** `xcodebuild -allowProvisioningUpdates` crea los App IDs y los perfiles, pero con la lista de App Groups vacía, y falla con `doesn't match the entitlements file's value for the com.apple.security.application-groups entitlement`. Se resuelve una vez abriendo el workspace en Xcode › Signing & Capabilities y eligiendo el equipo en los dos targets (app y `ExpoWidgetsTarget`). Xcode escribe `DEVELOPMENT_TEAM` y reserializa `project.pbxproj`: regenerar `ios/` después.
+
+CocoaPods necesita un locale UTF-8. Desde un shell no interactivo sin `LANG`, `pod install` corta con `Unicode Normalization not appropriate for ASCII-8BIT`; correr con `LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8`.
+
 La compilación y la firma siguen siendo comprobaciones separadas. Usar el workspace generado (`apps/mobile/ios/OWNLEVELDev.xcworkspace`) para compilar; `pod install` por sí solo no demuestra que Swift/Objective-C enlacen ni que un iPhone acepte la firma. No lanzar una segunda compilación si otra está en curso.
 
 ## Parches y navegación
