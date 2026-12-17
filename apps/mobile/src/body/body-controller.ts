@@ -1,4 +1,4 @@
-import type { MobileApiReadResult, MobileApiRequestResult } from '@/api/results';
+import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult, type MobileApiRequestResult } from '@/api/results';
 import type {
   BodyDay, BodyMeasurement, BodyMeasurementIntent, BodyMeasurementReceipt, BodyOverview, BodyPage, BodyWeightEntry, BodyWeightIntent, BodyWeightReceipt,
 } from '@/api/body';
@@ -22,7 +22,9 @@ export type BodyRead = {
   day?: BodyDay;
   measurementTruth?: BodyMeasurement | null;
   measurementTruthId?: string;
-  status: 'loading' | 'ready' | 'unavailable'; overview: BodyOverview | null; refreshing: boolean; stale: boolean;
+  /** `denied`: a read answered 401/403. Nothing read before it is kept, and only a new confirmed read leaves it. */
+  status: 'loading' | 'ready' | 'unavailable' | 'denied'; overview: BodyOverview | null; refreshing: boolean; stale: boolean;
+  deniedBy?: MobileApiDeniedResult;
   weights: BodyWeightEntry[]; weightsCursor: string | null; measurements: BodyMeasurement[]; measurementsCursor: string | null;
   loadingMore: 'weights' | 'measurements' | null; moreError: boolean;
 };
@@ -45,6 +47,18 @@ export class BodyController {
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private update(patch: Partial<BodyState>) { if (!this.disposed) { this.state = { ...this.state, ...patch }; this.listeners.forEach(f => f()); } }
   private updateRead(patch: Partial<BodyRead>) { this.update({ read: { ...this.state.read, ...patch } }); }
+  /**
+   * A read was denied (401/403): everything read so far is dropped and reads in flight are ignored. An open draft goes with
+   * it, except while a write is running or kept for recovery: that intent is never discarded here.
+   */
+  revoke(result: MobileApiDeniedResult) {
+    if (this.disposed || this.state.read.status === 'denied') return;
+    this.generation++;
+    const read: BodyRead = { ...emptyRead, status: 'denied', deniedBy: result };
+    const { phase, intent } = this.state;
+    if (intent || this.busy || phase === 'loading' || phase === 'blocked') this.update({ read });
+    else this.update({ read, phase: 'idle', editor: null, errors: {}, message: null, notice: null });
+  }
   dispose() { this.disposed = true; this.generation++; this.listeners.clear(); }
   setDate(date: string | null) { if (this.selectedDate !== date) { this.selectedDate = date; void this.load(); } }
 
@@ -75,6 +89,8 @@ export class BodyController {
     ]);
     result = overviewResult;
     if (this.disposed || generation !== this.generation) return false;
+    const denied = [result, dayResult, measurementResult].find(read => read && isDeniedResult(read));
+    if (denied) { this.revoke(denied as MobileApiDeniedResult); return false; }
     if (result.status === 'ok') {
       const o = result.data;
       const day = dayResult?.status === 'ok' ? dayResult.data : this.state.read.day?.date === exactDate ? this.state.read.day : undefined;
@@ -100,11 +116,13 @@ export class BodyController {
         const r = await this.api.weights(cursor);
         if (this.disposed || generation !== this.generation) return;
         if (r.status === 'ok') this.updateRead({ weights: mergeByKey(this.state.read.weights, r.data.items, e => e.date), weightsCursor: r.data.nextBefore, loadingMore: null });
+        else if (isDeniedResult(r)) this.revoke(r);
         else this.updateRead({ loadingMore: null, moreError: true });
       } else {
         const r = await this.api.measurements(cursor);
         if (this.disposed || generation !== this.generation) return;
         if (r.status === 'ok') this.updateRead({ measurements: mergeByKey(this.state.read.measurements, r.data.items, m => m.id), measurementsCursor: r.data.nextBefore, loadingMore: null });
+        else if (isDeniedResult(r)) this.revoke(r);
         else this.updateRead({ loadingMore: null, moreError: true });
       }
     } catch { if (generation === this.generation) this.updateRead({ loadingMore: null, moreError: true }); }
@@ -157,12 +175,17 @@ export class BodyController {
       else {
         const next = shiftNutritionDate(parsed.date, 1) ?? parsed.date;
         this.busy = true;
+        let denied: MobileApiDeniedResult | null = null;
         try {
           const page = await this.api.weights(next);
-          if (page.status !== 'ok') { this.update({ message: 'No pudimos comprobar el peso de esa fecha. Revisá la conexión e intentá de nuevo.' }); return; }
+          if (page.status !== 'ok') {
+            if (isDeniedResult(page)) denied = page;
+            else this.update({ message: 'No pudimos comprobar el peso de esa fecha. Revisá la conexión e intentá de nuevo.' });
+            return;
+          }
           existing = page.data.items[0]?.date === parsed.date ? page.data.items[0].weightKg : null;
         } catch { this.update({ message: 'No pudimos comprobar el peso de esa fecha. Revisá la conexión e intentá de nuevo.' }); return; }
-        finally { this.busy = false; }
+        finally { this.busy = false; if (denied) this.revoke(denied); }
         if (this.disposed) return;
       }
       if (existing !== editor.baseline) {

@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import type { BodyMeasurement, BodyOverview, BodyWeightEntry } from '@/api/body';
-import type { MobileApiResultMeta } from '@/api/results';
+import type { MobileApiDeniedResult, MobileApiResultMeta } from '@/api/results';
 import type { BodyApi } from './body-controller';
 import { BodyIntentRepository } from './body-storage';
 
@@ -9,6 +9,11 @@ export const MID = '51000000-0000-4000-8000-000000000001';
 export const meta: MobileApiResultMeta = { durationMs: 1, httpStatus: 200, outcome: 'ok' };
 export const ok = <T,>(data: T) => ({ status: 'ok' as const, data, meta });
 export const lost = { status: 'unavailable' as const, reason: 'network' as const, meta: { ...meta, httpStatus: null, outcome: 'unavailable' as const } };
+/** The two shapes of a denial: the client's 401, and a 403 that comes back as unavailable. */
+export const denials: [string, MobileApiDeniedResult][] = [
+  ['401', { status: 'unauthorized' as const, meta: { ...meta, httpStatus: 401, outcome: 'unauthorized' as const } }],
+  ['403', { status: 'unavailable' as const, reason: 'auth' as const, meta: { ...meta, httpStatus: 403, outcome: 'unavailable' as const } }],
+];
 export const conflict = (code: 'WEIGHT_CHANGED' | 'MEASUREMENT_CHANGED' | 'MEASUREMENT_DATE_TAKEN' | 'BODY_FUTURE_DATE', message = 'cambió') =>
   ({ status: 'conflict' as const, code, message, meta: { ...meta, httpStatus: 409, outcome: 'conflict' as const } });
 export function measurement(patch: Partial<BodyMeasurement> = {}): BodyMeasurement {

@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { BodyWeightReceipt } from '@/api/body';
 import { BodyController } from './body-controller';
-import { MID, TODAY, conflict, fakeApi, lost, measurement, memoryStorage, meta, ok, overview, repository } from './body-fixture.test-helper';
+import { MID, TODAY, conflict, denials, fakeApi, lost, measurement, memoryStorage, meta, ok, overview, repository } from './body-fixture.test-helper';
 
 const receipt = (patch: Partial<BodyWeightReceipt> = {}): BodyWeightReceipt => ({ status: 'confirmed', operation: 'set', date: TODAY, weightKg: 79.5,
   current: { date: TODAY, weightKg: 79.5 }, profileWeightKg: 79.5, currentWeightChanged: true, ...patch });
@@ -170,5 +170,93 @@ describe('Body controller — measurements and reads', () => {
     controller.openWeight(); controller.change('weight', '70');
     await controller.saveWeight();
     expect(api.weight).not.toHaveBeenCalled(); expect(controller.getSnapshot().phase).toBe('blocked');
+  });
+});
+
+describe('Body controller — a read that is denied', () => {
+  const nothingKept = { status: 'denied', overview: null, weights: [], measurements: [], weightsCursor: null, measurementsCursor: null, stale: false, refreshing: false };
+  it.each(denials)('%s on a refresh drops everything read and the open draft', async (_name, denied) => {
+    const { controller, api } = await setup();
+    controller.openWeight({ date: TODAY, weightKg: 80.5 });
+    api.overview.mockResolvedValue(denied);
+    expect(await controller.load()).toBe(false);
+    expect(controller.getSnapshot()).toMatchObject({ read: nothingKept, phase: 'idle', editor: null, message: null, notice: null });
+    expect(controller.getSnapshot().read.day).toBeUndefined();
+  });
+  it.each(denials)('%s on the read of a day drops the overview too, even if the overview answered', async (_name, denied) => {
+    const day = jest.fn(async () => denied);
+    const api = { ...fakeApi(), day };
+    const controller = new BodyController(api, repository(memoryStorage().port));
+    controller.setDate(TODAY);
+    await controller.load();
+    expect(day).toHaveBeenCalled();
+    expect(controller.getSnapshot().read).toMatchObject(nothingKept);
+  });
+  it.each(denials.flatMap(([name, denied]) => (['weights', 'measurements'] as const).map(section => [name, section, denied] as const)))('%s on another page of %s drops what was read', async (_name, section, denied) => {
+    const { controller, api } = await setup(fakeApi(overview({ weights: { items: [{ date: TODAY, weightKg: 80 }], nextBefore: TODAY }, measurements: { items: [measurement()], nextBefore: TODAY } })));
+    api[section].mockResolvedValue(denied);
+    await controller.loadMore(section);
+    expect(controller.getSnapshot().read).toMatchObject({ ...nothingKept, loadingMore: null, moreError: false });
+  });
+  it.each(denials)('%s while checking the weight of an older date sends nothing and drops what was read', async (_name, denied) => {
+    const { controller, api } = await setup(fakeApi(overview({ weights: { items: [{ date: TODAY, weightKg: 80 }], nextBefore: TODAY } })));
+    api.weights.mockResolvedValue(denied);
+    controller.openWeight(); controller.change('date', '01/08/2026'); controller.change('weight', '76');
+    await controller.saveWeight();
+    expect(api.weight).not.toHaveBeenCalled();
+    expect(controller.getSnapshot()).toMatchObject({ read: nothingKept, editor: null, phase: 'idle' });
+  });
+  it.each(denials)('%s after a confirmed write keeps that write for recovery', async (_name, denied) => {
+    const { controller, api, storage } = await setup();
+    api.weight.mockResolvedValue(ok(receipt()));
+    controller.openWeight({ date: TODAY, weightKg: 80.5 }); controller.change('weight', '79,5');
+    api.overview.mockResolvedValue(denied);
+    await controller.saveWeight();
+    expect(controller.getSnapshot()).toMatchObject({ read: nothingKept, phase: 'confirmed', intent: { receipt: receipt() } });
+    expect(storage.store.size).toBe(1);
+    api.overview.mockResolvedValue(ok(overview()));
+    await controller.recover();
+    expect(api.weight).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot()).toMatchObject({ phase: 'idle', intent: null, read: { status: 'ready' } });
+    expect(storage.store.size).toBe(0);
+  });
+  it('a read that was in flight when the denial arrived does not bring the data back', async () => {
+    const { controller, api } = await setup();
+    let release: (value: ReturnType<typeof ok<ReturnType<typeof overview>>>) => void = () => undefined;
+    api.overview.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    const late = controller.load();
+    controller.revoke(denials[0][1]);
+    release(ok(overview())); await late;
+    expect(controller.getSnapshot().read).toMatchObject(nothingKept);
+  });
+  it.each([
+    ['a network cut', lost],
+    ['a token that could not be obtained', { ...lost, reason: 'auth' as const }],
+    ['a server error', { ...lost, reason: 'server' as const, meta: { ...lost.meta, httpStatus: 503 } }],
+  ])('%s keeps the last confirmed read, marked stale', async (_name, failure) => {
+    const { controller, api } = await setup();
+    api.overview.mockResolvedValue(failure);
+    await controller.load();
+    expect(controller.getSnapshot().read).toMatchObject({ status: 'ready', stale: true });
+    expect(controller.getSnapshot().read.weights).toHaveLength(2);
+    expect(controller.getSnapshot().read.deniedBy).toBeUndefined();
+  });
+  it.each(denials)('after a %s, a retry that is confirmed reads everything again', async (_name, denied) => {
+    const { controller, api } = await setup();
+    api.overview.mockResolvedValue(denied);
+    await controller.load();
+    api.overview.mockResolvedValue(ok(overview()));
+    expect(await controller.load()).toBe(true);
+    expect(controller.getSnapshot().read).toMatchObject({ status: 'ready', stale: false });
+    expect(controller.getSnapshot().read.weights).toHaveLength(2);
+    expect(controller.getSnapshot().read.deniedBy).toBeUndefined();
+  });
+  it('a retry that fails by network after a denial does not show the old data', async () => {
+    const { controller, api } = await setup();
+    api.overview.mockResolvedValue(denials[0][1]);
+    await controller.load();
+    api.overview.mockResolvedValue(lost);
+    await controller.load();
+    expect(controller.getSnapshot().read).toMatchObject({ status: 'unavailable', overview: null, weights: [] });
   });
 });

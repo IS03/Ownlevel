@@ -9,7 +9,7 @@ import { ReturnToBodyChart } from '@/progress/body-chart-navigation';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { BodyMeasurement, BodyMeasurementField, BodyWeightEntry } from '@/api/body';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, ScrollScreen, UnavailableState, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, ScrollScreen, UnavailableState, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, BlockError } from '@/design-system';
 import type { BodyController, BodyState } from './body-controller';
 import type { WeightEditor } from './body-storage';
 import { MeasurementEditorSheet, WeightEditorSheet } from './body-editor';
@@ -118,7 +118,8 @@ export function BodyStatus({ state, controller }: { state: BodyState; controller
   const { colors } = useOwnlevelTheme();
   const { read, editor } = state;
   return <>
-    {read.stale ? <InlineUnavailable actionLabel="Reintentar" message="No se pudo actualizar. Mostramos la última lectura confirmada." onAction={() => void controller.load()} /> : null}
+    {/* Only failures a retry can fix reach here: a 401/403 drops the reading, and the screen closes instead. */}
+    {read.stale ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void controller.load()} testID="body-stale-error" /> : null}
     {state.notice ? <View accessibilityRole="alert" style={styles.notice}>
       <AppIcon name="check" color={colors.primary} size={17} />
       <AppText numeric variant="footnote" style={styles.flex}>{state.notice}</AppText>
@@ -250,7 +251,7 @@ export function useMeasurementEntry(requested: boolean, body: { state: BodyState
 function BodyDate({ state, controller, date, editable }: { state: BodyState; controller: BodyController; date: string; editable: boolean }) {
   const day = state.read.day?.date === date ? state.read.day : null;
   if (!day && state.read.refreshing) return <Skeleton label="Cargando ese día"><SkeletonSection titleWidth="44%"><SkeletonRows count={2} card /></SkeletonSection></Skeleton>;
-  if (!day) return <View style={styles.section}><Heading level={2}>{formatBodyDate(date)}</Heading><InlineUnavailable message="No hay una lectura confirmada de esta fecha." actionLabel="Reintentar" onAction={() => void controller.load()} /></View>;
+  if (!day) return <View style={styles.section}><Heading level={2}>{formatBodyDate(date)}</Heading><BlockError message="No hay una lectura confirmada de esta fecha." onRetry={() => void controller.load()} testID="body-day-error" /></View>;
   const can = editable && !state.read.stale;
   const m = day.measurement.status === 'ok' ? day.measurement.data : null;
   return <View style={styles.section}>

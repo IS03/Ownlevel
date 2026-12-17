@@ -9,6 +9,6 @@ import { useCachedRead } from '@/api/use-cached-read';
  */
 export function useProgressResource<T>(client: MobileApiClient | null, key: string,
   load: (client: MobileApiClient, signal: AbortSignal) => Promise<MobileApiReadResult<T>>) {
-  const { state, data, refresh } = useCachedRead(client, 'progress-extra', key, load);
-  return { state, data, refresh };
+  const { state, data, refresh, revoke } = useCachedRead(client, 'progress-extra', key, load);
+  return { state, data, refresh, revoke };
 }

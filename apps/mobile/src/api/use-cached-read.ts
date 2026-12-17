@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AppState } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
-import type { MobileApiReadResult } from '@/api/results';
+import type { MobileApiDeniedResult, MobileApiReadResult } from '@/api/results';
 import { ApiResourceController, shouldRefreshOnForeground } from '@/api/resource';
 import { confirmedReads, scopedReadKey, type ReadFamily } from '@/api/confirmed-read-cache';
 import { nutritionToday } from '@/nutrition/day-format';
@@ -51,8 +51,12 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
   const refresh = useCallback(() => cache && entry ? cache.ensure(entry, 'manual') : resource.refresh('manual'), [cache, entry, resource]);
   /** After a confirmed write: never settle on a read that started before it. */
   const reload = useCallback(() => cache && entry ? cache.reload(entry) : resource.reload('manual'), [cache, entry, resource]);
+  /** A read of the same protected data was denied elsewhere on the screen: nothing confirmed here stays. */
+  const revoke = useCallback((result: MobileApiDeniedResult) => {
+    if (cache && entry) cache.deny(entry, result); else resource.revoke(result);
+  }, [cache, entry, resource]);
   const current = state.status === 'ready' ? state.current : state.status === 'unavailable' ? state.previous : undefined;
   /** The reading as it is now (after an await, the rendered `state` may be one render behind). */
   const snapshot = useCallback(() => resource.getSnapshot(), [resource]);
-  return { state, data: current?.data, refresh, reload, snapshot };
+  return { state, data: current?.data, refresh, reload, revoke, snapshot };
 }

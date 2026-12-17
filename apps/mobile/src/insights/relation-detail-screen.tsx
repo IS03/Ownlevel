@@ -6,7 +6,8 @@ import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsRelation, type InsightsRelationDetail } from '@/api/performance-insights';
-import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
+import { isDeniedResult } from '@/api/results';
+import { PullRefreshControl, LinkRow, AppText, Button, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 import { addDays } from '@/progress/progress-range';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -47,7 +48,7 @@ export function RelationDetailScreen() {
   const relation = typeof params.relation === 'string' ? params.relation : '';
   const lane: Lane = relation.startsWith('partial:') ? 'partial' : 'strict';
   const load = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchInsightsRelation(c, relation, signal), [relation]);
-  const { state, data: recent, refresh } = useProgressResource(client, `performance-insights|${relation}`, load);
+  const { state, data: recent, refresh, revoke } = useProgressResource(client, `performance-insights|${relation}`, load);
   // Every pair, once asked for. It is a whole answer of its own read, so it replaces the recent one and is never joined to it.
   const [everyPair, setEveryPair] = useState<InsightsRelationDetail | null>(null);
   const [everyPhase, setEveryPhase] = useState<'idle' | 'loading' | 'failed'>('idle');
@@ -57,6 +58,7 @@ export function RelationDetailScreen() {
     if (!client || everyPhase === 'loading') return;
     setEveryPhase('loading');
     const result = await fetchInsightsRelation(client, relation, undefined, 'all');
+    if (isDeniedResult(result)) { setEveryPair(null); setEveryPhase('idle'); revoke(result); return; }
     if (result.status !== 'ok') { setEveryPhase('failed'); return; }
     setEveryPair(result.data); setEveryPhase('idle');
     if (recent && !sameRead(result.data, recent)) void refresh();
@@ -134,7 +136,7 @@ export function RelationDetailScreen() {
       })}
       {newestFirst.length > listed ? <LinkRow kind="disclosure" label="Mostrar más días" onPress={() => setListed(current => current + LIST_STEP)} />
         : some ? <LinkRow kind="disclosure" label={everyPhase === 'loading' ? 'Cargando…' : `Ver los ${data.pairsTotal} días`} disabled={everyPhase === 'loading'} onPress={() => void loadEvery()} /> : null}
-      {everyPhase === 'failed' ? <InlineUnavailable message="No pudimos traer todos los días." actionLabel="Reintentar" onAction={() => void loadEvery()} /> : null}
+      {everyPhase === 'failed' ? <BlockError message="No pudimos traer todos los días." onRetry={() => void loadEvery()} testID="relation-every-error" /> : null}
     </View> : null}
   </>);
 }
