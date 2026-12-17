@@ -1,3 +1,5 @@
+import type { MobileTrainingCatalogLinkDto, MobileTrainingCatalogLinkStateDto } from "./exercise-catalog-links";
+
 export const MOBILE_DAILY_METRICS_API_PATH =
   "/api/mobile/v1/daily-metrics" as const;
 export const MOBILE_HOME_API_PATH = "/api/mobile/v1/home" as const;
@@ -365,6 +367,11 @@ export type MobileTrainingExercisesResponse = {
   }>;
 };
 
+/** Con `?catalogLinks=1` (F4.1). Sin el parámetro la respuesta no trae esta clave. */
+export type MobileTrainingExercisesWithLinksResponse = MobileTrainingExercisesResponse & {
+  catalogLinks: MobileReadResult<{ links: MobileTrainingCatalogLinkDto[] }>;
+};
+
 export type MobileTrainingExerciseCreatePayload = {
   exercise: MobileTrainingExerciseMutationDto;
   routineIds: [] | [string];
@@ -374,6 +381,8 @@ export type MobileTrainingExerciseCreatePayload = {
 export type MobileTrainingExerciseMutationResponse = {
   exercise: MobileTrainingExerciseDto;
   warning?: string;
+  /** Solo al crear con `catalogLink` (F4.1). */
+  catalogLink?: MobileTrainingCatalogLinkDto;
 };
 
 export type MobileTrainingExerciseUpdatePayload = {
@@ -491,11 +500,18 @@ export type MobileApiErrorCode =
   | "SUPPLEMENT_NUTRITION_CHANGED"
   | "SUPPLEMENT_SCHEDULE_DAY_OBSERVED"
   | "SUPPLEMENT_DELETED"
+  | "CATALOG_LINK_CHANGED"
+  | "EXERCISE_ARCHIVED"
+  | "EXERCISE_NAME_TAKEN"
   | "DATA_UNAVAILABLE";
 
 export type MobileApiErrorResponse = {
   error: MobileApiErrorCode;
   message?: string;
+  /** CATALOG_LINK_CHANGED (F4.1): estado del vínculo en el servidor. */
+  current?: MobileTrainingCatalogLinkStateDto;
+  /** EXERCISE_NAME_TAKEN (F4.1): el ejercicio propio que ya tiene ese nombre. */
+  existingExerciseId?: string;
 };
 
 export type {

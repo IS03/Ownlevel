@@ -24,6 +24,8 @@ import {
   MobileApiValidationError,
 } from "./auth";
 import type {
+  MobileTrainingExercisesResponse,
+  MobileTrainingExercisesWithLinksResponse,
   MobileTrainingExerciseMutationResponse,
   MobileTrainingExerciseStatusResponse,
   MobileTrainingInitialPlanResponse,
@@ -35,6 +37,15 @@ import type {
   MobileTrainingRoutineStatusResponse,
   MobileTrainingSessionStartResponse,
 } from "./contracts";
+import {
+  catalogLinkConflict,
+  mapCatalogLinkRows,
+  parseCatalogLinkClear,
+  parseCatalogLinkSet,
+  parseCatalogLinkState,
+  type MobileTrainingCatalogLinksDto,
+  type MobileTrainingCatalogLinkStateDto,
+} from "./exercise-catalog-links";
 import type { MobileSupabaseAuthenticatedContext } from "./supabase";
 import {
   buildMobileTrainingExercisesResponse,
@@ -266,7 +277,8 @@ export async function readMobileTrainingRoutines(
 export async function readMobileTrainingExercises(
   context: MobileSupabaseAuthenticatedContext,
   requestPerformance: RequestPerformanceContext,
-) {
+  options: { catalogLinks?: boolean } = {},
+): Promise<MobileTrainingExercisesResponse & Partial<Pick<MobileTrainingExercisesWithLinksResponse, "catalogLinks">>> {
   const auth = authenticatedContext(context, requestPerformance);
   const performanceBase = {
     route: "/api/mobile/v1/training/exercises",
@@ -294,7 +306,29 @@ export async function readMobileTrainingExercises(
     memberships = { status: "unavailable" };
   }
 
-  return buildMobileTrainingExercisesResponse({ exercises, routines, memberships });
+  const response = buildMobileTrainingExercisesResponse({ exercises, routines, memberships });
+  if (!options.catalogLinks) return response;
+  // F4.1: clave hermana con su propio estado. Si falla, la biblioteca personal se muestra igual.
+  const catalogLinks = await resilientRead(
+    { ...performanceBase, operation: "mobile.training.exercises.catalog-links" },
+    () => readCatalogLinks(context),
+  );
+  return { ...response, catalogLinks };
+}
+
+async function readCatalogLinks(context: MobileSupabaseAuthenticatedContext): Promise<MobileTrainingCatalogLinksDto> {
+  // RLS deja ver solo las filas propias. El recuento exacto detecta un corte por el límite de filas de
+  // PostgREST: una lista truncada no es «sin vínculos», es no disponible.
+  const { data, error, count } = await context.supabase
+    .from("exercise_catalog_links")
+    .select("exercise_id,catalog_ref,catalog_version,link_version,linked_at", { count: "exact" })
+    .not("catalog_ref", "is", null)
+    .order("exercise_id");
+  if (error) throw error;
+  if (!Array.isArray(data) || count === null || count !== data.length) {
+    throw new Error("Incomplete catalog links read");
+  }
+  return mapCatalogLinkRows(data);
 }
 
 export async function createMobileTrainingRoutine(
@@ -531,15 +565,26 @@ export async function createMobileTrainingExercise(
   context: MobileSupabaseAuthenticatedContext,
 ): Promise<MobileTrainingExerciseMutationResponse> {
   const input = parseMobileTrainingExerciseCreate(payload);
-  const { data, error } = await context.supabase.rpc(
-    "mobile_create_training_exercise",
-    {
+  const { data, error } = input.catalogLink
+    ? await context.supabase.rpc("mobile_create_training_exercise_linked", {
       p_idempotency_key: input.idempotencyKey,
       p_exercise: input.publicExercise,
       p_routine_ids: input.routineIds,
-    },
-  );
-  if (error) throwTrainingMutationError(error, "Ya existe un ejercicio con ese nombre.");
+      p_catalog_link: input.catalogLink,
+    })
+    : await context.supabase.rpc(
+      "mobile_create_training_exercise",
+      {
+        p_idempotency_key: input.idempotencyKey,
+        p_exercise: input.publicExercise,
+        p_routine_ids: input.routineIds,
+      },
+    );
+  if (error) {
+    const conflict = input.catalogLink ? catalogLinkConflict(error) : undefined;
+    if (conflict) throw conflict;
+    throwTrainingMutationError(error, "Ya existe un ejercicio con ese nombre.");
+  }
   const result = parseIdempotentRpcRow(data);
   if (result.response_status !== 201) {
     throw new Error("Invalid exercise create status");
@@ -549,6 +594,46 @@ export async function createMobileTrainingExercise(
     throw new Error("Invalid exercise create body");
   }
   return result.response_body as MobileTrainingExerciseMutationResponse;
+}
+
+export async function setMobileTrainingExerciseCatalogLink(
+  id: unknown,
+  payload: unknown,
+  context: MobileSupabaseAuthenticatedContext,
+): Promise<MobileTrainingCatalogLinkStateDto> {
+  const exerciseId = parseMobileTrainingId(id, "El ejercicio");
+  const input = parseCatalogLinkSet(payload);
+  const { data, error } = await context.supabase.rpc("mobile_set_training_exercise_catalog_link", {
+    p_exercise_id: exerciseId,
+    p_catalog_ref: input.catalogRef,
+    p_catalog_version: input.catalogVersion,
+    p_expected_link_version: input.expectedLinkVersion,
+  });
+  if (error) {
+    const conflict = catalogLinkConflict(error);
+    if (conflict) throw conflict;
+    throwTrainingMutationError(error);
+  }
+  return parseDatabaseResponse(parseCatalogLinkState, data);
+}
+
+export async function clearMobileTrainingExerciseCatalogLink(
+  id: unknown,
+  payload: unknown,
+  context: MobileSupabaseAuthenticatedContext,
+): Promise<MobileTrainingCatalogLinkStateDto> {
+  const exerciseId = parseMobileTrainingId(id, "El ejercicio");
+  const input = parseCatalogLinkClear(payload);
+  const { data, error } = await context.supabase.rpc("mobile_clear_training_exercise_catalog_link", {
+    p_exercise_id: exerciseId,
+    p_expected_link_version: input.expectedLinkVersion,
+  });
+  if (error) {
+    const conflict = catalogLinkConflict(error);
+    if (conflict) throw conflict;
+    throwTrainingMutationError(error);
+  }
+  return parseDatabaseResponse(parseCatalogLinkState, data);
 }
 
 export async function patchMobileTrainingExercise(

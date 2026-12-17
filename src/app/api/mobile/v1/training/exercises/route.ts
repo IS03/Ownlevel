@@ -13,6 +13,7 @@ import {
   createMobileTrainingExercise,
   readMobileTrainingExercises,
 } from "@/lib/mobile-api/training-server";
+import { wantsCatalogLinks } from "@/lib/mobile-api/exercise-catalog-links";
 import {
   measurePerformance,
   requestPerformanceContext,
@@ -44,7 +45,9 @@ export async function GET(request: NextRequest) {
       read: (context) =>
         measurePerformance(
           { ...performanceBase, operation: "mobile.training.exercises.read", layer: "application" },
-          () => readMobileTrainingExercises(context, requestPerformance),
+          () => readMobileTrainingExercises(context, requestPerformance, {
+            catalogLinks: wantsCatalogLinks(request.nextUrl.searchParams),
+          }),
         ),
     },
   );

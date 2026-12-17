@@ -101,22 +101,24 @@ Igual que hoy más una clave hermana de `catalog`, con su propio resultado (si f
 
 - `expectedLinkVersion: null` significa «espero que nunca haya tenido vínculo» (no existe fila).
 - **Repetir es seguro sin clave de idempotencia [D]:** si el estado del servidor ya es el pedido (misma referencia y versión, o ya desvinculado), responde 200 con el estado actual aunque `expectedLinkVersion` no coincida. Así una respuesta perdida y su reintento no generan conflicto falso.
-- Respuesta 200: `{ "link": { ...como en la lectura... } }` o `{ "link": null, "linkVersion": 3 }` al desvincular.
+- Respuesta 200, siempre el estado completo: `{ "link": { ...como en la lectura... }, "linkVersion": 2 }`, o `{ "link": null, "linkVersion": 3 }` al desvincular (`linkVersion: null` si nunca tuvo vínculo).
 
-**Crear desde el catálogo y vincular, en una operación [D].** `POST /api/mobile/v1/training/exercises` acepta un campo opcional `catalogLink: { catalogRef, catalogVersion }`. El RPC de creación (versión nueva, la actual queda para clientes viejos) crea el ejercicio y la fila de vínculo en la misma transacción, con la misma `idempotencyKey` que ya usa la creación. Un reintento devuelve lo mismo sin duplicar (§5 de la spec: crear y asignar no se repite). Si el nombre está ocupado (§0.2), responde 422 con el código nuevo `EXERCISE_NAME_TAKEN` y el `exerciseId` del existente, para que el cliente ofrezca vincularlo.
+**Crear desde el catálogo y vincular, en una operación [D].** `POST /api/mobile/v1/training/exercises` acepta un campo opcional `catalogLink: { catalogRef, catalogVersion }`. El RPC de creación (versión nueva, la actual queda para clientes viejos) crea el ejercicio y la fila de vínculo en la misma transacción, con la misma `idempotencyKey` que ya usa la creación. Un reintento devuelve lo mismo sin duplicar (§5 de la spec: crear y asignar no se repite). Si el nombre está ocupado (§0.2), responde 409 con el código nuevo `EXERCISE_NAME_TAKEN` y `existingExerciseId`, para que el cliente ofrezca vincularlo. La respuesta 201 es la de hoy más `catalogLink`. La clave de idempotencia admite hasta 100 caracteres en este camino (la creación interna lleva un prefijo); sin `catalogLink` todo sigue igual, incluido el 400 por nombre ocupado.
 
 ### 2.3 Errores
 
-| Estado | Código | Cuándo | Qué hace Mobile |
+**Ajuste de implementación (PR 3):** se usan las convenciones vigentes de Mobile API v1 (no hay 422 ni 403 en la API): validación = 400 `VALIDATION_ERROR` con mensaje, ajeno o inexistente = 404 `NOT_FOUND` y conflictos de estado = 409 con su código. Los datos extra de un 409 van en la raíz del cuerpo.
+
+| Estado | `error` | Cuándo | Qué hace Mobile |
 |---|---|---|---|
-| 400 | `INVALID_REQUEST` | JSON mal formado, campos de más o de menos | Error de sistema, no reintenta. |
-| 404 | `EXERCISE_NOT_FOUND` | No existe **o no es del usuario** (mismo error: no filtra existencia ajena) | Relee la biblioteca. |
-| 409 | `CATALOG_LINK_CHANGED` | `expectedLinkVersion` no coincide y el estado actual no es el pedido. Devuelve el estado actual. | Muestra el estado del servidor (verdad del servidor) y deja elegir de nuevo. Sin reintento ciego. |
-| 422 | `INVALID_CATALOG_REF` | Formato de referencia o versión inválido | Error de sistema. |
-| 422 | `EXERCISE_ARCHIVED` | Vincular o cambiar sobre un archivado | Ofrece restaurar primero. |
-| 422 | `EXERCISE_NAME_TAKEN` | Crear desde el catálogo con nombre ocupado | Ofrece vincular el existente o cambiar el nombre. |
-| 401 / 403 | — | Regla vigente: token inválido, vencido o acceso denegado | Igual que la biblioteca actual (`use-exercise-library.ts`): una denegación explícita descarta los vínculos retenidos junto con el resto de la lectura protegida y cierra cualquier hoja con datos protegidos. Un fallo de red conserva lo confirmado. |
-| 5xx / red | — | — | Estado ambiguo: se relee antes de ofrecer reintentar. |
+| 400 | `VALIDATION_ERROR` | JSON mal formado, campos de más o de menos (incluido `userId`), ID no UUID, referencia o versión inválida | Error de sistema, no reintenta. |
+| 404 | `NOT_FOUND` | El ejercicio no existe **o no es del usuario** (mismo error: no filtra existencia ajena) | Relee la biblioteca. |
+| 409 | `CATALOG_LINK_CHANGED` | `expectedLinkVersion` no coincide y el estado actual no es el pedido. Trae `current: {link, linkVersion}`. | Muestra el estado del servidor (verdad del servidor) y deja elegir de nuevo. Sin reintento ciego. |
+| 409 | `EXERCISE_ARCHIVED` | Vincular o cambiar sobre un archivado | Ofrece restaurar primero. |
+| 409 | `EXERCISE_NAME_TAKEN` | Crear desde el catálogo con nombre ocupado. Trae `existingExerciseId`. | Ofrece vincular el existente o cambiar el nombre. |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | Misma clave de creación con otros datos | Error de sistema. |
+| 401 | `UNAUTHORIZED` | Sin token, token inválido o vencido. La API no responde 403. | Regla vigente del cliente (`use-exercise-library.ts`): una denegación explícita (401/403) descarta los vínculos retenidos junto con el resto de la lectura protegida y cierra cualquier hoja con datos protegidos. Un fallo de red conserva lo confirmado. |
+| 503 | `DATA_UNAVAILABLE` | Falla de la base o respuesta mal formada | Estado ambiguo: se relee antes de ofrecer reintentar. |
 
 La identidad sale del token Bearer; nunca se acepta `userId` del cliente.
 
