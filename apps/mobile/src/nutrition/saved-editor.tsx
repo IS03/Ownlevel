@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, GlassSurface, LoadingState, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppText, Button, GlassSurface, LoadingState, Skeleton, SkeletonRows, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { PersonalSavedMeal } from '@/api/nutrition-saved';
 import type { SavedController, SavedState } from './saved-controller';
@@ -194,7 +194,7 @@ export function SavedEditor({ controller, state }: { controller: SavedController
       {picker ? (
         <>
           <LibrarySearch label="Buscar alimento" value={search} onChange={setSearch} />
-          {state.pickerLoading ? <LoadingState label="Cargando alimentos" /> : null}
+          {state.pickerLoading ? <Skeleton label="Cargando alimentos" testID="saved-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}
           {state.pickerError || (state.pickerFoods === null && !state.pickerLoading) ? (
             <>
               <AppText>No hay una lectura confirmada de alimentos.</AppText>
@@ -235,7 +235,7 @@ export function SavedEditor({ controller, state }: { controller: SavedController
           <LibrarySearch label="Buscar guardada" value={state.search} onChange={(v) => controller.query(v)} />
           <LibraryFilter filter={state.filter} onChange={(f) => controller.setFilter(f)} />
           <NutritionGlassButton wide icon="plus" label="Nueva comida" onPress={locked ? undefined : create} />
-          {state.listLoading && !state.meals ? <LoadingState label="Cargando guardadas" /> : null}
+          {state.listLoading && !state.meals ? <Skeleton label="Cargando guardadas" testID="saved-list-loading"><SkeletonRows count={5} /></Skeleton> : null}
           {state.listError ? (
             <View style={shared.section}>
               <AppText accessibilityRole="alert">

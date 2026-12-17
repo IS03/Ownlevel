@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, LinearTransition } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, GlassSurface, LinkRow, LoadingState, SegmentedControl, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, Button, GlassSurface, LinkRow, SegmentedControl, Skeleton, SkeletonRows, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { PlateController, PlateState } from './plate-controller';
 import { itemEstimate, parsePlateQuantity, plateable, plateEstimate, plateStep, PLATE_MAX, sourceId, sourceName, sourceUnit, unitLabel,
@@ -163,7 +163,7 @@ function PlateEditorContent({ controller, state, externalLocked, visible, onClos
         <SegmentedControl accessibilityLabel="Qué sumar al plato" value={state.tab} options={TABS} onChange={tab => { haptics.selection(); controller.showTab(tab); }} />
         <MealSearch label={foodsTab ? 'Buscar en tus alimentos' : 'Buscar en tus comidas'} value={state.search} onChange={value => controller.query(value)} />
         {status}
-        {loading ? <LoadingState label={foodsTab ? 'Cargando tus alimentos' : 'Cargando tus comidas'} /> : null}
+        {loading ? <Skeleton label={foodsTab ? 'Cargando tus alimentos' : 'Cargando tus comidas'} testID="plate-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}
         {failed ? <View style={styles.inline}><AppText accessibilityRole="alert" style={styles.fill}>{have ? 'No pudimos actualizar esta lista. Mostramos la última.' : 'No pudimos cargar esta lista.'}</AppText>
           <Button label="Reintentar" variant="quiet" onPress={() => void (foodsTab ? controller.loadFoods() : controller.loadSaved())} /></View> : null}
       </View>}
