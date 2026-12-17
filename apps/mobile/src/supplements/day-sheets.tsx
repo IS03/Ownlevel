@@ -5,7 +5,7 @@ import { useMobileApi } from '@/api';
 import { SUPPLEMENT_UNITS, type SupplementUnit } from '@/api/supplements';
 import type { NutritionDayMeal } from '@/api/nutrition-day';
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
-import { AppIcon, AppText, Button, ChipGroup, InlineNotice, ListGroup, ListRow, SectionHeader, SheetHeader, spacing, TextField, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, ChipGroup, FieldRow, FormGroup, InlineNotice, ListRow, SectionHeader, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
 import { useNutritionDayResource } from '@/nutrition/day-resource';
 import type { SupplementController, SupplementState } from './controller';
 import {
@@ -53,12 +53,12 @@ function useNutritionGate(date: string, enabled: boolean): NutritionGate {
 function LinkMeals({ meals, mealId, onPick }: { meals: NutritionDayMeal[]; mealId: string | null; onPick: (id: string) => void }) {
   if (meals.length === 0) return <AppText muted variant="footnote">Ese día no tiene comidas tuyas para vincular.</AppText>;
   return (
-    <ListGroup>
+    <FormGroup>
       {meals.map(meal => (
         <Selectable key={meal.id} onPress={() => onPick(meal.id)} selected={mealId === meal.id} subtitle={meal.calories === null ? undefined : `${Math.round(meal.calories)} kcal`}
           testID={`supplement-meal-${meal.id}`} title={meal.title || meal.description || 'Comida'} />
       ))}
-    </ListGroup>
+    </FormGroup>
   );
 }
 
@@ -119,24 +119,26 @@ export function ConsumeBody({ controller, state, date, dateText, origin, onBack,
           <SectionHeader subtitle="Este día es anterior a su primera pauta: elegí en qué lo medís. No crea tomas pendientes." title="Unidad" />
           <ChipGroup accessibilityLabel="Unidad" disabled={busy} onChange={next => setUnitChoice(next)} options={SUPPLEMENT_UNITS.map(value => ({ value, label: unitOptionLabel(value) }))} value={unitChoice} />
           {unitChoice === 'custom' ? (
-            <TextField disabled={busy} error={submitted && explicit === null ? 'Escribí la unidad, hasta 24 caracteres.' : undefined} label="Nombre de la unidad" maxLength={24} onChangeText={setCustomLabel} placeholder="Ej.: sobre, medida" value={customLabel} />
+            <FormGroup><FieldRow disabled={busy} error={submitted && explicit === null ? 'Escribí la unidad, hasta 24 caracteres.' : undefined} label="Nombre de la unidad" maxLength={24} onChangeText={setCustomLabel} placeholder="Ej.: sobre, medida" value={customLabel} wide /></FormGroup>
           ) : null}
         </View>
       ) : null}
-      <TextField disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad"
-        numeric onChangeText={setQuantity} unit={unitLabelFor(unit, label, amount ?? 2)} value={quantity} />
-      <TextField disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint={past ? 'Este día ya pasó: sin hora queda como hora no registrada.' : 'Sin hora se guarda la del registro.'}
-        keyboardType="numbers-and-punctuation" label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+      <FormGroup>
+        <FieldRow disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad"
+          numeric onChangeText={setQuantity} unit={unitLabelFor(unit, label, amount ?? 2)} value={quantity} />
+        <FieldRow disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint={past ? 'Este día ya pasó: sin hora queda como hora no registrada.' : 'Sin hora se guarda la del registro.'}
+          keyboardType="numbers-and-punctuation" label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+      </FormGroup>
       {link ? (
         <View style={{ gap: spacing.sm }}>
           <SectionHeader subtitle={`Tiene ${link.food.name} vinculado. Elegí qué pasa con tu día: por defecto no suma nada.`} title="Nutrición" />
-          <ListGroup>
+          <FormGroup>
             <Selectable disabled={busy} onPress={() => setChoice('none')} selected={standing === 'none'} testID="supplement-choice-none" title="Solo suplemento" subtitle="No cambia tus comidas." />
             <Selectable disabled={busy || !nutritionOk || preview === null} onPress={() => setChoice('create')} selected={standing === 'create'} testID="supplement-choice-create"
               title="Registrar también como comida" subtitle={preview ? `Suma aprox. ${mealValuesText(preview)}. El valor final lo confirma el servidor.` : 'Con esa cantidad no suma calorías.'} />
             <Selectable disabled={busy || !nutritionOk} onPress={() => setChoice('link')} selected={standing === 'link' && mealPresent} testID="supplement-choice-link"
               title="Ya lo registré en una comida" subtitle="La vinculás, sin sumar de nuevo." />
-          </ListGroup>
+          </FormGroup>
           {gate.status === 'loading' ? <AppText muted variant="footnote">Revisando tus comidas del día…</AppText> : null}
           {gate.status === 'unavailable' ? (
             <InlineNotice message="No pudimos leer tus comidas de ese día, así que por ahora solo podés registrarlo como suplemento.">
@@ -182,10 +184,12 @@ export function CorrectBody({ controller, state, date, dateText, origin, onBack,
           <Button label="Ver lo actual" onPress={onReview} testID="supplement-review-event" variant="quiet" />
         </InlineNotice>
       ) : null}
-      <TextField disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad" numeric
-        onChangeText={setQuantity} unit={unitLabelFor(unit, event.customUnitLabel, amount ?? 2)} value={quantity} />
-      <TextField disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint="Vacío quita la hora declarada." keyboardType="numbers-and-punctuation"
-        label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+      <FormGroup>
+        <FieldRow disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad" numeric
+          onChangeText={setQuantity} unit={unitLabelFor(unit, event.customUnitLabel, amount ?? 2)} value={quantity} />
+        <FieldRow disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint="Vacío quita la hora declarada." keyboardType="numbers-and-punctuation"
+          label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+      </FormGroup>
       {nutrition ? (
         <AppText muted variant="footnote">
           {nutrition.mode === 'linked' ? 'Está vinculado a una de tus comidas: la comida no cambia.'
@@ -211,11 +215,11 @@ export function ActionsBody({ title, subtitle, actions, onBack, state, controlle
     <View style={{ gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xl }}>
       <SheetHeader backLabel="Volver" inset={false} onBack={onBack} subtitle={subtitle} title={title} />
       {controller && state.write !== 'idle' ? <WriteStatus controller={controller} state={state} /> : null}
-      <ListGroup>
+      <FormGroup>
         {actions.map(action => (
           <ListRow key={action.key} chevron={false} disabled={action.disabled || state.write !== 'idle'} onPress={action.onPress} subtitle={action.subtitle} testID={`supplement-action-${action.key}`} title={action.label} />
         ))}
-      </ListGroup>
+      </FormGroup>
     </View>
   );
 }
@@ -225,12 +229,12 @@ export function AdditionalBody({ supplements, dateText, onPick, onBack }: { supp
   return (
     <View style={{ gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xl }}>
       <SheetHeader backLabel="Volver" inset={false} onBack={onBack} subtitle={`${dateText} · Fuera de tu pauta: no suma a las tomas previstas del día.`} title="Registrar otra toma" />
-      <ListGroup>
+      <FormGroup>
         {supplements.map(s => (
           <ListRow key={s.id} icon={supplementIcon(s.iconKey)} onPress={() => onPick(s)} testID={`supplement-pick-${s.id}`} title={s.name}
             subtitle={s.archivedAt !== null ? 'Archivado' : s.version === null ? 'Sin pauta ese día' : undefined} />
         ))}
-      </ListGroup>
+      </FormGroup>
     </View>
   );
 }
