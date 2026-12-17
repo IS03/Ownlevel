@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View, useWindowDimensions, type RefreshControlPr
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { layout, typeScale } from './brand';
-import { GlassSurface } from './glass';
+import { GlassSurface, useReduceTransparency } from './glass';
 import { AppIcon, appIconSize } from './icons';
 import { AppText, ScrollScreen } from './primitives';
 import { ScrollEdgeBlur } from './scroll-edge';
@@ -21,6 +21,7 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
 }) {
   const { colors } = useOwnlevelTheme(), insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const { fontScale } = useWindowDimensions();
+  const reduceTransparency = useReduceTransparency();
   const scale = Math.max(1, fontScale);
   // The compact readers reserve space for the title or the fixed touch target. Wrapped titles use the measured height.
   const minimum = compact
@@ -47,7 +48,8 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
       },
       ...(refresh ? { refreshControl: cloneElement(refresh, { progressViewOffset: headerHeight }) } : {}),
     })}
-    <ScrollEdgeBlur visible={scrolled} height={headerHeight + spacing.sm} fade={spacing.md} testID="detail-scroll-edge" />
+    {/* With Reduce Transparency the whole header is solid, and the soft edge starts below it. */}
+    <ScrollEdgeBlur visible={scrolled} opaque height={headerHeight + (reduceTransparency ? spacing.md : spacing.sm)} fade={spacing.md} testID="detail-scroll-edge" />
     <View testID="detail-header" pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
       <View testID="detail-header-bar" pointerEvents="box-none" style={[styles.bar, { minHeight: minimum }]} onLayout={event => setMeasured(event.nativeEvent.layout.height)}>
         <Pressable accessibilityRole="button" accessibilityLabel="Volver" testID="detail-header-back" onPress={onBack}>
