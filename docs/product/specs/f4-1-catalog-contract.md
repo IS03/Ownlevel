@@ -1,6 +1,6 @@
 # F4.1 · Contrato del catálogo y del vínculo propio ↔ catálogo
 
-Estado: **diseño aprobado (decisiones del 17/12 en §6), sin implementar.** Nada de esto está aplicado: ni migración, ni API, ni script de importación. La migración se aplica solo con autorización aparte del PO. Fuentes: [spec de la biblioteca](exercise-library.md) (§5, §9, §11, §12 y decisiones vigentes), [auditoría F4.0](../f4-0-audit-2026-12-17.md) §1 (baseline) y el spike [#821](https://github.com/IS03/Ownlevel/pull/821) (`apps/mobile/src/catalog-spike/catalog-identity.ts`, sin mergear).
+Estado (18/12/2026): **EXPAND aplicado en producción** (#823, migración `exercise_catalog_links_expand`, con autorización del PO y controles previos y posteriores), **API desplegada** (#824) y **modelo Mobile en PR 5** (borrador, sin UI). Falta el PR 4 (importación): sin él el catálogo empaquetado está vacío. Fuentes: [spec de la biblioteca](exercise-library.md) (§5, §9, §11, §12 y decisiones vigentes), [auditoría F4.0](../f4-0-audit-2026-12-17.md) §1 (baseline) y el spike [#821](https://github.com/IS03/Ownlevel/pull/821) (`apps/mobile/src/catalog-spike/catalog-identity.ts`, sin mergear).
 
 Marcas: **[V]** verificado en el código de `main` (`a15e3b93`), **[I]** inferido, **[D]** decisión menor tomada en este documento (el PO puede revertirla), **[PO]** decisión material abierta (§6).
 
@@ -113,7 +113,7 @@ Igual que hoy más una clave hermana de `catalog`, con su propio resultado (si f
 |---|---|---|---|
 | 400 | `VALIDATION_ERROR` | JSON mal formado, campos de más o de menos (incluido `userId`), ID no UUID, referencia o versión inválida | Error de sistema, no reintenta. |
 | 404 | `NOT_FOUND` | El ejercicio no existe **o no es del usuario** (mismo error: no filtra existencia ajena) | Relee la biblioteca. |
-| 409 | `CATALOG_LINK_CHANGED` | `expectedLinkVersion` no coincide y el estado actual no es el pedido. Trae `current: {link, linkVersion}`. | Muestra el estado del servidor (verdad del servidor) y deja elegir de nuevo. Sin reintento ciego. |
+| 409 | `CATALOG_LINK_CHANGED` | `expectedLinkVersion` no coincide y el estado actual no es el pedido. Trae `current: {link, linkVersion}`. | Aplica `current` (verdad del servidor). Si ya es lo pedido, es éxito. Si no, **reintenta una sola vez** con la versión nueva (encargo de Dirección del 18/12, PR 5); un segundo 409 se muestra y deja elegir de nuevo. Nunca más de un reintento. |
 | 409 | `EXERCISE_ARCHIVED` | Vincular o cambiar sobre un archivado | Ofrece restaurar primero. |
 | 409 | `EXERCISE_NAME_TAKEN` | Crear desde el catálogo con nombre ocupado. Trae `existingExerciseId`. | Ofrece vincular el existente o cambiar el nombre. |
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Misma clave de creación con otros datos | Error de sistema. |

@@ -115,7 +115,10 @@ export type MobileApiMutationResult<T> =
         | 'SUPPLEMENT_CONTEXT_CHANGED'
         | 'SUPPLEMENT_NUTRITION_CHANGED'
         | 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED'
-        | 'SUPPLEMENT_DELETED';
+        | 'SUPPLEMENT_DELETED'
+        | 'CATALOG_LINK_CHANGED'
+        | 'EXERCISE_ARCHIVED'
+        | 'EXERCISE_NAME_TAKEN';
       message: string;
       data?: T;
       meta: MobileApiResultMeta;
