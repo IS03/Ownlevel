@@ -73,6 +73,8 @@ function RootNavigator() {
       <NoticesLifetime>
       <Stack screenOptions={screenOptions}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
+        {/* F4 spike (spike/f4-catalogo only, never merged): simulator harness, no API, no session needed. */}
+        {__DEV__ ? <Stack.Screen name="spike" options={{ headerShown: false }} /> : null}
         <Stack.Protected guard={!session}>
           <Stack.Screen name="(auth)" options={{ headerShown: false }} />
           <Stack.Screen name="auth" options={{ headerShown: false }} />

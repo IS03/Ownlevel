@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const { getDefaultConfig } = require('expo/metro-config');
 const { assertPublicEnv } = require('./src/config/public-env-policy');
@@ -14,4 +15,15 @@ config.watchFolders = [
   ...config.watchFolders,
   ...SHARED_SOURCE_FOLDERS.map((folder) => path.resolve(__dirname, '../..', folder)),
 ];
+// F4 spike (spike/f4-catalogo only, never merged): `ownlevel-catalog-local` is the git-ignored copy of the
+// provider sample (assets-local/, D1/D2) when it exists, else a committed empty stub.
+const LOCAL_CATALOG = path.resolve(__dirname, 'assets-local/repdb/index.js');
+const LOCAL_CATALOG_STUB = path.resolve(__dirname, 'src/catalog-spike/local-catalog-stub.ts');
+const upstreamResolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (moduleName === 'ownlevel-catalog-local') {
+    return { type: 'sourceFile', filePath: fs.existsSync(LOCAL_CATALOG) ? LOCAL_CATALOG : LOCAL_CATALOG_STUB };
+  }
+  return (upstreamResolveRequest ?? context.resolveRequest)(context, moduleName, platform);
+};
 module.exports = config;

@@ -1,0 +1,156 @@
+{
+  "_comment": "F4 spike (D1): IDs and git blob SHAs only. No provider content. The fetch script verifies every downloaded file against these hashes.",
+  "repository": "RepDB/exercise-dataset",
+  "commit": "240f80216db18050f19d9cd8402ca126476d2b96",
+  "data": {
+    "file": "exercises.json",
+    "blob": "0191a6969c28336dff0dfac34d3110de0c1f2091"
+  },
+  "exercises": [
+    {
+      "id": "bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bench-press-start.webp",
+          "blob": "c2503d3e7e95ed96b764cd8e7faf7144263114dd"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/bench-press-peak.webp",
+          "blob": "08d8fdbcb4efb57c13d34a95188ebf5eead427dc"
+        }
+      ]
+    },
+    {
+      "id": "incline-db-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-db-press-start.webp",
+          "blob": "f3c08dfb426a8145a3ea6a85ac4dd93dc4c8be71"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/incline-db-press-peak.webp",
+          "blob": "97a2a2d6fbf6fdd23b2251d25c0117d1e27e17f9"
+        }
+      ]
+    },
+    {
+      "id": "lat-pulldown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/lat-pulldown-start.webp",
+          "blob": "338fd608dd796b216a4ef378f8708e4d2a6d3eac"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/lat-pulldown-peak.webp",
+          "blob": "435242d4396b8ae90db8835710342af35480be8c"
+        }
+      ]
+    },
+    {
+      "id": "squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/squat-start.webp",
+          "blob": "4f8ab87a56fb29953972dd42ecf076aced46ebcf"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/squat-peak.webp",
+          "blob": "3e7c59940dfb60af29d08e6dc81654c5466f4b21"
+        }
+      ]
+    },
+    {
+      "id": "leg-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/leg-press-start.webp",
+          "blob": "69026013bd85545ac3df941d82b4d8dae4be7b95"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/leg-press-peak.webp",
+          "blob": "2ea7c1be8707a2fd1aae591640af9b486cb84ffb"
+        }
+      ]
+    },
+    {
+      "id": "romanian-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/romanian-deadlift-start.webp",
+          "blob": "a84e5ed9a49d54d61907ff230acad80a42ba92df"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/romanian-deadlift-peak.webp",
+          "blob": "389ecbee22f0b3c4357f0083c2538dce67e6b487"
+        }
+      ]
+    },
+    {
+      "id": "lateral-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/lateral-raise-start.webp",
+          "blob": "285e349c96c2fc483b62421bb8a90d8b4d15e594"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/lateral-raise-peak.webp",
+          "blob": "c3f207edd577cbfcd842cbd59b9e52cd5a157f99"
+        }
+      ]
+    },
+    {
+      "id": "bicep-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bicep-curl-start.webp",
+          "blob": "1e66499e4e1026e8e6547a5a5b386db3323ec9bd"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/bicep-curl-peak.webp",
+          "blob": "61f589258b0539ca4865d7413ba7b5f043326332"
+        }
+      ]
+    },
+    {
+      "id": "tricep-pushdown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/tricep-pushdown-start.webp",
+          "blob": "4b729656334fa80e32c272810c71f5b69a7bf130"
+        },
+        {
+          "pose": "peak",
+          "file": "images/flat/tricep-pushdown-peak.webp",
+          "blob": "4173c67fbc9895d5a7e7e8f4118034bcf96cd597"
+        }
+      ]
+    },
+    {
+      "id": "plank",
+      "images": [
+        {
+          "pose": "main",
+          "file": "images/flat/plank-main.webp",
+          "blob": "36748f8d5b8f70bc811f73aef40b77c713cec1b9"
+        }
+      ]
+    }
+  ]
+}
