@@ -1,3 +1,4 @@
+import { parseCatalogLinkTarget, type MobileTrainingCatalogLinkTarget } from "./exercise-catalog-links";
 import type { ExerciseMutationInput } from "../phase2/exercise-mutation";
 import { normalizeExerciseMutation } from "../phase2/exercise-mutation";
 import type { ExerciseRoutineMembership } from "../phase2/exercise-insights";
@@ -78,6 +79,8 @@ export type ParsedMobileTrainingExerciseCreate =
   ParsedMobileTrainingExerciseMutation & {
     routineIds: [] | [string];
     idempotencyKey: string;
+    /** F4.1: crear desde el catálogo y vincular en la misma operación. */
+    catalogLink?: MobileTrainingCatalogLinkTarget;
   };
 
 function mapReadResult<T, U>(
@@ -689,14 +692,15 @@ export function parseMobileTrainingExerciseCreate(
     "exercise",
     "routineIds",
     "idempotencyKey",
+    "catalogLink",
   ]);
   const parsed = parseMobileTrainingExerciseMutation(input.exercise);
   const routineIds = parseRoutineIds(input.routineIds, 1) as [] | [string];
-  return {
-    ...parsed,
-    routineIds,
-    idempotencyKey: parseMobileIdempotencyKey(input.idempotencyKey),
-  };
+  const idempotencyKey = parseMobileIdempotencyKey(input.idempotencyKey);
+  if (input.catalogLink === undefined) return { ...parsed, routineIds, idempotencyKey };
+  // La creación con vínculo usa una clave interna con prefijo: deja lugar dentro de los 128 caracteres.
+  if (idempotencyKey.length > 100) throw new MobileApiValidationError("La operación no es válida.");
+  return { ...parsed, routineIds, idempotencyKey, catalogLink: parseCatalogLinkTarget(input.catalogLink) };
 }
 
 export function parseMobileTrainingExercisePatch(

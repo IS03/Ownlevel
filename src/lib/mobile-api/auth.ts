@@ -60,7 +60,12 @@ export class MobileApiConflictError extends Error {
       | "SUPPLEMENT_NUTRITION_CHANGED"
       | "SUPPLEMENT_SCHEDULE_DAY_OBSERVED"
       | "SUPPLEMENT_DELETED"
+      | "CATALOG_LINK_CHANGED"
+      | "EXERCISE_ARCHIVED"
+      | "EXERCISE_NAME_TAKEN"
       = "IDEMPOTENCY_KEY_REUSED",
+    /** Datos extra del conflicto, en la raíz de la respuesta (por ejemplo el estado actual). */
+    public readonly details?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "MobileApiConflictError";
@@ -261,7 +266,7 @@ export async function handleMobileMutationRequest<TContext, TBody>(
     if (error instanceof MobileApiConflictError) {
       return {
         status: 409,
-        body: { error: error.code, message: error.message },
+        body: { ...error.details, error: error.code, message: error.message },
       };
     }
     return { status: 503, body: { error: "DATA_UNAVAILABLE" } };
