@@ -42,10 +42,10 @@ create index idx_exercise_catalog_links_user_ref on public.exercise_catalog_link
 
 ### 1.2 Seguridad
 
-- RLS activada, cuatro políticas `*_own` con `user_id = auth.uid()` (mismo patrón que `exercises`).
+- RLS activada, con una sola política de lectura `select_own` (`user_id = auth.uid()`).
 - Disparador `before insert or update`: el `exercise_id` tiene que pertenecer a `new.user_id` (mismo patrón que `routine_exercises_enforce_owner()` y `workout_sets_enforce_owner()`). Sin esto, alguien podría vincular un ejercicio ajeno conociendo su UUID.
-- Escritura solo por RPC `security invoker` (§2.2). Sin `service_role` en ningún camino de cliente.
-- `grant select, insert, update on ... to authenticated`; sin `delete` para el cliente (desvincular es un update). La baja de cuenta borra con su propia función.
+- Escritura solo por RPC (§2.2). Sin `service_role` en ningún camino de cliente.
+- `authenticated` solo tiene `select` sobre la tabla (con la política `select_own`); no puede insertar, actualizar ni borrar directo. **Ajuste de implementación (PR 2):** las tres RPC son `security definer` con `search_path` vacío, identidad desde `auth.uid()`, control de propiedad explícito (un ajeno recibe el mismo «no encontrado») y el mutex por usuario 412, el mismo que la baja de cuenta. Con `security invoker` el cliente necesitaría permisos de escritura sobre la tabla y podría saltarse el CAS por PostgREST. La baja de cuenta borra con su propia función.
 
 ### 1.3 Qué pasa en cada caso
 
