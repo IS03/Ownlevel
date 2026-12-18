@@ -1,0 +1,2353 @@
+{
+  "_comment": "F4.1 (D1): solo IDs, archivos y blob SHA del proveedor, más commit y versión. Ningún contenido del proveedor. import-catalog.mjs verifica cada archivo descargado contra estos hashes.",
+  "repository": "RepDB/exercise-dataset",
+  "commit": "240f80216db18050f19d9cd8402ca126476d2b96",
+  "catalogVersion": 1,
+  "entries": [
+    {
+      "ref": "ol:press-banca-barra",
+      "sourceId": "bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bench-press-start.webp",
+          "blob": "c2503d3e7e95ed96b764cd8e7faf7144263114dd"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bench-press-peak.webp",
+          "blob": "08d8fdbcb4efb57c13d34a95188ebf5eead427dc"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-banca-mancuernas",
+      "sourceId": "db-bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-bench-press-start.webp",
+          "blob": "a16a0b17db4ddab650ef52c6031bba50e79238fb"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-bench-press-peak.webp",
+          "blob": "4b14b183af3e3ef1e1618309ab1ce629e10e7a51"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-inclinado-barra",
+      "sourceId": "incline-bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-bench-press-start.webp",
+          "blob": "7379d370f90b3541729efab9d6082fac485ca970"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/incline-bench-press-peak.webp",
+          "blob": "af28e1159d77f4948a77b292f76a40766f0f7c88"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-inclinado-mancuernas",
+      "sourceId": "incline-db-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-db-press-start.webp",
+          "blob": "f3c08dfb426a8145a3ea6a85ac4dd93dc4c8be71"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/incline-db-press-peak.webp",
+          "blob": "97a2a2d6fbf6fdd23b2251d25c0117d1e27e17f9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-declinado-barra",
+      "sourceId": "decline-bench-press-barbell",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/decline-bench-press-barbell-start.webp",
+          "blob": "2318f2d9a55f87edbbf5b35bb17cfb557440e371"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/decline-bench-press-barbell-peak.webp",
+          "blob": "afb9de470c794dfef532771d172aff9136f8bca4"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-banca-smith",
+      "sourceId": "smith-machine-bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-bench-press-start.webp",
+          "blob": "d24b27f9d89052849ee8f4dffe7e564dee5c0ed4"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-bench-press-peak.webp",
+          "blob": "be276242f3b7b5af1c6f7cc1109348eed9d19dd6"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-inclinado-smith",
+      "sourceId": "smith-machine-incline-bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-incline-bench-press-start.webp",
+          "blob": "a9ec1f7f8223fb0fdc4cc4cb05ff8e77330232f1"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-incline-bench-press-peak.webp",
+          "blob": "c4bedfc04b983c448e443a49e9c4f3196d84e22c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-pecho-maquina",
+      "sourceId": "chest-press-machine",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/chest-press-machine-start.webp",
+          "blob": "b16bea762957bbe0935ca86da70b1cfb7beb024d"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/chest-press-machine-peak.webp",
+          "blob": "858a876594b19444ed439aa94f5b15026294719c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:aperturas-mancuernas",
+      "sourceId": "db-fly",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-fly-start.webp",
+          "blob": "bbc39fe4514321fa140c09b0a026be02b1af645b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-fly-peak.webp",
+          "blob": "1b46363ec11fd24b93697a8bb742c3c0f1391b05"
+        }
+      ]
+    },
+    {
+      "ref": "ol:aperturas-inclinadas-mancuernas",
+      "sourceId": "incline-dumbbell-fly",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-dumbbell-fly-start.webp",
+          "blob": "0abe535c56d95bb16b94c1daf9ec0d9f2c2eb105"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/incline-dumbbell-fly-peak.webp",
+          "blob": "81ffb128baf5cc135dfe6f37e7adbeb4a8dc7ba9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:cruce-poleas",
+      "sourceId": "cable-fly",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-fly-start.webp",
+          "blob": "34c2d796a7d94fb91e6208efabe5481fbd729e79"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-fly-peak.webp",
+          "blob": "a29fa662772bd76ea07b975bebc2a830919da1c8"
+        }
+      ]
+    },
+    {
+      "ref": "ol:aperturas-maquina",
+      "sourceId": "pec-deck",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/pec-deck-start.webp",
+          "blob": "de49c49f0ede36809011f1b67090bf4e807be81b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/pec-deck-peak.webp",
+          "blob": "ef5d7a0400a181104c28c9f202f2acfae70ed28c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:pullover-mancuerna",
+      "sourceId": "db-pullover",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-pullover-start.webp",
+          "blob": "495f27ce08b43859e8a0a1eaee4620662b3ef2fb"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-pullover-peak.webp",
+          "blob": "ce2f336682887fe159e025121b3bf586fc6de9dc"
+        }
+      ]
+    },
+    {
+      "ref": "ol:flexiones-brazos",
+      "sourceId": "push-up",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/push-up-start.webp",
+          "blob": "e5e74eccca2337ae25bf68b1144c099c21a4588b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/push-up-peak.webp",
+          "blob": "e91f7c15fab4bc83e96666157799d83d000e8b30"
+        }
+      ]
+    },
+    {
+      "ref": "ol:flexiones-inclinadas",
+      "sourceId": "incline-push-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-push-ups-start.webp",
+          "blob": "edd7f6c1c0cc4a43e1371fe3c6f28c2214f3acc1"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/incline-push-ups-peak.webp",
+          "blob": "671315a760a23047933f8679a31f6519be4e63c3"
+        }
+      ]
+    },
+    {
+      "ref": "ol:flexiones-rodillas",
+      "sourceId": "knee-push-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/knee-push-ups-start.webp",
+          "blob": "d12e0011d952175d6de1b768c39c94c5b96bebfe"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/knee-push-ups-peak.webp",
+          "blob": "9d670caa9322dbb7ee9259138c6b7c6ccada63ca"
+        }
+      ]
+    },
+    {
+      "ref": "ol:fondos-paralelas",
+      "sourceId": "dips",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/dips-start.webp",
+          "blob": "abb7381ecbb8b256342f181ed4d7ec05f024e9db"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/dips-peak.webp",
+          "blob": "d30a0e2c47f3bb4567847afdf6175c33b057c494"
+        }
+      ]
+    },
+    {
+      "ref": "ol:dominadas",
+      "sourceId": "pull-up",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/pull-up-start.webp",
+          "blob": "5529bd812a2af2ef5158eb174aba469aeb888076"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/pull-up-peak.webp",
+          "blob": "29b67a4eca23442759aabd5d1234c1c54e45917a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:dominadas-supinas",
+      "sourceId": "chin-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/chin-ups-start.webp",
+          "blob": "8f7ae2077915a5ba770186b38eaff49e5e266e00"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/chin-ups-peak.webp",
+          "blob": "140e763836deaf86635b525f0b51ade49a712d76"
+        }
+      ]
+    },
+    {
+      "ref": "ol:dominadas-asistidas-maquina",
+      "sourceId": "assisted-pull-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/assisted-pull-ups-start.webp",
+          "blob": "cdd52414069760369ce8b22d6235a0da90143b69"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/assisted-pull-ups-peak.webp",
+          "blob": "0aad986f7effe172d6d8c873b4440227cc3a8bed"
+        }
+      ]
+    },
+    {
+      "ref": "ol:dominadas-asistidas-banda",
+      "sourceId": "band-assisted-pull-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/band-assisted-pull-ups-start.webp",
+          "blob": "bd8703e8234c73b7447acc83ed0881eb7ec3cb2a"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/band-assisted-pull-ups-peak.webp",
+          "blob": "be397d4d8160d6a4d2b5589ecd3ed713ce475233"
+        }
+      ]
+    },
+    {
+      "ref": "ol:jalon-pecho-polea",
+      "sourceId": "lat-pulldown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/lat-pulldown-start.webp",
+          "blob": "338fd608dd796b216a4ef378f8708e4d2a6d3eac"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/lat-pulldown-peak.webp",
+          "blob": "435242d4396b8ae90db8835710342af35480be8c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:jalon-pecho-agarre-cerrado",
+      "sourceId": "close-grip-lat-pulldown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/close-grip-lat-pulldown-start.webp",
+          "blob": "7d766e07a9237dde88c98678ed65d64e004f3eb6"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/close-grip-lat-pulldown-peak.webp",
+          "blob": "71f26654082642887a93e54904d64a68487da096"
+        }
+      ]
+    },
+    {
+      "ref": "ol:jalon-pecho-agarre-supino",
+      "sourceId": "reverse-grip-lat-pulldown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/reverse-grip-lat-pulldown-start.webp",
+          "blob": "5985884bff0450ba3a351e0dfbb374986ab399ae"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/reverse-grip-lat-pulldown-peak.webp",
+          "blob": "d653feb460932094c136b93dc8e62f62845624bd"
+        }
+      ]
+    },
+    {
+      "ref": "ol:pullover-polea",
+      "sourceId": "straight-arm-pulldown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/straight-arm-pulldown-start.webp",
+          "blob": "9194455e5fa2616e28bda684de9bf8d2efff9f46"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/straight-arm-pulldown-peak.webp",
+          "blob": "a4eae6586199495e5107fded65cc040c3cedd934"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-sentado-polea",
+      "sourceId": "seated-cable-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/seated-cable-row-start.webp",
+          "blob": "130a77aa3e635cd8b4338dd40237363679a64eb0"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/seated-cable-row-peak.webp",
+          "blob": "5c5c787006400f79de3dbe5efbc860b471c83ecb"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-unilateral-polea",
+      "sourceId": "one-arm-seated-cable-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/one-arm-seated-cable-row-start.webp",
+          "blob": "94f9ab9f176b50eb51fe299d6a40016b7df652f7"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/one-arm-seated-cable-row-peak.webp",
+          "blob": "30438b3fa8e3d5e709ca6538861af297dfaa06d0"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-barra",
+      "sourceId": "barbell-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/barbell-row-start.webp",
+          "blob": "04fc7269d7a2dca5fb5056421bfb508c6490d8df"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/barbell-row-peak.webp",
+          "blob": "918a58e2d13fd1a83f0f700fe776d11ae8ded1df"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-supino-barra",
+      "sourceId": "reverse-grip-bent-over-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/reverse-grip-bent-over-row-start.webp",
+          "blob": "03dbd80fd5399dab1d4f486b477968e7ce1a7921"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/reverse-grip-bent-over-row-peak.webp",
+          "blob": "bf5bc18f5c5e7aa03ffb248d6b8b09b85a8ddd20"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-barra-t",
+      "sourceId": "t-bar-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/t-bar-row-start.webp",
+          "blob": "c3ec0bf7a7e7cbf87c941971a70cf0091c605958"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/t-bar-row-peak.webp",
+          "blob": "627ef97393cbabc4ec6add7fc47f6dfb4e178516"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-mancuerna-unilateral",
+      "sourceId": "single-arm-db-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/single-arm-db-row-start.webp",
+          "blob": "4708d24965583efd8f597bc9a3d2defe4eb5093b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/single-arm-db-row-peak.webp",
+          "blob": "b9b7ebcb55eccf5baf730810b3d6b4c806c6a21a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-inclinado-mancuernas",
+      "sourceId": "bent-over-db-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bent-over-db-row-start.webp",
+          "blob": "6f13cb97ea0de04c6da7f5fe90c9fcd7d0fe1bf6"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bent-over-db-row-peak.webp",
+          "blob": "1271bdee0982d03ddd7d63ca2822013da6732096"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-apoyado-banco-mancuernas",
+      "sourceId": "chest-supported-db-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/chest-supported-db-row-start.webp",
+          "blob": "a9dbda9c2bb8f987a1b996409c4e72c7f4201997"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/chest-supported-db-row-peak.webp",
+          "blob": "188a181befdece52ad9d63f70a67973cbdd29cfa"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-maquina",
+      "sourceId": "chest-supported-machine-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/chest-supported-machine-row-start.webp",
+          "blob": "5519331f86bd2a9e815f26d151e1572ad388fd59"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/chest-supported-machine-row-peak.webp",
+          "blob": "14321a181fa04a66f356a3d092fe6423b72f151d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-invertido",
+      "sourceId": "inverted-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/inverted-row-start.webp",
+          "blob": "2e8fb1155cfa5623f4910f63ac13130d62640aa9"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/inverted-row-peak.webp",
+          "blob": "1d1f7a26cb6f09eff8ccb3e88973ce632747f79e"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-banda",
+      "sourceId": "banded-standing-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/banded-standing-row-start.webp",
+          "blob": "8b138829de3ec96629828d28fafb4a0c08a68ecd"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/banded-standing-row-peak.webp",
+          "blob": "d0a68f71df1c762c2a62ebc9b88a60ad88d5d168"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-barra",
+      "sourceId": "deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/deadlift-start.webp",
+          "blob": "f1cfcaf864d84de7bdfc7976c9f2b9e7a3349a18"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/deadlift-peak.webp",
+          "blob": "f65bc5add7cbc18f24913fc3971301900c7d6676"
+        }
+      ]
+    },
+    {
+      "ref": "ol:hiperextensiones-lumbares",
+      "sourceId": "back-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/back-extension-start.webp",
+          "blob": "85a63767b82ced52f49463f8924fa6ac978e5596"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/back-extension-peak.webp",
+          "blob": "1e4ecec00ccd87770209bb5a47a2c2f2af78bf9c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-lumbar-maquina",
+      "sourceId": "machine-back-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-back-extension-start.webp",
+          "blob": "180a61b8edc11bb1be1b2531a5dcf4be3bad7dc4"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-back-extension-peak.webp",
+          "blob": "09e56adf518e8e3484dcb9e5ca673094e9f6e378"
+        }
+      ]
+    },
+    {
+      "ref": "ol:encogimientos-barra",
+      "sourceId": "shrug",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/shrug-start.webp",
+          "blob": "575aeeae89c734c2a1faa188c2aa2288c635b93a"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/shrug-peak.webp",
+          "blob": "70afd68153e6631351e03b7f789baf6e1e517ba4"
+        }
+      ]
+    },
+    {
+      "ref": "ol:encogimientos-mancuernas",
+      "sourceId": "db-shrug",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-shrug-start.webp",
+          "blob": "65d4cbdb8ffcfeb76d4297951d1ae7a375ab3913"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-shrug-peak.webp",
+          "blob": "7c650d32a4fd386254290b50c8703c4c9e5cc23d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:paseo-granjero-mancuernas",
+      "sourceId": "dumbbell-farmers-walk",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/dumbbell-farmers-walk-main.webp",
+          "blob": "e2fc34a04820d5f21393ee13ca280c5a7e129c37"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-barra",
+      "sourceId": "squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/squat-start.webp",
+          "blob": "4f8ab87a56fb29953972dd42ecf076aced46ebcf"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/squat-peak.webp",
+          "blob": "3e7c59940dfb60af29d08e6dc81654c5466f4b21"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-frontal-barra",
+      "sourceId": "front-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/front-squat-start.webp",
+          "blob": "b4b695d7eafe7b41cd09bed49c8d6fa0359de7c2"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/front-squat-peak.webp",
+          "blob": "5b5adf05db70e8b46ce174036b16df753b24b8e8"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-smith",
+      "sourceId": "smith-machine-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-squat-start.webp",
+          "blob": "9a3fcb64dc4a54582735748a8a9892e49e6e4258"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-squat-peak.webp",
+          "blob": "f634efbf4634c831fce1c5b1c189845634b5870f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-goblet-mancuerna",
+      "sourceId": "db-goblet-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-goblet-squat-start.webp",
+          "blob": "3ea69656ee31f07eb1ac94303c8ba906e623486f"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-goblet-squat-peak.webp",
+          "blob": "37e475ca076f11c6e11f8e5ccd14f6b83fb4982d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-sumo-mancuerna",
+      "sourceId": "db-sumo-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-sumo-squat-start.webp",
+          "blob": "86ae84636589ca6a9e016c42eed2c160900bb7e2"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-sumo-squat-peak.webp",
+          "blob": "a9a5d737831ff801cb9ec9ade19cbb1b1786b765"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-peso-corporal",
+      "sourceId": "bodyweight-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bodyweight-squat-start.webp",
+          "blob": "bcecfb2aa4ef5c6c2e85b1f4b14b4d6a84ddecbb"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bodyweight-squat-peak.webp",
+          "blob": "528899bf9dbbb3455d2848c24c01d8a46278e107"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-hack-maquina",
+      "sourceId": "hack-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hack-squat-start.webp",
+          "blob": "730df625d63fe59daff7cc2db9069deb7b9e66d5"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hack-squat-peak.webp",
+          "blob": "f33bd6b4eb53a6f20727e74e368d2c645917b949"
+        }
+      ]
+    },
+    {
+      "ref": "ol:prensa-piernas",
+      "sourceId": "leg-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/leg-press-start.webp",
+          "blob": "69026013bd85545ac3df941d82b4d8dae4be7b95"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/leg-press-peak.webp",
+          "blob": "2ea7c1be8707a2fd1aae591640af9b486cb84ffb"
+        }
+      ]
+    },
+    {
+      "ref": "ol:prensa-horizontal",
+      "sourceId": "horizontal-leg-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/horizontal-leg-press-start.webp",
+          "blob": "3653837dd3c17ff2e3d8976d7c71fee105b177b1"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/horizontal-leg-press-peak.webp",
+          "blob": "6674b1c932207f63d4583b96374dd89c0d7ed736"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-isometrica-pared",
+      "sourceId": "wall-sit",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/wall-sit-main.webp",
+          "blob": "290e495e2ec49ab0573956b41a3cc07ec379099d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-cuadriceps-maquina",
+      "sourceId": "leg-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/leg-extension-start.webp",
+          "blob": "4448b29c3b00e27caa8557e9269363aa8bc61309"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/leg-extension-peak.webp",
+          "blob": "914120a8d1012e66825c1347fd86130c1599623e"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-femoral-acostado-maquina",
+      "sourceId": "leg-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/leg-curl-start.webp",
+          "blob": "dca3c42396bacf920287d779c5e7e464b6efc28b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/leg-curl-peak.webp",
+          "blob": "ba3a74ccff8961c619a4f6ca60fa416a81f883e4"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-femoral-sentado-maquina",
+      "sourceId": "seated-leg-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/seated-leg-curl-start.webp",
+          "blob": "0282e21d1b0ddf9b3337eb6f4e4f0fe786b77e61"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/seated-leg-curl-peak.webp",
+          "blob": "b683b100e4835c3e3b19af5ae82250d35b48f3f7"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-nordico",
+      "sourceId": "nordic-hamstring-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/nordic-hamstring-curl-start.webp",
+          "blob": "6bbe7ffa28a692ad4f021d67f9bdf2c1ab0110a3"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/nordic-hamstring-curl-peak.webp",
+          "blob": "0f1395e18d097a6dd6da74daedf0a1b842997b64"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-rumano-barra",
+      "sourceId": "romanian-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/romanian-deadlift-start.webp",
+          "blob": "a84e5ed9a49d54d61907ff230acad80a42ba92df"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/romanian-deadlift-peak.webp",
+          "blob": "389ecbee22f0b3c4357f0083c2538dce67e6b487"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-rumano-mancuernas",
+      "sourceId": "dumbbell-romanian-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/dumbbell-romanian-deadlift-start.webp",
+          "blob": "fac3401199b53d3c12be484a20a5468653896aa1"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/dumbbell-romanian-deadlift-peak.webp",
+          "blob": "471fca5d949192b1cc4f790c7ff7e4d437638a89"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-rumano-una-pierna-mancuerna",
+      "sourceId": "single-leg-romanian-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/single-leg-romanian-deadlift-start.webp",
+          "blob": "c738b34e0444d9108cba6e1cbd8dfd4ce065bb4f"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/single-leg-romanian-deadlift-peak.webp",
+          "blob": "73391872474298a172180c972ab453cff9ec4c55"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-sumo-barra",
+      "sourceId": "sumo-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/sumo-deadlift-start.webp",
+          "blob": "78fd61f9b1e8a66b6507519a77039ff243bf6dee"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/sumo-deadlift-peak.webp",
+          "blob": "1ac4f97d282f2848238391270feb821b2df0fda9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:peso-muerto-barra-hexagonal",
+      "sourceId": "hex-bar-deadlift",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hex-bar-deadlift-start.webp",
+          "blob": "98ce2f84cd4cf9a34acf15f64d7d5dca7462289a"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hex-bar-deadlift-peak.webp",
+          "blob": "3289f75554ec266c972065d3a9016d0952fe41dd"
+        }
+      ]
+    },
+    {
+      "ref": "ol:buenos-dias-barra",
+      "sourceId": "good-morning",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/good-morning-start.webp",
+          "blob": "f7a829ea0756ef92651dd64d14a11eb0398e83de"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/good-morning-peak.webp",
+          "blob": "5f3d5b324babde7149583d378b6c907a0adad56f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:hip-thrust-barra",
+      "sourceId": "hip-thrust",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hip-thrust-start.webp",
+          "blob": "96c3b0e398b697d87087005581bfce68302e0059"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hip-thrust-peak.webp",
+          "blob": "3db90d9e47fb7eb13262dee737516c1914eb2302"
+        }
+      ]
+    },
+    {
+      "ref": "ol:hip-thrust-smith",
+      "sourceId": "smith-machine-hip-thrust",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-hip-thrust-start.webp",
+          "blob": "8762c097a2790dc05cab3db6b6d3ed6138f19c89"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-hip-thrust-peak.webp",
+          "blob": "4a1f3835d4cb3f7e88a77ab8e5800988727ccf3e"
+        }
+      ]
+    },
+    {
+      "ref": "ol:hip-thrust-maquina",
+      "sourceId": "plate-loaded-glute-drive",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/plate-loaded-glute-drive-start.webp",
+          "blob": "e21f86ead542b1542009acfa0eb49d7ec3a92c92"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/plate-loaded-glute-drive-peak.webp",
+          "blob": "25292ee2004e26f98d301b7af1f581953c3a2207"
+        }
+      ]
+    },
+    {
+      "ref": "ol:puente-gluteos",
+      "sourceId": "glute-bridge",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/glute-bridge-start.webp",
+          "blob": "e01c3f0986246802cd8f9dab88bf8369a32b350d"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/glute-bridge-peak.webp",
+          "blob": "3183c43865bc4fba8a00d94ac603470e65ccf055"
+        }
+      ]
+    },
+    {
+      "ref": "ol:swing-kettlebell",
+      "sourceId": "kettlebell-swing",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/kettlebell-swing-start.webp",
+          "blob": "3b0de6644bba42a31cb4c2f39721f569cc7dad61"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/kettlebell-swing-peak.webp",
+          "blob": "c3b748e73e453c2b9d078fd160e05d647ead133f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:patada-gluteo-polea",
+      "sourceId": "cable-kickback",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-kickback-start.webp",
+          "blob": "a1ab10d02064cd9d4d7bdf0882547974bc160236"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-kickback-peak.webp",
+          "blob": "f84108e3a50920c46b5d60f61f01315cabb2545e"
+        }
+      ]
+    },
+    {
+      "ref": "ol:caminata-lateral-banda",
+      "sourceId": "banded-lateral-walk",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/banded-lateral-walk-start.webp",
+          "blob": "0d93e22775a06557eff87f7c57d8dc5c24ad956b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/banded-lateral-walk-peak.webp",
+          "blob": "0ed4b9586b450846ca77726e9e62a6bcd0d186cf"
+        }
+      ]
+    },
+    {
+      "ref": "ol:abduccion-cadera-maquina",
+      "sourceId": "hip-abduction",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hip-abduction-start.webp",
+          "blob": "1a7b98b68727f0f0d070623059a41772f198c734"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hip-abduction-peak.webp",
+          "blob": "85c7a9609d97053260a7450b462153ea3eaabe5f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:aduccion-cadera-maquina",
+      "sourceId": "hip-adduction",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hip-adduction-start.webp",
+          "blob": "1ac782eb2e21556ac8b3a7aa030f65ab0863be0e"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hip-adduction-peak.webp",
+          "blob": "6f579314860874f48677f4735c89ef11fb4cd90b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:estocadas-mancuernas",
+      "sourceId": "db-lunge",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-lunge-start.webp",
+          "blob": "a960a344d3ebfc98dbb7682b5e4f315d2f0d5c4c"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-lunge-peak.webp",
+          "blob": "c168cc0992e1caccbafa95e0cb3d47788995312b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:estocadas-barra",
+      "sourceId": "barbell-lunge",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/barbell-lunge-start.webp",
+          "blob": "49418cbacae3f571f7e866c15d75a965e4d0890b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/barbell-lunge-peak.webp",
+          "blob": "26996ad53201c67d41524bec72c76487c7758ed5"
+        }
+      ]
+    },
+    {
+      "ref": "ol:estocadas-caminando",
+      "sourceId": "walking-lunge",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/walking-lunge-start.webp",
+          "blob": "4831326b91796e27f84c8b0e9b931509769e163f"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/walking-lunge-peak.webp",
+          "blob": "085f6f2729531b09296d15c5098802a641f27f61"
+        }
+      ]
+    },
+    {
+      "ref": "ol:estocadas-atras-mancuernas",
+      "sourceId": "reverse-lunge",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/reverse-lunge-start.webp",
+          "blob": "cf3b68124ca264402085ec1af73a4d05f6f9f1c0"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/reverse-lunge-peak.webp",
+          "blob": "8f0ec7d188ac45dc2d89511b8c0238904367750a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:sentadilla-bulgara-mancuernas",
+      "sourceId": "bulgarian-split-squat",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bulgarian-split-squat-start.webp",
+          "blob": "4a84b24c2f628528bae667ca69de0c6fc45b81fd"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bulgarian-split-squat-peak.webp",
+          "blob": "851216c0ff81d09f77941e741254058dd6e53573"
+        }
+      ]
+    },
+    {
+      "ref": "ol:subidas-cajon",
+      "sourceId": "step-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/step-ups-start.webp",
+          "blob": "72d06f26ca97e2c8d364c926ca9ee38ab8ee8302"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/step-ups-peak.webp",
+          "blob": "ec4bafa9fff354cbd8f3943a84b1b961391d1579"
+        }
+      ]
+    },
+    {
+      "ref": "ol:gemelos-parado-maquina",
+      "sourceId": "standing-calf-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/standing-calf-raise-start.webp",
+          "blob": "c0282fa81707ffec2c7337d7ac452fc6422c0080"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/standing-calf-raise-peak.webp",
+          "blob": "3baaf8b51a15731151cb57249c506d7960d74e95"
+        }
+      ]
+    },
+    {
+      "ref": "ol:gemelos-sentado-maquina",
+      "sourceId": "seated-calf-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/seated-calf-raise-start.webp",
+          "blob": "4d57730e842e0aca9e0f925c9520c7465a477290"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/seated-calf-raise-peak.webp",
+          "blob": "4dcdcd6063da77c157729e9d48d5d77eb4ac1adf"
+        }
+      ]
+    },
+    {
+      "ref": "ol:gemelos-smith",
+      "sourceId": "smith-machine-calf-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-calf-raise-start.webp",
+          "blob": "8242bde27a96a2278294308a7e7dfe9c8ee67bb2"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-calf-raise-peak.webp",
+          "blob": "e87d1733c31045e6032427cd5f5da1f17408c489"
+        }
+      ]
+    },
+    {
+      "ref": "ol:gemelos-peso-corporal",
+      "sourceId": "bodyweight-calf-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bodyweight-calf-raise-start.webp",
+          "blob": "3157d470681436eaa45f1408c051484d3ab755d9"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bodyweight-calf-raise-peak.webp",
+          "blob": "6fe5bbcd08941bd26f60aa644178ebbd8ebe343a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-militar-barra",
+      "sourceId": "ohp",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/ohp-start.webp",
+          "blob": "90180bc4f858da671d0da74d1d13ed9249f2d292"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/ohp-peak.webp",
+          "blob": "b439dc6066903895f9e5b01d709d695bc47a4aeb"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-tras-nuca-barra",
+      "sourceId": "behind-the-neck-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/behind-the-neck-press-start.webp",
+          "blob": "ccd65bb5a54c1d96b185aed9679304eaff8b17d1"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/behind-the-neck-press-peak.webp",
+          "blob": "1e5e2daf1ba78f4f8fbaa23386c0b9689abb9ae0"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-hombros-mancuernas",
+      "sourceId": "dumbbell-shoulder-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/dumbbell-shoulder-press-start.webp",
+          "blob": "36b8dc189a97dd7d06ce37a2432818da3e90bfc8"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/dumbbell-shoulder-press-peak.webp",
+          "blob": "e769a75749c72fb8e9538266e845d3180bc9a7ec"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-arnold-mancuernas",
+      "sourceId": "arnold-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/arnold-press-start.webp",
+          "blob": "a5daf8cda459cb194b05782d8793850b8aecf409"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/arnold-press-peak.webp",
+          "blob": "b3349f9bf1c7702ee8911988127dd54beda49e95"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-hombros-maquina",
+      "sourceId": "machine-shoulder-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-shoulder-press-start.webp",
+          "blob": "6adac9bdb9c8fbbf77f0963ead1797d3559bac50"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-shoulder-press-peak.webp",
+          "blob": "19939c5ab4d995b9da2d56f1fad6fb37128fc768"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-hombros-smith",
+      "sourceId": "smith-machine-shoulder-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/smith-machine-shoulder-press-start.webp",
+          "blob": "c2ef2a760ef4990c4aa05beac6682604dee5177b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/smith-machine-shoulder-press-peak.webp",
+          "blob": "b87e9d35e0b22e92b90d3bc5d1e526c4d22d054b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-landmine-barra",
+      "sourceId": "landmine-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/landmine-press-start.webp",
+          "blob": "f3877ab3604061980e20551525f971cc980b0724"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/landmine-press-peak.webp",
+          "blob": "32e1b49aad3c1d778c8af1233b780f48d1798196"
+        }
+      ]
+    },
+    {
+      "ref": "ol:flexiones-pica",
+      "sourceId": "pike-push-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/pike-push-ups-start.webp",
+          "blob": "b0a08cce650e69422aace4e2933e463aa211c219"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/pike-push-ups-peak.webp",
+          "blob": "870a3231f40b0565c9593663cb106a3af48f68ad"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-laterales-mancuernas",
+      "sourceId": "lateral-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/lateral-raise-start.webp",
+          "blob": "285e349c96c2fc483b62421bb8a90d8b4d15e594"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/lateral-raise-peak.webp",
+          "blob": "c3f207edd577cbfcd842cbd59b9e52cd5a157f99"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-laterales-polea",
+      "sourceId": "cable-lateral-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-lateral-raise-start.webp",
+          "blob": "a5015611ca1c66b2e9766c45d50d22fea2ce1283"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-lateral-raise-peak.webp",
+          "blob": "4389a08ce3392f146f47d3625b9e77daf035afac"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-laterales-maquina",
+      "sourceId": "plate-loaded-lateral-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/plate-loaded-lateral-raise-start.webp",
+          "blob": "5a6ce1ac624cab0df0bb49da842f4c473005b929"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/plate-loaded-lateral-raise-peak.webp",
+          "blob": "53aa498c0aeac697d6c803002c404a26357bb17d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-frontales-mancuernas",
+      "sourceId": "dumbbell-front-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/dumbbell-front-raise-start.webp",
+          "blob": "c398b45de2fbfd7fc41f682a4a33adb3cb4eaade"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/dumbbell-front-raise-peak.webp",
+          "blob": "a1a04bc34ca98cef2ff500bf2c2a83bb46dcd108"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-posteriores-mancuernas",
+      "sourceId": "rear-delt-fly",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/rear-delt-fly-start.webp",
+          "blob": "853552b9cf3df68b2a3f9b53dd2a58ff785699da"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/rear-delt-fly-peak.webp",
+          "blob": "d158b390ff63b27c3a0f39403943bf46abaab462"
+        }
+      ]
+    },
+    {
+      "ref": "ol:vuelos-posteriores-maquina",
+      "sourceId": "machine-reverse-fly",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-reverse-fly-start.webp",
+          "blob": "3bb102f07d6b7ac18087136b477e37ff9504b684"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-reverse-fly-peak.webp",
+          "blob": "49f793495e12ba2b8ec8f3c7f3fb346c2fb85a40"
+        }
+      ]
+    },
+    {
+      "ref": "ol:face-pull-polea",
+      "sourceId": "face-pull",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/face-pull-start.webp",
+          "blob": "e32effe1bf360ac4a5b1367edc0c96320a71b1aa"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/face-pull-peak.webp",
+          "blob": "2708575880a5d4e25463740f34803173ba60a70a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:aperturas-banda",
+      "sourceId": "band-pull-apart",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/band-pull-apart-start.webp",
+          "blob": "a205d1eec08b4877ca68e8deedc31c3090f27d01"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/band-pull-apart-peak.webp",
+          "blob": "01b0809aaaef45088f68b36e9a2524012e92a6e0"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-al-menton-barra",
+      "sourceId": "upright-row",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/upright-row-start.webp",
+          "blob": "6ab190078cc8afb3b415f822ea9bad1065909edd"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/upright-row-peak.webp",
+          "blob": "074121a1e9fd24a661e7e113bb9f960314f5e7ec"
+        }
+      ]
+    },
+    {
+      "ref": "ol:rotacion-externa-polea",
+      "sourceId": "cable-external-rotation",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-external-rotation-start.webp",
+          "blob": "027c06ca13c655a9b76671b98e2e87084800f7cc"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-external-rotation-peak.webp",
+          "blob": "fa125213d6c12ad11372b9e5cbd4c1af50829001"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-biceps-barra",
+      "sourceId": "barbell-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/barbell-curl-start.webp",
+          "blob": "28c4ba43bbaa67a3d39bedcffa1783b2cd6ca3f5"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/barbell-curl-peak.webp",
+          "blob": "e1db4db2d976c4a886ee167b17b03e71174a3bf3"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-biceps-barra-w",
+      "sourceId": "ez-bar-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/ez-bar-curl-start.webp",
+          "blob": "5c9d977a6f4e2a330205204445b5196068ba2878"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/ez-bar-curl-peak.webp",
+          "blob": "378a8cccde097fccf95d06645f008ec6d63f06b6"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-biceps-mancuernas",
+      "sourceId": "bicep-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bicep-curl-start.webp",
+          "blob": "1e66499e4e1026e8e6547a5a5b386db3323ec9bd"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bicep-curl-peak.webp",
+          "blob": "61f589258b0539ca4865d7413ba7b5f043326332"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-martillo-mancuernas",
+      "sourceId": "hammer-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hammer-curl-start.webp",
+          "blob": "6acf4982ac41f90fadadfcef6660d804f75e7af4"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hammer-curl-peak.webp",
+          "blob": "22f5100965f1cc6789777ec5a19d1d576600040f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-martillo-polea",
+      "sourceId": "cable-hammer-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-hammer-curl-start.webp",
+          "blob": "c1f8cbbe80c5140e61b53c6d2f10385bba5238f3"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-hammer-curl-peak.webp",
+          "blob": "a6e12795276b90aef54a91be5e087896ef6405b9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-concentrado-mancuerna",
+      "sourceId": "concentration-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/concentration-curl-start.webp",
+          "blob": "3320094f8079823170ccd1134af111bd3e4e64f2"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/concentration-curl-peak.webp",
+          "blob": "5c8d0c5bfcd83e177ee84b53e0ce2327ee5cea5a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-scott-barra-w",
+      "sourceId": "preacher-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/preacher-curl-start.webp",
+          "blob": "9cd2f2be905512c273055e3746212a3d7596033b"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/preacher-curl-peak.webp",
+          "blob": "9cf5657caab2753453cbac482686626e24b64229"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-scott-mancuerna",
+      "sourceId": "db-preacher-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-preacher-curl-start.webp",
+          "blob": "24a66bbcbac9b558cc1b29c0a444dabe151cffd6"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-preacher-curl-peak.webp",
+          "blob": "ed07e149cf5ceaf14a330d9853434db9df468400"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-biceps-maquina",
+      "sourceId": "machine-bicep-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-bicep-curl-start.webp",
+          "blob": "9c67f339ffb32889025d3461f6760764a35c8e6d"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-bicep-curl-peak.webp",
+          "blob": "3468a1e90c128dea438b7993a607790e7052fc16"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-biceps-polea",
+      "sourceId": "cable-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-curl-start.webp",
+          "blob": "c4bc7aad60132c770e0f1b0d8c7371bef638238f"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-curl-peak.webp",
+          "blob": "80c8146f6498fd851e3e6e23fff2077698bd7f80"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-inclinado-mancuernas",
+      "sourceId": "incline-db-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/incline-db-curl-start.webp",
+          "blob": "0b8cf6e9a2093a7457d8aa0a300f6512a1c8e4ff"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/incline-db-curl-peak.webp",
+          "blob": "9c6a4c4adab3c5aac1e5f06dddc4410a925bbe8b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-invertido-barra",
+      "sourceId": "reverse-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/reverse-curl-start.webp",
+          "blob": "86dd0bd10390a4779647ae79520880a5ada18518"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/reverse-curl-peak.webp",
+          "blob": "6bab8d6c94cdbde3e07e800092ba4351d2827442"
+        }
+      ]
+    },
+    {
+      "ref": "ol:curl-muneca-barra",
+      "sourceId": "barbell-wrist-curl",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/barbell-wrist-curl-start.webp",
+          "blob": "2cfde455d27cb04c263e022cda66daa61453ed48"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/barbell-wrist-curl-peak.webp",
+          "blob": "f460e0dc66f4f5652b3ba3a89797f74f059ea6bf"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-triceps-polea",
+      "sourceId": "tricep-pushdown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/tricep-pushdown-start.webp",
+          "blob": "4b729656334fa80e32c272810c71f5b69a7bf130"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/tricep-pushdown-peak.webp",
+          "blob": "4173c67fbc9895d5a7e7e8f4118034bcf96cd597"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-triceps-polea-barra-v",
+      "sourceId": "v-bar-tricep-pushdown",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/v-bar-tricep-pushdown-start.webp",
+          "blob": "d5fb70a07e6c391932c17a6acb1235363bd719f0"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/v-bar-tricep-pushdown-peak.webp",
+          "blob": "ecc88840e4f7e2ee947b5a93dfe861b821b0abb6"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-triceps-tras-nuca-polea",
+      "sourceId": "cable-overhead-tricep-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-overhead-tricep-extension-start.webp",
+          "blob": "4c9756df8694d04871ede7f78c33bc6b36922fa0"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-overhead-tricep-extension-peak.webp",
+          "blob": "95832fba49f1f48f9511ad4e7b23245b93ae497d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-triceps-tras-nuca-mancuerna",
+      "sourceId": "overhead-tricep-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/overhead-tricep-extension-start.webp",
+          "blob": "41b78974631b5be9969d9cf06605605bb989dc1c"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/overhead-tricep-extension-peak.webp",
+          "blob": "c5bf1c248ed0c465ed6a22e47efdeb4759a71e21"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-frances-barra",
+      "sourceId": "skull-crusher",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/skull-crusher-start.webp",
+          "blob": "4d066a47a1f9561c2feb1ddb4b0cc2d256701eb8"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/skull-crusher-peak.webp",
+          "blob": "9f23ff23418d9853645304ff1bd0b537a7e9961d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-frances-barra-w",
+      "sourceId": "ez-bar-lying-tricep-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/ez-bar-lying-tricep-extension-start.webp",
+          "blob": "430e7595af59149753179f075bcc38f880902129"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/ez-bar-lying-tricep-extension-peak.webp",
+          "blob": "2e755927d84c98bbbc1e237b7705752e1081dd40"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-frances-mancuernas",
+      "sourceId": "db-skull-crusher",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/db-skull-crusher-start.webp",
+          "blob": "67d5a289ff5a2eccf0018601734404df3d8adec9"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/db-skull-crusher-peak.webp",
+          "blob": "10182d122c7a5ea1a27e09f88f8112faa6015106"
+        }
+      ]
+    },
+    {
+      "ref": "ol:patada-triceps-mancuerna",
+      "sourceId": "tricep-kickback",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/tricep-kickback-start.webp",
+          "blob": "959a0363745d53e7af6900c6a99f4b0553cee62e"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/tricep-kickback-peak.webp",
+          "blob": "14ef92daf65f8bbd6ab5e661c7a976a6a8f41db0"
+        }
+      ]
+    },
+    {
+      "ref": "ol:extension-triceps-maquina",
+      "sourceId": "machine-triceps-extension",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-triceps-extension-start.webp",
+          "blob": "22182363ff7a0e26e5394e0356417f1b91d302f3"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-triceps-extension-peak.webp",
+          "blob": "aca524dcd8fe61b75c00005acc88e941aa54e62b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-banca-agarre-cerrado",
+      "sourceId": "close-grip-bench-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/close-grip-bench-press-start.webp",
+          "blob": "10de289d5c817374ab525daa3b9acb3af0ca570a"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/close-grip-bench-press-peak.webp",
+          "blob": "4d453ecba9adfcee17062b6667759689ff65a437"
+        }
+      ]
+    },
+    {
+      "ref": "ol:fondos-banco",
+      "sourceId": "bench-dips",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bench-dips-start.webp",
+          "blob": "5593fe674d16d143a1f3b9cfbbfb345b700ca231"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bench-dips-peak.webp",
+          "blob": "2d4d555b92cee419a762959d4af761c8ac0bbe26"
+        }
+      ]
+    },
+    {
+      "ref": "ol:fondos-maquina",
+      "sourceId": "seated-dip-machine",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/seated-dip-machine-start.webp",
+          "blob": "4a0ae6aaff65ff0b151eb985f4ba4332ab5df991"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/seated-dip-machine-peak.webp",
+          "blob": "428f71af36139edb422ab3e9d365465871b5936f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:flexiones-diamante",
+      "sourceId": "diamond-push-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/diamond-push-ups-start.webp",
+          "blob": "326a7e53ddb9bc6e89dcb2dda5a1e76c06929666"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/diamond-push-ups-peak.webp",
+          "blob": "9400a3fb9de791de566bb06347a9fa262274f6dc"
+        }
+      ]
+    },
+    {
+      "ref": "ol:crunch-abdominal",
+      "sourceId": "crunches",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/crunches-start.webp",
+          "blob": "7554f91e245f2f00060f5e6135707c18a97004bb"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/crunches-peak.webp",
+          "blob": "1e70dee173bde48278219fd278c1408010821cfe"
+        }
+      ]
+    },
+    {
+      "ref": "ol:abdominales-completos",
+      "sourceId": "sit-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/sit-ups-start.webp",
+          "blob": "1603d0ac120f97f68358ebaa75bf52c0953a5e05"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/sit-ups-peak.webp",
+          "blob": "47a39012e373eb92baed54fa13daefa7de131ba5"
+        }
+      ]
+    },
+    {
+      "ref": "ol:crunch-inverso",
+      "sourceId": "reverse-crunches",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/reverse-crunches-start.webp",
+          "blob": "7a01aa290ae6a724c29b16f9e07410638816b32c"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/reverse-crunches-peak.webp",
+          "blob": "1e9cfc565f563e3d0be563357b8fd475448acf27"
+        }
+      ]
+    },
+    {
+      "ref": "ol:abdominales-bicicleta",
+      "sourceId": "bicycle-crunch",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/bicycle-crunch-start.webp",
+          "blob": "364cf3561c3af968c2122e642b836c5709af78e9"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/bicycle-crunch-peak.webp",
+          "blob": "bafc231b09660864a4fb878ae3c905c274323591"
+        }
+      ]
+    },
+    {
+      "ref": "ol:abdominales-en-v",
+      "sourceId": "v-ups",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/v-ups-start.webp",
+          "blob": "bbb2a0010d3f7cb2b67b5bb4e90dfe4218d8c8b3"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/v-ups-peak.webp",
+          "blob": "2a8e7f6bc715f940822c74dbdb8e18c8c345213b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:crunch-polea",
+      "sourceId": "cable-crunch",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-crunch-start.webp",
+          "blob": "0c097dedcf8fd118a04c99fb9726af8d89a25c6e"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-crunch-peak.webp",
+          "blob": "2ad6aa7a9a54f69d7fcebaa5e3d897ea0ac0cc7b"
+        }
+      ]
+    },
+    {
+      "ref": "ol:crunch-maquina",
+      "sourceId": "machine-seated-crunch",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/machine-seated-crunch-start.webp",
+          "blob": "9f3d4fce81af7c9e9a9da1df6ad5df2314aa6bff"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/machine-seated-crunch-peak.webp",
+          "blob": "93518808ed5a6c7674886980fd22c27f9936a111"
+        }
+      ]
+    },
+    {
+      "ref": "ol:plancha",
+      "sourceId": "plank",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/plank-main.webp",
+          "blob": "36748f8d5b8f70bc811f73aef40b77c713cec1b9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:plancha-lateral",
+      "sourceId": "side-plank",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/side-plank-main.webp",
+          "blob": "61ed6f5ad820ffd137d6407870eb98f47bc3ed9c"
+        }
+      ]
+    },
+    {
+      "ref": "ol:elevacion-piernas-colgado",
+      "sourceId": "hanging-leg-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hanging-leg-raise-start.webp",
+          "blob": "0d89dd2eb240c80f2edddcf396fab0b88b42b980"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hanging-leg-raise-peak.webp",
+          "blob": "7ca89a48f81a7bbb850709bf4671bd1b08cc7436"
+        }
+      ]
+    },
+    {
+      "ref": "ol:elevacion-rodillas-colgado",
+      "sourceId": "hanging-knee-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/hanging-knee-raise-start.webp",
+          "blob": "f90a48fe1b713d31eac77ed657a8e805d9ca0899"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/hanging-knee-raise-peak.webp",
+          "blob": "800b8f92968405a836a0a027efc11c9caa02df1d"
+        }
+      ]
+    },
+    {
+      "ref": "ol:elevacion-piernas-acostado",
+      "sourceId": "lying-leg-raise",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/lying-leg-raise-start.webp",
+          "blob": "74a8725c6d83d9055934d3ada801656723f96298"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/lying-leg-raise-peak.webp",
+          "blob": "cb3e5b43e2f2696dd49d694ecd9f6d9ab1387032"
+        }
+      ]
+    },
+    {
+      "ref": "ol:giros-rusos",
+      "sourceId": "russian-twist",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/russian-twist-start.webp",
+          "blob": "faae1777838841f040c02c74d77fda622ee74437"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/russian-twist-peak.webp",
+          "blob": "fcddf1d6076f605566bfbf3b25959f850df9b906"
+        }
+      ]
+    },
+    {
+      "ref": "ol:press-pallof-polea",
+      "sourceId": "cable-pallof-press",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/cable-pallof-press-start.webp",
+          "blob": "33b176a26fe4d5f017d97439686b83e3b5186a4f"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/cable-pallof-press-peak.webp",
+          "blob": "9930c7c423a36acbd5886bedc1944361ffebec75"
+        }
+      ]
+    },
+    {
+      "ref": "ol:rueda-abdominal",
+      "sourceId": "ab-wheel-rollout",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/ab-wheel-rollout-start.webp",
+          "blob": "888ae52ac996e2c0b1e9d73d10262b8725c98a71"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/ab-wheel-rollout-peak.webp",
+          "blob": "08c319a13d48b85ce7b15cb5f17b13699dcd380f"
+        }
+      ]
+    },
+    {
+      "ref": "ol:escaladores",
+      "sourceId": "mountain-climbers",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/mountain-climbers-start.webp",
+          "blob": "cb6c884843f259d0f6f8b82bb3b3355ad5dfb577"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/mountain-climbers-peak.webp",
+          "blob": "478e7f89fbb188e346c920edfeebab3e74abb6fd"
+        }
+      ]
+    },
+    {
+      "ref": "ol:dead-bug",
+      "sourceId": "dead-bug",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/dead-bug-start.webp",
+          "blob": "6234ce99b2ed04309fe94bea21595ff7b2523a28"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/dead-bug-peak.webp",
+          "blob": "a81f9385e24f0cc09256b613449e430360f86d13"
+        }
+      ]
+    },
+    {
+      "ref": "ol:correr-cinta",
+      "sourceId": "treadmill-running",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/treadmill-running-main.webp",
+          "blob": "cb33079d0dd91396ca7c93d24b80fe777275c2fa"
+        }
+      ]
+    },
+    {
+      "ref": "ol:caminata-inclinada-cinta",
+      "sourceId": "incline-treadmill-walk",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/incline-treadmill-walk-main.webp",
+          "blob": "1e97c23bd021a81e41a01e82832ac6359557e554"
+        }
+      ]
+    },
+    {
+      "ref": "ol:bicicleta-fija",
+      "sourceId": "stationary-bike",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/stationary-bike-main.webp",
+          "blob": "eb7ec24001243266776d1c249d02947896c00472"
+        }
+      ]
+    },
+    {
+      "ref": "ol:eliptico",
+      "sourceId": "elliptical-trainer",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/elliptical-trainer-main.webp",
+          "blob": "f9c23d35be39e0daa4e8c8cec491857a7a91f766"
+        }
+      ]
+    },
+    {
+      "ref": "ol:remo-ergometro",
+      "sourceId": "rowing-machine",
+      "images": [
+        {
+          "pose": "start",
+          "file": "images/flat/rowing-machine-start.webp",
+          "blob": "4f2cb715b62868a9679642c626349bba9462c236"
+        },
+        {
+          "pose": "end",
+          "file": "images/flat/rowing-machine-peak.webp",
+          "blob": "3b809a19a75138f78e344afb928ce3996d5e5e1a"
+        }
+      ]
+    },
+    {
+      "ref": "ol:escaladora",
+      "sourceId": "stair-climber",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/stair-climber-main.webp",
+          "blob": "876ee5cf8e6096381284a269e6a3c3f346381202"
+        }
+      ]
+    },
+    {
+      "ref": "ol:saltar-soga",
+      "sourceId": "jump-rope",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/jump-rope-main.webp",
+          "blob": "5321d65d0caaca185dd52dbe4f9aca8b102960d9"
+        }
+      ]
+    },
+    {
+      "ref": "ol:burpees",
+      "sourceId": "burpees",
+      "images": [
+        {
+          "pose": "single",
+          "file": "images/flat/burpees-main.webp",
+          "blob": "9e503a7206d36a64e4ad95726d30438ea7fca95e"
+        }
+      ]
+    }
+  ]
+}
