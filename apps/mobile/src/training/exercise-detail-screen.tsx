@@ -3,7 +3,13 @@ import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'rea
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useApiResource } from '@/api';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { PullRefreshControl, AppText, BlockError, Heading, InlineUnavailable, ListRow, Separator, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
+import { PullRefreshControl, AppText, BlockError, Heading, InlineUnavailable, LinkRow, ListRow, Separator, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, SkeletonText } from '@/design-system';
+import { catalogByRef } from '@/catalog/bundled-catalog';
+import { getBundledCatalog } from '@/catalog/bundled-catalog-source';
+import { catalogSlug } from '@/catalog/catalog-explore-model';
+import { catalogEnabled } from '@/catalog/catalog-feature';
+import { linkFor } from '@/catalog/catalog-link-state';
+import { useCatalogLinks } from '@/catalog/use-catalog-links';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -21,6 +27,11 @@ export function ExerciseDetailScreen() {
   // a copy of the protected exercise); they never reopen when access comes back. A network failure keeps them.
   if (library.denied && (editing || adding)) { setEditing(null); setAdding(false); }
   const exercise = library.denied ? undefined : library.exercises.find(item => item.id === id);
+  // F4.2: con un vínculo confirmado, indicación y acceso a la ficha de catálogo. Con el interruptor apagado no aparece.
+  const links = useCatalogLinks(library);
+  const catalogLink = catalogEnabled() && exercise ? linkFor(links.state, exercise.id) : null;
+  const bundled = catalogLink ? getBundledCatalog() : null;
+  const catalogEntry = catalogLink && bundled?.status === 'ready' ? catalogByRef(bundled).get(catalogLink.catalogRef) : undefined;
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.3 || width < 360;
   const [compactTitleFor, setCompactTitleFor] = useState<string | null>(null);
@@ -65,6 +76,9 @@ export function ExerciseDetailScreen() {
         }}>{exercise.name}</Heading>
         {metadata ? <AppText muted variant="subheadline" testID="exercise-metadata">{metadata}</AppText> : null}
         {library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
+        {catalogLink ? <View testID="exercise-detail-catalog">{catalogEntry
+          ? <LinkRow label="Vinculado al catálogo" value={catalogEntry.nameEs} onPress={() => router.push({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: catalogSlug(catalogEntry.ref) } })} testID="exercise-detail-catalog-link" />
+          : <AppText muted variant="footnote">Vinculado a una referencia del catálogo que esta versión no trae.</AppText>}</View> : null}
         {!exercise.isActive ? <AppText muted variant="footnote">Ejercicio archivado. Restauralo desde ••• para volver a agregarlo. Tus rutinas y tu historial se conservan.</AppText> : null}
         <View style={styles.section} testID="exercise-detail-routines">
           <Heading level={2}>En tus rutinas activas</Heading>

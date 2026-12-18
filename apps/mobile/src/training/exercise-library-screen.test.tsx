@@ -155,6 +155,19 @@ describe('exercise library polish', () => {
     mockRefresh.mockResolvedValue(undefined); mockFetch.mockResolvedValue({ status: 'ok', data: fixture(), meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' } });
     mockUseApiResource.mockReturnValue({ refresh: mockRefresh, state: readyState() });
   });
+  it('F4.2 con F4_CATALOG_ENABLED en false: sin selector ni Explorar, misma lectura y mismas filas', async () => {
+    expect((jest.requireActual('@/config/catalog-feature') as { F4_CATALOG_ENABLED: boolean }).F4_CATALOG_ENABLED).toBe(false);
+    const view = renderScreen();
+    expect(view.queryByRole('radio', { name: 'Explorar' })).toBeNull();
+    expect(view.queryByRole('radio', { name: 'Mis ejercicios' })).toBeNull();
+    expect(view.queryByText(/Vinculado al catálogo|En tu biblioteca|repdb/i)).toBeNull();
+    expect(view.getByText('Press inclinado')).toBeTruthy();
+    // La lectura de la biblioteca es la de siempre: sin `?catalogLinks=1`.
+    const loader = mockUseApiResource.mock.calls[0]?.[3] as (client: unknown, signal: AbortSignal) => Promise<unknown>;
+    await loader(mockClient, new AbortController().signal);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockClient.request).not.toHaveBeenCalled();
+  });
   it('distinguishes loading, failed catalog and real empty', () => {
     mockUseApiResource.mockReturnValue({ refresh: mockRefresh, state: { status: 'loading' } });
     const loading = renderScreen(); expect(loading.getByTestId('exercise-library-loading')).toBeTruthy(); loading.unmount();

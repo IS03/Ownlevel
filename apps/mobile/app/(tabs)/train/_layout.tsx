@@ -18,6 +18,7 @@ export default function TrainLayout() {
       />
       <Stack.Screen name="exercises/index" options={{ title: 'Ejercicios' }} />
       <Stack.Screen name="exercises/[id]" options={{ title: 'Ejercicio' }} />
+      <Stack.Screen name="exercises/catalog/[slug]" options={{ title: 'Catálogo' }} />
       <Stack.Screen name="session/[id]" options={{ title: 'Entrenar' }} />
       <Stack.Screen name="history/index" options={{ title: 'Historial' }} />
       <Stack.Screen name="history/[id]" options={{ title: '', headerLargeTitleEnabled: false }} />
