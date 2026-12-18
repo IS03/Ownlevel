@@ -11,6 +11,8 @@ const plist = require('@expo/plist').default;
 const xcode = require('xcode');
 const { iosVariant } = require('../src/config/ios-variant');
 const { assertPublicEnv } = require('../src/config/public-env-policy');
+const { F4_CATALOG_ENABLED } = require('../src/config/catalog-feature');
+const { catalogBuildDecision, readCatalogMeta } = require('./catalog/catalog-build-check');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const ios = join(root, 'ios');
 const originalProject = join(ios, 'OWNLEVELDev.xcodeproj');
@@ -62,6 +64,12 @@ function publicConfiguration() {
   assert(!process.env.SKIP_BUNDLING, 'Unset SKIP_BUNDLING before building Daily.');
   const config = require('@expo/config').getConfig(root).exp;
   assert(config.ios.bundleIdentifier === variant.bundleIdentifier && config.scheme === variant.scheme, 'Expo Daily identity does not match.');
+}
+// F4.1 (contrato §3.7): Daily siempre es Release; con F4 activo y el catálogo en stub, la build no sigue.
+function catalogCheck() {
+  const decision = catalogBuildDecision({ configuration: 'Release', f4Enabled: F4_CATALOG_ENABLED, meta: readCatalogMeta(root) });
+  console.log(decision.message);
+  assert(decision.ok, 'Catalog check failed.');
 }
 function prepare() {
   assert(existsSync(join(ios, 'Pods', 'Manifest.lock')), 'Existing Expo iOS project and installed Pods are required. See docs/mobile/ios-daily-release.md.');
@@ -213,6 +221,7 @@ try {
     assert(!(values.unsigned && action === 'install') && !(values.simulator && action === 'install'), 'Only signed physical-device builds can be installed.');
     const before = fingerprint();
     publicConfiguration();
+    if (action === 'prepare' || action === 'build') catalogCheck();
     if (action === 'prepare' || action === 'build') prepare();
     if (action === 'build') {
       const args = ['-workspace', dailyWorkspace, '-scheme', 'OWNLEVELDaily', '-configuration', 'Release', '-derivedDataPath', derivedData, '-destination', values.simulator ? 'generic/platform=iOS Simulator' : values.device ? `id=${values.device}` : 'generic/platform=iOS', '-quiet'];

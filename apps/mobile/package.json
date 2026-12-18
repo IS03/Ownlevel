@@ -59,6 +59,8 @@
     "ios": "expo run:ios",
     "ios:prepare-locked": "node scripts/prepare-ios-locked.mjs",
     "ios:daily": "node scripts/ios-daily.mjs",
+    "catalog:import": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/catalog/import-catalog.mjs import",
+    "catalog:resolve": "node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/catalog/import-catalog.mjs resolve",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit --pretty false",
     "lint": "expo lint --max-warnings 0",
