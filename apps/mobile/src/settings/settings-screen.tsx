@@ -15,6 +15,7 @@ import { stageNames } from './settings-model';
 import { useSettingsOverview } from './use-settings-overview';
 import { useNoticePreferences } from '@/notices/notice-preferences';
 import { noticesSummary } from './notices-model';
+import { CATALOG_ATTRIBUTION, catalogEnabled } from '@/catalog/catalog-feature';
 
 export function appVersionLabel() {
   const version = Application.nativeApplicationVersion ?? Constants.expoConfig?.version;
@@ -235,6 +236,11 @@ export function SettingsScreen() {
           </Pressable>
         ))}
       </View>
+      {catalogEnabled() ? (
+        <AppText muted variant="caption" testID="settings-catalog-attribution">
+          {CATALOG_ATTRIBUTION}
+        </AppText>
+      ) : null}
     </EditorialScreen>
   );
 }
