@@ -18,7 +18,11 @@ const MUSCLE_REGIONS = new Set([
   'abdomen', 'oblicuos', 'trapecio', 'dorsal', 'espalda-media', 'lumbares', 'gluteos', 'cuadriceps', 'aductores',
   'isquiotibiales', 'gemelos',
 ]);
-const IMPLEMENTS = new Set(['Máquina', 'Mancuernas', 'Polea', 'Polea con barra', 'Barra', 'Peso corporal', 'Smith', 'Banda', 'Otro']);
+/**
+ * Vocabulario de implementos del catálogo: el de la biblioteca personal sin «Polea con barra» (decisión de Dirección
+ * del 18/12). En el catálogo el agarre va en el nombre («… en polea con barra V»). La biblioteca personal no cambia.
+ */
+const IMPLEMENTS = new Set(['Máquina', 'Mancuernas', 'Polea', 'Barra', 'Peso corporal', 'Smith', 'Banda', 'Otro']);
 const MUSCLE_GROUPS = new Set(['pecho', 'espalda', 'piernas', 'hombros', 'bíceps', 'tríceps', 'abdomen', 'cardio']);
 const PATTERNS = new Set([
   'empuje-horizontal', 'empuje-vertical', 'traccion-horizontal', 'traccion-vertical', 'sentadilla', 'bisagra',

@@ -62,6 +62,11 @@ describe('curación commiteada', () => {
     for (const item of ['Barra', 'Mancuernas', 'Máquina', 'Polea', 'Peso corporal', 'Banda']) expect(implementsUsed).toContain(item);
   });
 
+  it('el catálogo no usa «Polea con barra» (Dirección, 18/12): el agarre va en el nombre', () => {
+    expect(CATALOG_CURATION.filter((item) => item.implement === 'Polea con barra')).toEqual([]);
+    expect(pipeline.validateCuration([entry('ol:a', { implement: 'Polea con barra' })])).toEqual(['ol:a: implemento fuera del vocabulario']);
+  });
+
   it('el pipeline normaliza igual que la búsqueda de la app', () => {
     const texts = CATALOG_CURATION.flatMap((item) => [item.nameEs, ...item.aliases]);
     texts.push('Ñandú  Sentadilla°', 'PRESS—Banca (45°)', '  Remo,  con barra ');

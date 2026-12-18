@@ -118,6 +118,13 @@ function median(values) {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
+/** Safari no carga `../` desde file://: la hoja local lleva las imágenes embebidas (sigue en assets-local/). */
+function dataUri(file) {
+  const bytes = readFileSync(join(outDir, 'images', file));
+  if (bytes.toString('latin1', 0, 4) !== 'RIFF' || bytes.toString('latin1', 8, 12) !== 'WEBP') fail(`${file}: no es WebP.`);
+  return `data:image/webp;base64,${bytes.toString('base64')}`;
+}
+
 function writeReview(records, curation) {
   rmSync(reviewDir, { recursive: true, force: true });
   mkdirSync(reviewDir, { recursive: true });
@@ -128,8 +135,8 @@ function writeReview(records, curation) {
     const pose = record.images.start ?? record.images.single;
     const name = byRef.get(record.ref)?.nameEs ?? record.ref;
     return `<tr><td>${name}<br><small>${record.ref}</small></td>`
-      + `<td class="light"><img src="../catalog/images/${pose.light}"></td>`
-      + `<td class="dark"><img src="../catalog/images/${pose.dark}"></td></tr>`;
+      + `<td class="light"><img src="${dataUri(pose.light)}" data-file="${pose.light}"></td>`
+      + `<td class="dark"><img src="${dataUri(pose.dark)}" data-file="${pose.dark}"></td></tr>`;
   });
   writeFileSync(join(reviewDir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Revisión local del catálogo</title>
 <style>body{font:15px -apple-system;margin:24px}img{width:256px;border-radius:12px}td{padding:8px;vertical-align:middle}
