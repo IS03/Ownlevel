@@ -362,12 +362,16 @@ export function createMobileApiClient({
             conflictCode === 'SUPPLEMENT_CONTEXT_CHANGED' ||
             conflictCode === 'SUPPLEMENT_NUTRITION_CHANGED' ||
             conflictCode === 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED' ||
-            conflictCode === 'SUPPLEMENT_DELETED';
+            conflictCode === 'SUPPLEMENT_DELETED' ||
+            conflictCode === 'CATALOG_LINK_CHANGED' ||
+            conflictCode === 'EXERCISE_ARCHIVED' ||
+            conflictCode === 'EXERCISE_NAME_TAKEN';
           if (knownConflict) {
             // These conflicts carry server truth the caller needs: an unparseable body is not a usable conflict.
             const withTruth = conflictCode === 'ACTIVE_SESSION_EXISTS' || conflictCode === 'MEAL_CHANGED'
               || conflictCode === 'QUICK_PINS_CHANGED' || conflictCode === 'QUICK_PIN_UNAVAILABLE'
-              || conflictCode === 'MEAL_MOMENT_BANDS_CHANGED';
+              || conflictCode === 'MEAL_MOMENT_BANDS_CHANGED'
+              || conflictCode === 'CATALOG_LINK_CHANGED' || conflictCode === 'EXERCISE_NAME_TAKEN';
             const conflictData = withTruth ? options.parse(responseBody) : undefined;
             result = withTruth && conflictData === undefined
               ? unavailable('invalid_response', durationMs, 409)

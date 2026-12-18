@@ -42,3 +42,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# F4: copia local del catálogo (imágenes y módulo generado, D1/D2). Nunca se commitea.
+/assets-local/

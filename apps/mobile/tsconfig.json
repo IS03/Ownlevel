@@ -3,6 +3,9 @@
   "compilerOptions": {
     "strict": true,
     "paths": {
+      "ownlevel-catalog-local": [
+        "./src/catalog/local-catalog-stub.ts"
+      ],
       "@/*": [
         "./src/*"
       ],

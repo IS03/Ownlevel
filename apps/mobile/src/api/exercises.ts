@@ -150,6 +150,10 @@ export function parseMobileTrainingExercisesResponse(
   return catalog ? { catalog } : undefined;
 }
 
+export function parseMobileTrainingExerciseMutationResponse(value: unknown): MobileTrainingExerciseMutationResponse | undefined {
+  return parseMutationResponse(value);
+}
+
 function parseMutationResponse(value: unknown): MobileTrainingExerciseMutationResponse | undefined {
   if (!isRecord(value)) return undefined;
   const exercise = parseExercise(value.exercise);
