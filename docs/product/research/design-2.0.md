@@ -2,6 +2,8 @@
 
 14/12/2026. Informe base 24e3c3e, revisión focalizada de Dirección en 2e34284c1188897bd1712046fade3241da4a321a. Estado: **dirección de producto aprobada por el PO el 14/12/2026. Ejecutada el 17/12/2026 fuera del orden R1 con autorización del PO:** tandas 1 ([#807](https://github.com/IS03/Ownlevel/pull/807)), 1b ([#809](https://github.com/IS03/Ownlevel/pull/809)), 1c ([#810](https://github.com/IS03/Ownlevel/pull/810)), 2 ([#813](https://github.com/IS03/Ownlevel/pull/813)) y 3 ([#816](https://github.com/IS03/Ownlevel/pull/816)), más la corrección de sesión vencida ([#812](https://github.com/IS03/Ownlevel/pull/812)). Residuales y decisiones abiertas en [#814](https://github.com/IS03/Ownlevel/issues/814). R1 no cambia.
 
+**Continuación (19/12/2026):** #7 números animados, #9 esqueletos y el estado al tocar, elegir y mantener apretado siguen en [Pulido de interacción](../specs/interaction-polish.md), con D1–D5 aprobadas por el PO.
+
 ## Fuente y dirección
 
 Informe «OWNLEVEL Diseño 2.0», 10 páginas, 3 direcciones, 22 oportunidades (12 de sistema y 10 locales), 8 bocetos en claro y oscuro. Lienzo aportado: https://claude.ai/artifact/LdW8yCtD1aPNxKdvFEBdEM (no se verificó acceso externo). Cifras y colores de los bocetos ilustrativos, no capturas de runtime. No publicar PDF ni información personal.

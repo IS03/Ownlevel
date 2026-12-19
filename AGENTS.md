@@ -123,6 +123,14 @@ Permanent rules (summary; IDENTIDAD.md wins on detail):
   distinct (missing != zero, empty != unavailable). No interpolated gaps, no fake bars.
 - Motion and haptics follow the identity (200/300 ms, soft spring, press 95 %, Reduce
   Motion = fades; haptics per event, user-switchable). Never decorative.
+- Interaction polish (PO decisions 19/12/2026, [spec](docs/product/specs/interaction-polish.md)):
+  every UI PR uses the shared press response (`PressFeedback`, champagne veil, no ad hoc
+  opacity or `surfaceRaised` swaps), brand tokens via the Mobile adapter (fills use
+  `action`/`onAction`, never `primary` + white; native `@expo/ui` controls get the brand
+  tint), `AnimatedNumber` for changing numbers, and the loading rules (still skeletons with
+  stable height, previous data dimmed on period change, fade in). Until those components
+  land, follow the encargos in docs/product/specs/interaction-polish/. A PR that touches a
+  screen not yet migrated migrates it in the same PR.
 - Light and dark exactly as defined by the brand palettes.
 
 ## Repository layout
