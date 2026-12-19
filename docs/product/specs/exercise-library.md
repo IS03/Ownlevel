@@ -36,6 +36,16 @@ Registro completo en la [auditoría F4.0, «Decisiones del 17/12/2026»](../f4-0
 - **Fuentes duplicadas:** una sola referencia por ejercicio. Por ahora la única fuente es RepDB; la deduplicación es parte del script de importación.
 - **Vínculo propio ↔ catálogo (§5):** se persiste en backend y se diseña en F4.1 ([contrato](f4-1-catalog-contract.md)). La migración se aplica solo con autorización aparte del PO.
 
+### Resultado del spike ([#821](https://github.com/IS03/Ownlevel/pull/821), cerrado el 19/12/2026 sin mergear)
+
+El spike cumplió su función: su modelo de identidad pasó a F4.1 ([contrato](f4-1-catalog-contract.md), #825), su script de copia local a la importación (#826) y sus hallazgos a las decisiones de arriba. Se cerró para no dejar el PR abierto; la rama `spike/f4-catalogo` y su historia (incluido `61f4f361`, por decisión del PO) quedan accesibles. Las capturas siguen fuera del repo (`OWNLEVEL-local/spike-f4/`). Mediciones orientativas en simulador Debug, **no acreditadas** para §10:
+
+- **Búsqueda por pulsación**, P95: 0,30 ms con 150 entradas y 1,34 ms con 708, frente a 2,18 y 12,36 ms del modelo de la biblioteca actual (índice precalculado: 7,2 y 31,5 ms una vez por catálogo).
+- **Apertura** (tocar hasta la primera fila): Explorar 91,4 ms en frío y 79,3 ms en caliente con 150, frente a 73,4/73,7 ms de la línea de base.
+- **Tamaño**: 19 imágenes de 512 × 512, 337.474 bytes; proyección ≈ 4,6 MB para 150 (inferida; la importación real midió 9,83 MB con claro y oscuro).
+
+La medición acreditada sigue siendo la Release en el iPhone (gate de F4.3).
+
 ## 1. Propósito, decisiones y alcance
 
 Enriquecer Entrenar con una biblioteca que permita descubrir ejercicios, aprender su ejecución y consultar rendimiento personal. Conservar la rapidez de la biblioteca habitual, identidad de ejercicios personales, rutinas, series, cargas, unidades, registros y récords. No sustituir Entrenar ni desarrollar un motor de estadísticas paralelo.
