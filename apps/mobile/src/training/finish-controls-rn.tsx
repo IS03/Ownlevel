@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, runOnJS, withSpring } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { AppText, GlassSurface, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { AppText, GlassSurface, PressFeedback, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 
 export type FinishControlProps = { value: number | null; disabled: boolean; onChange: (next: number | null) => void; label: string; field: string };
@@ -23,7 +23,7 @@ const spring = brandTokens.motion.spring;
  * Without Liquid Glass (Android, older iOS, Reduce Transparency) the pill is the solid brand surface.
  */
 export function FinishScaleControl({ field, value, disabled, onChange, label, anchors, groupLabel }: FinishScaleProps) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, isDark } = useOwnlevelTheme();
   const commit = useCommit(value, onChange);
   const [width, setWidth] = useState(0), [held, setHeld] = useState(false);
   // While the sheet is locked (saving), the draft can be cleared under it: keep showing what was answered.
@@ -43,18 +43,21 @@ export function FinishScaleControl({ field, value, disabled, onChange, label, an
     .onStart(event => { runOnJS(setHeld)(true); lift.set(withSpring(1, spring)); pick(event.x); }).onUpdate(event => pick(event.x)).onEnd(settle);
   const pill = useAnimatedStyle(() => ({ width: slot, transform: [{ translateX: (position.get() - 1) * slot }, { scale: 1 + 0.06 * lift.get() }] }));
   return <GestureDetector gesture={pan}><View accessibilityRole="radiogroup" accessibilityLabel={groupLabel ?? label} onLayout={event => setWidth(event.nativeEvent.layout.width)}
-    style={[styles.options, { backgroundColor: colors.surfaceRaised }]}>
+    // #829: the field sand, lighter than the raised one it had in light; in dark both are the same grey.
+    style={[styles.options, { backgroundColor: colors.field }]} testID={`summary-${field}-track`}>
+    {/* Drawn over the track, never as its own border: the pill's slots are measured on the full width. */}
+    {isDark ? null : <View pointerEvents="none" style={[styles.trackEdge, { borderColor: colors.fieldBorder }]} />}
     {shown !== null || held ? <Animated.View pointerEvents="none" testID={`summary-${field}-pill-container`}
       style={[styles.pill, { backgroundColor: colors.brandSubtle, borderColor: colors.border }, width > 0 ? pill : { width: '20%', left: `${((shown ?? 1) - 1) * 20}%` }]}>
       <GlassSurface interactive style={styles.pillGlass} testID={`summary-${field}-pill`} />
     </Animated.View> : null}
-    {[1, 2, 3, 4, 5].map(option => <Pressable key={option} testID={`summary-${field}-${option}`} accessibilityRole="radio"
+    {[1, 2, 3, 4, 5].map(option => <PressFeedback key={option} variant="control" radius={brandTokens.radius.full} testID={`summary-${field}-${option}`} accessibilityRole="radio"
       accessibilityLabel={anchors ? `${label}: ${anchors[option - 1]}, ${option} de 5` : `${label} ${option} de 5`}
       accessibilityHint={option === value ? 'Tocá de nuevo para quitar la respuesta' : undefined}
       accessibilityState={{ selected: option === value, disabled }} disabled={disabled}
       onPress={() => commit(option === value ? null : option)} style={styles.option}>
       <AppText numeric style={{ color: option === shown ? colors.primary : colors.text, fontWeight: option === shown ? '600' : '400' }} variant="body">{option}</AppText>
-    </Pressable>)}
+    </PressFeedback>)}
   </View></GestureDetector>;
 }
 /** The thumb glides continuously on the UI thread and settles on the nearest whole number; only that integer crosses to the draft. */
@@ -97,6 +100,7 @@ export function FinishPainControl({ field, value, disabled, onChange, label }: F
 }
 const styles = StyleSheet.create({
   options: { flexDirection: 'row', borderRadius: brandTokens.radius.full, padding: brandTokens.space.xxs },
+  trackEdge: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: brandTokens.radius.full, borderWidth: 1 },
   pill: { position: 'absolute', top: brandTokens.space.xxs, bottom: brandTokens.space.xxs, left: brandTokens.space.xxs, borderRadius: brandTokens.radius.full, borderWidth: StyleSheet.hairlineWidth },
   pillGlass: { flex: 1, borderRadius: brandTokens.radius.full },
   option: { flex: 1, minHeight: brandTokens.layout.minTouch, borderRadius: brandTokens.radius.full, justifyContent: 'center', alignItems: 'center' },

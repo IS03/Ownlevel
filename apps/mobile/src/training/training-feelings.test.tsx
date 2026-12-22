@@ -4,7 +4,7 @@ import { AccessibilityInfo, LayoutAnimation, StyleSheet, Text } from 'react-nati
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { withTiming } from 'react-native-reanimated';
-import { brandTokens, OwnlevelThemeProvider } from '@/design-system';
+import { brandTokens, darkColors, lightColors, OwnlevelThemeProvider } from '@/design-system';
 import { TrainingFeelingsJournal } from '@/api/training-feelings';
 import { TrainingFeelings } from './training-feelings';
 import type { ActiveSessionController } from './active-session-controller';
@@ -329,6 +329,30 @@ describe('start capture with the shared scale control (#462)', () => {
 describe('compact start capture (#512)', () => {
   beforeEach(() => { mockTrigger.mockReset(); });
   const saveButton = (view: ReturnType<typeof show>) => view.getByRole('button', { name: 'Guardar sensaciones' });
+  it('keeps «Guardar» mounted and never dims it while another answer writes its draft (#829)', async () => {
+    const stored = new Map<string, string>(); let gate: (() => void) | null = null, hold = false;
+    const write = jest.fn(async () => ({ status: 'unavailable' as const }));
+    const journal = new TrainingFeelingsJournal({ getItem: async k => stored.get(k) ?? null,
+      setItem: async (k, v) => { if (hold) await new Promise<void>(done => { gate = done; }); stored.set(k, v); } },
+    { read: async () => ({ status: 'ok', data: serverWith({}) }), write }, 'owner', sid, 'mobile', () => 'synthetic:flash');
+    await journal.refresh();
+    const view = show(journal, 'pre'); fireEvent.press(toggle(view));
+    await act(async () => { fireEvent.press(view.getByLabelText('Energía: Alta, 4 de 5')); await settle(); });
+    const opacity = () => StyleSheet.flatten(view.getByTestId('feelings-pre-save-capsule').props.style)?.opacity;
+    expect(opacity()).toBe(1);
+    for (const label of ['Fatiga: Poca, 2 de 5', 'Energía: Baja, 2 de 5']) {
+      hold = true;
+      await act(async () => { fireEvent.press(view.getByLabelText(label)); await settle(); });
+      expect(journal.getSnapshot().busy).toBe(true);
+      expect(opacity()).toBe(1); expect(view.getByText('Sin guardar')).toBeTruthy();
+      hold = false; await act(async () => { (gate as (() => void) | null)?.(); await settle(); });
+      expect(opacity()).toBe(1);
+    }
+    expect(write).not.toHaveBeenCalled(); // Saving stays explicit.
+  });
+  it('uses the light field for the scales in light and the same grey as before in dark (#829)', () => {
+    expect(lightColors.field).toBe('#FAF8F4'); expect(darkColors.field).toBe(darkColors.surfaceRaised);
+  });
   it('folds behind a chevron header: no «Responder», no timestamp paragraph, 0/1/2 confirmed answers summarised', async () => {
     const empty = journalWith(); await empty.journal.refresh();
     const view = show(empty.journal, 'pre');
