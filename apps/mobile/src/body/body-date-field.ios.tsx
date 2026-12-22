@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { DatePicker, Host } from '@expo/ui/swift-ui';
+import { DatePicker } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityLabel, datePickerStyle, environment, labelsHidden, tint } from '@expo/ui/swift-ui/modifiers';
 
 import { AppIcon, AppSheet, AppText, GlassSurface, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
@@ -16,16 +17,16 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
  * Spanish months whatever the device language ("28 oct 2026", not "28 Oct 2026"), like Nacimiento in Ajustes.
  */
 export function BodyDateField({ value, today, editable, onChange, error, compactLabel = false }: BodyDateFieldProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const date = parseInputNutritionDate(value) ?? today;
   const [open, setOpen] = useState(false);
   const full = formatBodyDate(date);
   const label = date === today ? 'Hoy' : date.slice(0, 4) === today.slice(0, 4) ? full.replace(/ \d{4}$/, '') : full;
-  const picker = (graphical: boolean) => <Host colorScheme={isDark ? 'dark' : 'light'} matchContents testID="body-date-picker">
+  const picker = (graphical: boolean) => <BrandHost matchContents testID="body-date-picker">
     <DatePicker selection={new Date(`${date}T12:00:00`)} range={{ end: new Date(`${today}T12:00:00`) }} displayedComponents={['date']}
       modifiers={[datePickerStyle(graphical ? 'graphical' : 'compact'), labelsHidden(), environment('locale', 'es_AR'), tint(colors.primary), accessibilityLabel('Fecha')]}
       onDateChange={d => { onChange(inputNutritionDate(iso(d))); if (graphical) setOpen(false); }} />
-  </Host>;
+  </BrandHost>;
   return <View style={styles.wrap}>
     <View style={styles.row}>
       <AppText variant="body" style={styles.grow}>Fecha</AppText>

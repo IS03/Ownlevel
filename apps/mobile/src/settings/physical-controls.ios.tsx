@@ -1,4 +1,5 @@
-import { Host, Picker, Text, DatePicker } from '@expo/ui/swift-ui';
+import { Picker, Text, DatePicker } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityLabel,
   datePickerStyle,
@@ -15,14 +16,14 @@ import {
 import { useOwnlevelTheme } from '@/design-system';
 import type { BirthPickerProps, HeightWheelProps } from './physical-controls';
 export function BirthPicker({ value, today, onChange }: BirthPickerProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   // Native pickers use the device zone, but birth dates are plain calendar dates.
   const date = value ? new Date(`${value}T12:00:00`) : undefined;
   return (
     // The row above already names the field: no second «Nacimiento» beside the wheel, which centers its columns.
     // Months in Spanish like the rest of the app (the device language may differ). Inside a scroll view the host ignores
     // the bars' safe area, so the wheel is drawn exactly in its slot.
-    <Host colorScheme={isDark ? 'dark' : 'light'} ignoreSafeArea="all" style={{ width: '100%', height: 200 }}>
+    <BrandHost ignoreSafeArea="all" style={{ width: '100%', height: 200 }}>
       <DatePicker
         title="Nacimiento"
         selection={date}
@@ -41,14 +42,14 @@ export function BirthPicker({ value, today, onChange }: BirthPickerProps) {
           )
         }
       />
-    </Host>
+    </BrandHost>
   );
 }
 export function HeightWheel({ value, onChange }: HeightWheelProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   return (
     // A fixed height like the birth wheel: sized from the first frame, no jump while SwiftUI measures it.
-    <Host colorScheme={isDark ? 'dark' : 'light'} ignoreSafeArea="all" style={{ width: '100%', height: 200 }}>
+    <BrandHost ignoreSafeArea="all" style={{ width: '100%', height: 200 }}>
       <Picker
         label="Altura"
         selection={value ? Number(value) : 0}
@@ -73,6 +74,6 @@ export function HeightWheel({ value, onChange }: HeightWheelProps) {
           >{`${n} cm`}</Text>
         ))}
       </Picker>
-    </Host>
+    </BrandHost>
   );
 }

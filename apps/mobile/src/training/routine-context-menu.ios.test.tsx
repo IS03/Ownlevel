@@ -1,8 +1,10 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import type { ReactNode } from 'react';
-import { Pressable } from 'react-native';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { darkColors, lightColors, OwnlevelThemeProvider, radius } from '@/design-system';
+import { BrandHost } from '@/design-system/brand-host';
+import { QuickRowMenu } from '@/nutrition/quick-row-menu.ios';
 import { RoutineContextMenu } from './routine-context-menu.ios';
 import { RoutineRow } from './routine-row';
 import { LibraryRow } from '@/nutrition/library-ui';
@@ -128,5 +130,35 @@ describe('shared iOS host consumers', () => {
     fireEvent(disabled, 'accessibilityAction', { nativeEvent: { actionName: 'Archivar' } });
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onArchive).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('brand host and lifted row (pulido-03)', () => {
+  const host = (view: ReturnType<typeof render>) => view.UNSAFE_root.findAll(node => typeof node.props.testID === 'string' && /^native-.*Host/.test(node.props.testID) && 'seedColor' in node.props)[0];
+  it.each([[false, 'light' as const, lightColors], [true, 'dark' as const, darkColors]])('tints the native host with the brand accent, never the system blue (dark=%s)', (dark, scheme, palette) => {
+    const view = menu(dark);
+    expect(host(view).props).toMatchObject({ colorScheme: scheme, seedColor: palette.primary });
+  });
+  it('lifts the row with its own surface and rounds the context menu preview to 12', () => {
+    const view = menu(false);
+    const wrapper = view.getByTestId('context-menu-row-surface');
+    expect(StyleSheet.flatten(wrapper.props.style)).toMatchObject({ backgroundColor: lightColors.surface });
+    const shape = view.getByTestId('native-GroupView').props.modifiers.find((m: { $type: string }) => m.$type === 'contentShape');
+    expect(JSON.stringify(shape)).toContain('contextMenuPreview');
+    expect(JSON.stringify(shape)).toContain(String(radius.inner));
+  });
+  it('lets an explicit scheme or tint win', () => {
+    const view = render(<OwnlevelThemeProvider initialMode="light"><BrandHost colorScheme="dark" seedColor="#000000"><Text>x</Text></BrandHost></OwnlevelThemeProvider>);
+    expect(host(view).props).toMatchObject({ colorScheme: 'dark', seedColor: '#000000' });
+  });
+});
+describe('Rápido row fill (pulido-03)', () => {
+  const quick = (surface?: 'background' | 'none') => render(<OwnlevelThemeProvider initialMode="dark">
+    <QuickRowMenu disabled={false} width={300} name="Avena" onOpen={jest.fn()} onAdd={jest.fn()} times={[2]} onTimes={null} pin={null} onEdit={null} surface={surface}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Revisar Avena" />
+    </QuickRowMenu></OwnlevelThemeProvider>);
+  it('fills the list row with the sheet background and leaves a pinned card, with its own fill, untouched', () => {
+    expect(StyleSheet.flatten(quick('background').getByTestId('context-menu-row-surface').props.style).backgroundColor).toBe(darkColors.background);
+    expect(StyleSheet.flatten(quick().getByTestId('context-menu-row-surface').props.style).backgroundColor).toBeUndefined();
   });
 });

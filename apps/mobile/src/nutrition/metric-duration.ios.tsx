@@ -1,4 +1,5 @@
-import { Host, HStack, Picker, Text } from '@expo/ui/swift-ui';
+import { HStack, Picker, Text } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityLabel, disabled as disable, font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
@@ -15,7 +16,7 @@ export function durationHours(current: string) {
   return [...new Set([...Array.from({ length: 169 }, (_, i) => i), ...(Number.isSafeInteger(saved) && saved > 168 ? [saved] : [])])].sort((a, b) => a - b);
 }
 export function MetricDuration({ value, disabled, allowEmpty = false, onChange }: MetricDurationProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const empty = !value.hours.trim() && !value.minutes.trim();
   const select = (field: 'hours' | 'minutes', next: number) => {
     if (next === (empty ? EMPTY_ROW : Number(value[field]))) return;
@@ -24,7 +25,7 @@ export function MetricDuration({ value, disabled, allowEmpty = false, onChange }
       : { ...value, hours: value.hours || '0', minutes: value.minutes || '0', [field]: String(next) });
     triggerHaptic('stepperChange');
   };
-  return <Host colorScheme={isDark ? 'dark' : 'light'} matchContents={{ vertical: true }} style={{ width: '100%' }}>
+  return <BrandHost matchContents={{ vertical: true }} style={{ width: '100%' }}>
     <HStack spacing={8} modifiers={[frame({ maxWidth: Infinity }), disable(disabled)]}>
       {(['hours', 'minutes'] as const).map(field => <Picker key={field} label={field === 'hours' ? 'Horas' : 'Minutos'} selection={empty ? EMPTY_ROW : Number(value[field])}
         modifiers={[pickerStyle('wheel'), frame({ maxWidth: Infinity })]} onSelectionChange={(next: number) => select(field, next)}>
@@ -32,5 +33,5 @@ export function MetricDuration({ value, disabled, allowEmpty = false, onChange }
           modifiers={[tag(n), font({ textStyle: 'title2' }), foregroundStyle(n === EMPTY_ROW ? colors.textMuted : colors.text), monospacedDigit(), ...(n === EMPTY_ROW ? [accessibilityLabel('Sin dato')] : [])]}>{`${n === EMPTY_ROW ? '—' : n} ${field === 'hours' ? 'h' : 'min'}`}</Text>)}
       </Picker>)}
     </HStack>
-  </Host>;
+  </BrandHost>;
 }

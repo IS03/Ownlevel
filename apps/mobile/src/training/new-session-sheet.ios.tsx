@@ -1,9 +1,8 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
 import { StyleSheet } from 'react-native';
-import {
-  BottomSheet, Button, Group, HStack, Host, Image, NavigationDestination, NavigationStack, ScrollView, Spacer, Text, Toolbar, ToolbarItem, VStack, ZStack,
-} from '@expo/ui/swift-ui';
+import { BottomSheet, Button, Group, HStack, Image, NavigationDestination, NavigationStack, ScrollView, Spacer, Text, Toolbar, ToolbarItem, VStack, ZStack } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityAddTraits, accessibilityLabel, background, containerBackground, contentShape, font, foregroundStyle, frame, lineLimit, navigationBarTitleDisplayMode, navigationTitle,
   onGeometryChange, onTapGesture, padding, presentationDetents, presentationDragIndicator, shapes, type PresentationDetent,
@@ -72,7 +71,7 @@ function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneTo
  */
 export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, onRetryRoutines, open, page, recommendation, routines }: NewSessionSheetProps) {
   useBlocksExternalEntry(open);
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const palette: Palette = { action: colors.action, border: colors.border, muted: colors.textMuted, onAction: colors.onAction, primary: colors.primary, soft: colors.brandSubtle,
     surface: colors.surface, text: colors.text };
   const [contentHeight, setContentHeight] = useState<number | null>(null);
@@ -100,7 +99,7 @@ export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree,
     </Toolbar.Content>
   );
   return (
-    <Host colorScheme={isDark ? 'dark' : 'light'} style={styles.host}>
+    <BrandHost style={styles.host}>
       <BottomSheet isPresented={open} onDismiss={onDismissed} onIsPresentedChange={presented => { if (!presented) onClose(); }}>
         <Group modifiers={[presentationDetents([shared, 'large'], { onSelectionChange: onDetent, selection: selected }), presentationDragIndicator('visible')]}>
           <NavigationStack onPathChange={path => onPage(path.includes('routines') ? 'routines' : 'start')} path={page === 'routines' ? ['routines'] : []}>
@@ -140,7 +139,7 @@ export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree,
           </NavigationStack>
         </Group>
       </BottomSheet>
-    </Host>
+    </BrandHost>
   );
 }
 

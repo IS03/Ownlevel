@@ -15,7 +15,12 @@ export type RoutineContextMenuProps = {
 };
 
 export type TrainingMenuAction = { label: string; symbol?: 'play.fill' | 'pencil' | 'doc.on.doc' | 'paintpalette' | 'archivebox' | 'archivebox.fill' | 'plus' | 'arrow.2.squarepath' | 'bookmark' | 'trash'; onPress: () => void; separated?: boolean; destructive?: boolean };
-export type TrainingContextMenuProps = Pick<RoutineContextMenuProps, 'children' | 'disabled' | 'width'> & { name: string; openOnTap?: boolean; onOpen: () => void; actions: TrainingMenuAction[] };
+export type TrainingContextMenuProps = Pick<RoutineContextMenuProps, 'children' | 'disabled' | 'width'> & { name: string; openOnTap?: boolean; onOpen: () => void; actions: TrainingMenuAction[];
+  /**
+   * Relleno de la fila dentro del menú, para que al levantarla iOS no la muestre transparente sobre su placa (pulido-03).
+   * Se pinta también en reposo: solo donde coincide con el contenedor real. Por defecto, ninguno (como antes).
+   */
+  surface?: 'surface' | 'background' | 'none' };
 export function routineMenuActions(props: RoutineContextMenuProps): TrainingMenuAction[] {
   return [ ...(props.routine.isActive ? [{ label: 'Empezar entrenamiento', symbol: 'play.fill' as const, onPress: props.onStart }] : []),
     { label: 'Editar rutina', symbol: 'pencil', onPress: props.onEdit }, { label: 'Duplicar', symbol: 'doc.on.doc', onPress: props.onDuplicate },

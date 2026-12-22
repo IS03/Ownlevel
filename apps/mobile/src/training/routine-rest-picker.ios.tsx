@@ -1,12 +1,13 @@
-import { HStack, Host, Picker, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Picker, Text, VStack } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { disabled as disable, font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useOwnlevelTheme } from '@/design-system';
 import { formatRest, parseRest } from './exercise-library-model';
 import { changeRest, restWheelChoices } from './routine-editor-model';
 import type { RoutineRestPickerProps } from './routine-rest-picker.types';
 export function RoutineRestPicker({ draft, disabled, onChange }: RoutineRestPickerProps) {
-  const { colors, isDark } = useOwnlevelTheme();
-  return <Host colorScheme={isDark ? 'dark' : 'light'} matchContents={{ vertical: true }} style={{ width: '100%' }}>
+  const { colors } = useOwnlevelTheme();
+  return <BrandHost matchContents={{ vertical: true }} style={{ width: '100%' }}>
     <HStack spacing={12} modifiers={[frame({ maxWidth: Infinity }), disable(disabled)]}>
       {(['restMin', 'restMax'] as const).map(field => <VStack key={field} modifiers={[frame({ maxWidth: Infinity })]}>
         <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(colors.textMuted)]}>{field === 'restMin' ? 'MÍNIMO' : 'MÁXIMO'}</Text>
@@ -16,5 +17,5 @@ export function RoutineRestPicker({ draft, disabled, onChange }: RoutineRestPick
         </Picker>
       </VStack>)}
     </HStack>
-  </Host>;
+  </BrandHost>;
 }

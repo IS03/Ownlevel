@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { Button, HStack, Host, Image, LazyVStack, ProgressView, Rectangle, ScrollView, Spacer, Text, TextField, VStack, useNativeState, type TextFieldRef } from '@expo/ui/swift-ui';
+import { Button, HStack, Image, LazyVStack, ProgressView, Rectangle, ScrollView, Spacer, Text, TextField, VStack, useNativeState, type TextFieldRef } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityAddTraits, accessibilityHidden, accessibilityLabel, background, buttonStyle, glassEffect, scrollClipDisabled, scrollDismissesKeyboard, tint, contentShape, disabled, fixedSize, font, foregroundStyle, frame, onTapGesture, padding, shapes, submitLabel } from '@expo/ui/swift-ui/modifiers';
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { MobileTrainingExercise } from '@/api/exercises';
@@ -59,7 +60,7 @@ function EmptyRow({ children }: { children: string }) {
 }
 
 export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps) {
-  const { colors, isDark } = useOwnlevelTheme(), text = useNativeState(props.query);
+  const { colors } = useOwnlevelTheme(), text = useNativeState(props.query);
   const glass = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
   // Tapping anywhere outside the field (or scrolling) drops the keyboard.
   const field = useRef<TextFieldRef>(null), focused = useRef(false);
@@ -71,7 +72,7 @@ export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps)
   const create = props.session && props.canCreate ? <CreateCard label={createLabel} systemImage="square.and.pencil" disabled={props.disabled} onPress={props.onCreate} />
     : empty && props.canCreate && !props.session && name ? <CreateCard label={createLabel} systemImage="plus" disabled={props.disabled} onPress={props.onCreate} /> : null;
   const emptyText = empty ? !props.canCreate ? 'Actualizá la biblioteca para continuar.' : props.session || !name ? 'No hay ejercicios disponibles' : null : null;
-  return <Host colorScheme={isDark ? 'dark' : 'light'} style={{ flex: 1 }}>
+  return <BrandHost style={{ flex: 1 }}>
     {/* eslint-disable-next-line react-hooks/refs -- the tap handler reads refs only when it runs, never during render */}
     <VStack spacing={12} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'top' }), contentShape(shapes.rectangle()), onTapGesture(blur)]}>
       <HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 12 }), glass ? glassEffect({ glass: { variant: 'regular', interactive: true }, shape: 'capsule' }) : background(colors.surfaceRaised, shapes.roundedRectangle({ cornerRadius: 12 })), padding({ horizontal: 16 })]}>
@@ -103,5 +104,5 @@ export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps)
         </VStack>
       </ScrollView>
     </VStack>
-  </Host>;
+  </BrandHost>;
 }

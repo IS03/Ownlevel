@@ -1,4 +1,5 @@
-import { Button, Host, Image, Menu } from '@expo/ui/swift-ui';
+import { Button, Image, Menu } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityLabel,
   buttonStyle,
@@ -15,9 +16,9 @@ export function LibraryEditorMenu({
   disabled: locked,
   label = 'Acciones del editor',
 }: LibraryEditorMenuProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   return (
-    <Host colorScheme={isDark ? 'dark' : 'light'} style={{ width: 44, height: 44 }}>
+    <BrandHost style={{ width: 44, height: 44 }}>
       <Menu
         label={
           <Image
@@ -48,6 +49,6 @@ export function LibraryEditorMenu({
           />
         ))}
       </Menu>
-    </Host>
+    </BrandHost>
   );
 }

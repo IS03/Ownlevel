@@ -39,13 +39,13 @@ type RowProps = {
   menu: RowMenu;
 };
 /** The part of a row or card that opens the review and, held, the native menu. Measured: the menu needs its width. */
-function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label }: Omit<RowProps, 'added' | 'pending'> & { children: ReactNode; style?: object; label: string }) {
+function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label, surface }: Omit<RowProps, 'added' | 'pending'> & { children: ReactNode; style?: object; label: string; surface?: 'background' | 'none' }) {
   const [width, setWidth] = useState(0);
   const actions = pin ? pin.pinned ? [{ name: 'unpin', label: 'Desfijar' }] : pin.full ? [] : [{ name: 'pin', label: 'Fijar' }] : [];
   const saved = option.source.kind === 'saved';
   return <View style={styles.menuArea} onLayout={event => { const w = Math.floor(event.nativeEvent.layout.width); if (w !== width) setWidth(w); }}>
     <QuickRowMenu disabled={locked} width={width} name={option.name} onOpen={() => onReview(option)} onAdd={() => onAdd(option)}
-      times={QUICK_MENU_TIMES} onTimes={saved && menu.onTimes ? n => menu.onTimes!(option, n) : null} pin={pin} onEdit={saved && menu.onEdit ? () => menu.onEdit!(option) : null}>
+      times={QUICK_MENU_TIMES} onTimes={saved && menu.onTimes ? n => menu.onTimes!(option, n) : null} pin={pin} onEdit={saved && menu.onEdit ? () => menu.onEdit!(option) : null} surface={surface}>
       <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Mantené apretado para más opciones" accessibilityActions={actions}
         onAccessibilityAction={(event: AccessibilityActionEvent) => { const name = event.nativeEvent.actionName; if (name === 'pin' || name === 'unpin') pin?.onToggle(); }}
         disabled={locked} onPress={() => onReview(option)} style={style}>{children}</Pressable>
@@ -56,7 +56,7 @@ function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style,
 const QuickRow = memo(function QuickRow({ option, added, pending, locked, onReview, onAdd, pin, menu }: RowProps) {
   const { colors } = useOwnlevelTheme();
   return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
-    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain}>
+    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background">
       {/* #467/#481 hierarchy, unchanged: a regular name, secondary detail and value. */}
       <View style={shared.text}>
         <AppText variant="body">{option.name}</AppText>

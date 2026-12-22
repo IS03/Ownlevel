@@ -1,4 +1,5 @@
-import { DatePicker, Host } from "@expo/ui/swift-ui";
+import { DatePicker } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityLabel,
   datePickerStyle,
@@ -8,10 +9,9 @@ import {
 import { useOwnlevelTheme } from "@/design-system";
 import type { StartDateProps } from "./start-date-picker";
 export function StartDatePicker({ value, minimum, onChange }: StartDateProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   return (
-    <Host
-      colorScheme={isDark ? "dark" : "light"}
+    <BrandHost
       ignoreSafeArea="all"
       // The wheel's own height: a fixed box left an empty band under it. The row above already says "Inicio".
       matchContents={{ vertical: true }}
@@ -34,6 +34,6 @@ export function StartDatePicker({ value, minimum, onChange }: StartDateProps) {
           )
         }
       />
-    </Host>
+    </BrandHost>
   );
 }
