@@ -47,9 +47,9 @@ export function FinishSaveAnimation({ running, confirmed, origin, reveal, onRead
   const spinning = useAnimatedStyle(() => ({ transform: [{ rotate: `${rotation.value}deg` }], opacity: 1 - reveal.value }));
   const ringProps = useAnimatedProps(() => ({ strokeDashoffset: 2 * Math.PI * 18 * (1 - ring.value) }));
   return <>
-    <Animated.View pointerEvents="none" style={[styles.circle, { backgroundColor: colors.primary }, circle]} testID="finish-save-animation">
+    <Animated.View pointerEvents="none" style={[styles.circle, { backgroundColor: colors.action }, circle]} testID="finish-save-animation">
       <Animated.View style={[styles.symbol, spinning]}><Svg width={50} height={50}><AnimatedCircle animatedProps={ringProps} cx={25} cy={25} r={18}
-        stroke={colors.onPrimary} strokeWidth={2} strokeDasharray={[2 * Math.PI * 18]} fill="none" /></Svg></Animated.View>
+        stroke={colors.onAction} strokeWidth={2} strokeDasharray={[2 * Math.PI * 18]} fill="none" /></Svg></Animated.View>
     </Animated.View>
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wash, wash]} />
   </>;

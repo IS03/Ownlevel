@@ -20,7 +20,7 @@ const FILL = 10_000;
 const NAV_BAR = 56;
 const ESTIMATE = { plain: 176, recommended: 311 };
 type DetentKey = 'fit' | 'large';
-type Palette = { border: string; muted: string; onPrimary: string; primary: string; soft: string; surface: string; text: string };
+type Palette = { action: string; border: string; muted: string; onAction: string; primary: string; soft: string; surface: string; text: string };
 
 function Row({ icon, onPress, palette, subtitle, title, trailing }: {
   icon: SFSymbol; onPress?: () => void; palette: Palette; subtitle: string; title: string; trailing?: string | null;
@@ -47,17 +47,17 @@ function Row({ icon, onPress, palette, subtitle, title, trailing }: {
 function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneToday: boolean; onPress: () => void; palette: Palette; routine: NewSessionRoutine; weekday: string }) {
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
-    <VStack alignment="leading" modifiers={[padding({ all: 18 }), frame({ alignment: 'leading', maxWidth: FILL }), background(palette.primary, shapes.roundedRectangle({ cornerRadius: 20 })),
+    <VStack alignment="leading" modifiers={[padding({ all: 18 }), frame({ alignment: 'leading', maxWidth: FILL }), background(palette.action, shapes.roundedRectangle({ cornerRadius: 20 })),
       contentShape(shapes.rectangle()), onTapGesture(onPress), accessibilityAddTraits(['isButton'] as const),
       accessibilityLabel(`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`)]} spacing={6}>
       <HStack spacing={8}>
-        <Image color={palette.onPrimary} size={13} systemName="sparkles" />
-        <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(palette.onPrimary)]}>{`RECOMENDADA PARA ${weekday.toUpperCase()}`}</Text>
+        <Image color={palette.onAction} size={13} systemName="sparkles" />
+        <Text modifiers={[font({ size: 12, weight: 'semibold' }), foregroundStyle(palette.onAction)]}>{`RECOMENDADA PARA ${weekday.toUpperCase()}`}</Text>
       </HStack>
-      <Text modifiers={[font({ size: 28, weight: 'bold' }), foregroundStyle(palette.onPrimary), lineLimit(1)]}>{routine.name}</Text>
+      <Text modifiers={[font({ size: 28, weight: 'bold' }), foregroundStyle(palette.onAction), lineLimit(1)]}>{routine.name}</Text>
       <HStack spacing={6}>
         {chips.map(chip => (
-          <Text key={chip} modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(palette.onPrimary), padding({ horizontal: 10, vertical: 5 }),
+          <Text key={chip} modifiers={[font({ size: 12, weight: 'medium' }), foregroundStyle(palette.onAction), padding({ horizontal: 10, vertical: 5 }),
             background('rgba(255,255,255,0.18)', shapes.capsule()), lineLimit(1)]}>{chip}</Text>
         ))}
       </HStack>
@@ -73,7 +73,7 @@ function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneTo
 export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, onRetryRoutines, open, page, recommendation, routines }: NewSessionSheetProps) {
   useBlocksExternalEntry(open);
   const { colors, isDark } = useOwnlevelTheme();
-  const palette: Palette = { border: colors.border, muted: colors.textMuted, onPrimary: colors.onPrimary, primary: colors.primary, soft: colors.brandSubtle,
+  const palette: Palette = { action: colors.action, border: colors.border, muted: colors.textMuted, onAction: colors.onAction, primary: colors.primary, soft: colors.brandSubtle,
     surface: colors.surface, text: colors.text };
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const [userDetent, setUserDetent] = useState<DetentKey | null>(null);

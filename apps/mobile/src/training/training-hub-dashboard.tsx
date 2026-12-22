@@ -56,8 +56,8 @@ function DayColumn({ index, mark, onOpenDay }: { index: number; mark: HubDayMark
   const { colors } = useOwnlevelTheme();
   const { date, future, isToday, known, trained } = mark;
   const number = Number(date.slice(8));
-  const circle = trained ? { backgroundColor: colors.primary } : isToday ? { borderColor: colors.text, borderWidth: 2 } : null;
-  const numberColor = trained ? colors.onPrimary : future ? colors.textMuted : colors.text;
+  const circle = trained ? { backgroundColor: colors.action } : isToday ? { borderColor: colors.text, borderWidth: 2 } : null;
+  const numberColor = trained ? colors.onAction : future ? colors.textMuted : colors.text;
   const label = `${HUB_WEEKDAY_NAMES[index]} ${number}${isToday ? ', hoy' : ''}${future ? '' : `, ${!known ? 'actividad no disponible' : trained ? 'entrenaste' : 'sin entrenamiento'}`}`;
   const content = (
     <>

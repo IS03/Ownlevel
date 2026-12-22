@@ -25,9 +25,9 @@ function SheetControl({ label, icon, disabled, accent, pending, onPress, animate
   return <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => pressedStyle(pressed, reduced)}>
     <Animated.View style={fade}>
-      <GlassSurface interactive style={[styles.control, accent && !animate && { backgroundColor: colors.primary }]}>
-        {accent && animate ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.primary, borderRadius: radius.tabBar }, tint]} /> : null}
-        {pending ? <ActivityIndicator color={accent ? colors.onPrimary : colors.text} /> : <AppIcon name={icon} color={accent && (!animate || !disabled) ? colors.onPrimary : colors.text} size={20} />}
+      <GlassSurface interactive style={[styles.control, accent && !animate && { backgroundColor: colors.action }]}>
+        {accent && animate ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.action, borderRadius: radius.tabBar }, tint]} /> : null}
+        {pending ? <ActivityIndicator color={accent ? colors.onAction : colors.text} /> : <AppIcon name={icon} color={accent && (!animate || !disabled) ? colors.onAction : colors.text} size={20} />}
       </GlassSurface>
     </Animated.View>
   </Pressable>;

@@ -60,21 +60,22 @@ export function RangeCalendar({ month, onMonth, marks, max, onDay, fixedWeeks = 
         return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel} de ${first.slice(0, 4)}, ${eligible ? 'con registro' : recorded ? 'registro no elegible' : 'sin registro'}`}
           accessibilityState={{ disabled: !eligible, selected: !!mark }} disabled={!eligible}
           onPress={() => { triggerHaptic('stepperChange'); onDay(day); }} style={[styles.cell, sized]}>
-          <View style={[styles.recordDay, mark && { backgroundColor: colors.primary }]}>
-            <AppText numeric variant="caption" style={[styles.recordNumber, { color: mark ? colors.onPrimary : eligible ? colors.text : colors.textMuted }]}>{n}</AppText>
-            <View style={[styles.recordMark, recorded && { borderColor: mark ? colors.onPrimary : colors.textMuted }, eligible && { backgroundColor: mark ? colors.onPrimary : colors.primary, borderColor: mark ? colors.onPrimary : colors.primary }]} />
+          <View style={[styles.recordDay, mark && { backgroundColor: colors.action }]}>
+            <AppText numeric variant="caption" style={[styles.recordNumber, { color: mark ? colors.onAction : eligible ? colors.text : colors.textMuted }]}>{n}</AppText>
+            <View style={[styles.recordMark, recorded && { borderColor: mark ? colors.onAction : colors.textMuted }, eligible && { backgroundColor: mark ? colors.onAction : colors.primary, borderColor: mark ? colors.onAction : colors.primary }]} />
           </View>
         </Pressable>;
       }
       const band = mark ? (mark.tone === 'a' ? colors.brandSubtle : colors.surfaceRaised) : 'transparent';
-      const dot = mark && (mark.start || mark.end) ? (mark.tone === 'a' ? colors.primary : colors.textMuted) : null;
+      const dot = mark && (mark.start || mark.end) ? (mark.tone === 'a' ? colors.action : colors.textMuted) : null;
+      const onDot = mark?.tone === 'a' ? colors.onAction : colors.onPrimary;
       // The band rounds off where a week (or the month) breaks it, so each row reads as one piece.
       const opens = i === 0 || n === 1, closes = i === 6 || n === days, isToday = day === max;
       return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel}${isToday ? ', hoy' : ''}`}
         accessibilityState={{ disabled: future, selected: !!mark }} disabled={future} onPress={() => { triggerHaptic('stepperChange'); onDay(day); }} style={[styles.cell, sized]}>
         <View style={[styles.band, { backgroundColor: band }, opens && styles.bandOpen, closes && styles.bandClose, mark?.start && styles.bandStart, mark?.end && styles.bandEnd]} />
         <View style={[styles.dot, round, dot ? { backgroundColor: dot } : null]}>
-          <AppText numeric variant="body" style={{ color: dot ? colors.onPrimary : future ? colors.border : isToday ? colors.primary : colors.text, fontWeight: dot || isToday ? '700' : '500' }}>{n}</AppText>
+          <AppText numeric variant="body" style={{ color: dot ? onDot : future ? colors.border : isToday ? colors.primary : colors.text, fontWeight: dot || isToday ? '700' : '500' }}>{n}</AppText>
         </View>
       </Pressable>;
     })}</View>)}

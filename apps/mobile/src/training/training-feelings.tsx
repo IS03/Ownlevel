@@ -139,9 +139,9 @@ export function TrainingFeelings({ journal, phase, disabled = false, controller 
                 void journal.save().then(saved => { if (saved) setEditing(false); }).finally(() => setSending(false));
               }} testID="feelings-pre-save"
               style={({ pressed }) => [styles.saveTarget, { opacity: locked && !sending ? 0.45 : pressed ? 0.7 : 1 }]}>
-              <View style={[styles.saveCapsule, { backgroundColor: colors.primary }]}>
-                {sending ? <ActivityIndicator color={colors.onPrimary} testID="feelings-pre-saving" />
-                  : <AppText variant="subheadline" style={{ color: colors.onPrimary, fontWeight: '600' }}>Guardar</AppText>}
+              <View style={[styles.saveCapsule, { backgroundColor: colors.action }]}>
+                {sending ? <ActivityIndicator color={colors.onAction} testID="feelings-pre-saving" />
+                  : <AppText variant="subheadline" style={{ color: colors.onAction, fontWeight: '600' }}>Guardar</AppText>}
               </View>
             </Pressable>
           </View>

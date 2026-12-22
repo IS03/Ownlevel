@@ -17,8 +17,8 @@ function SheetControl({ label, icon, disabled, accent, pending, onPress }: {
 }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
   return <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress} style={({ pressed }) => pressedStyle(pressed, reduced)}>
-    <GlassSurface interactive style={[styles.control, accent && { backgroundColor: colors.primary }, disabled && !pending && { opacity: 0.4 }]}>
-      {pending ? <ActivityIndicator color={accent ? colors.onPrimary : colors.text} /> : <AppIcon name={icon} color={accent ? colors.onPrimary : colors.text} size={20} />}
+    <GlassSurface interactive style={[styles.control, accent && { backgroundColor: colors.action }, disabled && !pending && { opacity: 0.4 }]}>
+      {pending ? <ActivityIndicator color={accent ? colors.onAction : colors.text} /> : <AppIcon name={icon} color={accent ? colors.onAction : colors.text} size={20} />}
     </GlassSurface>
   </Pressable>;
 }
