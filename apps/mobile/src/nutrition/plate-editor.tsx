@@ -160,7 +160,7 @@ function PlateEditorContent({ controller, state, externalLocked, visible, onClos
       contentContainerStyle={[styles.list, draft.items.length ? styles.listUnderBar : null]}
       ListHeaderComponent={<View style={styles.pickHeader}>
         {/* Sand on sand: the native segmented control would draw its selection in white. */}
-        <SegmentedControl accessibilityLabel="Qué sumar al plato" value={state.tab} options={TABS} onChange={tab => { haptics.selection(); controller.showTab(tab); }} />
+        <SegmentedControl accessibilityLabel="Qué sumar al plato" value={state.tab} options={TABS} onChange={tab => controller.showTab(tab)} />
         <MealSearch label={foodsTab ? 'Buscar en tus alimentos' : 'Buscar en tus comidas'} value={state.search} onChange={value => controller.query(value)} />
         {status}
         {loading ? <Skeleton label={foodsTab ? 'Cargando tus alimentos' : 'Cargando tus comidas'} testID="plate-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}

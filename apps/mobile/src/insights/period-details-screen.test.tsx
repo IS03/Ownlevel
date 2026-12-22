@@ -21,7 +21,7 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: 
   useFocusEffect: (callback: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(() => {
     mockFocus.add(callback); const cleanup = callback(); return () => { mockFocus.delete(callback); cleanup?.(); };
   }, [callback]) }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 type Options = Parameters<MobileApiClient['read']>[0];
 const mockRead = jest.fn<(o: Options) => Promise<MobileApiReadResult<unknown>>>();
 let mockClient = { read: mockRead, request: jest.fn() } as unknown as MobileApiClient;

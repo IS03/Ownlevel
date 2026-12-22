@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook } from '@testing-library/react-native';
+import { act, fireEvent, render, renderHook, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { useEffect, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
@@ -212,19 +212,19 @@ it('duration sheet opened from a tab reserves only the home indicator: the tab b
   // The keyboard sheet keeps the screen inset it pairs with the native keyboard motion.
   expect(await bottom()).toBe(83);
 });
-it('gives Nutrition panel presses a wider, subtler fading highlight without moving the content', async () => {
+it('gives Nutrition panel presses the shared champagne veil without moving the content', async () => {
   const { view } = await open();
   const cell = view.getByTestId(`nutrition-metric-${metricId}`);
-  const highlight = view.getByTestId(`nutrition-panel-highlight-${metricId}`, { includeHiddenElements: true });
-  expect(StyleSheet.flatten(highlight.props.style)).toMatchObject({ top: -8, bottom: -8, left: -8, right: -8, opacity: 0 });
-  expect(highlight.props.pointerEvents).toBe('none');
-  expect(highlight.props.accessibilityElementsHidden).toBe(true);
+  const veil = within(cell).getByTestId('press-veil', { includeHiddenElements: true });
+  expect(StyleSheet.flatten(veil.props.style)).toMatchObject({ top: -8, bottom: -8, left: -8, right: -8, opacity: 0 });
+  expect(veil.props.pointerEvents).toBe('none');
+  expect(veil.props.accessibilityElementsHidden).toBe(true);
   expect(StyleSheet.flatten(cell.props.style).backgroundColor).toBeUndefined();
   jest.mocked(withTiming).mockClear();
   fireEvent(cell, 'pressIn');
-  expect(withTiming).toHaveBeenCalledWith(0.3, { duration: 200, reduceMotion: expect.anything() });
+  expect(withTiming).toHaveBeenCalledWith(1, expect.objectContaining({ duration: 120 }));
   fireEvent(cell, 'pressOut');
-  expect(withTiming).toHaveBeenCalledWith(0, { duration: 200, reduceMotion: expect.anything() });
+  expect(withTiming).toHaveBeenCalledWith(0, expect.objectContaining({ duration: 200 }));
 });
 describe('quick entry uses the same durable day writer and exact undo',()=>{
  const first=(f:ReturnType<typeof setup>)=>{const d=f.data();if(d.activity.status!=='ok')throw new Error('Missing fixture');return d.activity.data.metrics[0];};

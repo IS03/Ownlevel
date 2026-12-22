@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type TextLayoutEventData, type ViewStyle } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type TextLayoutEventData, type ViewStyle } from 'react-native';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { layout, motion, palette } from './brand';
 import { GlassSurface } from './glass';
-import { pressedStyle, useReduceMotion } from './motion';
+import { triggerMetricHaptic } from '@/platform/haptics';
+import { useReduceMotion } from './motion';
+import { PressFeedback } from './press-feedback';
 import { AppText } from './primitives';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -27,16 +29,17 @@ type ChipProps = {
 /** Chip: height 34, radius 10 (IDENTIDAD.md § Sistema). */
 export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', label, onPress, selected, style }: ChipProps) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole={kind === 'radio' ? 'radio' : 'checkbox'}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       hitSlop={(layout.minTouch - layout.chipHeight) / 2}
       onPress={onPress}
-      style={({ pressed }) => [
+      radius={radius.chip}
+      variant="control"
+      style={[
         styles.chip,
         style,
         {
@@ -44,11 +47,10 @@ export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', lab
           borderColor: selected ? colors.primary : 'transparent',
         },
         disabled && styles.disabled,
-        pressedStyle(pressed && !disabled, reduceMotion),
       ]}
     >
       <AppText style={[style ? styles.cellText : null, selected ? styles.selectedText : null]} variant="subheadline">{label}</AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -80,7 +82,7 @@ export function ChipGroup<T extends string>({ accessibilityLabel, columns, disab
   return (
     <View accessibilityLabel={accessibilityLabel} accessibilityRole="radiogroup" style={styles.group}>
       {options.map(option => (
-        <Chip key={option.value} disabled={disabled} label={option.label} onPress={() => onChange(option.value)} selected={option.value === value} style={cell} />
+        <Chip key={option.value} disabled={disabled} label={option.label} onPress={() => { if (option.value !== value) triggerMetricHaptic(); onChange(option.value); }} selected={option.value === value} style={cell} />
       ))}
     </View>
   );
@@ -123,19 +125,22 @@ export function SegmentedControl<T extends string>({ accessibilityLabel, disable
         {options.map(option => {
           const selected = option.value === value;
           return (
-            <Pressable
+            <PressFeedback
               key={option.value}
               accessibilityLabel={option.label}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected, disabled }}
               disabled={disabled}
-              onPress={() => { if (!selected) onChange(option.value); }}
+              onPress={() => { if (!selected) { triggerMetricHaptic(); onChange(option.value); } }}
+              feedback={!selected}
+              radius={radius.pill}
               style={stacked ? styles.segmentStacked : styles.segment}
+              variant="row"
             >
               {stacked && selected ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="segmented-thumb">{thumb}</View> : null}
               <AppText muted={!selected} onTextLayout={event => { if (!stacked && breaksAWord(event)) setBrokenFor(fit); }}
                 style={[styles.segmentText, selected ? styles.selectedText : null]} variant="subheadline">{option.label}</AppText>
-            </Pressable>
+            </PressFeedback>
           );
         })}
       </View>

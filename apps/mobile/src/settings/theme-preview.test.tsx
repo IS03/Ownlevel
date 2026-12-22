@@ -17,7 +17,7 @@ jest.mock('./native-segmented', () => ({
     return <SegmentedControl {...props} />;
   },
 }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn(), useHapticsPreference: () => ({ enabled: true, setEnabled: jest.fn(), persistenceFailed: false }) }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn(), useHapticsPreference: () => ({ enabled: true, setEnabled: jest.fn(), persistenceFailed: false }) }));
 afterEach(() => { mockFontScale = 1; mockScheme = 'light'; });
 
 const preview = (mode: ThemeMode) => render(<OwnlevelThemeProvider initialMode={mode}><ThemePreview /></OwnlevelThemeProvider>);

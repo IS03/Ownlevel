@@ -101,7 +101,7 @@ function Content({ data }: { data: ProgressStages }) {
     </View></Reveal> : <>
       <Reveal index={2}><View style={styles.section} testID="stages-compare">
         <Heading level={2}>Comparar con</Heading>
-        <ChipGroup accessibilityLabel="Etapa para comparar" value={b?.id ?? ''} onChange={id => { haptics.selection(); setCompareWith(id); }}
+        <ChipGroup accessibilityLabel="Etapa para comparar" value={b?.id ?? ''} onChange={setCompareWith}
           options={data.stages.filter(s => s.id !== a.id).map(s => ({ value: s.id, label: stageLabel(s, data.stages) }))} />
         {b ? <Animated.View key={b.id} entering={fade} exiting={FadeOut.duration(reduced ? 0 : 150)}>
           <Table testID="stages-pair" stages={[a, b]} highlight={a.id} sources={data.sources} />

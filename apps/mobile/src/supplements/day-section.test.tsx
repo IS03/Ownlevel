@@ -25,7 +25,7 @@ jest.mock('@/nutrition/day-resource', () => ({
         : mockNutritionStatus === 'stale' ? { status: 'unavailable', previous: current } : { status: 'unavailable', previous: undefined } };
   },
 }));
-jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual<object>('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),

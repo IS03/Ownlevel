@@ -31,6 +31,8 @@ export { LinkRow, ListGroup, ListRow } from './list';
 export { SheetHandle, SheetHeader, SheetSurface } from './sheet';
 export { AppSheet, useAppSheetDismiss, type AppSheetDismiss } from './app-sheet';
 export { motionDurations, pressedStyle, pressScale, useReduceMotion } from './motion';
+export { focusRingWidth, pressedTextOpacity, pressedVeil, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
+export { PressFeedback, type PressFeedbackProps } from './press-feedback';
 export { PullRefreshControl } from './pull-refresh-control';
 export { usePullRefresh } from './pull-refresh';
 export { AppIcon, appIconSize } from './icons';

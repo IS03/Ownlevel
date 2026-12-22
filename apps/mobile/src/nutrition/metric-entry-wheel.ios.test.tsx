@@ -12,7 +12,7 @@ import { EMPTY_ROW } from './metric-duration.ios';
 import { MetricEntrySheet } from './metric-entry-sheet';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
-jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), triggerHaptic: jest.fn() }));
 jest.mock('expo', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ...jest.requireActual<object>('expo'), requireNativeView: (_module: string, name: string) => function NativeView({ children, ...props }: { children?: ReactNode }) {

@@ -40,7 +40,7 @@ jest.mock('expo-router', () => {
   return { useRouter: () => ({ push: mockPush }), Stack: { Toolbar, Screen: ({ options }: { options: { headerSearchBarOptions?: MockSearchOptions } }) => options.headerSearchBarOptions
     ? <TextInput testID="search" accessibilityLabel={options.headerSearchBarOptions.placeholder} onChangeText={text => options.headerSearchBarOptions!.onChangeText({ nativeEvent: { text } })} /> : null } };
 });
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
 
 const idA = '22222222-2222-4222-8222-222222222222';
 const idB = '33333333-3333-4333-8333-333333333333';

@@ -20,7 +20,7 @@ import { ReturnToProgress } from '@/insights/return-to-progress';
 import { bodyWeightHref, insightsReturnHref, insightsOriginOf, nutritionDayHref, periodSummaryHref, periodDetailHref } from '@/insights/navigation';
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 let mockParams: Record<string, string> = {}, mockFocused = true;
 const mockLife = new Set<{
     focus: () => void;

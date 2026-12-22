@@ -222,7 +222,6 @@ function BodyTrends() {
   const tab = accountChanged ? initialTab : routeTab && routeTab !== selection.routeTab ? routeTab : selection.tab;
   if (accountChanged || selection.routeTab !== routeTab) setSelection({ owner, client, routeTab, tab });
   const switchTab = (next: BodyTab) => {
-    haptics.selection();
     if (client) lastBodyTab.set(client, { owner, tab: next });
     setSelection({ owner, client, routeTab, tab: next });
   };

@@ -28,7 +28,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/nutrition/day-format', () => ({ ...jest.requireActual<object>('@/nutrition/day-format'), nutritionToday: () => mockToday }));
-jest.mock('@/platform/haptics', () => ({ triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), triggerHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
 jest.mock('./provider', () => ({ useSupplements: () => ({ controller: mockController, state: mockState }), useOptionalSupplements: () => ({ controller: mockController, state: mockState }) }));
 jest.mock('./day-section', () => ({
   ...jest.requireActual<object>('./day-section'),

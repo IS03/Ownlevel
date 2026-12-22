@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppIcon, appIconSize } from './icons';
+import { PressFeedback } from './press-feedback';
 import { AppText } from './primitives';
 import { sizes, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -22,10 +23,10 @@ export function BlockError({ message, onRetry, style, testID }: {
       <AppText muted style={styles.flex} variant="footnote">{message}</AppText>
     </View>
     {/* The hint says what will be read again: several blocks of one screen can offer the same label. */}
-    <Pressable accessibilityRole="button" accessibilityLabel="Reintentar" accessibilityHint={message} onPress={onRetry}
-      style={({ pressed }) => [styles.retry, stacked && styles.retryStacked, pressed && { opacity: 0.6 }]}>
+    <PressFeedback accessibilityRole="button" accessibilityLabel="Reintentar" accessibilityHint={message} onPress={onRetry}
+      style={[styles.retry, stacked && styles.retryStacked]} variant="text">
       <AppText style={[styles.label, { color: colors.primary }]} variant="subheadline">Reintentar</AppText>
-    </Pressable>
+    </PressFeedback>
   </View>;
 }
 

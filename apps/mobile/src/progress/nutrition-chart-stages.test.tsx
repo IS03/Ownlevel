@@ -1,7 +1,7 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import { pressFittedMark } from './fitted-chart.test-helper';
 import { useState } from 'react';
 import { act, fireEvent, render as renderNative, within } from '@testing-library/react-native';
-import { describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -13,7 +13,7 @@ import { NutritionChart, type NutritionChartNutrient, type NutritionInspection }
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: jest.fn() }), useLocalSearchParams: () => ({}) }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 
 const onDate = jest.fn();
 /** Bands and names are decorative (hidden from VoiceOver): the bar's label carries the stage. */
