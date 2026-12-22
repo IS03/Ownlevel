@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AppIcon, AppText, BlockError, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, BlockError, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
 import { formatDecimal, formatInteger } from './format';
@@ -110,6 +110,19 @@ export function HomeNutrition({
   );
 }
 
+/**
+ * `alternate` is what is left, negative past the goal: it counts through 0 and is written without its sign, as the label says which it is.
+ * Both readings of a total (consumed and left) count to their new value after a meal, inside the switch that turns one into the other.
+ * Only this leaf renders per frame. The digits' roll stays for the switch, a change of question and not of value; the card says the final values.
+ */
+function CountingSwitch({ alternate, format, value, ...text }: Omit<ComponentProps<typeof NutritionSwitchText>, 'alternate' | 'value' | 'numeric'> & {
+  alternate: number | null; format: (value: number) => string; value: number; variant: AppTextVariant;
+}) {
+  const shown = useTweenedNumber(value, brandTokens.motion.duration.base) ?? value;
+  const other = useTweenedNumber(alternate, brandTokens.motion.duration.base);
+  return <NutritionSwitchText {...text} numeric value={format(shown)} alternate={format(other === null ? shown : Math.abs(other))} />;
+}
+
 type NutritionData = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
 
 function NutritionBody({ band, colors, n, onConfigure, today }: {
@@ -152,8 +165,8 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
         accessibilityLabel={remaining && left ? `${calorieLabel}: ${left.value} kcal, objetivo ${formatInteger(target!)}` : `Calorías consumidas: ${consumed}${target !== null && left ? ` de ${formatInteger(target)} kcal, ${left.value} ${left.label}` : ' kcal'}`}
         style={styles.calories} testID="home-calories">
         <View style={styles.numberRow}>
-          <NutritionSwitchText alternate={left?.value ?? consumed} direction={target !== null && Math.abs(target - n.calories) < n.calories ? -1 : 1}
-            numeric progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-calorie-value" value={consumed} variant="largeTitle" />
+          <CountingSwitch alternate={target === null ? null : target - n.calories} format={formatInteger} direction={target !== null && Math.abs(target - n.calories) < n.calories ? -1 : 1}
+            progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-calorie-value" value={n.calories} variant="largeTitle" />
           <AppText numeric style={{ color: band.textMuted, paddingBottom: 4 }}>{target !== null ? `/ ${formatInteger(target)} kcal` : 'kcal'}</AppText>
         </View>
         <NutritionSwitchText alternate={left ? over ? 'Calorías por encima del objetivo' : 'Calorías restantes' : 'Calorías consumidas'} color={band.textMuted}
@@ -175,10 +188,11 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
           <View style={styles.proteinRow}>
             <NutritionSwitchText alternate={proteinTarget !== null ? proteinOver ? 'Proteína por encima' : 'Proteína restante' : 'Proteína'}
               progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-protein-label" value="Proteína" variant="subheadline" />
-            <NutritionSwitchText alternate={proteinTarget !== null ? `${proteinLeft} / ${formatDecimal(proteinTarget)} g` : `${protein} g`}
-              direction={proteinTarget !== null && Math.abs(proteinTarget - n.proteinG) < n.proteinG ? -1 : 1} numeric
+            <CountingSwitch alternate={proteinTarget === null ? null : Math.sign(proteinTarget - n.proteinG) * Math.round(Math.abs(proteinTarget - n.proteinG))}
+              format={grams => proteinTarget !== null ? `${formatDecimal(grams)} / ${formatDecimal(proteinTarget)} g` : `${formatDecimal(grams)} g`}
+              direction={proteinTarget !== null && Math.abs(proteinTarget - n.proteinG) < n.proteinG ? -1 : 1}
               progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-protein-value"
-              value={proteinTarget !== null ? `${protein} / ${formatDecimal(proteinTarget)} g` : `${protein} g`} variant="headline" />
+              value={Math.round(n.proteinG)} variant="headline" />
           </View>
         </PressFeedback>
         {proteinTarget !== null ? (

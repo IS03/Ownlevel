@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
-import { AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion, useTweenedNumber } from '@/design-system';
 import { NutritionSwitchText } from '@/home/home-nutrition-switch';
 import { number, nutrientAmount } from './day-format';
 import { dayRings, type RingReading } from './day-home-model';
 import { NutritionRings } from './day-rings';
-import { useTweenedNumber } from './use-tweened-number';
 
 export function readingLabel(reading: RingReading, unit: string, remaining = false) {
   if (reading.value === null) return 'Sin dato';

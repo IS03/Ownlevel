@@ -9,7 +9,7 @@ import {
   exploreOptions, exploreRequestKey, fetchProgressExplore, parseExploreMeasure, progressRequestKey,
   type ExploreBreakdown, type ExploreBucket, type ExploreDays, type ExploreGroup, type ExploreRequest, type ProgressExplore,
 } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, BlockError, Button, Heading, SegmentedControl, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, BlockError, Button, Heading, SegmentedControl, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { BREAKDOWN_LABELS, DAYS_LABELS, IDEAS, STATIC_MEASURES, aggregationText, coverageLine, type ExploreChoice } from './explore-model';
 import { MeasureSheet, OptionSheet } from './explore-sheets';
 import { PinViewSheet } from './pin-view-sheet';
@@ -138,7 +138,7 @@ function Result({ request, onLoaded, onDenied }: { request: ExploreRequest; onLo
     {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
     <View style={styles.big}>
       <View style={styles.bigLine}>
-        <AppText numeric variant="largeTitle" testID="explore-value">{c.value === null ? '—' : valueText(e, c.value)}</AppText>
+        <AnimatedNumber key={`${e.measure.unit}|${e.measure.valueType}`} value={c.value} format={n => valueText(e, n)} variant="largeTitle" testID="explore-value" />
         {e.measure.derived ? <View style={[styles.chip, { backgroundColor: colors.brandSubtle }]}><AppText variant="caption" style={{ color: colors.primary, fontWeight: '600' }}>estimado</AppText></View> : null}
       </View>
       <AppText muted variant="footnote">{namedByValue(e, c.value) ? '' : `${e.measure.label} · `}{aggregationText(e)}{e.days ? ` · días ${DAYS_LABELS[e.days].toLocaleLowerCase('es-AR')}` : ''}</AppText>

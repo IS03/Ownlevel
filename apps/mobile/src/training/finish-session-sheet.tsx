@@ -3,7 +3,7 @@ import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View, useW
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion, PressFeedback } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion, PressFeedback } from '@/design-system';
 import { isKgWeightMode } from '@/api/session-highlights';
 import { triggerHaptic } from '@/platform/haptics';
 import { formatTimeRange } from '@/home/format';
@@ -36,8 +36,10 @@ export function finishPreviewVolume(controller: ActiveSessionController): number
   return known ? total : null;
 }
 const number = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);
-function Stat({ value, label }: { value: string; label: string }) {
-  return <View style={styles.stat}><AppText numeric variant="title2">{value}</AppText><AppText muted variant="caption">{label}</AppText></View>;
+/** A string is shown as it is (the duration is a clock: it never counts); a number counts up once, as the summary opens. */
+function Stat({ value, label, format = number }: { value: string | number; label: string; format?: (value: number) => string }) {
+  return <View style={styles.stat}>{typeof value === 'string' ? <AppText numeric variant="title2">{value}</AppText>
+    : <AnimatedNumber value={value} format={format} countFromZero variant="title2" />}<AppText muted variant="caption">{label}</AppText></View>;
 }
 function SummaryField({ field, label, value, editable, onChange }: {
   field: 'energyLevel' | 'performanceLevel'; label: string; value: number | null; editable: boolean; onChange: (value: number | null) => void;
@@ -95,8 +97,8 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
           <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.content, { paddingBottom: Math.max(controlsHeight, brandTokens.space.xl) }]} keyboardShouldPersistTaps="handled" testID="finish-scroll">
             <View style={[styles.stats, window.fontScale > 1.5 && { flexDirection: 'column' }, empty && styles.dim]}>
               <Stat value={durationLabel(detail ? Math.max(0, now - Date.parse(detail.session.startedAt)) : 0)} label="duración" />
-              <View style={[styles.divider, { backgroundColor: colors.border }]} /><Stat value={`${progress.completedSets} / ${progress.totalSets}`} label="series" />
-              {volume !== null ? <><View style={[styles.divider, { backgroundColor: colors.border }]} /><Stat value={number(volume)} label="kg de volumen" /></> : null}
+              <View style={[styles.divider, { backgroundColor: colors.border }]} /><Stat value={progress.completedSets} format={n => `${n} / ${progress.totalSets}`} label="series" />
+              {volume !== null ? <><View style={[styles.divider, { backgroundColor: colors.border }]} /><Stat value={volume} label="kg de volumen" /></> : null}
             </View>
             {empty ? <View accessibilityRole="text" style={[styles.empty, { backgroundColor: colors.surfaceRaised }]} testID="finish-no-sets">
               <AppIcon name="info" color={colors.textMuted} size={20} /><AppText style={styles.flex} variant="subheadline">Todavía no marcaste ninguna serie. Marcalas en la sesión para poder guardar.</AppText>

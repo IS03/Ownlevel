@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 
 import { formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
@@ -74,10 +74,10 @@ function Days({ dates, onOpenDay, today, trained }: { dates: string[]; onOpenDay
 }
 
 /** Big number with its unit beside it ("5 entrenos", "1.105 / 2.100 kcal"). */
-export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; unit?: string; value: string }) {
+export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; unit?: string; value: number | null }) {
   return (
     <AppText numeric style={styles.bigLine}>
-      <AppText numeric variant="largeTitle">{value}</AppText>
+      <AnimatedNumber value={value} format={formatInteger} variant="largeTitle" />
       {unit ? <AppText muted numeric style={mutedColor ? { color: mutedColor } : undefined} variant="body">{` ${unit}`}</AppText> : null}
     </AppText>
   );
@@ -101,7 +101,7 @@ function TrainingSummary({ dates, onOpenDay, onRetry, today, training, week }: {
   return (
     <View style={styles.summary} testID="home-week-training">
       <View accessible accessibilityLabel={`${plural(s.sessions, 'entreno')} esta semana, ${detail}`} testID="home-week-summary">
-        <BigNumber unit={s.sessions === 1 ? 'entreno' : 'entrenos'} value={formatInteger(s.sessions)} />
+        <BigNumber unit={s.sessions === 1 ? 'entreno' : 'entrenos'} value={s.sessions} />
         <AppText muted numeric variant="subheadline">{detail}</AppText>
       </View>
       <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={trained} />
@@ -131,7 +131,7 @@ function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
     accessibilityLabel={`${average} kcal promedio, ${coverage}${stat.partialDays ? `, ${plural(stat.partialDays, 'día parcial', 'días parciales')}` : ''}. ${macroLabel.join('. ')}. ${days.map((day, index) => calorieDayLabel(day, index, today)).join('. ')}${calories.status === 'unavailable' ? '. Sin actualizar, última lectura disponible' : ''}`}
     accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories">
     <View style={styles.nutritionHeader}>
-      <BigNumber unit="kcal promedio" value={average} />
+      <BigNumber unit="kcal promedio" value={stat.value === null ? null : Math.round(stat.value)} />
       <View style={styles.nutritionCoverage}>
         <AppText muted numeric variant="footnote">{coverage}</AppText>
         {data.days.some(day => day.targetCalories !== null) ? <AppText muted variant="caption">— Objetivo diario</AppText> : null}
@@ -195,7 +195,7 @@ function ExampleWeek({ dates, today }: { dates: string[]; today: string }) {
     <ExampleFrame>
       <View style={styles.summary}>
         <View>
-          <BigNumber unit="entrenos" value="3" />
+          <BigNumber unit="entrenos" value={3} />
           <AppText muted variant="subheadline">48 series · 2 h 30 min</AppText>
         </View>
         <Days dates={dates} today={today} trained={new Set([dates[0], dates[1], dates[3]])} />

@@ -1,9 +1,11 @@
-import { act, renderHook } from '@testing-library/react-native';
+import { act, render, renderHook } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { useTweenedNumber } from './use-tweened-number';
+import { StyleSheet } from 'react-native';
+import { OwnlevelThemeProvider } from './theme';
+import { AnimatedNumber, useTweenedNumber } from './animated-number';
 
 let mockReduced = false;
-jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => mockReduced }));
+jest.mock('./motion', () => ({ ...jest.requireActual<object>('./motion'), useReduceMotion: () => mockReduced }));
 
 describe('useTweenedNumber', () => {
   beforeEach(() => { jest.useFakeTimers(); mockReduced = false; });
@@ -96,3 +98,69 @@ describe('useTweenedNumber', () => {
   });
 });
 
+describe('AnimatedNumber', () => {
+  beforeEach(() => { jest.useFakeTimers(); mockReduced = false; });
+  afterEach(() => { jest.useRealTimers(); });
+  const kg = (n: number) => `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(n)} kg`;
+  const number = (value: number | null, props: Partial<Parameters<typeof AnimatedNumber>[0]> = {}) => <OwnlevelThemeProvider initialMode="dark"><AnimatedNumber testID="n" value={value} format={kg} {...props} /></OwnlevelThemeProvider>;
+  const text = (view: ReturnType<typeof render>) => String(view.getByTestId('n').props.children);
+  const wait = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+
+  it('mounts on the final value, in tabular figures, with its comma', () => {
+    const view = render(number(111.5));
+    expect(text(view)).toBe('111,5 kg');
+    expect(StyleSheet.flatten(view.getByTestId('n').props.style).fontVariant).toEqual(['tabular-nums']);
+    wait(1000);
+    expect(text(view)).toBe('111,5 kg');
+  });
+  it('counts to a new value keeping the decimals of the final text in every frame; VoiceOver only has the final one', () => {
+    const view = render(number(108));
+    view.rerender(number(111.5));
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      wait(16); seen.push(text(view));
+      expect(view.getByTestId('n').props.accessibilityLabel).toBe('111,5 kg');
+    }
+    const between = seen.filter(value => value !== '108 kg');
+    expect(new Set(between).size).toBeGreaterThan(3);
+    for (const value of between) expect(value).toMatch(/^1\d\d,\d kg$/);
+    expect(seen.at(-1)).toBe('111,5 kg');
+  });
+  it('a new value mid-count goes on from the one on screen', () => {
+    const view = render(number(1000));
+    view.rerender(number(2000));
+    wait(100);
+    const mid = text(view);
+    expect(mid).not.toBe('1.000 kg'); expect(mid).not.toBe('2.000 kg');
+    view.rerender(number(3000));
+    expect(text(view)).toBe(mid);
+    wait(1000);
+    expect(text(view)).toBe('3.000 kg');
+  });
+  it('missing is never zero: to and from it, it switches at once', () => {
+    const view = render(number(null, { accessibilityLabel: 'Sin dato' }));
+    expect(text(view)).toBe('—');
+    view.rerender(number(82));
+    expect(text(view)).toBe('82 kg');
+    view.rerender(number(null));
+    expect(text(view)).toBe('—');
+    expect(view.getByTestId('n').props.accessibilityLabel).toBeUndefined();
+  });
+  it('countFromZero counts once as it appears, and a later render never counts again', () => {
+    const view = render(number(4320, { countFromZero: true }));
+    expect(text(view)).toBe('0 kg');
+    expect(view.getByTestId('n').props.accessibilityLabel).toBe('4.320 kg');
+    wait(1000);
+    expect(text(view)).toBe('4.320 kg');
+    view.rerender(number(4320, { countFromZero: true }));
+    wait(16);
+    expect(text(view)).toBe('4.320 kg');
+  });
+  it('Reduce Motion shows the final value at once, also with countFromZero', () => {
+    mockReduced = true;
+    const view = render(number(10, { countFromZero: true }));
+    expect(text(view)).toBe('10 kg');
+    view.rerender(number(20));
+    expect(text(view)).toBe('20 kg');
+  });
+});

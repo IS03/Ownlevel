@@ -1,10 +1,10 @@
 import { ChartBar } from './chart-marks';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -97,9 +97,12 @@ function Stat({ label, value, previous }: { label: string; value: string; previo
 }
 export const hasTrainingBlocks = (data: ProgressTraining) => data.series.length > 0 && Math.max(0, ...data.series.map(b => b.sessions)) <= 7;
 
-function Activity({ data }: { data: ProgressTraining }) {
+function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
   const { colors } = useOwnlevelTheme(), { fontScale } = useWindowDimensions(), { compareOn } = useProgressRange();
-  const [selected, select] = useState<string | null>(null);
+  // The block chosen belongs to its period; the block itself stays mounted across periods so its number counts.
+  const [picked, setPicked] = useState<{ scope: string; start: string } | null>(null);
+  const selected = picked?.scope === scope ? picked.start : null;
+  const select = (start: string | null) => setPicked(start === null ? null : { scope, start });
   const s = data.summary, c = s.comparisons.sessions;
   const comparisonText = useComparisonText();
   const previousDays = daysBetween(data.period.previousStart, data.period.previousEnd);
@@ -113,7 +116,7 @@ function Activity({ data }: { data: ProgressTraining }) {
   const incompleteDuration = data.story?.routines.some(r => r.sessions > 0 && r.averageMinutes === null);
   return <View style={[styles.hero, { backgroundColor: colors.surfaceRaised }]} testID="training-summary">
     <AppText muted variant="caption">ACTIVIDAD REGISTRADA</AppText><Heading level={2}>{headline}</Heading>
-    <View style={[styles.between, fontScale > 1.3 && styles.vertical]}><View><AppText numeric variant="heroNumber">{fmt(rate ?? s.sessions)}</AppText><AppText muted>{rate === null ? 'sesiones en el período' : 'sesiones por semana'}</AppText></View>
+    <View style={[styles.between, fontScale > 1.3 && styles.vertical]}><View><AnimatedNumber key={rate === null ? 'sessions' : 'rate'} value={rate ?? s.sessions} format={fmt} variant="heroNumber" /><AppText muted>{rate === null ? 'sesiones en el período' : 'sesiones por semana'}</AppText></View>
       {previousRate !== null ? <AppText numeric muted variant="subheadline">Antes, {fmt(previousRate)} por semana</AppText> : null}</View>
     {blocks ? <>{(() => {
       // Up to 7 intervals each column carries its date; more than that, the whole period fits the width (no sideways scroll)
@@ -128,7 +131,7 @@ function Activity({ data }: { data: ProgressTraining }) {
       return fit ? <View accessibilityLabel={`Sesiones por ${bucket}`}>
         <View style={styles.fitRow}>{columns}</View>
         <View style={styles.fitEnds}><AppText muted numeric variant="caption">{date(data.series[0]!.start)}</AppText><AppText muted numeric variant="caption">{date(data.series.at(-1)!.start)}</AppText></View>
-      </View> : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.weeks} accessibilityLabel={`Sesiones por ${bucket}`}>{columns}</ScrollView>;
+      </View> : <ScrollView key={scope} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.weeks} accessibilityLabel={`Sesiones por ${bucket}`}>{columns}</ScrollView>;
     })()}<AppText muted numeric variant="footnote" accessibilityLiveRegion="polite">{inspected ? `${date(inspected.start)} – ${date(inspected.end)} · ${plural(inspected.sessions, 'sesión', 'sesiones')}${inspected.end >= data.today ? ' · intervalo en curso' : ''}` : `Cada bloque es una sesión. Tocá una columna para ver sus fechas.`}</AppText></> : null}
     <View style={[styles.stats, { borderColor: colors.border }]}>
       <Stat value={fmt(s.sessions)} label="sesiones" previous={compareOn ? c.previous === null ? null : fmt(c.previous) : null} />
@@ -223,7 +226,8 @@ function Muscles({ data, open }: { data: ProgressTraining; open: (id: string) =>
   </View>;
 }
 
-export function TrainingStory({ data, chart }: { data: ProgressTraining; chart: ReactNode }) {
+/** `scope`: the period and comparison read. Everything but the number at the top starts over with it. */
+export function TrainingStory({ data, chart, scope }: { data: ProgressTraining; chart: ReactNode; scope: string }) {
   const router = useRouter(), { compareOn } = useProgressRange(), { colors } = useOwnlevelTheme();
   const open = (id: string) => router.push({ pathname: '/(tabs)/progress/trends/exercise/[id]', params: { id } });
   const routines = data.story?.routines.filter(r => r.sessions > 0) ?? [];
@@ -234,7 +238,8 @@ export function TrainingStory({ data, chart }: { data: ProgressTraining; chart: 
   const absent = compareOn ? data.story?.routines.filter(r => r.sessions === 0 && r.previousSessions > 0) ?? [] : [];
   const unassessed = trainingPerformanceRows(data)?.filter(r => r.status === 'insufficient_data') ?? [];
   return <>
-    <Activity data={data} />
+    <Activity data={data} scope={scope} />
+    <Fragment key={scope}>
     {chart}
     {!data.summary.sessions ? <AppText muted>Sin entrenamientos en este período.</AppText> : null}
     {!data.story ? <AppText muted variant="footnote">El detalle ampliado por rutina no está disponible en esta lectura. Podés consultar las sesiones y los ejercicios.</AppText> : null}
@@ -257,6 +262,7 @@ export function TrainingStory({ data, chart }: { data: ProgressTraining; chart: 
       {!unassessed.length && !absent.length && !durationFinding ? <AppText muted>Podés seguir explorando las rutinas y ejercicios de arriba para revisar tus registros.</AppText> : null}
     </View>
     <Disclosure title="Cómo te sentiste" testID="training-feelings">{data.feelings.map(f => <View key={f.key} style={styles.stack}><AppText>{f.label}</AppText><AppText numeric variant="title2">{fmt(f.average)} de {f.scaleMaximum}</AppText><AppText muted numeric variant="caption">{f.registered} de {f.eligible} sesiones{f.ratio < 0.5 ? ' · pocas con registro' : ''}</AppText></View>)}{!data.feelings.length ? <AppText muted>Sin sensaciones registradas en este período.</AppText> : null}</Disclosure>
+    </Fragment>
   </>;
 }
 

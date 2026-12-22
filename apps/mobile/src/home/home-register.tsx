@@ -3,7 +3,6 @@ import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, 
 import type {MetricDefinition} from '@/api/metric-definitions';
 import type {QuickMetricTap} from './use-home-metric-entry';
 import {NutritionCalorieRing} from '@/nutrition/day-rings';
-import {useTweenedNumber} from '@/nutrition/use-tweened-number';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 
 import type { HistoryDay } from '@/api/history';
@@ -20,6 +19,7 @@ import {
   useOwnlevelTheme,
   useReduceMotion,
   type AppIconName,
+  useTweenedNumber,
 } from '@/design-system';
 
 import { metricValue } from '@/nutrition/day-content';

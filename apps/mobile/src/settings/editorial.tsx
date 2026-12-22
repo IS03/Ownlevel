@@ -3,6 +3,7 @@ import { Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ViewS
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
+  AnimatedNumber,
   AppIcon,
   AppText,
   Heading,
@@ -17,7 +18,6 @@ import {
   type AppTextVariant,
   brandTokens,
 } from '@/design-system';
-import { useTweenedNumber } from '@/nutrition/use-tweened-number';
 
 export const formatNumber = (n: number) => n.toLocaleString('es-AR', { maximumFractionDigits: 2 });
 /** Keep the same content and controls, but stack pairs before Dynamic Type squeezes their labels. */
@@ -42,12 +42,7 @@ export function CountingNumber({
   value: number | null;
   variant?: AppTextVariant;
 }) {
-  const shown = useTweenedNumber(value, 300);
-  return (
-    <AppText numeric variant={variant} style={{ color: useOwnlevelTheme().colors.primary }}>
-      {shown === null ? 'Sin dato' : formatNumber(shown)}
-    </AppText>
-  );
+  return <AnimatedNumber value={value} format={formatNumber} empty="Sin dato" variant={variant} style={{ color: useOwnlevelTheme().colors.primary }} />;
 }
 /**
  * The screen's own title. On iOS the native large title says it (big at the top, then small in the bar while scrolling;

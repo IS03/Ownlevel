@@ -8,7 +8,7 @@ import { nutritionFixture } from './day-fixture.test-helper';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 let mockReduced = false;
-jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => mockReduced }));
+jest.mock('@/design-system/motion', () => ({ ...jest.requireActual<object>('@/design-system/motion'), useReduceMotion: () => mockReduced }));
 jest.mock('@/metrics/presentation-provider', () => ({ useMetricPresentations: () => [] }));
 
 const steps = (value: number | null, target: number | null = 8000): MobileNutritionDayResponse => {

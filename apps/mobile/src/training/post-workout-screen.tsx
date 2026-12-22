@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
 import { insightsSessionHref } from '@/insights/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Modal, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedProps, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { AccessibilityInfo, Alert, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { atmosphere, glowGradient } from '@/design-system/atmosphere';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import { FeelingDots } from './feeling-dots';
@@ -14,13 +14,13 @@ import { RecordedTrainingFeelings } from './recorded-training-feelings';
 import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-feelings-contract';
 import type { FinishWeek } from './finish-week';
 import { FinishWeekIntro } from './finish-week-intro';
-import { postWorkoutModel, type PostWorkoutHero } from './post-workout-model';
+import { volumeLabel } from './history-model';
+import { postWorkoutModel, setsLabel, type PostWorkoutHero, type PostWorkoutModel } from './post-workout-model';
 import { revisitModel } from './session-revisit-model';
 
 export type FinishWeekLoader = () => Promise<FinishWeek | null>;
 const { fast, base } = brandTokens.motion.duration;
 const spring = brandTokens.motion.spring;
-const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
 type PostWorkoutProps = {
   feelings?: FeelingsResponse['values'];
@@ -33,28 +33,32 @@ export function PostWorkoutScreen(props: PostWorkoutProps) {
 }
 
 function formatLoad(value: number) {
-  'worklet';
   const [whole, decimal] = String(Math.round(value * 100) / 100).split('.');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimal ? `,${decimal}` : '');
 }
 /** The record load counts up from the previous best; whole steps (or half steps for decimal loads) read as real marks. */
-function CountUp({ from, to, unit, reps, color }: { from: number; to: number; unit: string; reps: number; color: string }) {
-  const reduced = useReduceMotion(), progress = useSharedValue(reduced ? 1 : 0);
-  // A text input never wraps: with large text the mark is plain text that wraps instead of being cut.
-  const { fontScale } = useWindowDimensions();
-  const still = reduced || fontScale > 1.3;
-  useEffect(() => { if (!still) progress.set(withDelay(220, withTiming(1, { duration: 700 }))); else progress.set(1); }, [progress, still]);
+function RecordMark({ from, to, unit, reps, color, still }: { from: number; to: number; unit: string; reps: number; color: string; still: boolean }) {
   const whole = Number.isInteger(from) && Number.isInteger(to);
-  const final = `${formatLoad(to)} ${unit} × ${reps}`;
-  const props = useAnimatedProps(() => {
-    const raw = from + (to - from) * progress.get();
-    const shown = progress.get() >= 1 ? to : whole ? Math.round(raw) : Math.round(raw * 2) / 2;
-    const text = `${formatLoad(shown)} ${unit} × ${reps}`;
-    return { text, defaultValue: text };
-  });
-  const style = [brandTokens.typeScale.largeTitle, styles.mark, { color }];
-  return still ? <AppText numeric variant="largeTitle" style={{ color }}>{final}</AppText>
-    : <AnimatedInput accessibilityLabel={final} editable={false} defaultValue={final} animatedProps={props} style={style} underlineColorAndroid="transparent" />;
+  const mark = (value: number) => value === to || value === from ? value : whole ? Math.round(value) : Math.round(value * 2) / 2;
+  return <AnimatedNumber value={to} places={whole ? 0 : 1} countFrom={still ? undefined : from} delay={220} format={value => `${formatLoad(mark(value))} ${unit} × ${reps}`}
+    variant="largeTitle" style={{ color }} testID="post-workout-mark" />;
+}
+
+/**
+ * Day, duration, sets and volume. The sets and the volume count up once; the day and the duration never do. The final line is laid
+ * out underneath, unseen, so the header keeps its height while the figures grow over it.
+ */
+function SummaryLine({ model, still }: { model: PostWorkoutModel; still: boolean }) {
+  const { lead, sets, volumeKg } = model.figures;
+  return <View accessible accessibilityLabel={model.line} testID="post-workout-line">
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.reserved}>
+      <AppText numeric variant="subheadline">{model.line}</AppText>
+    </View>
+    <AppText muted numeric variant="subheadline" style={styles.over} testID="post-workout-line-text">
+      {lead ? `${lead} · ` : ''}<AnimatedNumber muted value={sets} format={setsLabel} countFromZero={!still} variant="subheadline" />
+      {volumeKg !== null ? <>{' · '}<AnimatedNumber muted value={volumeKg} format={value => volumeLabel(value) ?? ''} countFromZero={!still} variant="subheadline" /></> : null}
+    </AppText>
+  </View>;
 }
 
 /**
@@ -81,7 +85,7 @@ function HeroCard({ hero }: { hero: PostWorkoutHero }) {
     </View>
     {hero.kind === 'record' ? <>
       <AppText variant="headline" style={styles.soft}>{hero.name}</AppText>
-      <CountUp {...hero.count} color={colors.primary} />
+      <RecordMark {...hero.count} color={colors.primary} still={reduced} />
       <AppText muted numeric variant="footnote">{[hero.before, hero.more].filter(Boolean).join(' ')}</AppText>
     </> : <>
       <AppText muted variant="headline" style={styles.soft}>{hero.count}</AppText>
@@ -164,7 +168,7 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
         contentContainerStyle={styles.content} testID="post-workout-scroll">
         <Animated.View entering={enter(0)} style={styles.header} testID="post-workout-large-header" onLayout={event => { titleBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
           <Heading>{model.title}</Heading>
-          <AppText muted numeric variant="subheadline" testID="post-workout-line">{model.line}</AppText>
+          <SummaryLine model={model} still={reduced} />
         </Animated.View>
         {model.hero ? <HeroCard hero={model.hero} /> : null}
         {exercises?.length ? <View testID="post-workout-exercises">
@@ -221,6 +225,7 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
+  reserved: { opacity: 0 }, over: { ...StyleSheet.absoluteFill },
   screen: { flex: 1 }, flex: { flex: 1 }, italic: { fontStyle: 'italic' }, soft: { fontWeight: '500' }, strong: { fontWeight: '600' }, right: { textAlign: 'right' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.sm, paddingHorizontal: brandTokens.space.md, paddingVertical: brandTokens.space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent', zIndex: 2 },
@@ -231,7 +236,6 @@ const styles = StyleSheet.create({
   header: { gap: brandTokens.space.xxs },
   hero: { borderRadius: brandTokens.radius.card, padding: brandTokens.layout.cardPadding, gap: brandTokens.space.xxs, borderWidth: StyleSheet.hairlineWidth },
   heroTitle: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.xs, marginBottom: brandTokens.space.xxs },
-  mark: { padding: 0, fontVariant: ['tabular-nums'] },
   sectionRow: { flexDirection: 'row', alignItems: 'center', marginBottom: brandTokens.space.xxs },
   section: { fontWeight: '600' },
   info: { minWidth: brandTokens.layout.minTouch, minHeight: brandTokens.layout.minTouch, alignItems: 'flex-end', justifyContent: 'center' },
