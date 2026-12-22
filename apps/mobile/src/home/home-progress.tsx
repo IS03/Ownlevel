@@ -2,7 +2,7 @@ import { Fragment } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { ProgressBody, ProgressTrainingRecords } from '@/api/progress';
-import { AppText, InlineUnavailable, PressFeedback, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { AppText, InlineUnavailable, PressFeedback, SkeletonBlock, useOwnlevelTheme, Skeleton } from '@/design-system';
 
 import { selectProgressRows, type HomeProgressTarget, type ProgressRowModel } from './home-progress-selection';
 import type { HomeResource } from './home-resource';
@@ -17,7 +17,7 @@ function ProgressRow({ onOpen, onRetry, row }: { onOpen: (target: HomeProgressTa
     return (
       <HomeRow icon={row.icon} testID={testID} title={row.title}>
         <View style={styles.indent}>
-          {row.state === 'loading' ? <SkeletonBlock height={14} width="60%" /> : <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargarlo." onAction={onRetry} />}
+          {row.state === 'loading' ? <Skeleton><SkeletonBlock height={14} width="60%" /></Skeleton> : <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargarlo." onAction={onRetry} />}
         </View>
       </HomeRow>
     );

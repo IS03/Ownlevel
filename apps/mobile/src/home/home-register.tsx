@@ -19,8 +19,7 @@ import {
   useOwnlevelTheme,
   useReduceMotion,
   type AppIconName,
-  useTweenedNumber,
-} from '@/design-system';
+  useTweenedNumber, Skeleton } from '@/design-system';
 
 import { metricValue } from '@/nutrition/day-content';
 
@@ -74,7 +73,7 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
         ) : null}
       </View>
       <AppText style={styles.label} variant="subheadline">{label}</AppText>
-      {detail === null ? <SkeletonBlock height={14} width={40} /> : (
+      {detail === null ? <Skeleton style={styles.detailLoading}><SkeletonBlock height={14} width={40} /></Skeleton> : (
         <AppText muted numeric style={styles.detail} variant="footnote">{detail}</AppText>
       )}
     </>
@@ -145,6 +144,7 @@ const styles = StyleSheet.create({
   circle: { alignItems: 'center', borderRadius: radius.full, height: 48, justifyContent: 'center', width: 48 },
   circleWrap: { height: 48, marginBottom: 2, width: 48 },
   detail: { textAlign: 'center' },
+  detailLoading: { alignItems: 'center' },
   item: { alignItems: 'center', gap: 4, minHeight: 44, paddingHorizontal: spacing.xs },
   label: { fontWeight: '600', textAlign: 'center' },
   // Native glass grows outside its 48 pt circle. Keep its entire expansion inside the

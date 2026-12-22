@@ -94,7 +94,7 @@ describe('biblioteca con catálogo (F4.2)', () => {
     expect(view.getByTestId('catalog-count')).toHaveTextContent('4 ejercicios');
     expect(view.getByTestId('catalog-attribution')).toHaveTextContent('Exercise data by RepDB (repdb.co)');
     expect(view.UNSAFE_queryAllByType(jest.requireActual<typeof import('react-native')>('react-native').Image)).toHaveLength(0);
-    expect(within(view.getByTestId('catalog-row-ol:press-banca-barra')).getByText('Pecho · Barra')).toBeTruthy();
+    expect(within(view.getByTestId('catalog-row-ol:press-banca-barra')).getByText(/^Pecho · Barra/)).toBeTruthy();
   });
 
   it('«En tu biblioteca» solo con un vínculo confirmado de un ejercicio activo', () => {

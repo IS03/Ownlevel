@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
 
 import { formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
@@ -88,7 +88,7 @@ function TrainingSummary({ dates, onOpenDay, onRetry, today, training, week }: {
   week: MobileHomeResponse['training']['week'] | undefined;
 }) {
   if (!week) {
-    return <View style={styles.summary}><SkeletonBlock height={41} width={140} /><SkeletonBlock height={18} width={180} /><SkeletonBlock height={CAPSULE_HEIGHT} /></View>;
+    return <Skeleton label="Cargando tu semana" style={styles.summary}><SkeletonBlock height={41} width={140} /><SkeletonBlock height={18} width={180} /><SkeletonBlock height={CAPSULE_HEIGHT} /></Skeleton>;
   }
   if (week.status === 'unavailable') {
     return <View style={styles.summary} testID="home-week-training"><BlockError message="No pudimos cargar la semana." onRetry={onRetry} testID="home-week-training-error" /></View>;

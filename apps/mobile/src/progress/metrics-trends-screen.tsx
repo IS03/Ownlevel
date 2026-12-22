@@ -6,8 +6,9 @@ import { isDeniedRead } from '@/api/resource';
 import { nutritionToday } from '@/nutrition/day-format';
 import { useMobileApi } from '@/api';
 import { fetchProgressMetrics, progressRequestKey, type ProgressMetrics } from '@/api/progress';
-import { AnimatedNumber, AppIcon, AppText, Button, Heading, GlassPressTarget, UnavailableState, brandTokens, spacing, useOwnlevelTheme, usePullRefresh, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, Button, Heading, GlassPressTarget, UnavailableState, brandTokens, spacing, useOwnlevelTheme, usePullRefresh, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, LoadedFade } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
+import { PeriodReading } from './period-reading';
 import { MetricTrendChart, type MetricInspection, type MetricPointSelection } from './metric-trend-chart';
 import { ProgressRow } from './progress-row';
 import { ProgressScroll } from './progress-scroll';
@@ -121,7 +122,8 @@ function MetricsTrends() {
   const prefix = progressRequestKey(query, compare);
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal, background?: boolean) =>
     fetchProgressMetrics(c, query, metricId, signal, compare, background), [query, metricId, compare]);
-  const { state, data, refresh } = useCachedRead(client, 'metrics', `${prefix}|${metricId ?? ''}`, load);
+  // Another metric is another subject: only the same metric's previous period stays.
+  const { state, data, isPrevious, refresh } = useCachedRead(client, 'metrics', `${prefix}|${metricId ?? ''}`, load, { keepPrevious: true, previousScope: metricId ?? '' });
   const pull = usePullRefresh(refresh);
   // Fetching another detail should not retire the definitions from this account.
   const [selector, setSelector] = useState({ client, definitions: NO_DEFINITIONS, defaultId: null as string | null });
@@ -167,14 +169,15 @@ function MetricsTrends() {
           <MetricChip key={d.id} label={d.name} quiet archived selected={d.id === selectedId} onPress={() => setMetricId(d.id)} />)}
       </> : null}
     </ScrollView> : null}
-    {state.status === 'loading' ? <MetricDetailSkeleton />
-      : !data ? <UnavailableState title="No pudimos cargar tus métricas" description="Tus datos siguen guardados. Revisá la conexión e intentá nuevamente."
+    <LoadedFade loading={state.status === 'loading' && !data} placeholder={<MetricDetailSkeleton />}>
+      {!data ? <UnavailableState title="No pudimos cargar tus métricas" description="Tus datos siguen guardados. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void refresh()} />} />
-      : <>
-        {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
+      : <PeriodReading active={isPrevious} testID="progress-reading">
+        {state.status !== 'ready' && !isPrevious ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
         {data.metric && data.summary ? <Detail data={data} inspection={inspection} />
           : <AppText muted>No hay métricas para analizar.</AppText>}
-      </>}
+      </PeriodReading>}
+    </LoadedFade>
   </ProgressScroll>;
 }
 function MetricDetailSkeleton() {

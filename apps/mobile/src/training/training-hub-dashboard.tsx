@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeWorkoutStartRoutine } from '@/api/home';
 import type { MobileTrainingResponse } from '@/api/training';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, PressFeedback, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens, Skeleton, SkeletonBlock, SkeletonButton, SkeletonText } from '@/design-system';
 import { Capsule, Hero } from '@/home/home-dashboard';
 import { elapsedMinutes, headerDate, WEEKDAY_LETTERS } from '@/home/home-day';
 import type { HomeResource } from '@/home/home-resource';
@@ -129,6 +129,42 @@ function NewSessionButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** The day with nothing finished yet, the usual one on opening: date, weekday, invitation and the button's place. */
+function DayBlockSkeleton() {
+  return <View style={styles.block}>
+    <View><SkeletonText variant="subheadline" width="34%" /><SkeletonText variant="largeTitle" width="46%" /><SkeletonText variant="body" width="66%" /></View>
+    <SkeletonButton />
+  </View>;
+}
+function RowsSkeleton({ rowStyle, widths }: { rowStyle: ViewStyle; widths: readonly ViewStyle['width'][] }) {
+  return <View>{widths.map((width, index) => <View key={index}>{index > 0 ? <Line /> : null}<View style={rowStyle}><View style={styles.flex}><SkeletonText variant="body" width={width} /></View></View></View>)}</View>;
+}
+/** Comparaciones: its label and its two questions, each with the icon's place and a two-line description. */
+function ComparisonsSkeleton() {
+  return <View testID="training-comparisons-loading">
+    <View style={styles.compareHead}><View style={styles.flex}><SkeletonText variant="footnote" width="36%" /></View></View>
+    <Line />
+    {[0, 1].map(index => <View key={index}>
+      <View style={styles.compareRow}>
+        <SkeletonBlock height={40} width={40} style={{ borderRadius: radius.inner }} />
+        <View style={styles.flex}><SkeletonText variant="headline" width="46%" /><SkeletonText variant="subheadline" width="92%" /><SkeletonText variant="subheadline" width="58%" /></View>
+      </View>
+      <Line />
+    </View>)}
+  </View>;
+}
+const RoutineRowsSkeleton = () => <RowsSkeleton rowStyle={styles.routineLead} widths={['58%', '46%', '64%']} />;
+
+/** Entrenar on its way, with the blocks of the hub at their real heights: day, Comparaciones, Rutinas and Biblioteca. */
+export function TrainingHubSkeleton() {
+  return <Skeleton label="Cargando Entrenar" style={styles.dashboard} testID="training-loading">
+    <DayBlockSkeleton />
+    <ComparisonsSkeleton />
+    <View><View style={styles.titleSkeleton}><SkeletonText variant="title2" width="30%" /></View><RoutineRowsSkeleton /></View>
+    <View><View style={styles.titleSkeleton}><SkeletonText variant="title2" width="36%" /></View><RowsSkeleton rowStyle={styles.row} widths={['34%', '40%', '36%']} /></View>
+  </Skeleton>;
+}
+
 /**
  * The day block (today in this pass): nothing finished → date, weekday and "Nueva sesión";
  * one → that session "Hecho"; more → the main one plus "También hoy". A session in course
@@ -140,7 +176,7 @@ function DayBlock({ date, onOpenDay, onSession, onStart, onRetry, week }: {
   const { colors } = useOwnlevelTheme();
   if (!week.data) {
     // Unknown is not "nothing done": no date/weekday claim, but starting stays available.
-    return week.status === 'loading' ? <SkeletonBlock height={140} /> : (
+    return week.status === 'loading' ? <Skeleton label="Cargando tu día"><DayBlockSkeleton /></Skeleton> : (
       <View style={styles.block} testID="training-today-unavailable">
         <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus sesiones de hoy." onAction={onRetry} />
         <NewSessionButton onPress={onStart} />
@@ -290,7 +326,8 @@ export function TrainingHubDashboard({ calendar, home, now, observedSessions, on
   return (
     <View style={styles.dashboard} testID="training-dashboard">
       {/* The week calendar is pinned above the scroll (TrainingWeekCalendar); only notices, when any, sit above today's block. */}
-      {home.status === 'loading' ? <SkeletonBlock height={92} /> : active?.status === 'ok' && active.data ?
+      {/* Most days there is no session in course: nothing is reserved for it, so the page does not collapse when the reading lands. */}
+      {home.status === 'loading' ? null : active?.status === 'ok' && active.data ?
         <Hero label="Sesión en curso" title={active.data.name} subtitle={`${elapsedMinutes(active.data.startedAt, now)} min · ${active.data.exercisesCompleted} de ${active.data.totalExercises} ejercicios`}
           actions={<Capsule label="Volver" onPress={() => onContinue(active.data!.id)} />} testID="training-active-session" /> :
         active?.status !== 'ok' ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos verificar si tenés una sesión en curso." onAction={onRefresh} /> : null}
@@ -307,7 +344,7 @@ export function TrainingHubDashboard({ calendar, home, now, observedSessions, on
           </View>
         )) : null}
         {routines?.status === 'ok' && !routines.data.length ? <HubRow onPress={() => onLibrary('routines')} title="Creá tu primera rutina" /> : null}
-        {!routines ? home.status === 'loading' ? <SkeletonBlock height={100} /> : <InlineUnavailable message="No pudimos cargar tus rutinas." onAction={onRefresh} actionLabel="Reintentar" /> :
+        {!routines ? home.status === 'loading' ? <Skeleton label="Cargando tus rutinas"><RoutineRowsSkeleton /></Skeleton> : <InlineUnavailable message="No pudimos cargar tus rutinas." onAction={onRefresh} actionLabel="Reintentar" /> :
           routines.status === 'unavailable' ? <InlineUnavailable message="No pudimos cargar tus rutinas. Podés elegir una sesión libre." onAction={onRefresh} actionLabel="Reintentar" /> : null}
       </View>
       <View>
@@ -351,5 +388,6 @@ const styles = StyleSheet.create({
   routineRow: { alignItems: 'center', flexDirection: 'row' },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 50 },
   shrink: { flexShrink: 1 },
+  titleSkeleton: { justifyContent: 'center', minHeight: 44 },
   week: { flexDirection: 'row' },
 });

@@ -23,9 +23,9 @@ const CatalogRow = memo(function CatalogRow({ entry, linked, first, onOpen }: {
     style={[styles.row, !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
     <View style={styles.rowText}>
       <AppText variant="headline">{entry.nameEs}</AppText>
-      {summary ? <AppText muted variant="footnote">{summary}</AppText> : null}
-      {/* Sin acento: el champagne queda para lo que importa (IDENTIDAD.md); la señal es texto plano. */}
-      {linked ? <AppText variant="footnote" testID="catalog-row-linked">En tu biblioteca</AppText> : null}
+      {/* Sin acento: el champagne queda para lo que importa (IDENTIDAD.md); la señal es texto plano. En la misma línea que el
+          resumen: el vínculo llega después de la lista y no cambia el alto de la fila. */}
+      <AppText muted variant="footnote">{summary}{linked ? <AppText variant="footnote" testID="catalog-row-linked">{summary ? ' · ' : ''}En tu biblioteca</AppText> : null}</AppText>
     </View>
     <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
   </PressFeedback>;

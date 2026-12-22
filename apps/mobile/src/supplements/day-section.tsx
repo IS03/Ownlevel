@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
 import type { SupplementCatalog } from '@/api/supplements';
-import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme, Skeleton, SkeletonButton, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import {
@@ -53,6 +53,15 @@ export function SupplementSummary({ view, stale, onPress, testID, title }: { vie
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
     </PressFeedback>
   );
+}
+
+/** The section's place while the first reading of the day is on its way: heading, summary row and, in Nutrición, the button. `compact`: Inicio's header row. */
+export function SupplementsPlace({ compact = false, register = false }: { compact?: boolean; register?: boolean }) {
+  return <Skeleton label="Cargando tus suplementos" style={{ gap: compact ? spacing.sm : spacing.md }} testID="supplements-loading">
+    <View style={compact && styles.compactHead}><SkeletonText variant="title2" width="44%" /></View>
+    <View style={styles.summary}><View style={styles.flex}><SkeletonText variant="headline" width="56%" /><SkeletonText variant="footnote" width="40%" /></View></View>
+    {register ? <SkeletonButton /> : null}
+  </Skeleton>;
 }
 
 /**
@@ -361,5 +370,6 @@ const styles = StyleSheet.create({
   occurrence: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md },
   occurrenceMain: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.md, minHeight: 56, minWidth: 0 },
   sheet: { gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xl },
+  compactHead: { justifyContent: 'center', minHeight: 44 },
   summary: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 56 },
 });

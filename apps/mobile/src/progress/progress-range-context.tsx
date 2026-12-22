@@ -28,6 +28,13 @@ export function ProgressRangeProvider({ children, initialToday, initialState }: 
   }, [state, today]);
   return <ProgressRangeContext.Provider value={value}>{children}</ProgressRangeContext.Provider>;
 }
+/** While `active`, what is inside keeps the range it was last read for: a previous reading never takes the new period's name. */
+export function ProgressRangeHold({ active, children }: PropsWithChildren<{ active: boolean }>) {
+  const range = useProgressRange();
+  const [settled, setSettled] = useState(range);
+  if (!active && settled !== range) setSettled(range);
+  return <ProgressRangeContext.Provider value={active ? settled : range}>{children}</ProgressRangeContext.Provider>;
+}
 export function useProgressRange(): ProgressRangeValue {
   const value = useContext(ProgressRangeContext);
   if (!value) throw new Error('useProgressRange needs ProgressRangeProvider');

@@ -46,9 +46,9 @@ export function ConfigurationEditor({controller,state}:{controller:Configuration
   <Button label="Cerrar configuración" disabled={pending} variant="quiet" onPress={()=>controller.close()}/>
  </ScrollScreen></Modal>;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={()=>leave(()=>controller.close())}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollScreen safeAreaEdges={['top','left','right','bottom']} testID="nutrition-config-editor">
- <Heading level={2}>{op?titles[op]:'Configurar nutrición'}</Heading><AppText variant="label">Desde hoy{config?` · ${config.today}`:''}</AppText>
+ <Heading level={2}>{op?titles[op]:'Configurar nutrición'}</Heading><AppText variant="label">Desde hoy{config?` · ${config.today}`:''}{config&&state.loading?' · Actualizando…':''}</AppText>
  <AppText muted>Configuración general. Los ajustes de un día y el historial permanecen independientes.</AppText>
- {state.loading?config?<LoadingState label="Actualizando configuración"/>:<Skeleton label="Actualizando configuración" testID="nutrition-config-loading"><SkeletonSection titleWidth="46%"><SkeletonRows count={3} card/></SkeletonSection><SkeletonSection titleWidth="30%"><SkeletonRows count={2} card/></SkeletonSection></Skeleton>:null}
+ {state.loading&&!config?<Skeleton label="Actualizando configuración" testID="nutrition-config-loading"><SkeletonSection titleWidth="46%"><SkeletonRows count={3} card/></SkeletonSection><SkeletonSection titleWidth="30%"><SkeletonRows count={2} card/></SkeletonSection></Skeleton>:null}
  {state.readError?<Surface><AppText accessibilityRole="alert">No pudimos actualizar la configuración. Lo que escribiste sigue acá.</AppText><Button label="Reintentar" onPress={()=>void controller.load()}/></Surface>:null}
  {!op&&config?(['plan','energy','physical'] as const).map(key=><Surface key={key}><Heading level={2}>{titles[key]}</Heading>{config[key].status==='ok'?<>
   {key!=='physical'?<AppText muted>{config[key].data.source==='v2'?'Tu plan actual':config[key].data.source==='legacy'?'Al guardar, estos valores rigen desde hoy. Tus días anteriores no cambian.':'Todavía no hay configuración guardada.'}</AppText>:null}

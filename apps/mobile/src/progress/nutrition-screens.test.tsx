@@ -1,4 +1,5 @@
 import { pressFittedMark } from './fitted-chart.test-helper';
+import { useEffect } from 'react';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Dimensions, StyleSheet, RefreshControl } from 'react-native';
@@ -7,7 +8,7 @@ import { OwnlevelThemeProvider } from '@/design-system';
 import { parseNutritionReport, type ReportQuery } from '@/api/nutrition-report';
 import { parseProgressNutritionTiming, type ProgressNutritionTiming } from '@/api/progress';
 import { reportFixture } from '@/nutrition/report-fixture.test-helper';
-import { ProgressRangeProvider } from './progress-range-context';
+import { ProgressRangeProvider, useProgressRange } from './progress-range-context';
 import type { DateRange, ProgressRangeState } from './progress-range';
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import { NutritionTrendsScreen } from './nutrition-trends-screen';
@@ -607,3 +608,32 @@ describe('#531 · Etapas en la pantalla', () => {
   });
 });
 
+describe('cambiar de período mantiene la lectura anterior (pulido-06)', () => {
+  let change: (state: ProgressRangeState) => void;
+  function Probe() { const { setState } = useProgressRange(); useEffect(() => { change = setState; }, [setState]); return null; }
+  const WEEK: ProgressRangeState = { unit: 'week', anchor: TODAY, custom: null, compare: { kind: 'none' } };
+  async function start(settled: (resolve: (value: unknown) => void) => void) {
+    const view = wrap(<><Probe /><NutritionTrendsScreen /></>, { ...comparing, compare: { kind: 'none' } }); await flush();
+    expect(view.getByTestId('progress-reading').props.pointerEvents).toBe('auto');
+    mockReport.mockImplementation(() => new Promise(settled));
+    act(() => change(WEEK)); await flush();
+    return view;
+  }
+  it('atenuada y sin tocar, sin silueta ni aviso de error, hasta que llega la nueva', async () => {
+    let settle!: (value: unknown) => void;
+    const view = await start(resolve => { settle = resolve; });
+    const waiting = view.getByTestId('progress-reading');
+    expect(waiting.props).toMatchObject({ pointerEvents: 'none', accessibilityState: { busy: true } });
+    expect(StyleSheet.flatten(waiting.props.style).opacity).toBeUndefined(); // holds a glass control: a veil, never opacity
+    expect(view.getByTestId('previous-veil', { includeHiddenElements: true })).toBeTruthy();
+    expect(view.queryByLabelText('Cargando Nutrición')).toBeNull(); expect(view.queryByText(/No se pudo actualizar/)).toBeNull();
+    await act(async () => { settle(ok(report(mockReport.mock.calls.at(-1)![1]))); }); await flush();
+    expect(view.getByTestId('progress-reading').props.pointerEvents).toBe('auto');
+  });
+  it('si el período nuevo falla, se ve el error de siempre y no la lectura anterior', async () => {
+    let settle!: (value: unknown) => void;
+    const view = await start(resolve => { settle = resolve; });
+    await act(async () => { settle(failure); }); await flush();
+    expect(view.queryByTestId('progress-reading')).toBeNull(); expect(view.getByText('No pudimos cargar Nutrición')).toBeTruthy();
+  });
+});

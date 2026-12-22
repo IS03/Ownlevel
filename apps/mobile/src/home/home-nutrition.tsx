@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AppIcon, AppText, BlockError, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant } from '@/design-system';
+import { AppIcon, AppText, BlockError, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant, Skeleton } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
 import { formatDecimal, formatInteger } from './format';
@@ -56,7 +56,7 @@ function Legend({ band, carbsG, fatG, proteinG }: { band: BandColors; carbsG: nu
         <View accessibilityLabel={item.value === null ? undefined : `${item.label}: ${item.value}${item.share !== undefined ? `, ${percent(item.share)} de las calorías` : ''}`}
           accessible={item.value !== null} key={item.key} style={styles.legendItem} testID={`home-split-${item.key}`}>
           <AppText style={{ color: band.textMuted }} variant="footnote">{item.label}</AppText>
-          {item.value === null ? <SkeletonBlock height={18} style={{ backgroundColor: band.track }} width={64} /> : (
+          {item.value === null ? <Skeleton><SkeletonBlock height={18} style={{ backgroundColor: band.track }} width={64} /></Skeleton> : (
             <AppText numeric variant="headline">{item.share !== undefined ? `${item.value} · ${percent(item.share)}` : item.value}</AppText>
           )}
         </View>
@@ -95,11 +95,11 @@ export function HomeNutrition({
       </HomeSectionTitle>
       <View style={styles.body}>
         {!nutrition && !failed ? (
-          <View style={styles.loading}>
+          <Skeleton label="Cargando Nutrición" style={styles.loading}>
             <SkeletonBlock height={41} style={{ backgroundColor: band.track }} width={180} />
             <SkeletonBlock height={8} style={{ backgroundColor: band.track }} />
             <SkeletonBlock height={44} style={{ backgroundColor: band.track }} />
-          </View>
+          </Skeleton>
         ) : nutrition?.status !== 'ok' ? (
           <BlockError message="No pudimos cargar Nutrición." onRetry={onRetry} testID="home-nutrition-error" />
         ) : (

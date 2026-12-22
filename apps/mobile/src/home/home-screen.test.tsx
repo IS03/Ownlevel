@@ -726,6 +726,13 @@ describe('Home screen', () => {
       expect(view.queryByTestId('home-supplements')).toBeNull();
       expect(view.getByTestId('home-register')).toBeTruthy();
     });
+    it('holds its place only while the first reading of the day is on its way', async () => {
+      mockSupplements = { ...surface({ loadDay: jest.fn() }), entry: { load: 'loading', outdated: false, day: null } };
+      expect((await renderScreen()).getByTestId('supplements-loading')).toBeTruthy();
+      mockSupplements = { ...surface({ loadDay: jest.fn() }), entry: { load: 'ready', outdated: false, day: supplementsDay } };
+      const empty = await renderScreen();
+      expect(empty.queryByTestId('supplements-loading')).toBeNull(); expect(empty.queryByTestId('home-supplements')).toBeNull();
+    });
     it('shows the compact block between Nutrición and the week once there is a supplement, with its summary', async () => {
       mockSupplements = surface({ loadDay: jest.fn(), recover: jest.fn(), submit: jest.fn() });
       const view = await renderScreen();

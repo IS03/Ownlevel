@@ -43,6 +43,18 @@ function Row({ icon, onPress, palette, subtitle, title, trailing }: {
   );
 }
 
+/** The place of a routine row while the list loads: same padding and circle, two still bars. */
+function LoadingRow({ palette }: { palette: Palette }) {
+  const bar = (width: number, height: number) => <ZStack modifiers={[frame({ height, width }), background(palette.soft, shapes.capsule())]}><Spacer /></ZStack>;
+  return (
+    <HStack modifiers={[padding({ all: 14 }), frame({ maxWidth: FILL }), background(palette.surface, shapes.roundedRectangle({ cornerRadius: 14 })), accessibilityLabel('Cargando tus rutinas')]} spacing={12}>
+      <ZStack modifiers={[frame({ height: 36, width: 36 }), background(palette.soft, shapes.circle())]}><Spacer /></ZStack>
+      <VStack alignment="leading" spacing={8}>{bar(150, 13)}{bar(96, 10)}</VStack>
+      <Spacer />
+    </HStack>
+  );
+}
+
 function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneToday: boolean; onPress: () => void; palette: Palette; routine: NewSessionRoutine; weekday: string }) {
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
@@ -122,6 +134,7 @@ export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree,
                 <ScrollView showsIndicators={false} modifiers={[navigationTitle(COPY.chooseTitle), navigationBarTitleDisplayMode('inline'), containerBackground('clear', 'navigation')]}>
                   <VStack alignment="leading" modifiers={[padding({ bottom: 24, horizontal: 20, top: 4 })]} spacing={10}>
                     <Text modifiers={[font({ size: 15 }), foregroundStyle(palette.muted)]}>{COPY.routinesSubtitle}</Text>
+                    {routines.status === 'loading' ? <><LoadingRow palette={palette} /><LoadingRow palette={palette} /></> : null}
                     {routines.status === 'unavailable' ? <Text modifiers={[font({ size: 15 }), foregroundStyle(palette.muted)]}>{COPY.routinesUnavailable}</Text> : null}
                     {routines.status === 'unavailable' && onRetryRoutines
                       ? <Button label="Reintentar" modifiers={[frame({ minHeight: 44 }), foregroundStyle(palette.primary)]} onPress={onRetryRoutines} /> : null}

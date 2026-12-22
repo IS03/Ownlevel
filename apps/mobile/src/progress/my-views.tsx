@@ -7,7 +7,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, radius, spacing, useOwnlevelTheme, PreviousReading, Skeleton } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
@@ -96,14 +96,14 @@ export function MyViews({ standalone = false, portadaQuery }: { standalone?: boo
 
 export function useMyViewsRead(client: MobileApiClient | null, query: ProgressQuery, compare: Parameters<typeof fetchProgressViews>[3] = null) {
   const load = useCallback((c: NonNullable<typeof client>, s: AbortSignal) => fetchProgressViews(c, query, s, compare), [query, compare]);
-  return useProgressResource(client, `views|${progressRequestKey(query, compare)}`, load);
+  return useProgressResource(client, `views|${progressRequestKey(query, compare)}`, load, { keepPrevious: true, previousScope: 'views' });
 }
 
 export function MyViewsContent({ standalone = false, portadaQuery, resource }: { standalone?: boolean; portadaQuery?: ProgressQuery; resource: ReturnType<typeof useMyViewsRead> }) {
   const router = useRouter();
   const { colors } = useOwnlevelTheme();
   const range = useProgressRange();
-  const { state, data, refresh } = resource;
+  const { state, data, isPrevious, refresh } = resource;
   const inheritPortadaRange = () => {
     if (!portadaQuery?.from || !portadaQuery.to) return;
     const next = progressStateForRange(portadaQuery.from, portadaQuery.to, range.state, range.today);
@@ -121,24 +121,24 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
         <AppText variant="headline" style={{ color: colors.primary }}>Editar</AppText>
       </PressFeedback> : null}
     </View>
-    {state.status !== 'ready' && data ? <BlockError
+    {state.status !== 'ready' && data && !isPrevious ? <BlockError
       message="Mostramos tus últimas vistas confirmadas." onRetry={() => void refresh()} /> : null}
-    {state.status === 'loading' ? <View style={styles.grid} testID="my-views-skeleton">
+    {state.status === 'loading' && !data ? <Skeleton label="Cargando tus vistas" style={styles.grid} testID="my-views-skeleton">
       {Array.from({ length: fontScale > 1.3 ? 1 : 2 }, (_, index) => <View key={index} style={fontScale > 1.3 ? styles.single : styles.cell}>
         <SkeletonBlock height={spacing.xl} width="68%" />
         <SkeletonBlock height={spacing.xxl} width="85%" style={{ marginTop: spacing.xs }} />
       </View>)}
-    </View>
+    </Skeleton>
       : !data ? isDeniedRead(state) ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
         : <BlockError message="No pudimos cargar tus vistas." onRetry={() => void refresh()} />
-      : views.length ? <View style={styles.grid} testID="my-views-grid">{views.map(v => <View key={v.id} style={single ? styles.single : styles.cell} testID={`my-view-cell-${v.id}`}>
+      : views.length ? <PreviousReading active={isPrevious} style={styles.grid} testID="my-views-grid">{views.map(v => <View key={v.id} style={single ? styles.single : styles.cell} testID={`my-view-cell-${v.id}`}>
         <Tile view={v} onPress={() => {
           if (isInfluenceView(v.definition)) {
             haptics.selection(); inheritPortadaRange(); const definition = influenceDefinitionOf(v.definition);
             router.push({ pathname: '/(tabs)/progress/influence/answer', params: { ...definition, lag: String(definition.lag) } });
           } else explore({ ...exploreParams(v.definition), view: v.name });
         }} />
-      </View>)}</View>
+      </View>)}</PreviousReading>
       : <AppText muted testID="my-views-empty">Fijá acá lo que más mirás: armalo en Explorar y tocá “Fijar en Mis vistas”.</AppText>}
     {data && views.length < PROGRESS_VIEWS_MAX ? <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" onPress={() => explore()} testID="my-views-new" style={styles.add}>
       <AppIcon name="plus" color={colors.primary} size={17} />

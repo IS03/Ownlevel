@@ -23,6 +23,7 @@ export {
   UnavailableState,
 } from './primitives';
 export type { AppTextVariant, ButtonVariant } from './primitives';
+export { LoadedFade, PREVIOUS_OPACITY, PreviousReading } from './loaded-fade';
 export { AnimatedNumber, useTweenedNumber } from './animated-number';
 export { TextField } from './form';
 export { SearchField } from './search-field';

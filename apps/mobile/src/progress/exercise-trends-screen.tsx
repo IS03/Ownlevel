@@ -1,3 +1,4 @@
+import { PeriodReading } from './period-reading';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { ChartReadout, ChartExplanation, ChartOpenAction, type ChartReading } from './chart-reading';
 import { haptics } from '@/platform/haptics';
@@ -432,7 +433,7 @@ export function ExerciseTrendsScreen() {
     [query, id, compare],
   );
   const key = `exercise|${progressRequestKey(query, compare)}|${id}`;
-  const { state, data, refresh } = useProgressResource(client, key, load);
+  const { state, data, isPrevious, refresh } = useProgressResource(client, key, load, { keepPrevious: true, previousScope: `exercise|${id}` });
   // The source screen stays mounted across tabs. Keep its inspection above loading/content branches,
   // but never carry a point to another account, exercise, period or comparison.
   const [saved, setSaved] = useState({ client, key, inspection: { measure: null, point: null } as Inspection });
@@ -455,7 +456,7 @@ export function ExerciseTrendsScreen() {
         />
       }
     >
-      {state.status === 'loading' ? (
+      {state.status === 'loading' && !data ? (
         <Skeleton label="Cargando el ejercicio"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : !data ? (
         notFound ? (
@@ -468,12 +469,12 @@ export function ExerciseTrendsScreen() {
           />
         )
       ) : (
-        <>
-          {state.status !== 'ready' ? (
+        <PeriodReading active={isPrevious} veil testID="progress-reading">
+          {state.status !== 'ready' && !isPrevious ? (
             <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
           <Content key={key} data={data} inspection={inspection} onInspect={onInspect} />
-        </>
+        </PeriodReading>
       )}
       <FlatRow
         label="Ver el historial del ejercicio"

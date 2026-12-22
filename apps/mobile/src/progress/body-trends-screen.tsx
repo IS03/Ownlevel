@@ -11,6 +11,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchProgressBody, progressRequestKey, type ProgressBody, type ProgressBodyMetric } from '@/api/progress';
 import { AnimatedNumber, LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, PressFeedback, SegmentedControl, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useNutritionStages } from '@/stages/stages-provider';
+import { PeriodReading } from './period-reading';
 import { chartBands } from './stages-model';
 import { FittedChart } from './fitted-chart';
 import { BODY_CHOICES, BodyJournal, BodyRecordComparison, BodyZones } from './body-atlas';
@@ -226,7 +227,7 @@ function BodyTrends() {
   };
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressBody(c, query, signal, compare), [query, compare]);
   const readKey = progressRequestKey(query, compare);
-  const { state, data, refresh, revoke } = useCachedRead(client, 'body', readKey, load);
+  const { state, data, isPrevious, refresh, revoke } = useCachedRead(client, 'body', readKey, load, { keepPrevious: true });
   const scope = `${readKey}|${journal ? 'journal' : detail ?? tab}`;
   // `fromPortada`: the scope this screen opened with and nothing touched yet; anything else retires the portada point.
   const [inspection, setInspection] = useState({ client, owner: session?.user.id, scope, date: null as string | null, fromPortada: true });
@@ -289,20 +290,20 @@ function BodyTrends() {
     {params.insightsReturn === '1' ? <AppText muted variant="footnote" testID="body-from-insights">El peso de un día no dice si te pesaste antes o después de entrenar.</AppText> : null}
     {!detail && !journal ? <SegmentedControl accessibilityLabel="Qué querés ver en Cuerpo" value={tab} options={TAB_OPTIONS} onChange={switchTab} /> : null}
     {body ? <BodyStatus state={body.state} controller={body.controller} /> : null}
-    {state.status === 'loading' ? <Skeleton label="Cargando Cuerpo"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
+    {state.status === 'loading' && !data ? <Skeleton label="Cargando Cuerpo"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       : !data ? <UnavailableState title="No pudimos cargar Cuerpo" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={() => void refresh()} />} />
-      : <>
-        {state.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
-        {journal ? <BodyJournal key={`${owner}|${readKey}`} data={data} /> : <>
+      : <PeriodReading active={isPrevious} veil testID="body-reading">
+        {state.status !== 'ready' && !isPrevious ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} /> : null}
+        {journal ? <BodyJournal key={`${owner}|${readKey}|${isPrevious}`} data={data} /> : <>
           {tab === 'measures' && !detail ? <>
             <BodyZones data={data} onRegister={body ? register : undefined} disabled={!editable} />
-            <BodyRecordComparison key={`${owner}|${readKey}|measures`} metrics={data.metrics.filter(m => m.key !== 'body.weight')} today={data.today}
+            <BodyRecordComparison key={`${owner}|${readKey}|measures|${isPrevious}`} metrics={data.metrics.filter(m => m.key !== 'body.weight')} today={data.today}
               weightMetric={data.metrics.find(m => m.key === 'body.weight')} />
           </> : <Content key={`${owner}|${scope}`} data={data} selected={selected} body={body} editable={editable} selectedDate={selectedDate} onSelect={onSelect} portada={portadaPoint ? { point: portadaPoint, matched: !!match } : null} />}
           {!detail ? <LinkRow label="Tu cuaderno" onPress={() => router.push({ pathname: BODY_ROUTE, params: { section: 'journal' } })} /> : null}
           <BodyMethod key={scope} weight={!measure} />
         </>}
-      </>}
+      </PeriodReading>}
     </>}
   </ProgressScroll>
   {body && !denied ? <BodyEditors state={body.state} controller={body.controller} initialField={detail ? recordField(detail) : undefined} /> : null}</>;
