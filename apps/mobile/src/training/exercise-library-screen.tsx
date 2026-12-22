@@ -7,9 +7,8 @@ import type { SearchBarCommands } from 'react-native-screens';
 import type { MobileTrainingExercise, MobileTrainingExerciseRoutine } from '@/api/exercises';
 import { getBundledCatalog } from '@/catalog/bundled-catalog-source';
 import { CatalogExploreList } from '@/catalog/catalog-explore-list';
-import { catalogFilterCount, catalogGroupOptions, catalogImplementOptions, catalogSlug, DEFAULT_CATALOG_FILTERS, exploreCatalog, linkedCatalogRefs, type CatalogExploreFilters } from '@/catalog/catalog-explore-model';
+import { catalogGroupOptions, catalogImplementOptions, catalogSlug, DEFAULT_CATALOG_FILTERS, exploreCatalog, linkedCatalogRefs, type CatalogExploreFilters } from '@/catalog/catalog-explore-model';
 import { catalogEnabled } from '@/catalog/catalog-feature';
-import { CatalogFilterSheet } from '@/catalog/catalog-filter-sheet';
 import { linkFor } from '@/catalog/catalog-link-state';
 import { buildCatalogIndex } from '@/catalog/catalog-search';
 import { useCatalogLinks } from '@/catalog/use-catalog-links';
@@ -67,7 +66,7 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
   const catalogOn = catalogEnabled(), links = useCatalogLinks(library);
   const [tab, setTab] = useState<'mine' | 'explore'>('mine');
   const exploring = catalogOn && tab === 'explore';
-  const [exploreQuery, setExploreQuery] = useState(''), [exploreFilters, setExploreFilters] = useState<CatalogExploreFilters>(DEFAULT_CATALOG_FILTERS), [exploreFiltersOpen, setExploreFiltersOpen] = useState(false);
+  const [exploreQuery, setExploreQuery] = useState(''), [exploreFilters, setExploreFilters] = useState<CatalogExploreFilters>(DEFAULT_CATALOG_FILTERS);
   const searchBar = useRef<SearchBarCommands | null>(null), offsets = useRef({ mine: 0, explore: 0 });
   /** Offset con el que vuelve a abrir cada pestaña: se copia del scroll al salir de ella (evento, no render). */
   // null = nunca se salió de esa pestaña: sin contentOffset, para no pisar el inset automático del título grande.
@@ -89,9 +88,8 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
   // a copy of a protected exercise (the editor form keeps its initial snapshot), so they unmount and never reopen when
   // access comes back. A network failure keeps them as they were.
   if (library.denied && (editorOpen || adding || editor.mode !== 'create')) { setEditorOpen(false); setEditor({ mode: 'create' }); setAdding(null); }
-  const disabled = library.pending || Boolean(editorOpen || filtersOpen || adding || exploreFiltersOpen);
-  const activeFilters = exploring ? catalogFilterCount(exploreFilters) : activeFilterCount(filters);
-  const openFilters = () => (exploring ? setExploreFiltersOpen(true) : setFiltersOpen(true));
+  const disabled = library.pending || Boolean(editorOpen || filtersOpen || adding);
+  const activeFilters = activeFilterCount(filters);
   const setSearch = (text: string) => (exploring ? setExploreQuery(text) : setQuery(text));
   const openEditor = (target: ExerciseEditorTarget) => { setEditor(target); setEditorOpen(true); };
   const latest = useRef<RowActions | null>(null);
@@ -104,11 +102,10 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
   const applyFilters = (update: (previous: ExerciseLibraryFilters) => ExerciseLibraryFilters) => startTransition(() => setFilters(update));
   const header = <><Stack.Screen options={{ title: 'Ejercicios', headerSearchBarOptions: Platform.OS === 'ios' ? { ...(catalogOn ? { ref: searchBar } : null), placeholder: exploring ? 'Buscar en el catálogo' : 'Buscar ejercicio o músculo', hideWhenScrolling: false, hideNavigationBar: false, onChangeText: event => setSearch(event.nativeEvent.text), onCancelButtonPress: () => setSearch('') } : undefined, headerLargeTitleEnabled: Platform.OS === 'ios', headerLargeTitleStyle: { color: colors.text }, headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.background }, headerLargeStyle: { backgroundColor: 'transparent' },
     headerRight: Platform.OS === 'ios' || exploring ? undefined : () => <RoutineSheetButton label="Nuevo ejercicio" icon="plus" accent disabled={disabled} onPress={() => openEditor({ mode: 'create' })} /> }} />
-    {Platform.OS === 'ios' ? <Stack.Toolbar placement="right"><Stack.Toolbar.Button icon="line.3.horizontal.decrease" accessibilityLabel={`Filtros, ${activeFilters} activos`} separateBackground tintColor={activeFilters ? colors.primary : colors.textMuted} disabled={disabled} onPress={openFilters}>{activeFilters ? <Stack.Toolbar.Badge style={{ color: colors.primary, backgroundColor: colors.brandSubtle }}>{String(activeFilters)}</Stack.Toolbar.Badge> : null}</Stack.Toolbar.Button>{exploring ? null : <Stack.Toolbar.Button icon="plus" accessibilityLabel="Nuevo ejercicio" separateBackground tintColor={colors.primary} disabled={disabled} onPress={() => openEditor({ mode: 'create' })} />}</Stack.Toolbar> : null}</>;
-  const androidExploreSearch = Platform.OS !== 'ios' ? <View style={styles.search}><TextField label="Buscar en el catálogo" hideLabel search placeholder="Buscar en el catálogo" value={exploreQuery} onChangeText={setExploreQuery} style={{ flex: 1 }} />
-    <PressFeedback variant="control" radius={radius.input} accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilters} activos`} onPress={openFilters} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
-      <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilters ? <AppText numeric variant="caption">{activeFilters}</AppText> : null}</PressFeedback></View> : null;
-  const explore = exploring && bundled ? <CatalogExploreList catalog={bundled} results={exploreResults} linkedRefs={linkedRefs} filters={exploreFilters} groupOptions={groupOptions}
+    {/* Explorar filtra con un menú por faceta sobre la lista: sin botones en la barra. */}
+    {Platform.OS === 'ios' && !exploring ? <Stack.Toolbar placement="right"><Stack.Toolbar.Button icon="line.3.horizontal.decrease" accessibilityLabel={`Filtros, ${activeFilters} activos`} separateBackground tintColor={activeFilters ? colors.primary : colors.textMuted} disabled={disabled} onPress={() => setFiltersOpen(true)}>{activeFilters ? <Stack.Toolbar.Badge style={{ color: colors.primary, backgroundColor: colors.brandSubtle }}>{String(activeFilters)}</Stack.Toolbar.Badge> : null}</Stack.Toolbar.Button><Stack.Toolbar.Button icon="plus" accessibilityLabel="Nuevo ejercicio" separateBackground tintColor={colors.primary} disabled={disabled} onPress={() => openEditor({ mode: 'create' })} /></Stack.Toolbar> : null}</>;
+  const androidExploreSearch = Platform.OS !== 'ios' ? <TextField label="Buscar en el catálogo" hideLabel search placeholder="Buscar en el catálogo" value={exploreQuery} onChangeText={setExploreQuery} /> : null;
+  const explore = exploring && bundled ? <CatalogExploreList catalog={bundled} results={exploreResults} linkedRefs={linkedRefs} filters={exploreFilters} groupOptions={groupOptions} implementOptions={implementOptions}
     onFilters={update => startTransition(() => setExploreFilters(update))} onOpen={entry => router.push({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: catalogSlug(entry.ref) } })}
     header={<>{Platform.OS !== 'ios' ? <AppText variant="largeTitle">Ejercicios</AppText> : null}{tabs}</>} androidSearch={androidExploreSearch}
     initialOffset={restore.explore} onOffset={offset => { offsets.current.explore = offset; }} /> : null;
@@ -131,8 +128,6 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicios" testID="exercise-library-loading"><SkeletonRows count={6} /></Skeleton> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
     renderSectionHeader={({ section }) => <View style={[styles.section, { backgroundColor: colors.background }]}><AppText variant="headline">{section.label}</AppText><AppText numeric muted variant="footnote">{section.data.length}</AppText></View>}
     renderItem={({ item, index }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} actions={actions} linked={catalogOn && Boolean(linkFor(links.state, item.id))} />} />}
-    {catalogOn ? <CatalogFilterSheet open={exploreFiltersOpen} filters={exploreFilters} index={catalogIndex} query={exploreQuery} groupOptions={groupOptions} implementOptions={implementOptions}
-      onClose={() => setExploreFiltersOpen(false)} onApply={next => { setExploreFiltersOpen(false); startTransition(() => setExploreFilters(next)); }} /> : null}
     <ExerciseFilterModal open={filtersOpen} filters={filters} exercises={library.exercises} query={query} onClose={() => setFiltersOpen(false)} onApply={next => { setFiltersOpen(false); applyFilters(() => next); }} />
     {library.denied ? null : <ExerciseEditorModal open={editorOpen} target={editor} pending={library.pending} createIdempotencyKey={createIdempotencyKey} onClose={() => setEditorOpen(false)} onSave={async (mutation, _ids, key) => {
       const error = await library.save(editor.mode === 'edit' ? editor.exercise : undefined, mutation, key); if (!error) setEditorOpen(false); return error;

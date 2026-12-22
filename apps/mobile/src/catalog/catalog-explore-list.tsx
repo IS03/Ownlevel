@@ -6,9 +6,9 @@
 import { memo, type ReactElement } from 'react';
 import { FlatList, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { AppIcon, AppText, EmptyState, PressFeedback, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
-import { GroupChip } from '@/training/group-chip';
 import type { MobileTrainingMuscleGroup } from '@/api/exercises';
 import { CATALOG_ATTRIBUTION } from './catalog-feature';
+import { CatalogFacetMenu } from './catalog-facet-menu';
 import { catalogFilterCount, catalogSummary, toggleFilter, type CatalogExploreFilters } from './catalog-explore-model';
 import type { BundledCatalog, CatalogEntry } from './catalog-types';
 
@@ -31,12 +31,13 @@ const CatalogRow = memo(function CatalogRow({ entry, linked, first, onOpen }: {
   </PressFeedback>;
 });
 
-export function CatalogExploreList({ catalog, results, linkedRefs, filters, groupOptions, onFilters, onOpen, header, initialOffset, onOffset, androidSearch }: {
+export function CatalogExploreList({ catalog, results, linkedRefs, filters, groupOptions, implementOptions, onFilters, onOpen, header, initialOffset, onOffset, androidSearch }: {
   catalog: BundledCatalog;
   results: readonly CatalogEntry[];
   linkedRefs: ReadonlySet<string>;
   filters: CatalogExploreFilters;
   groupOptions: readonly { value: MobileTrainingMuscleGroup; label: string }[];
+  implementOptions: readonly string[];
   onFilters: (update: (previous: CatalogExploreFilters) => CatalogExploreFilters) => void;
   onOpen: (entry: CatalogEntry) => void;
   /** Selector de pestañas y título, compartidos con Mis ejercicios. */
@@ -60,10 +61,13 @@ export function CatalogExploreList({ catalog, results, linkedRefs, filters, grou
       {androidSearch}
       {!missing ? <>
         <AppText numeric muted variant="subheadline" style={{ textAlign: 'right' }} testID="catalog-count">{results.length} {results.length === 1 ? 'ejercicio' : 'ejercicios'}</AppText>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <GroupChip label="Todos" selected={!filters.groups.length} onPress={() => onFilters((previous) => ({ ...previous, groups: [] }))} />
-          {groupOptions.map((group) => <GroupChip key={group.value} label={group.label} selected={filters.groups.includes(group.value)}
-            onPress={() => onFilters((previous) => ({ ...previous, groups: toggleFilter(previous.groups, group.value) }))} />)}
+        {/* Un menú por faceta, en una línea (regla de selectores compactos, design-2.0.md). */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.facets} testID="catalog-facets">
+          {groupOptions.length ? <CatalogFacetMenu title="Grupo" options={groupOptions} selected={filters.groups} onClear={() => onFilters((previous) => ({ ...previous, groups: [] }))}
+            onToggle={(value) => onFilters((previous) => ({ ...previous, groups: toggleFilter(previous.groups, value) }))} /> : null}
+          {implementOptions.length ? <CatalogFacetMenu title="Implemento" options={implementOptions.map((value) => ({ value, label: value }))} selected={filters.implements}
+            onClear={() => onFilters((previous) => ({ ...previous, implements: [] }))}
+            onToggle={(value) => onFilters((previous) => ({ ...previous, implements: toggleFilter(previous.implements, value) }))} /> : null}
         </ScrollView>
       </> : null}
     </View>}
@@ -78,7 +82,7 @@ export function CatalogExploreList({ catalog, results, linkedRefs, filters, grou
 
 const styles = StyleSheet.create({
   header: { padding: spacing.lg, gap: spacing.sm },
-  chips: { gap: spacing.sm, paddingVertical: spacing.xs },
+  facets: { gap: spacing.sm },
   rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm },
   rowText: { flex: 1, gap: spacing.xs },
