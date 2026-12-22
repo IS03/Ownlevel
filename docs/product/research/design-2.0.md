@@ -4,6 +4,18 @@
 
 **Continuación (19/12/2026):** #7 números animados, #9 esqueletos y el estado al tocar, elegir y mantener apretado siguen en [Pulido de interacción](../specs/interaction-polish.md), con D1–D5 aprobadas por el PO.
 
+## Regla vigente: selectores compactos (PO, 18/12/2026)
+
+> «los selectores no tienen que ser mucho texto ni mucho scroll: Liquid Glass, carrusel o un selector que se abre. Simple, cómodo, nativo, lindo, sutil.»
+
+Un filtro o selector con muchas opciones usa una de estas tres formas:
+
+1. **Menú nativo que se abre** (UIMenu o menú contextual, con `BrandHost`): un botón por faceta, con el valor elegido a la vista. Si se pueden elegir varias opciones, el menú queda abierto mientras se marcan.
+2. **Carrusel horizontal de una línea.**
+3. **Segmentado Liquid Glass**, para pocas opciones que se excluyen entre sí.
+
+Nunca listas largas de chips ni hojas que obliguen a scrollear para elegir. Vale para toda UI nueva y para la que se toque; no obliga a migrar de una vez lo que ya existe. Primera aplicación: Explorar, en la biblioteca de ejercicios (`apps/mobile/src/catalog/catalog-facet-menu.ios.tsx`).
+
 ## Fuente y dirección
 
 Informe «OWNLEVEL Diseño 2.0», 10 páginas, 3 direcciones, 22 oportunidades (12 de sistema y 10 locales), 8 bocetos en claro y oscuro. Lienzo aportado: https://claude.ai/artifact/LdW8yCtD1aPNxKdvFEBdEM (no se verificó acceso externo). Cifras y colores de los bocetos ilustrativos, no capturas de runtime. No publicar PDF ni información personal.

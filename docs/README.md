@@ -36,6 +36,7 @@ Especificaciones por fase:
 - [`product/specs/ios-integrations-routing.md`](./product/specs/ios-integrations-routing.md): F2.1, catálogo de acciones y routing autenticado.
 - [`product/specs/ios-widgets.md`](./product/specs/ios-widgets.md): F3, widgets de iOS.
 - [`product/specs/exercise-library.md`](./product/specs/exercise-library.md): F4, Biblioteca de ejercicios 2.0.
+- [`product/specs/f4-2b-favorites-contract.md`](./product/specs/f4-2b-favorites-contract.md): F4.2b, contrato de favoritos.
 - [`product/specs/intelligence.md`](./product/specs/intelligence.md): F5, OWNLEVEL Intelligence.
 
 ### `product/research/`

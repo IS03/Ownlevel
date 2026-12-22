@@ -22,6 +22,7 @@ jest.mock('./catalog-feature', () => ({ catalogEnabled: () => true, CATALOG_ATTR
 jest.mock('./bundled-catalog-source', () => ({ getBundledCatalog: () => mockCatalog }));
 jest.mock('@/training/use-exercise-library', () => ({ useExerciseLibrary: () => mockLibrary }));
 jest.mock('@/training/exercise-segmented', () => jest.requireActual('@/training/exercise-segmented.tsx'));
+jest.mock('./catalog-facet-menu', () => jest.requireActual('./catalog-facet-menu.tsx'));
 jest.mock('@/training/routine-form-sheet', () => ({ RoutineFormSheet: ({ children, open }: { children: React.ReactNode; open: boolean }) => (open ? children : null) }));
 jest.mock('@/training/routine-context-menu', () => jest.requireActual('@/training/routine-context-menu.tsx'));
 jest.mock('@/training/exercise-editor-modal', () => ({ ExerciseEditorModal: () => null }));
@@ -70,6 +71,12 @@ function renderScreen() {
     <OwnlevelThemeProvider initialMode="light"><ExerciseLibraryScreen /></OwnlevelThemeProvider>
   </SafeAreaProvider>);
 }
+/** Marca opciones en el menú de una faceta y lo cierra; se aplican al instante. */
+function choose(view: ReturnType<typeof renderScreen>, title: string, labels: string[]) {
+  fireEvent.press(view.getByTestId(`catalog-facet-${title}`));
+  for (const label of labels) fireEvent.press(within(view.getByTestId(`catalog-facet-menu-${title}`)).getByRole('checkbox', { name: label }));
+  fireEvent.press(view.getByRole('button', { name: `Cerrar ${title.toLowerCase()}` }));
+}
 const rowNames = (view: ReturnType<typeof renderScreen>) => view.queryAllByTestId(/^catalog-row-ol:/).map((row) => row.props.testID.replace('catalog-row-', ''));
 
 beforeEach(() => {
@@ -117,30 +124,39 @@ describe('biblioteca con catálogo (F4.2)', () => {
     fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
     fireEvent.changeText(view.getByLabelText('Buscar en el catálogo'), 'pecho plano');
     expect(rowNames(view)[0]).toBe('ol:press-banca-barra');
-    fireEvent.press(view.getByRole('checkbox', { name: 'Pecho' }));
+    choose(view, 'Grupo', ['Pecho']);
     const explored = rowNames(view);
     fireEvent.press(view.getByRole('radio', { name: 'Mis ejercicios' }));
     expect(view.getByLabelText('Buscar ejercicio o músculo')).toBeTruthy();
     expect(view.getByText('Press plano')).toBeTruthy(); // su búsqueda (vacía) y filtros quedaron intactos
     fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
     expect(rowNames(view)).toEqual(explored);
-    expect(view.getByRole('checkbox', { name: 'Pecho' }).props.accessibilityState.checked).toBe(true);
+    expect(view.getByRole('button', { name: 'Grupo: Pecho' })).toBeTruthy();
   });
 
   it('filtros: AND entre grupo e implemento, OR dentro; el contador sigue a la lista', () => {
     const view = renderScreen();
     fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
-    fireEvent.press(view.getByRole('checkbox', { name: 'Pecho' }));
-    fireEvent.press(view.getByRole('checkbox', { name: 'Bíceps' }));
+    choose(view, 'Grupo', ['Pecho', 'Bíceps']);
     expect(rowNames(view)).toEqual(['ol:aperturas-mancuernas', 'ol:curl-biceps-mancuernas', 'ol:press-banca-barra']);
-    fireEvent.press(view.getByRole('button', { name: 'Filtros, 2 activos' }));
-    const sheet = within(view.getByTestId('catalog-filters'));
-    expect(sheet.queryByRole('checkbox', { name: 'Smith' })).toBeNull(); // solo la usa una retirada
-    fireEvent.press(sheet.getByRole('checkbox', { name: 'Mancuernas' }));
-    expect(sheet.getByRole('button', { name: 'Ver 2 ejercicios' })).toBeTruthy();
-    fireEvent.press(sheet.getByRole('button', { name: 'Ver 2 ejercicios' }));
+    expect(view.getByText('Pecho +1')).toBeTruthy(); // el valor elegido queda a la vista en el botón
+    choose(view, 'Implemento', ['Mancuernas']);
     expect(rowNames(view)).toEqual(['ol:aperturas-mancuernas', 'ol:curl-biceps-mancuernas']);
     expect(view.getByTestId('catalog-count')).toHaveTextContent('2 ejercicios');
+    choose(view, 'Grupo', ['Todos']);
+    expect(view.getByRole('button', { name: 'Grupo: todos' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Implemento: Mancuernas' })).toBeTruthy(); // cada faceta se limpia sola
+    expect(rowNames(view)).toEqual(['ol:aperturas-mancuernas', 'ol:curl-biceps-mancuernas']);
+  });
+
+  it('un menú por faceta, sin hoja de filtros ni botón en la barra; no ofrece lo que solo usa una retirada', () => {
+    const view = renderScreen();
+    expect(view.getByRole('button', { name: 'Filtros, 0 activos' })).toBeTruthy(); // Mis ejercicios, como siempre
+    fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
+    expect(view.queryByRole('button', { name: /^Filtros/ })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Nuevo ejercicio' })).toBeNull();
+    fireEvent.press(view.getByTestId('catalog-facet-Implemento'));
+    expect(within(view.getByTestId('catalog-facet-menu-Implemento')).getAllByRole('checkbox').map((option) => option.props.accessibilityLabel)).toEqual(['Todos', 'Mancuernas', 'Barra']);
   });
 
   it('sin coincidencias y catálogo ausente tienen estados propios', () => {
