@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSheet, AppText, Button, PressFeedback, brandTokens, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
+import { AppSheet, AppText, Button, PressFeedback, brandTokens, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
 import { dayWriteDraft } from './day-write-model';
@@ -102,7 +102,7 @@ function ContextForm({ controller, state, running, initialField }: { controller:
           <View style={styles.numberBox}>
             <AppText numeric variant="heroNumber" muted={!raw} style={[styles.ghost, raw ? styles.hidden : null]} testID="nutrition-context-ghost"
               accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{raw ? contextInputText(d[field]) : auto === null ? '—' : number(auto)}</AppText>
-            <TextInput testID="nutrition-context-input" accessibilityLabel={`${TITLE[field]} de este día, en kilocalorías`}
+            <DoneTextInput testID="nutrition-context-input" accessibilityLabel={`${TITLE[field]} de este día, en kilocalorías`}
               accessibilityHint={auto === null ? 'Vacío usa el valor automático' : `Vacío usa el automático: ${amount(auto, 'kilocalorías')}`}
               autoFocus={Platform.OS !== 'ios'} editable={editable} keyboardType="number-pad" maxLength={6}
               value={contextInputText(d[field])} onChangeText={text => controller.changeContext(field, contextRawInput(text, d[field]))}

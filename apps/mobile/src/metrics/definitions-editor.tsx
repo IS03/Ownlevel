@@ -5,7 +5,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import {
@@ -20,6 +19,7 @@ import {
   spacing,
   useAppSheetDismiss,
   useOwnlevelTheme,
+  DoneTextInput,
 } from '@/design-system';
 import { SettingsSegmented } from '@/settings/native-segmented';
 import { EditorialExpansion, EditorialMove } from '@/settings/editorial';
@@ -315,7 +315,7 @@ function ValueRow({ title, hint, empty, duration, decimal, unit, text, hours, mi
           </PressFeedback>
         ) : (
           <View style={[styles.pill, { backgroundColor: colors.surfaceRaised }]}>
-            <TextInput accessibilityLabel={title} value={text} editable={!disabled} onChangeText={onText} placeholder={empty} placeholderTextColor={colors.textMuted}
+            <DoneTextInput accessibilityLabel={title} value={text} editable={!disabled} onChangeText={onText} placeholder={empty} placeholderTextColor={colors.textMuted}
               keyboardType={decimal ? 'decimal-pad' : 'number-pad'} style={[styles.pillInput, { color: colors.text }]} testID={`${testID}-input`} />
             {text && unit ? <AppText muted variant="subheadline">{unit}</AppText> : null}
           </View>

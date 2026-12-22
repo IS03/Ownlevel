@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchSessionDetail, type SessionDetailDto } from '@/api/active-session';
 import { correctSession, type SessionCorrectionInput } from '@/api/training-history';
 import { forgetSessionSummary } from '@/api/session-summary';
-import { AppText, Button, SaveButton, ScrollScreen, SkeletonButton, SkeletonRows, SkeletonSection, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppText, Button, SaveButton, ScrollScreen, SkeletonButton, SkeletonRows, SkeletonSection, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens, DoneTextInput } from '@/design-system';
 import { compactHistoryDate } from './active-session-model';
 import { SummaryScale } from './finish-session-sheet';
 import { correctionDraft, correctionInput, correctionIsDirty, type CorrectionDraft } from './history-model';
@@ -80,7 +80,7 @@ function CorrectionForm({ client, detail, onReload }: { client: MobileApiClient;
   };
   const reloadServerTruth = () => { setSaved(true); onReload(); };
   const field = (value: string, onChange: (next: string) => void, label: string, keyboard: 'decimal-pad' | 'number-pad') =>
-    <TextInput accessibilityLabel={label} editable={editable} keyboardType={keyboard} selectTextOnFocus value={value} onChangeText={onChange}
+    <DoneTextInput accessibilityLabel={label} editable={editable} keyboardType={keyboard} selectTextOnFocus value={value} onChangeText={onChange}
       placeholder="—" placeholderTextColor={colors.textMuted}
       style={[styles.input, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.text, opacity: editable ? 1 : 0.6 }]} />;
   // The actions live inside the scroll content: iOS insets it for the native tab

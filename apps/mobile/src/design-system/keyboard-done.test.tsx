@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 
 import { TextField } from './form';
 import { FieldRow } from './form-rows';
+import { DoneTextInput } from './keyboard-done';
 import { OwnlevelThemeProvider } from './theme';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -20,6 +21,7 @@ type Extra = Pick<TextInputProps, 'keyboardType' | 'inputAccessoryViewID'>;
 describe.each([
   ['FieldRow', (extra: Extra) => <FieldRow label="Cantidad" value="2" onChangeText={onChangeText} {...extra} />],
   ['TextField', (extra: Extra) => <TextField label="Cantidad" value="2" onChangeText={onChangeText} {...extra} />],
+  ['DoneTextInput', (extra: Extra) => <DoneTextInput accessibilityLabel="Cantidad" value="2" onChangeText={onChangeText} {...extra} />],
 ])('«Listo» over the numeric keyboard, in %s', (_name, field) => {
   it.each(['decimal-pad', 'number-pad', 'numeric', 'phone-pad'] as const)('%s gets it, tied to that input', keyboardType => {
     const view = wrap(field({ keyboardType }));

@@ -26,6 +26,7 @@ export type { AppTextVariant, ButtonVariant } from './primitives';
 export { LoadedFade, PREVIOUS_OPACITY, PreviousReading } from './loaded-fade';
 export { AnimatedNumber, useTweenedNumber } from './animated-number';
 export { TextField } from './form';
+export { DoneTextInput, useKeyboardDone } from './keyboard-done';
 export { SearchField } from './search-field';
 export { Chip, ChipGroup, SegmentedControl } from './selection';
 export type { SelectionOption } from './selection';

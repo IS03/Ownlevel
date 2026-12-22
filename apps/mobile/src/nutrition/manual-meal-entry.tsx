@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppIcon, AppText, Button, PressFeedback, Surface, radius, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, Button, PressFeedback, Surface, radius, useOwnlevelTheme, useFieldSurface, DoneTextInput } from '@/design-system';
 import type { MealController, MealEditorState } from './meal-controller';
 import { validateMealDraft } from './meal-form-model';
 import { MealSheet, mealShown, mealSheetStyles as shared } from './meal-sheet';
@@ -42,7 +42,7 @@ export function ManualMealEntry({ controller, state, done = false }: { controlle
     else Alert.alert('¿Descartar cambios?', 'Tu borrador no se guardará.', [{ text: 'Seguir editando', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: () => controller.close() }]);
   };
   const focus = (key: 'calories' | 'proteinG' | 'carbsG' | 'fatG') => { if (!locked) fields.current[key]?.focus(); };
-  const input = (key: 'title' | 'description' | 'calories' | 'proteinG' | 'carbsG' | 'fatG', label: string, big = false) => <TextInput accessibilityLabel={label}
+  const input = (key: 'title' | 'description' | 'calories' | 'proteinG' | 'carbsG' | 'fatG', label: string, big = false) => <DoneTextInput accessibilityLabel={label}
     ref={key === 'title' || key === 'description' ? undefined : (node: TextInput | null) => { fields.current[key] = node; }} placeholder={key === 'title' ? '¿Qué comiste? (opcional)' : key === 'description' ? 'Detalle (opcional)' : big ? '0' : '—'} placeholderTextColor={colors.textMuted}
     value={draft[key]} editable={!locked} keyboardType={['title', 'description'].includes(key) ? 'default' : key === 'calories' ? 'number-pad' : 'decimal-pad'} selectTextOnFocus={!['title', 'description'].includes(key)}
     onChangeText={value => controller.change(key, value)} style={[big ? shared.number : shared.input, { color: colors.text }, !big && !['proteinG', 'carbsG', 'fatG'].includes(key) && fieldSurface,
