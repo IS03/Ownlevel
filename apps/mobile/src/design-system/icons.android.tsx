@@ -17,7 +17,8 @@ export function AppIcon({ accessibilityLabel, color, name, size = 20 }: AppIconP
       accessible={Boolean(accessibilityLabel)}
       importantForAccessibility={accessibilityLabel ? 'yes' : 'no-hide-descendants'}
     >
-      <Icon color={color} size={size} strokeWidth={LUCIDE_STROKE_WIDTH} />
+      {/* Lucide has no filled star: the same glyph, filled. */}
+      <Icon color={color} fill={name === 'starFilled' ? color : 'none'} size={size} strokeWidth={LUCIDE_STROKE_WIDTH} />
     </View>
   );
 }

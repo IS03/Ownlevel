@@ -1,7 +1,7 @@
 /**
  * F4.1 · Cliente del vínculo ejercicio propio ↔ catálogo (contrato: docs/product/specs/f4-1-catalog-contract.md §2).
  *
- * - La lectura es opt-in (`?catalogLinks=1`). La clave `catalogLinks` tiene su propio estado: si falta (servidor viejo)
+ * - La lectura es opt-in (`?catalogLinks=1`; el pedido está en `exercise-favorites.ts`, junto con los favoritos). La clave `catalogLinks` tiene su propio estado: si falta (servidor viejo)
  *   o llega mal formada, queda como `unavailable` y la biblioteca personal se lee igual. Vacío ≠ no disponible.
  * - Escrituras: PUT/DELETE del vínculo con CAS por `linkVersion`, y POST de creación con `catalogLink`.
  * - Los 409 que traen verdad del servidor (`CATALOG_LINK_CHANGED` con `current`, `EXERCISE_NAME_TAKEN` con
@@ -17,7 +17,7 @@ import {
   type MobileTrainingExercisesResponse,
 } from './exercises';
 import type { MobileReadResult } from './home';
-import type { MobileApiMutationResult, MobileApiReadResult } from './results';
+import type { MobileApiMutationResult } from './results';
 
 export const CATALOG_REF_PATTERN = /^ol:[a-z0-9][a-z0-9-]{0,79}$/;
 const MAX_INT = 2147483647;
@@ -128,21 +128,8 @@ export function parseCreateFromCatalogResponse(value: unknown): MobileCreateFrom
   return { kind: 'created', ...base, catalogLink };
 }
 
-export const MOBILE_TRAINING_EXERCISES_WITH_LINKS_API_PATH = `${MOBILE_TRAINING_EXERCISES_API_PATH}?catalogLinks=1` as const;
-
 function catalogLinkPath(exerciseId: string): `/${string}` {
   return `${MOBILE_TRAINING_EXERCISES_API_PATH}/${encodeURIComponent(exerciseId)}/catalog-link`;
-}
-
-export function fetchMobileTrainingExercisesWithLinks(
-  client: MobileApiClient,
-  signal?: AbortSignal,
-): Promise<MobileApiReadResult<MobileTrainingExercisesWithLinksResponse>> {
-  return client.read({
-    parse: parseMobileTrainingExercisesWithLinksResponse,
-    path: MOBILE_TRAINING_EXERCISES_WITH_LINKS_API_PATH,
-    signal,
-  });
 }
 
 export function putMobileTrainingExerciseCatalogLink(

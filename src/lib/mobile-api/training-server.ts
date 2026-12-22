@@ -25,6 +25,7 @@ import {
 } from "./auth";
 import type {
   MobileTrainingExercisesResponse,
+  MobileTrainingExercisesWithFavoritesResponse,
   MobileTrainingExercisesWithLinksResponse,
   MobileTrainingExerciseMutationResponse,
   MobileTrainingExerciseStatusResponse,
@@ -37,6 +38,13 @@ import type {
   MobileTrainingRoutineStatusResponse,
   MobileTrainingSessionStartResponse,
 } from "./contracts";
+import {
+  mapFavoriteRows,
+  parseFavoriteState,
+  parseFavoriteTarget,
+  type MobileTrainingFavoritesDto,
+  type MobileTrainingFavoriteStateDto,
+} from "./exercise-favorites";
 import {
   catalogLinkConflict,
   mapCatalogLinkRows,
@@ -277,8 +285,10 @@ export async function readMobileTrainingRoutines(
 export async function readMobileTrainingExercises(
   context: MobileSupabaseAuthenticatedContext,
   requestPerformance: RequestPerformanceContext,
-  options: { catalogLinks?: boolean } = {},
-): Promise<MobileTrainingExercisesResponse & Partial<Pick<MobileTrainingExercisesWithLinksResponse, "catalogLinks">>> {
+  options: { catalogLinks?: boolean; favorites?: boolean } = {},
+): Promise<MobileTrainingExercisesResponse
+  & Partial<Pick<MobileTrainingExercisesWithLinksResponse, "catalogLinks">>
+  & Partial<Pick<MobileTrainingExercisesWithFavoritesResponse, "favorites">>> {
   const auth = authenticatedContext(context, requestPerformance);
   const performanceBase = {
     route: "/api/mobile/v1/training/exercises",
@@ -307,13 +317,33 @@ export async function readMobileTrainingExercises(
   }
 
   const response = buildMobileTrainingExercisesResponse({ exercises, routines, memberships });
-  if (!options.catalogLinks) return response;
-  // F4.1: clave hermana con su propio estado. Si falla, la biblioteca personal se muestra igual.
-  const catalogLinks = await resilientRead(
-    { ...performanceBase, operation: "mobile.training.exercises.catalog-links" },
-    () => readCatalogLinks(context),
-  );
-  return { ...response, catalogLinks };
+  if (!options.catalogLinks && !options.favorites) return response;
+  // F4.1 y F4.2b: claves hermanas, cada una con su propio estado. Si fallan, la biblioteca personal se muestra igual.
+  const [catalogLinks, favorites] = await Promise.all([
+    options.catalogLinks ? resilientRead(
+      { ...performanceBase, operation: "mobile.training.exercises.catalog-links" },
+      () => readCatalogLinks(context),
+    ) : undefined,
+    options.favorites ? resilientRead(
+      { ...performanceBase, operation: "mobile.training.exercises.favorites" },
+      () => readFavorites(context),
+    ) : undefined,
+  ]);
+  return { ...response, ...(catalogLinks ? { catalogLinks } : {}), ...(favorites ? { favorites } : {}) };
+}
+
+async function readFavorites(context: MobileSupabaseAuthenticatedContext): Promise<MobileTrainingFavoritesDto> {
+  // Igual que los vínculos: RLS deja ver solo lo propio y una lista truncada es «no disponible», no «sin favoritos».
+  const { data, error, count } = await context.supabase
+    .from("exercise_favorites")
+    .select("target_kind,exercise_id,catalog_ref", { count: "exact" })
+    .order("created_at")
+    .order("id");
+  if (error) throw error;
+  if (!Array.isArray(data) || count === null || count !== data.length) {
+    throw new Error("Incomplete favorites read");
+  }
+  return mapFavoriteRows(data);
 }
 
 async function readCatalogLinks(context: MobileSupabaseAuthenticatedContext): Promise<MobileTrainingCatalogLinksDto> {
@@ -634,6 +664,26 @@ export async function clearMobileTrainingExerciseCatalogLink(
     throwTrainingMutationError(error);
   }
   return parseDatabaseResponse(parseCatalogLinkState, data);
+}
+
+async function writeFavorite(
+  rpc: "mobile_mark_training_exercise_favorite" | "mobile_unmark_training_exercise_favorite",
+  payload: unknown,
+  context: MobileSupabaseAuthenticatedContext,
+): Promise<MobileTrainingFavoriteStateDto> {
+  const target = parseFavoriteTarget(payload);
+  const { data, error } = await context.supabase.rpc(rpc, { p_kind: target.kind, p_id: target.id });
+  if (error) throwTrainingMutationError(error);
+  return parseDatabaseResponse(parseFavoriteState, data);
+}
+
+/** Idempotentes por estado: repetir la misma escritura responde lo mismo. */
+export function markMobileTrainingExerciseFavorite(payload: unknown, context: MobileSupabaseAuthenticatedContext) {
+  return writeFavorite("mobile_mark_training_exercise_favorite", payload, context);
+}
+
+export function unmarkMobileTrainingExerciseFavorite(payload: unknown, context: MobileSupabaseAuthenticatedContext) {
+  return writeFavorite("mobile_unmark_training_exercise_favorite", payload, context);
 }
 
 export async function patchMobileTrainingExercise(

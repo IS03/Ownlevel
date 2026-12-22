@@ -1,4 +1,5 @@
 import type { MobileTrainingCatalogLinkDto, MobileTrainingCatalogLinkStateDto } from "./exercise-catalog-links";
+import type { MobileTrainingFavoritesDto } from "./exercise-favorites";
 
 export const MOBILE_DAILY_METRICS_API_PATH =
   "/api/mobile/v1/daily-metrics" as const;
@@ -370,6 +371,11 @@ export type MobileTrainingExercisesResponse = {
 /** Con `?catalogLinks=1` (F4.1). Sin el parámetro la respuesta no trae esta clave. */
 export type MobileTrainingExercisesWithLinksResponse = MobileTrainingExercisesResponse & {
   catalogLinks: MobileReadResult<{ links: MobileTrainingCatalogLinkDto[] }>;
+};
+
+/** Con `?favorites=1` (F4.2b). Sin el parámetro la respuesta no trae esta clave. */
+export type MobileTrainingExercisesWithFavoritesResponse = MobileTrainingExercisesResponse & {
+  favorites: MobileReadResult<MobileTrainingFavoritesDto>;
 };
 
 export type MobileTrainingExerciseCreatePayload = {

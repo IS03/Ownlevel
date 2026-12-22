@@ -10,6 +10,9 @@ import { catalogSlug } from '@/catalog/catalog-explore-model';
 import { catalogEnabled } from '@/catalog/catalog-feature';
 import { linkFor } from '@/catalog/catalog-link-state';
 import { useCatalogLinks } from '@/catalog/use-catalog-links';
+import { FAVORITE_SLOT, FavoriteStar } from '@/catalog/favorite-star';
+import { isFavorite } from '@/catalog/favorites-state';
+import { useExerciseFavorites } from '@/catalog/use-exercise-favorites';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -28,7 +31,7 @@ export function ExerciseDetailScreen() {
   if (library.denied && (editing || adding)) { setEditing(null); setAdding(false); }
   const exercise = library.denied ? undefined : library.exercises.find(item => item.id === id);
   // F4.2: con un vínculo confirmado, indicación y acceso a la ficha de catálogo. Con el interruptor apagado no aparece.
-  const links = useCatalogLinks(library);
+  const links = useCatalogLinks(library), favorites = useExerciseFavorites(library);
   const catalogLink = catalogEnabled() && exercise ? linkFor(links.state, exercise.id) : null;
   const bundled = catalogLink ? getBundledCatalog() : null;
   const catalogEntry = catalogLink && bundled?.status === 'ready' ? catalogByRef(bundled).get(catalogLink.catalogRef) : undefined;
@@ -69,11 +72,12 @@ export function ExerciseDetailScreen() {
       }}
       refreshControl={<PullRefreshControl tintColor={colors.primary} onRefresh={() => locked ? undefined : Promise.all([refresh(), last.refresh()])} />}>
       {!exercise ? !library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicio"><SkeletonText variant="largeTitle" width="66%" /><SkeletonText variant="subheadline" width="45%" /><SkeletonSection titleWidth="60%"><SkeletonRows count={2} detail={false} /></SkeletonSection><SkeletonSection titleWidth="34%" /></Skeleton> : !library.catalog ? <InlineUnavailable message="No pudimos cargar el ejercicio." actionLabel="Reintentar" onAction={() => void refresh()} /> : <UnavailableState title="No encontramos el ejercicio" description="Ya no está disponible en tu biblioteca." /> : <>
-        <Heading key={titleKey} testID="exercise-full-name" onLayout={({ nativeEvent: { layout } }) => {
+        <Heading key={titleKey} testID="exercise-full-name" style={favorites.enabled ? styles.title : undefined} onLayout={({ nativeEvent: { layout } }) => {
           if (titleKey === null) return;
           measuredTitle.current = { key: titleKey, bottom: layout.y + layout.height };
           updateCompactTitle();
         }}>{exercise.name}</Heading>
+        {favorites.enabled ? <FavoriteStar name={exercise.name} favorite={isFavorite(favorites.state, { kind: 'personal', id: exercise.id })} disabled={locked} onToggle={() => void favorites.toggle({ kind: 'personal', id: exercise.id })} style={styles.star} /> : null}
         {metadata ? <AppText muted variant="subheadline" testID="exercise-metadata">{metadata}</AppText> : null}
         {library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
         {catalogLink ? <View testID="exercise-detail-catalog">{catalogEntry
@@ -134,6 +138,8 @@ export function ExerciseDetailScreen() {
 }
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxxl },
+  title: { paddingRight: FAVORITE_SLOT + spacing.sm },
+  star: { position: 'absolute', top: spacing.lg, right: spacing.lg },
   section: { gap: spacing.sm, marginTop: spacing.lg },
   routineRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center' },
   dot: { width: spacing.sm, height: spacing.sm, borderRadius: radius.full },
