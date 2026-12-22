@@ -1,4 +1,5 @@
 import { useCallback, useState, type ReactNode } from 'react';
+import { PeriodReading } from './period-reading';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { ChartReadout, ChartOpenAction, type ChartReading } from './chart-reading';
 import { haptics } from '@/platform/haptics';
@@ -137,8 +138,11 @@ function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining
 
   </View>;
 }
-function Content({ data, scope, inspection, onInspect, portada }: { data: ProgressTraining; scope: string; inspection: ChartInspection; onInspect: (next: ChartInspection) => void;
+function Content({ data, version, inspection, onInspect, portada }: { data: ProgressTraining; version: number; inspection: ChartInspection; onInspect: (next: ChartInspection) => void;
   portada: { point: PortadaPoint; matched: boolean } | null }) {
+  // The held range, so what starts over with the period (the open disclosure) also does so when its own reading lands.
+  const { query, compare } = useProgressRange();
+  const scope = `${progressRequestKey(query, compare)}:${version}`;
   const chart = portada ? <><PortadaPointNote point={portada.point} matched={portada.matched} reason="Este gráfico no tiene ese mismo intervalo con esas series: no seleccionamos otro en su lugar." /><TrainingChart data={data} inspection={inspection} onInspect={onInspect} /></> : null;
   return <TrainingStory data={data} scope={scope} chart={portada ? chart : <TrainingDisclosure title="Actividad en el tiempo" initialOpen={inspection.bucket !== null || !hasTrainingBlocks(data)}><TrainingChart data={data} inspection={inspection} onInspect={onInspect} /></TrainingDisclosure>} />;
 }
@@ -152,7 +156,7 @@ export function TrainingTrendsScreen() {
     [query, compare],
   );
   const key = progressRequestKey(query, compare);
-  const { state, data, refresh } = useCachedRead(client, 'training', key, load);
+  const { state, data, isPrevious, refresh } = useCachedRead(client, 'training', key, load, { keepPrevious: true });
   const point = usePortadaPoint();
   // `fromPortada`: still the scope this screen opened with and nothing touched yet. Any other account, period or
   // comparison, or the reader's own choice, retires the portada point.
@@ -178,7 +182,7 @@ export function TrainingTrendsScreen() {
         />
       }
     >
-      {state.status === 'loading' ? (
+      {state.status === 'loading' && !data ? (
         <Skeleton label="Cargando Entrenamiento"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : !data ? (
         <UnavailableState
@@ -187,12 +191,12 @@ export function TrainingTrendsScreen() {
           action={<Button label="Reintentar" onPress={() => void refresh()} />}
         />
       ) : (
-        <>
-          {state.status !== 'ready' ? (
+        <PeriodReading active={isPrevious} veil testID="progress-reading">
+          {state.status !== 'ready' && !isPrevious ? (
             <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
-          <Content scope={`${key}:${saved.version}`} data={data} inspection={inspection} onInspect={onInspect} portada={portada ? { point: portada, matched: !!match } : null} />
-        </>
+          <Content version={saved.version} data={data} inspection={inspection} onInspect={onInspect} portada={portada ? { point: portada, matched: !!match } : null} />
+        </PeriodReading>
       )}
       {/* #518 · The fixed door to Comparaciones. Asks for nothing here; going back returns to this screen and its period. */}
       <FlatRow onPress={() => router.navigate(insideProgress(comparisonsFromTrainingHref, true))} label="Ver Comparaciones: cada sesión con lo tuyo y con la anterior" testID="training-trends-comparisons">

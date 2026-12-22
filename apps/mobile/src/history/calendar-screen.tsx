@@ -6,7 +6,7 @@ import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import { fetchHistoryRange, type HistoryFact } from '@/api/history';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, BlockError, brandTokens, GlassSurface, InlineUnavailable, ListRow, PressFeedback, radius, ScrollScreen, Separator, Skeleton, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, BlockError, brandTokens, GlassSurface, InlineUnavailable, ListRow, PressFeedback, radius, ScrollScreen, Separator, Skeleton, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, PreviousReading } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { displayNutritionDate } from '@/nutrition/day-format';
 import { buildTrainingMonth, formatTrainingMonth } from '@/training/calendar';
@@ -51,11 +51,13 @@ export function HistoryCalendarScreen() {
     if (!signal.aborted && result.status === 'ok') { setServerToday(result.data.today); if (!month) setMonth(result.data.today.slice(0, 7)); }
     return result;
   }, [month, setMonth]);
-  const { data, state, stale, refresh } = useHistoryResource(`calendar:${month ?? 'server-month'}`, read);
+  const { data, isPrevious, state, stale, refresh } = useHistoryResource(`calendar:${month ?? 'server-month'}`, read, { keepPrevious: true });
+  // While the next month loads, the grid and its summary stay on the month they were read for; the title already names the new one.
+  const shownMonth = isPrevious && data ? data.requestedRange.to.slice(0, 7) : month;
   const partial = data && Object.values(data.availability).some(s => s === 'unavailable');
   const facts = new Map(data?.days.map(d => [d.date, d]));
   const today = data?.today ?? serverToday;
-  const weeks = month ? buildTrainingMonth(month) : [];
+  const weeks = shownMonth ? buildTrainingMonth(shownMonth) : [];
   const series = brandTokens.chart[isDark ? 'dark' : 'light'];
   const describe = (date: string) => {
     const fact = facts.get(date), labels = fact ? historyAreaLabels(fact) : [];
@@ -72,12 +74,12 @@ export function HistoryCalendarScreen() {
     .onEnd(event => { if (Math.abs(event.translationX) > 60 || Math.abs(event.velocityX) > 600) runOnJS(go)(event.translationX < 0 ? 1 : -1); }), [go]);
   // Days with records in the month, per area. An area that could not be read is «—», not 0.
   const summary = useMemo(() => AREAS.map((label, k) => {
-    if (!data || !month) return { label, days: null as number | null };
-    const days = data.days.filter(d => d.date.startsWith(month) && d.date <= data.today);
+    if (!data || !shownMonth) return { label, days: null as number | null };
+    const days = data.days.filter(d => d.date.startsWith(shownMonth) && d.date <= data.today);
     const marks = days.map(d => domainMarks(d)[k]);
     // Any day of this area that could not be read leaves its count unknown: a lower number would read as fewer days.
     return { label, days: marks.some(mark => mark === null) ? null : marks.filter(mark => mark === true).length };
-  }), [data, month]);
+  }), [data, shownMonth]);
   const thisMonth = today?.slice(0, 7);
 
   return <ScrollHeaderScreen title="Calendario"><ScrollScreen testID="global-calendar" refreshControl={<PullRefreshControl
@@ -94,8 +96,8 @@ export function HistoryCalendarScreen() {
       <MonthButton icon="chevronRight" label="Mes siguiente" disabled={!canNext} onPress={() => go(1)} />
     </View> : null}
     {!data ? state.status === 'loading' ? <Skeleton label="Cargando este mes" testID="history-calendar-loading"><SkeletonBlock height={300} /></Skeleton> : <InlineUnavailable message="No pudimos cargar este mes." actionLabel="Reintentar" onAction={() => void refresh()} /> : <>
-      {stale || partial ? <BlockError message={stale ? 'La última lectura de este mes no pudo actualizarse.' : 'Algunas áreas no se pudieron leer: sus puntos van vacíos.'} onRetry={() => void refresh()} /> : null}
-      {fontScale > 1.3 ? <View testID="history-calendar-agenda">
+      {!isPrevious && (stale || partial) ? <BlockError message={stale ? 'La última lectura de este mes no pudo actualizarse.' : 'Algunas áreas no se pudieron leer: sus puntos van vacíos.'} onRetry={() => void refresh()} /> : null}
+      {fontScale > 1.3 ? <PreviousReading active={isPrevious} label="Cargando el mes elegido" style={styles.agenda} testID="history-calendar-agenda">
         <AppText muted variant="footnote">Fechas del mes · vista con texto grande</AppText>
         {weeks.flat().filter(cell => !!cell).map(cell => <View key={cell!.date}>
           <Separator />
@@ -103,8 +105,10 @@ export function HistoryCalendarScreen() {
             accessibilityLabel={`${cell!.date}. ${describe(cell!.date)}`} accessibilityHint="Abre los registros de esta fecha exacta."
             disabled={cell!.date > data.today} onPress={() => router.push(historyDayHref(cell!.date, month!))} />
         </View>)}
-      </View> : <GestureDetector gesture={swipe}>
-        <Animated.View key={month} entering={FadeIn.duration(reduced ? 150 : 250)} style={styles.grid} testID="history-calendar-grid">
+      </PreviousReading> : <GestureDetector gesture={swipe}>
+        <Animated.View key={shownMonth} entering={FadeIn.duration(reduced ? 150 : 250)} testID="history-calendar-grid">
+          {/* Out of reach while it waits, but still swipeable: the gesture belongs to the view around it. */}
+          <PreviousReading active={isPrevious} label="Cargando el mes elegido" style={styles.grid}>
           <View style={styles.row}>{['L','M','X','J','V','S','D'].map((d, i) => <AppText key={i} muted variant="caption" style={styles.weekday}>{d}</AppText>)}</View>
           {weeks.map((week, i) => <View key={i} style={styles.row}>{week.map((cell, j) => {
             if (!cell) return <View key={j} style={styles.cell} />;
@@ -120,16 +124,17 @@ export function HistoryCalendarScreen() {
               </View>
             </PressFeedback>;
           })}</View>)}
+          </PreviousReading>
         </Animated.View>
       </GestureDetector>}
       {/* The month in four numbers, and the key to the dots: same colour, same order. */}
-      <View style={styles.summary} testID="history-calendar-summary">
+      <PreviousReading active={isPrevious} label="Cargando el mes elegido" style={styles.summary} testID="history-calendar-summary">
         {summary.map(({ label, days }, k) => <View key={label} style={[styles.tile, { backgroundColor: colors.surface }]}
           accessible accessibilityLabel={`${label}: ${days === null ? 'no disponible' : `${days} ${days === 1 ? 'día' : 'días'}`}`}>
           <View style={styles.tileHead}><View style={[styles.legendDot, { backgroundColor: series[k] }]} /><AppText muted variant="footnote">{label}</AppText></View>
           <AppText numeric variant="headline">{days === null ? '—' : `${days} ${days === 1 ? 'día' : 'días'}`}</AppText>
         </View>)}
-      </View>
+      </PreviousReading>
     </>}
     <LinkRow label="Ver historial" onPress={() => router.push('/history')} />
   </ScrollScreen></ScrollHeaderScreen>;
@@ -142,6 +147,7 @@ const styles = StyleSheet.create({
   roundHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   round: { width: brandTokens.layout.minTouch, height: brandTokens.layout.minTouch, borderRadius: brandTokens.layout.minTouch / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   todayChip: { minHeight: 28, paddingHorizontal: 12, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  agenda: { gap: 0 },
   grid: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center' }, weekday: { flex: 1, textAlign: 'center', paddingVertical: spacing.sm },
   cell: { flex: 1, minWidth: brandTokens.layout.minTouch, minHeight: brandTokens.layout.minTouch + spacing.md, gap: 6, marginHorizontal: 2,

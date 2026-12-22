@@ -7,7 +7,12 @@ import type { MobileApiClient } from '@/api/client';
 import type { MobileApiReadResult } from '@/api/results';
 import { ApiResourceController, shouldRefreshOnForeground, type ApiResourceState } from '@/api/resource';
 
-export function useHistoryResource<T>(scope: string, read: (client: MobileApiClient, signal: AbortSignal) => Promise<MobileApiReadResult<T>>) {
+/**
+ * `keepPrevious` (a month change only): while another scope loads, `data` keeps the last confirmed one of this same account and
+ * client, marked with `isPrevious`. Any denial, failure, sign-out or account change drops it.
+ */
+export function useHistoryResource<T>(scope: string, read: (client: MobileApiClient, signal: AbortSignal) => Promise<MobileApiReadResult<T>>,
+  { keepPrevious = false }: { keepPrevious?: boolean } = {}) {
   const { client } = useMobileApi(), { session } = useMobileAuth();
   const key = `${session?.user.id ?? 'anonymous'}:${scope}`;
   const [current, setCurrent] = useState<{ key: string; client: MobileApiClient | null; state: ApiResourceState<T> } | null>(null);
@@ -27,6 +32,15 @@ export function useHistoryResource<T>(scope: string, read: (client: MobileApiCli
   }, [client, key, read]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
   const state: ApiResourceState<T> = current?.key === key && current.client === client ? current.state : { status: 'loading', trigger: 'initial' };
-  const data = state.status === 'ready' ? state.current.data : state.status === 'unavailable' ? state.previous?.data : undefined;
-  return { state, data, refresh, stale: state.status === 'unavailable' && !!data };
+  const owner = session?.user.id ?? null;
+  const [kept, setKept] = useState<{ owner: string; client: MobileApiClient; data: T } | null>(null);
+  let held: typeof kept = null;
+  if (keepPrevious && owner && client) {
+    if (state.status === 'ready') held = kept?.owner === owner && kept.client === client && kept.data === state.current.data ? kept : { owner, client, data: state.current.data };
+    else if (state.status === 'loading' && kept?.owner === owner && kept.client === client) held = kept;
+  }
+  if (held !== kept) setKept(held);
+  const isPrevious = state.status === 'loading' && !!held;
+  const data = isPrevious ? held?.data : state.status === 'ready' ? state.current.data : state.status === 'unavailable' ? state.previous?.data : undefined;
+  return { state, data, isPrevious, refresh, stale: state.status === 'unavailable' && !!data };
 }

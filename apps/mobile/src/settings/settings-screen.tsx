@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
-import { AppText, Button, Heading, PressFeedback, SkeletonBlock, UnavailableState, radius, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, Heading, PressFeedback, SkeletonBlock, UnavailableState, radius, useOwnlevelTheme, Skeleton } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
 import { clockOf } from './meal-moments-screen';
@@ -47,7 +47,7 @@ export function SettingsScreen() {
       configuration?.state.readError ? (
         <AppText muted>No disponible ahora</AppText>
       ) : (
-        <SkeletonBlock height={18} width="65%" />
+        <Skeleton style={{ width: '100%' }}><SkeletonBlock height={18} width="65%" /></Skeleton>
       )
     ) : (
       children
@@ -67,7 +67,7 @@ export function SettingsScreen() {
       <Reveal>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           {overview.identityLoading && !identity ? (
-            <SkeletonBlock height={41} width="60%" />
+            <Skeleton label="Cargando tu nombre" style={{ flex: 1 }}><SkeletonBlock height={41} width="60%" /></Skeleton>
           ) : (
             <Heading style={{ flex: 1 }}>{name ?? 'Ajustes'}</Heading>
           )}
@@ -145,7 +145,7 @@ export function SettingsScreen() {
             onPress={() => router.push('/settings/metrics')}
           >
             {overview.metricsLoading && !metrics ? (
-              <SkeletonBlock height={18} width="65%" />
+              <Skeleton style={{ width: '100%' }}><SkeletonBlock height={18} width="65%" /></Skeleton>
             ) : metrics ? (
               metrics.definitions
                 .filter((d) => d.isActive)

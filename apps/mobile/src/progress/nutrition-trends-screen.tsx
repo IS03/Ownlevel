@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
@@ -6,6 +6,7 @@ import { fetchNutritionReport, reportQueryKey, type NutritionReport, type Report
 import { fetchProgressNutritionTiming, progressRequestKey } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
 import { AnimatedNumber, AppIcon, AppText, Button, UnavailableState, spacing, typography, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
+import { PeriodReading } from './period-reading';
 import { ProgressScroll } from './progress-scroll';
 import type { DateRange } from './progress-range';
 import { nutritionRangeLabel } from './nutrition-topic-comparison';
@@ -177,6 +178,11 @@ function ReportWithReference({ report, referenceRange, selection, onSelect, refr
     </>
   );
 }
+/** The comparison goes with the report on screen: a previous report is never set against the new reference. */
+function HeldReport({ compares, ...props }: { compares: boolean } & Omit<ComponentProps<typeof ReportWithReference>, 'referenceRange'>) {
+  const { compare } = useProgressRange();
+  return <ReportWithReference {...props} referenceRange={compares ? compare ?? undefined : undefined} />;
+}
 function NutritionReportResource() {
   const { client } = useMobileApi(),
     { colors } = useOwnlevelTheme();
@@ -187,7 +193,7 @@ function NutritionReportResource() {
     (c: NonNullable<typeof client>, signal: AbortSignal) => fetchNutritionReport(c, query, signal),
     [query],
   );
-  const { state, data, refresh } = useCachedRead(client, 'nutrition-report', reportQueryKey(query), load);
+  const { state, data, isPrevious, refresh } = useCachedRead(client, 'nutrition-report', reportQueryKey(query), load, { keepPrevious: true });
   const scope = `${reportQueryKey(query)}|${compare?.start ?? ''}|${compare?.end ?? ''}`;
   const point = usePortadaPoint();
   // The portada context stays until the reader chooses a bar or the account/period/comparison changes.
@@ -219,19 +225,20 @@ function NutritionReportResource() {
         />
       }
     >
-      {state.status === 'loading' ? (
+      {state.status === 'loading' && !data ? (
         <Skeleton label="Cargando Nutrición"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : data ? (
-        <>
-          {state.status !== 'ready' ? (
+        <PeriodReading active={isPrevious} veil testID="progress-reading">
+          {state.status !== 'ready' && !isPrevious ? (
             <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} />
           ) : null}
-          <ReportWithReference
+          <HeldReport
+            compares={section !== 'coverage'}
             onCompare={() => setOpenCompare(true)} refreshRevision={referenceRevision}
-            report={data} referenceRange={section !== 'coverage' ? compare ?? undefined : undefined}
+            report={data}
             selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={setNutrient} stages={stages} onStages={setStages}
           />
-        </>
+        </PeriodReading>
       ) : (
         <UnavailableState
           title="No pudimos cargar Nutrición"

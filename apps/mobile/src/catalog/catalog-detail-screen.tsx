@@ -8,9 +8,10 @@
  */
 import { useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { AppText, Button, FormGroup, Heading, InlineUnavailable, ListRow, Skeleton, SkeletonRows, UnavailableState, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, FormGroup, Heading, InlineUnavailable, ListRow, Skeleton, SkeletonRows, UnavailableState, radius, spacing, useOwnlevelTheme, brandTokens, useReduceMotion } from '@/design-system';
 import { ExerciseNotice } from '@/training/exercise-notice';
 import { exerciseSummary } from '@/training/exercise-library-model';
 import { useExerciseLibrary } from '@/training/use-exercise-library';
@@ -42,11 +43,18 @@ function Missing({ title, description }: { title: string; description: string })
 }
 
 function Pose({ images, label, name }: { images: CatalogPoseImages; label: string; name: string }) {
-  const { isDark } = useOwnlevelTheme();
+  const { colors, isDark } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const shown = useSharedValue(0), style = useAnimatedStyle(() => ({ opacity: shown.get() }));
+  const show = () => { shown.set(reduced ? 1 : withTiming(1, { duration: brandTokens.motion.duration.fast })); };
   const source = (isDark ? images.dark : null) ?? images.light;
   if (!source) return null;
   return <View style={styles.pose}>
-    <Image source={source} accessibilityLabel={`${label}: ${name}`} accessibilityIgnoresInvertColors resizeMode="cover" style={styles.image} testID={`catalog-image-${label}`} />
+    {/* The box keeps its size and background from the first frame; the image fades in inside it. */}
+    <View style={[styles.image, { backgroundColor: colors.surface }]}>
+      <Animated.View style={[StyleSheet.absoluteFill, style]}>
+        <Image source={source} onLoad={show} onError={show} accessibilityLabel={`${label}: ${name}`} accessibilityIgnoresInvertColors resizeMode="cover" style={styles.fill} testID={`catalog-image-${label}`} />
+      </Animated.View>
+    </View>
     <AppText muted variant="caption">{label}</AppText>
   </View>;
 }
@@ -144,5 +152,6 @@ const styles = StyleSheet.create({
   poses: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
   posesStacked: { flexDirection: 'column' },
   pose: { flex: 1, gap: spacing.xs },
-  image: { width: '100%', aspectRatio: 1, borderRadius: radius.card },
+  image: { width: '100%', aspectRatio: 1, borderRadius: radius.card, overflow: 'hidden' },
+  fill: { width: '100%', height: '100%' },
 });

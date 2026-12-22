@@ -16,7 +16,8 @@ export function AccountAvatar({ name, size = 96 }: { name: string | null; size?:
     <Image
       source={{ uri: url }}
       onError={() => setFailed(url)}
-      style={style}
+      // The circle is there from the first frame; the photo lands inside it.
+      style={[style, { backgroundColor: colors.brandSubtle }]}
       accessibilityLabel="Foto de tu cuenta"
     />
   ) : (

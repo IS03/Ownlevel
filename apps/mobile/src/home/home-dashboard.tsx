@@ -14,8 +14,7 @@ import {
   brandTokens,
   radius,
   spacing,
-  useOwnlevelTheme,
-} from '@/design-system';
+  useOwnlevelTheme, Skeleton } from '@/design-system';
 
 import { formatInteger, profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
@@ -185,7 +184,7 @@ function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenSessio
   failed: boolean; home: MobileHomeResponse | undefined; now: () => number; onOpenCompletedSession: (id: string) => void;
   onOpenSession: (id: string) => void; onRefresh: () => void; onStartWorkout: () => void;
 }) {
-  if (!home && !failed) return <SkeletonBlock height={50} style={styles.skeleton} />;
+  if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy"><SkeletonBlock height={50} style={styles.skeleton} /></Skeleton>;
 
   // Without a reading of the active session there is no «Arrancar rutina»: it could start a second one.
   if (!home || home.training.activeSession.status === 'unavailable') {

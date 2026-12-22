@@ -6,7 +6,7 @@ import { useMobileApi } from '@/api';
 import { fetchNutritionReport, type ReportDailyRow } from '@/api/nutrition-report';
 import { fetchProgressBody, fetchProgressExplore, fetchProgressMetrics, fetchProgressTraining, type ProgressBodyMetric } from '@/api/progress';
 import { useCachedRead } from '@/api/use-cached-read';
-import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, PressFeedback, SkeletonBlock, appIconSize, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, PressFeedback, SkeletonBlock, appIconSize, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, Skeleton } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { fetchNutritionStages } from '@/api/nutrition-stages';
 import { bodyWeekRange, bodyWeekReference, intervalStages } from './body-context-model';
@@ -56,7 +56,7 @@ function nutritionCoverageText(stats: (Coverage & { label: string })[], eligible
 const datesText = (range: DateRange) => `${formatBodyDate(range.start)} → ${formatBodyDate(range.end)}`;
 
 function ReadNotice({ loading, unavailable, retained, retry }: { loading: boolean; unavailable: boolean; retained: boolean; retry: () => void }) {
-  if (loading) return <SkeletonBlock height={100} />;
+  if (loading) return <Skeleton><SkeletonBlock height={100} /></Skeleton>;
   if (!unavailable) return null;
   return <InlineUnavailable message={retained ? 'No se pudo actualizar. Mostramos la última lectura confirmada.' : 'No pudimos consultar este contexto. No significa que no haya registros.'} actionLabel="Reintentar" onAction={retry} />;
 }

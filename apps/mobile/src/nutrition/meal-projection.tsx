@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { useMobileApi } from '@/api';
-import { AppText, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { AppText, SkeletonBlock, useOwnlevelTheme, Skeleton } from '@/design-system';
 import type { QuickNutrients } from '@/api/nutrition-quick';
 import type { MobileNutritionDayResponse, NutritionDayMeal } from '@/api/nutrition-day';
 import { useNutritionDayResource } from './day-resource';
@@ -57,7 +57,7 @@ export function MealProjection({ date, nutrients, pending = false }: { date: str
   const data = state.status === 'ready' ? state.current.data : undefined;
   if (!data) return <View style={styles.block} testID="meal-day-projection">
     <AppText muted variant="footnote">Así queda tu día</AppText>
-    {state.status === 'loading' ? <SkeletonBlock height={44} width="100%" /> : <AppText variant="subheadline">No pudimos confirmar el resumen del día.</AppText>}
+    {state.status === 'loading' ? <Skeleton><SkeletonBlock height={44} width="100%" /></Skeleton> : <AppText variant="subheadline">No pudimos confirmar el resumen del día.</AppText>}
   </View>;
   if (data.nutrition.status !== 'ok') return <View style={styles.block} testID="meal-day-projection">
     <AppText muted variant="footnote">Así queda tu día</AppText><AppText variant="subheadline">No pudimos confirmar el resumen del día.</AppText>

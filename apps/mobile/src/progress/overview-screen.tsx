@@ -1,3 +1,4 @@
+import { PeriodReading } from './period-reading';
 import {destinationRoute} from './progress-destination';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { isNutritionDate } from '@/api/nutrition-day';
@@ -5,7 +6,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchProgressOverview, progressRequestKey, type MetricValueType, type ProgressDestination, type ProgressOverview } from '@/api/progress';
-import { AppIcon, AppText, BlockError, Button, Heading, PressFeedback, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, Heading, PressFeedback, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, radius, spacing, useOwnlevelTheme, type AppIconName, LoadedFade } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { MiniChart } from './mini-chart';
 import { InsightRow } from './insight-row';
@@ -116,16 +117,20 @@ function Highlights({ data, open }: { data: ProgressOverview; open: (d: Progress
   </View>;
 }
 
+function PeriodTitle() {
+  const { state, today } = useProgressRange();
+  return <Heading level={2}>{periodHeading(state, today)}</Heading>;
+}
 /** Progreso: the period at a glance (R1/R2). Detail lives one tap away in each row. */
 export function ProgressPeriodOverviewScreen() {
   const router = useRouter();
   const { client } = useMobileApi();
   const { colors } = useOwnlevelTheme();
-  const { query, compare, state, today } = useProgressRange();
+  const { query, compare, today } = useProgressRange();
   // The stage is shown only if you want it: one row, never mixed into the period.
   const stagesDetail = stagesRowDetail(useNutritionStages()?.state.list) ?? 'Tus planes, uno al lado del otro';
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressOverview(c, query, signal, compare), [query, compare]);
-  const { state: status, data, refresh } = useCachedRead(client, 'overview', progressRequestKey(query, compare), load);
+  const { state: status, data, isPrevious, refresh } = useCachedRead(client, 'overview', progressRequestKey(query, compare), load, { keepPrevious: true });
   const connections = useProgressConnections();
   // Opened from «Lo que se movió junto» on the portada: the same section, same period and same reads, shown first.
   const focusConnections = useLocalSearchParams<{ focus?: string }>().focus === 'connections';
@@ -146,17 +151,20 @@ export function ProgressPeriodOverviewScreen() {
   return <ProgressScroll openSheet={askedSheet} sheetProposal={proposal} onSheetOpened={sheetOpened} title="Explorar período" testID="progress-overview" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refreshAll} tintColor={colors.primary} />}>
     {focusConnections ? <ConnectionsSection resource={connections} /> : null}
     <MyViews />
-    {status.status === 'loading' ? <Skeleton label="Cargando el resumen de este período" testID="overview-loading"><SkeletonSection><SkeletonRows count={3} card /></SkeletonSection><SkeletonRows count={2} /></Skeleton>
-      : data ? <>
-        {status.status !== 'ready' ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} /> : null}
-        <View style={styles.section}>
-          <Heading level={2}>{periodHeading(state, today)}</Heading>
-          <Areas data={data} open={open} />
-        </View>
-        <Highlights data={data} open={open} />
+    <LoadedFade loading={status.status === 'loading' && !data} placeholder={<Skeleton label="Cargando el resumen de este período" testID="overview-loading"><SkeletonSection><SkeletonRows count={3} card /></SkeletonSection><SkeletonRows count={2} /></Skeleton>}>
+      {data ? <>
+        {status.status !== 'ready' && !isPrevious ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} /> : null}
+        <PeriodReading active={isPrevious} testID="overview-reading">
+          <View style={styles.section}>
+            <PeriodTitle />
+            <Areas data={data} open={open} />
+          </View>
+          <Highlights data={data} open={open} />
+        </PeriodReading>
         {focusConnections ? null : <ConnectionsSection resource={connections} />}
       </> : <UnavailableState title="No pudimos cargar tu progreso" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
         action={<Button label="Reintentar" onPress={() => void refresh()} />} />}
+    </LoadedFade>
     {/* Beyond this period: the 3-month insight, stages and Qué influye. */}
     <View style={[styles.section, styles.spaced]} testID="progress-more">
       <Heading level={2}>Más para mirar</Heading>

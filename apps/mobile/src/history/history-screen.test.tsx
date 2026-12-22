@@ -13,16 +13,16 @@ import { ReturnToHistoryDay } from './return-to-day';
 import { historyDayHref, historyReturnParams } from './navigation';
 const ReactNative = jest.requireActual<typeof import('react-native')>('react-native');
 const mockNavigate = jest.fn(), mockPush = jest.fn(), mockReplace = jest.fn(), mockRefresh = jest.fn();
-let mockParams: Record<string, string> = {}, mockData: unknown, mockStale = false;
+let mockParams: Record<string, string> = {}, mockData: unknown, mockStale = false, mockPrevious = false;
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ navigate: mockNavigate, push: mockPush, replace: mockReplace }) }));
-jest.mock('./use-history-resource', () => ({ useHistoryResource: () => ({ data: mockData, state: { status: 'ready', refreshing: false }, refresh: mockRefresh, stale: mockStale }) }));
+jest.mock('./use-history-resource', () => ({ useHistoryResource: () => ({ data: mockData, isPrevious: mockPrevious, state: { status: 'ready', refreshing: false }, refresh: mockRefresh, stale: mockStale }) }));
 const wrapped = (element: React.ReactElement, mode: 'light' | 'dark' = 'light') => <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}><OwnlevelThemeProvider initialMode={mode}>{element}</OwnlevelThemeProvider></SafeAreaProvider>;
 const wrap = (element: React.ReactElement) => render(wrapped(element));
 const button = (name: string) => ({ name });
 let mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.spyOn(ReactNative, 'useWindowDimensions').mockImplementation(() => mockDimensions);
-beforeEach(() => { mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 }; jest.clearAllMocks(); mockStale = false; mockParams = {}; mockData = historyRange(); });
+beforeEach(() => { mockDimensions = { width: 390, height: 844, scale: 3, fontScale: 1 }; jest.clearAllMocks(); mockStale = false; mockPrevious = false; mockParams = {}; mockData = historyRange(); });
 describe('M6 History navigation and composed surfaces', () => {
   it('recent rows include only confirmed facts; final-fact removal disappears after reread', () => {
     mockData = historyRange([historyFact('2026-10-03', { hasWeight: true }), historyFact()]);
@@ -39,6 +39,15 @@ describe('M6 History navigation and composed surfaces', () => {
     fireEvent.press(v.getByLabelText('2026-10-04. Sin actividad'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/history/day/[date]', params: { date: historyToday, historyMonth: '2026-10' } });
     fireEvent.press(v.getByLabelText('2026-10-05. Fecha futura')); expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+  it('while the next month loads, the grid stays on the month that was read, out of reach, under the new title', () => {
+    mockParams = { month: '2026-09' }; mockPrevious = true;
+    mockData = { ...historyRange([historyFact('2026-10-03', { completedSessionsCount: 1 })]), requestedRange: { from: '2026-10-01', to: '2026-10-31' } };
+    const v = wrap(<HistoryCalendarScreen />);
+    expect(v.getByText(/septiembre/i)).toBeTruthy();
+    expect(v.getByLabelText('2026-10-03. Entrenamiento')).toBeTruthy(); expect(v.queryByLabelText(/^2026-09-/)).toBeNull();
+    expect(v.getAllByLabelText('Cargando el mes elegido')).toHaveLength(2);
+    fireEvent.press(v.getByLabelText('2026-10-03. Entrenamiento')); expect(mockPush).not.toHaveBeenCalled();
   });
   it('shows empty day and today in progress, prev/next bounded by server', () => {
     mockParams = { date: historyToday }; mockData = historyDay(); const v = wrap(<HistoryDayScreen />);

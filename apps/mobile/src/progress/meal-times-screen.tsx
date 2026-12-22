@@ -6,6 +6,7 @@ import { LinkRow, AppIcon, AppText, Button, ChipGroup, Heading, UnavailableState
 import { useRouter } from 'expo-router';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { haptics } from '@/platform/haptics';
+import { PeriodReading } from './period-reading';
 import { ProgressScroll } from './progress-scroll';
 import { useProgressRange } from './progress-range-context';
 import { ProgressRow } from './progress-row';
@@ -106,7 +107,7 @@ export function MealTimesScreen() {
     (c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressNutritionTiming(c, query, signal, compare),
     [query, compare],
   );
-  const { state, data, refresh } = useProgressResource(client, `timing|${progressRequestKey(query, compare)}`, load);
+  const { state, data, isPrevious, refresh } = useProgressResource(client, `timing|${progressRequestKey(query, compare)}`, load, { keepPrevious: true, previousScope: 'timing' });
   return (
     <ProgressScroll
       title="Cuándo comés" compactPeriod periodPickerTestID="meal-times-period-picker"
@@ -119,15 +120,15 @@ export function MealTimesScreen() {
         />
       }
     >
-      {state.status === 'loading' ? (
+      {state.status === 'loading' && !data ? (
         <Skeleton label="Cargando cuándo comés"><SkeletonBlock height={200} /><SkeletonSection titleWidth="38%"><SkeletonRows count={3} /></SkeletonSection></Skeleton>
       ) : data ? (
-        <>
-          {state.status !== 'ready' ? (
+        <PeriodReading active={isPrevious} veil testID="progress-reading">
+          {state.status !== 'ready' && !isPrevious ? (
             <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void refresh()} />
           ) : null}
           <TimingContent data={data} />
-        </>
+        </PeriodReading>
       ) : (
         <UnavailableState
           title="No pudimos cargar cuándo comés"
