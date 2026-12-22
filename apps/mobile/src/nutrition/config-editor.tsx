@@ -1,6 +1,6 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import {Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet} from 'react-native';
-import { LinkRow, AppText, Button, ChipGroup, Heading, SaveButton, ScrollScreen, Surface, TextField, Skeleton, SkeletonRows, SkeletonSection, LoadingState, UnavailableState } from '@/design-system';
+import { LinkRow, AppText, Button, ChipGroup, Heading, SaveButton, ScrollScreen, Surface, FieldRow, Skeleton, SkeletonRows, SkeletonSection, LoadingState, UnavailableState } from '@/design-system';
 import {useRouter} from 'expo-router';
 import {activities,sexes} from '@/settings/settings-model';
 import type {ConfigOperation,NutritionConfig} from '@/api/nutrition-config';
@@ -10,7 +10,7 @@ const WEEKDAYS=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domi
 const shown=(n:number|null)=>n===null?'Sin dato':`${n} kcal`;
 const titles:Record<ConfigOperation,string>={plan:'Plan nutricional',energy:'Energía',physical:'Datos físicos'};
 function Field({label,value,onChange,disabled,error,numeric=true}:{label:string;value:string;onChange:(v:string)=>void;disabled:boolean;error?:string;numeric?:boolean}){
- return <TextField label={label} value={value} disabled={disabled} error={error} onChangeText={onChange} numeric={numeric} keyboardType={numeric?'decimal-pad':'default'} autoCapitalize={numeric?'none':'sentences'}/>;
+ return <FieldRow label={label} value={value} disabled={disabled} error={error} onChangeText={onChange} numeric={numeric} placeholder={numeric?'Sin dato':undefined} keyboardType={numeric?'decimal-pad':'default'} autoCapitalize={numeric?'none':'sentences'}/>;
 }
 const SEX_OPTIONS=[{value:'',label:'Sin dato'},{value:'male',label:'Hombre'},{value:'female',label:'Mujer'},{value:'other',label:'Otro'}] as const;
 const ACTIVITY_OPTIONS=[{value:'low',label:'Baja'},{value:'moderate',label:'Moderada'},{value:'high',label:'Alta'}] as const;
