@@ -40,7 +40,7 @@ jest.mock('@/training/routine-editor-sheet', () => ({ RoutineEditorSheet: ({ chi
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useLocalSearchParams: () => ({ slug: mockSlug }), Stack: { Screen: () => null } }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn(), success: jest.fn(), warning: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn(), success: jest.fn(), warning: jest.fn() } }));
 
 const idA = '22222222-2222-4222-8222-222222222222';
 const idB = '33333333-3333-4333-8333-333333333333';
@@ -63,14 +63,14 @@ const meta = (httpStatus: number | null, outcome: MobileApiResultMeta['outcome']
 const ok = (data: unknown): AnyResult => ({ status: 'ok', data, meta: meta(200, 'ok') });
 
 /** Lo que el servidor tiene: cada relectura de la biblioteca lo devuelve como una lectura nueva. */
-let server: { exercises: MobileTrainingExercise[]; links: MobileCatalogLink[]; denied: boolean };
+let server: { exercises: MobileTrainingExercise[]; links: MobileCatalogLink[]; favorites?: { personal: string[]; catalog: string[] }; denied: boolean };
 let queue: AnyResult[] = [];
 const request = jest.fn<(options: MobileApiRequestOptions<unknown>) => Promise<AnyResult>>();
 const changed = jest.fn<() => Promise<void>>();
 const refresh = jest.fn<() => Promise<void>>();
 
 function reading() {
-  return { confirmedAt: Date.now(), data: { catalog: { status: 'ok', data: { exercises: server.exercises, routines: [] } }, catalogLinks: { status: 'ok', data: { links: server.links } } } };
+  return { confirmedAt: Date.now(), data: { catalog: { status: 'ok', data: { exercises: server.exercises, routines: [] } }, catalogLinks: { status: 'ok', data: { links: server.links } }, favorites: server.favorites ? { status: 'ok', data: server.favorites } : { status: 'unavailable' } } };
 }
 function library(): FakeLibrary {
   return {
@@ -299,5 +299,30 @@ describe('ficha de catálogo (F4.2)', () => {
     missing.unmount();
     mockCatalog = { status: 'missing', version: null, entries: [] };
     expect(renderScreen().getByText('Catálogo no disponible')).toBeTruthy();
+  });
+});
+
+describe('favorito en la ficha de catálogo (F4.2b)', () => {
+  it('marca la referencia; con o sin vínculo en la lectura, el favorito no cambia ni se escribe de nuevo', async () => {
+    server.favorites = { personal: [idA], catalog: [] };
+    const view = renderScreen();
+    queue = [ok({ kind: 'catalog', id: BENCH, favorite: true })];
+    changed.mockImplementationOnce(async () => { server.favorites = { personal: [idA], catalog: [BENCH] }; mockSetLibrary?.(() => library()); });
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Marcar Press de banca con barra como favorito' })); });
+    expect(sent(0)).toEqual({ method: 'PUT', path: '/api/mobile/v1/training/exercise-favorites', body: { kind: 'catalog', id: BENCH } });
+    for (const links of [[link(idA, BENCH, 1)], []]) {
+      server.links = links;
+      act(() => { mockSetLibrary?.(() => library()); });
+      expect(view.getByRole('button', { name: 'Sacar Press de banca con barra de favoritos' }).props.accessibilityState.selected).toBe(true);
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('sin lectura de favoritos o con la sesión vencida no hay estrella', () => {
+    const unread = renderScreen();
+    expect(unread.queryByTestId('favorite-star')).toBeNull();
+    unread.unmount();
+    server.favorites = { personal: [], catalog: [BENCH] }; server.denied = true;
+    expect(renderScreen().queryByTestId('favorite-star')).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import type { BundledCatalog } from './catalog-types';
 
 let mockEnabled = true;
 let mockLinks: unknown;
+let mockFavorites: unknown;
 const mockPush = jest.fn();
 const mockCatalog: BundledCatalog = { status: 'ready', version: 1, entries: [{ ref: 'ol:press-banca-barra', nameEs: 'Press de banca con barra', status: 'active', aliases: [], implement: 'Barra',
   muscleGroup: 'pecho', primary: ['pecho'], secondary: [], pattern: null, images: { start: null, end: null, single: null } }] };
@@ -22,7 +23,7 @@ jest.mock('@/training/use-exercise-library', () => {
   const actual = jest.requireActual<typeof import('@/training/use-exercise-library')>('@/training/use-exercise-library');
   return { exerciseUnavailable: actual.exerciseUnavailable, useExerciseLibrary: () => ({
     exercises: [exercise], catalog: {}, routines: [], state: { status: 'ready' }, client: {}, refresh: jest.fn(), changed: jest.fn(), announce: jest.fn(), busy: { current: false },
-    pending: false, notice: null, stale: false, denied: false, current: { confirmedAt: 1, data: { catalog: { status: 'ok' }, catalogLinks: mockLinks } },
+    pending: false, notice: null, stale: false, denied: false, current: { confirmedAt: 1, data: { catalog: { status: 'ok' }, catalogLinks: mockLinks, favorites: mockFavorites } },
   }) };
 });
 jest.mock('@/api', () => ({ useApiResource: () => ({ state: { status: 'ready', current: { data: { latest: null, sets: [] } } }, refresh: jest.fn() }), useMobileApi: () => ({ client: {} }) }));
@@ -37,7 +38,7 @@ jest.mock('expo-router', () => {
 const linked = { status: 'ok', data: { links: [{ exerciseId: 'exercise', catalogRef: 'ol:press-banca-barra', catalogVersion: 1, linkVersion: 1, linkedAt: '2026-12-18T10:00:00.000Z' }] } };
 const setup = () => render(<OwnlevelThemeProvider initialMode="light"><ExerciseDetailScreen /></OwnlevelThemeProvider>);
 
-beforeEach(() => { mockEnabled = true; mockLinks = linked; mockPush.mockReset(); });
+beforeEach(() => { mockEnabled = true; mockLinks = linked; mockFavorites = { status: 'ok', data: { personal: [], catalog: [] } }; mockPush.mockReset(); });
 
 describe('ejercicio propio vinculado (F4.2)', () => {
   it('muestra el vínculo y abre la ficha de catálogo', () => {
@@ -62,5 +63,23 @@ describe('ejercicio propio vinculado (F4.2)', () => {
     expect(setup().queryByTestId('exercise-detail-catalog')).toBeNull();
     mockLinks = linked; mockEnabled = false;
     expect(setup().queryByTestId('exercise-detail-catalog')).toBeNull();
+  });
+});
+
+describe('favorito en la ficha propia (F4.2b)', () => {
+  it('muestra el del ejercicio propio, no el de su referencia vinculada', () => {
+    mockFavorites = { status: 'ok', data: { personal: [], catalog: ['ol:press-banca-barra'] } };
+    const view = setup();
+    expect(view.getByRole('button', { name: 'Marcar Press plano como favorito' }).props.accessibilityState.selected).toBe(false);
+    view.unmount();
+    mockFavorites = { status: 'ok', data: { personal: ['exercise'], catalog: [] } };
+    expect(setup().getByRole('button', { name: 'Sacar Press plano de favoritos' }).props.accessibilityState.selected).toBe(true);
+  });
+
+  it('interruptor apagado: sin estrella ni lugar reservado en el título', () => {
+    mockEnabled = false;
+    const view = setup();
+    expect(view.queryByTestId('favorite-star')).toBeNull();
+    expect(JSON.stringify(view.getByTestId('exercise-full-name').props.style)).not.toContain('paddingRight');
   });
 });

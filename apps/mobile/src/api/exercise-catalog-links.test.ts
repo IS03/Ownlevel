@@ -4,12 +4,12 @@ import { createMobileApiClient, type MobileApiAuthPort } from './client';
 import {
   createMobileTrainingExerciseFromCatalog,
   deleteMobileTrainingExerciseCatalogLink,
-  fetchMobileTrainingExercisesWithLinks,
   parseCatalogLinkStateBody,
   parseCreateFromCatalogResponse,
   parseMobileTrainingExercisesWithLinksResponse,
   putMobileTrainingExerciseCatalogLink,
 } from './exercise-catalog-links';
+import { fetchMobileTrainingExercisesWithCatalog } from './exercise-favorites';
 import {
   fetchMobileTrainingExercises,
   parseMobileTrainingExercisesResponse,
@@ -242,15 +242,15 @@ describe('catalog link API through a real client', () => {
       catalog,
       catalogLinks: { status: 'ok', data: { links: [link] } },
     }));
-    const result = await fetchMobileTrainingExercisesWithLinks(client);
+    const result = await fetchMobileTrainingExercisesWithCatalog(client);
     expect(sentRequest(fetcher)).toEqual({
-      url: 'https://api.test/api/mobile/v1/training/exercises?catalogLinks=1',
+      url: 'https://api.test/api/mobile/v1/training/exercises?catalogLinks=1&favorites=1',
       method: 'GET',
       body: undefined,
     });
     expect(result).toEqual(expect.objectContaining({
       status: 'ok',
-      data: { catalog, catalogLinks: { status: 'ok', data: { links: [link] } } },
+      data: { catalog, catalogLinks: { status: 'ok', data: { links: [link] } }, favorites: { status: 'unavailable' } },
     }));
   });
 

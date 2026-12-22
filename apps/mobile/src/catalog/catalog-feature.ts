@@ -1,7 +1,7 @@
 /**
  * F4.2 · Único punto que lee el interruptor del catálogo (`src/config/catalog-feature.js`, también lo lee el control de
- * build). En main queda en false: con false no aparece nada del catálogo (Explorar, ficha, vínculos, atribución) y la
- * biblioteca se lee exactamente como hoy, sin `?catalogLinks=1`.
+ * build). En main queda en false: con false no aparece nada del catálogo (Explorar, ficha, vínculos, favoritos, atribución) y la
+ * biblioteca se lee exactamente como hoy, sin `?catalogLinks=1` ni `?favorites=1`.
  */
 import { F4_CATALOG_ENABLED } from '@/config/catalog-feature';
 

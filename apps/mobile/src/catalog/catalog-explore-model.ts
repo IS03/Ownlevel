@@ -3,7 +3,7 @@
  * contador, la señal «En tu biblioteca» y el texto de cada fila.
  *
  * Filtros: AND entre facetas (grupo y implemento), OR dentro de cada faceta. El contador es siempre el largo de la
- * lista que se muestra. Sin favoritos (necesitan contrato de persistencia) ni filtros de rutina: el catálogo no es
+ * lista que se muestra. Los favoritos (F4.2b) se filtran en la pantalla; no hay filtros de rutina: el catálogo no es
  * personal.
  */
 import type { MobileTrainingExercise, MobileTrainingMuscleGroup } from '@/api/exercises';

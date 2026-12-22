@@ -12,6 +12,9 @@ export type AppIconName =
   | 'dragHandle'
   | 'archive'
   | 'bookmark'
+  // Favorite (F4.2b): outline at rest, filled when marked.
+  | 'star'
+  | 'starFilled'
   | 'pin'
   | 'chat'
   | 'compare'
@@ -91,6 +94,8 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   dragHandle: 'line.3.horizontal',
   archive: 'archivebox',
   bookmark: 'bookmark',
+  star: 'star',
+  starFilled: 'star.fill',
   pin: 'pin',
   chat: 'bubble.left',
   compare: 'arrow.left.arrow.right',

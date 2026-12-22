@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { createMobileTrainingExercise, fetchMobileTrainingExercises, setMobileTrainingExerciseStatus, updateMobileTrainingExerciseIdentity, useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
-import { fetchMobileTrainingExercisesWithLinks, type MobileTrainingExercisesWithLinksResponse } from '@/api/exercise-catalog-links';
+import { fetchMobileTrainingExercisesWithCatalog, type MobileTrainingExercisesWithCatalogResponse } from '@/api/exercise-favorites';
 import { catalogEnabled } from '@/catalog/catalog-feature';
 import type { MobileTrainingExercise, MobileTrainingExerciseMutation, MobileTrainingExercisesResponse } from '@/api/exercises';
 import type { MobileApiMutationResult, MobileApiReadResult } from '@/api/results';
@@ -18,10 +18,10 @@ export function exerciseWriteError(result: MobileApiMutationResult<unknown>): st
  * create/edit/archive, routine template and assignment changes, sessions) invalidates it through the API client. The
  * loader only reads; this visit's overlays and notices never live in the retained controller.
  */
-type ExerciseLibraryReading = MobileTrainingExercisesResponse & Partial<Pick<MobileTrainingExercisesWithLinksResponse, 'catalogLinks'>>;
-/** F4.2: con el catálogo activo la misma lectura pide los vínculos (`?catalogLinks=1`, clave hermana con su estado). */
+type ExerciseLibraryReading = MobileTrainingExercisesResponse & Partial<Pick<MobileTrainingExercisesWithCatalogResponse, 'catalogLinks' | 'favorites'>>;
+/** Con el catálogo activo la misma lectura pide vínculos y favoritos (`?catalogLinks=1&favorites=1`, claves hermanas con su estado). */
 const loadExercises = (client: MobileApiClient, signal: AbortSignal): Promise<MobileApiReadResult<ExerciseLibraryReading>> =>
-  catalogEnabled() ? fetchMobileTrainingExercisesWithLinks(client, signal) : fetchMobileTrainingExercises(client, signal);
+  catalogEnabled() ? fetchMobileTrainingExercisesWithCatalog(client, signal) : fetchMobileTrainingExercises(client, signal);
 const STALE_VERSION = 'El ejercicio cambió desde la última lectura. Revisá los datos y guardá de nuevo.';
 type Catalog = Extract<MobileTrainingExercisesResponse['catalog'], { status: 'ok' }>['data'];
 export function useExerciseLibrary() {

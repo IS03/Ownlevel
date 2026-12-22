@@ -162,6 +162,9 @@ describe('exercise library polish', () => {
     expect(view.queryByRole('radio', { name: 'Mis ejercicios' })).toBeNull();
     expect(view.queryByText(/Vinculado al catálogo|En tu biblioteca|repdb/i)).toBeNull();
     expect(view.getByText('Press inclinado')).toBeTruthy();
+    // F4.2b: tampoco favoritos, ni los de los ejercicios propios.
+    expect(view.queryByTestId('favorites-filter')).toBeNull();
+    expect(view.queryByTestId('favorite-star')).toBeNull();
     // La lectura de la biblioteca es la de siempre: sin `?catalogLinks=1`.
     const loader = mockUseApiResource.mock.calls[0]?.[3] as (client: unknown, signal: AbortSignal) => Promise<unknown>;
     await loader(mockClient, new AbortController().signal);

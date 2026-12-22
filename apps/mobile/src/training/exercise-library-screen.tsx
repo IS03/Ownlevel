@@ -1,4 +1,4 @@
-import { memo, startTransition, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, startTransition, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, SectionList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -7,11 +7,15 @@ import type { SearchBarCommands } from 'react-native-screens';
 import type { MobileTrainingExercise, MobileTrainingExerciseRoutine } from '@/api/exercises';
 import { getBundledCatalog } from '@/catalog/bundled-catalog-source';
 import { CatalogExploreList } from '@/catalog/catalog-explore-list';
-import { catalogGroupOptions, catalogImplementOptions, catalogSlug, DEFAULT_CATALOG_FILTERS, exploreCatalog, linkedCatalogRefs, type CatalogExploreFilters } from '@/catalog/catalog-explore-model';
+import { catalogFilterCount, catalogGroupOptions, catalogImplementOptions, catalogSlug, DEFAULT_CATALOG_FILTERS, exploreCatalog, linkedCatalogRefs, type CatalogExploreFilters } from '@/catalog/catalog-explore-model';
 import { catalogEnabled } from '@/catalog/catalog-feature';
 import { linkFor } from '@/catalog/catalog-link-state';
 import { buildCatalogIndex } from '@/catalog/catalog-search';
 import { useCatalogLinks } from '@/catalog/use-catalog-links';
+import { FAVORITE_SLOT, FavoritesFilter, FavoriteStar } from '@/catalog/favorite-star';
+import { isFavorite, retiredFavorites } from '@/catalog/favorites-state';
+import { useExerciseFavorites } from '@/catalog/use-exercise-favorites';
+import type { CatalogEntry } from '@/catalog/catalog-types';
 import { PullRefreshControl, AppIcon, AppText, EmptyState, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, TextField, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ExerciseEditorModal, type ExerciseEditorTarget } from './exercise-editor-modal';
 import { ExerciseFilterModal } from './exercise-filter-modal';
@@ -26,10 +30,12 @@ import { useExerciseLibrary } from './use-exercise-library';
 import { trainingRoutineColor } from './routine-colors';
 type RowActions = Record<'open' | 'edit' | 'add' | 'status', (exercise: MobileTrainingExercise) => void>;
 /** Memoized with stable actions: screen state (sheets, search) never re-renders the native row menus. */
-const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, actions, first, linked = false }: {
+const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, actions, first, linked = false, favorite, onFavorite }: {
   exercise: MobileTrainingExercise; routines: MobileTrainingExerciseRoutine[]; disabled: boolean; actions: RowActions; first: boolean;
   /** F4.2: vínculo confirmado con el catálogo (solo con el interruptor activo). */
   linked?: boolean;
+  /** F4.2b, solo con el interruptor activo: reserva el lugar de la estrella; `favorite` sin definir = no se sabe. */
+  favorite?: boolean; onFavorite?: (exercise: MobileTrainingExercise) => void;
 }) {
   const onOpen = () => actions.open(exercise), onEdit = () => actions.edit(exercise), onAdd = () => actions.add(exercise), onStatus = () => actions.status(exercise);
   const { colors, isDark } = useOwnlevelTheme(), [width, setWidth] = useState(0);
@@ -51,9 +57,12 @@ const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, ac
           {assigned.length ? <View accessible accessibilityLabel={`En ${assigned.map(routine => routine.name).join(' y ')}`} style={styles.dots}>
             {assigned.slice(0, 3).map(routine => <View key={routine.id} style={[styles.dot, { backgroundColor: routine.color ? trainingRoutineColor(routine.color, isDark) : colors.textMuted }]} />)}
             {assigned.length > 3 ? <AppText numeric muted variant="caption">+{assigned.length - 3}</AppText> : null}</View> : null}
+          {onFavorite ? <View style={styles.starSlot} /> : null}
           <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
         </PressFeedback>
       </TrainingContextMenu>
+      {/* Hermana de la fila: el menú nativo toma todos los toques de su contenido. */}
+      {onFavorite ? <FavoriteStar name={exercise.name} favorite={favorite} disabled={disabled} onToggle={() => onFavorite(exercise)} style={styles.star} /> : null}
     </Swipeable>
   </View>;
 });
@@ -75,6 +84,17 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
   const catalogIndex = useMemo(() => buildCatalogIndex(bundled?.status === 'ready' ? bundled.entries : []), [bundled]);
   const deferredExploreQuery = useDeferredValue(exploreQuery);
   const exploreResults = useMemo(() => (exploring ? exploreCatalog(catalogIndex, deferredExploreQuery, exploreFilters) : []), [catalogIndex, deferredExploreQuery, exploreFilters, exploring]);
+  // F4.2b · Favoritos: un filtro por pestaña, cada una con su espacio (propios y catálogo no se mezclan).
+  const favorites = useExerciseFavorites(library), { toggle } = favorites;
+  const [favoritesOnly, setFavoritesOnly] = useState({ mine: false, explore: false });
+  const favoriteExercise = useCallback((item: MobileTrainingExercise) => void toggle({ kind: 'personal', id: item.id }), [toggle]);
+  const favoriteEntry = useCallback((item: CatalogEntry) => void toggle({ kind: 'catalog', id: item.ref }), [toggle]);
+  const exploreShown = useMemo(() => {
+    if (!favoritesOnly.explore) return exploreResults;
+    const marked = exploreResults.filter(item => isFavorite(favorites.state, { kind: 'catalog', id: item.ref }));
+    // Las retiradas no se buscan ni se clasifican: se ven solo sin búsqueda ni facetas.
+    return deferredExploreQuery.trim() || catalogFilterCount(exploreFilters) ? marked : [...marked, ...retiredFavorites(favorites.state, bundled?.entries ?? [])];
+  }, [bundled, deferredExploreQuery, exploreFilters, exploreResults, favorites.state, favoritesOnly.explore]);
   const linkedRefs = useMemo(() => linkedCatalogRefs(links.state, library.exercises), [links.state, library.exercises]);
   const groupOptions = useMemo(() => catalogGroupOptions(bundled?.entries ?? []), [bundled]);
   const implementOptions = useMemo(() => catalogImplementOptions(bundled?.entries ?? []), [bundled]);
@@ -83,7 +103,9 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
   const trackOffset = catalogOn ? { ...(restore.mine === null ? null : { contentOffset: { x: 0, y: restore.mine } }), scrollEventThrottle: 64, onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => { offsets.current.mine = event.nativeEvent.contentOffset.y; } } : null;
   const tabs = catalogOn ? <ExerciseSegmented accessibilityLabel="Biblioteca" value={tab} options={[{ value: 'mine', label: 'Mis ejercicios' }, { value: 'explore', label: 'Explorar' }]} onChange={switchTab} /> : null;
   // Focus, foreground and the 30 s reuse belong to the retained library reading (useExerciseLibrary).
-  const visible = filterExercises(library.exercises, query, filters), sections = groupExercises(visible).map(group => ({ ...group, data: group.exercises }));
+  const mine = catalogOn && favoritesOnly.mine ? library.exercises.filter(item => isFavorite(favorites.state, { kind: 'personal', id: item.id })) : library.exercises;
+  const favoritesUnknown = catalogOn && favorites.state.status === 'unknown';
+  const visible = filterExercises(mine, query, filters), sections = groupExercises(visible).map(group => ({ ...group, data: group.exercises }));
   // An explicit 401/403 closes AND discards the editor and the «Agregar a una rutina» sheet in this same render: they hold
   // a copy of a protected exercise (the editor form keeps its initial snapshot), so they unmount and never reopen when
   // access comes back. A network failure keeps them as they were.
@@ -105,8 +127,9 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     {/* Explorar filtra con un menú por faceta sobre la lista: sin botones en la barra. */}
     {Platform.OS === 'ios' && !exploring ? <Stack.Toolbar placement="right"><Stack.Toolbar.Button icon="line.3.horizontal.decrease" accessibilityLabel={`Filtros, ${activeFilters} activos`} separateBackground tintColor={activeFilters ? colors.primary : colors.textMuted} disabled={disabled} onPress={() => setFiltersOpen(true)}>{activeFilters ? <Stack.Toolbar.Badge style={{ color: colors.primary, backgroundColor: colors.brandSubtle }}>{String(activeFilters)}</Stack.Toolbar.Badge> : null}</Stack.Toolbar.Button><Stack.Toolbar.Button icon="plus" accessibilityLabel="Nuevo ejercicio" separateBackground tintColor={colors.primary} disabled={disabled} onPress={() => openEditor({ mode: 'create' })} /></Stack.Toolbar> : null}</>;
   const androidExploreSearch = Platform.OS !== 'ios' ? <TextField label="Buscar en el catálogo" hideLabel search placeholder="Buscar en el catálogo" value={exploreQuery} onChangeText={setExploreQuery} /> : null;
-  const explore = exploring && bundled ? <CatalogExploreList catalog={bundled} results={exploreResults} linkedRefs={linkedRefs} filters={exploreFilters} groupOptions={groupOptions} implementOptions={implementOptions}
+  const explore = exploring && bundled ? <CatalogExploreList catalog={bundled} results={exploreShown} linkedRefs={linkedRefs} filters={exploreFilters} groupOptions={groupOptions} implementOptions={implementOptions}
     onFilters={update => startTransition(() => setExploreFilters(update))} onOpen={entry => router.push({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: catalogSlug(entry.ref) } })}
+    favorites={favorites.state} favoritesOnly={favoritesOnly.explore} onFavoritesOnly={only => startTransition(() => setFavoritesOnly(previous => ({ ...previous, explore: only })))} onFavorite={favoriteEntry} onRetry={() => void refresh()}
     header={<>{Platform.OS !== 'ios' ? <AppText variant="largeTitle">Ejercicios</AppText> : null}{tabs}</>} androidSearch={androidExploreSearch}
     initialOffset={restore.explore} onOffset={offset => { offsets.current.explore = offset; }} /> : null;
   return <>{header}{explore ?? <SectionList {...trackOffset} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} sections={sections} stickySectionHeadersEnabled contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" style={{ backgroundColor: colors.background, flex: 1 }}
@@ -120,15 +143,17 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
         <PressFeedback variant="control" radius={radius.input} accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilterCount(filters)} activos`} onPress={() => setFiltersOpen(true)} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
           <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilterCount(filters) ? <AppText numeric variant="caption">{activeFilterCount(filters)}</AppText> : null}</PressFeedback></View> : null}
       <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+        {catalogOn ? <FavoritesFilter selected={favoritesOnly.mine} disabled={favoritesUnknown && !favoritesOnly.mine} onChange={only => startTransition(() => setFavoritesOnly(previous => ({ ...previous, mine: only })))} /> : null}
         <GroupChip label="Todos" selected={!filters.muscleGroups.length} onPress={() => applyFilters(previous => ({ ...previous, muscleGroups: [] }))} />
         {[...MUSCLE_GROUP_OPTIONS, { value: 'none' as const, label: 'Sin clasificar' }].map(group => <GroupChip key={group.value} label={group.label} selected={filters.muscleGroups.includes(group.value)} onPress={() => applyFilters(previous => ({ ...previous, muscleGroups: toggleValue(previous.muscleGroups, group.value) }))} />)}
       </ScrollView>
       {library.current && library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
     </View>}
-    ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicios" testID="exercise-library-loading"><SkeletonRows count={6} /></Skeleton> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
+    ListEmptyComponent={<View style={{ padding: spacing.lg }}>{!library.current && library.state.status === 'loading' ? <Skeleton label="Cargando ejercicios" testID="exercise-library-loading"><SkeletonRows count={6} /></Skeleton> : !library.catalog ? <InlineUnavailable message="Biblioteca no disponible" actionLabel="Reintentar" onAction={() => void refresh()} /> : favoritesOnly.mine && favoritesUnknown ? <InlineUnavailable message="No pudimos leer tus favoritos." actionLabel="Reintentar" onAction={() => void refresh()} /> : favoritesOnly.mine && !mine.length && library.exercises.length ? <EmptyState title="Sin favoritos" description="Tocá la estrella de un ejercicio para tenerlo a mano." /> : <EmptyState title={library.exercises.length ? 'Sin resultados' : 'No tenés ejercicios'} description={library.exercises.length ? 'Probá otra búsqueda o cambiá los filtros.' : 'Creá un ejercicio para sumarlo a tus rutinas.'} />}</View>}
     renderSectionHeader={({ section }) => <View style={[styles.section, { backgroundColor: colors.background }]}><AppText variant="headline">{section.label}</AppText><AppText numeric muted variant="footnote">{section.data.length}</AppText></View>}
-    renderItem={({ item, index }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} actions={actions} linked={catalogOn && Boolean(linkFor(links.state, item.id))} />} />}
-    <ExerciseFilterModal open={filtersOpen} filters={filters} exercises={library.exercises} query={query} onClose={() => setFiltersOpen(false)} onApply={next => { setFiltersOpen(false); applyFilters(() => next); }} />
+    renderItem={({ item, index }) => <ExerciseRow exercise={item} routines={library.routines} disabled={rowsDisabled} first={index === 0} actions={actions} linked={catalogOn && Boolean(linkFor(links.state, item.id))}
+      favorite={catalogOn ? isFavorite(favorites.state, { kind: 'personal', id: item.id }) : undefined} onFavorite={catalogOn ? favoriteExercise : undefined} />} />}
+    <ExerciseFilterModal open={filtersOpen} filters={filters} exercises={mine} query={query} onClose={() => setFiltersOpen(false)} onApply={next => { setFiltersOpen(false); applyFilters(() => next); }} />
     {library.denied ? null : <ExerciseEditorModal open={editorOpen} target={editor} pending={library.pending} createIdempotencyKey={createIdempotencyKey} onClose={() => setEditorOpen(false)} onSave={async (mutation, _ids, key) => {
       const error = await library.save(editor.mode === 'edit' ? editor.exercise : undefined, mutation, key); if (!error) setEditorOpen(false); return error;
     }} />}
@@ -136,4 +161,4 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     {library.notice ? <ExerciseNotice {...library.notice} disabled={library.pending} undo={library.notice.undo ? () => void library.status(library.notice!.undo!.exercise, library.notice!.undo!.active) : undefined} /> : null}
   </>;
 }
-const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm }, rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipeTint: { ...StyleSheet.absoluteFill, opacity: 0.06 }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });
+const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm }, rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' }, starSlot: { width: FAVORITE_SLOT - spacing.sm }, star: { position: 'absolute', top: 0, bottom: 0, right: 20 + spacing.sm }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipeTint: { ...StyleSheet.absoluteFill, opacity: 0.06 }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });

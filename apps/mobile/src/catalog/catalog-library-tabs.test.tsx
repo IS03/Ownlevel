@@ -3,7 +3,7 @@
  * filtros; Explorar lista el catálogo sin imágenes, con contador, «En tu biblioteca» solo con vínculo confirmado y la
  * atribución al pie. Fixtures sintéticos: nada del proveedor.
  */
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -61,10 +61,12 @@ function personal(id: string, name: string, overrides: Partial<MobileTrainingExe
 }
 const link = (exerciseId: string, catalogRef: string): MobileCatalogLink => ({ exerciseId, catalogRef, catalogVersion: 1, linkVersion: 1, linkedAt: '2026-12-18T10:00:00.000Z' });
 
-function library(exercises: MobileTrainingExercise[], links: { status: 'ok'; data: { links: MobileCatalogLink[] } } | { status: 'unavailable' }) {
-  return { client: { request: jest.fn(), read: jest.fn() }, state: { status: 'ready' }, current: { confirmedAt: 1, data: { catalog: { status: 'ok', data: { exercises, routines: [] } }, catalogLinks: links } },
+type Favorites = { status: 'ok'; data: { personal: string[]; catalog: string[] } } | { status: 'unavailable' };
+const mockRequest = jest.fn<(options: { method: string; body: unknown }) => Promise<unknown>>();
+function library(exercises: MobileTrainingExercise[], links: { status: 'ok'; data: { links: MobileCatalogLink[] } } | { status: 'unavailable' }, favorites: Favorites = { status: 'ok', data: { personal: [], catalog: [] } }) {
+  return { client: { request: mockRequest, read: jest.fn() }, state: { status: 'ready' }, current: { confirmedAt: 1, data: { catalog: { status: 'ok', data: { exercises, routines: [] } }, catalogLinks: links, favorites } },
     catalog: { exercises, routines: [] }, stale: false, denied: false, exercises, routines: [], pending: false, notice: null,
-    refresh: jest.fn(), changed: jest.fn(), announce: jest.fn(), save: jest.fn(), status: jest.fn() };
+    refresh: jest.fn(), changed: jest.fn(async () => undefined), announce: jest.fn(), save: jest.fn(), status: jest.fn() };
 }
 function renderScreen() {
   return render(<SafeAreaProvider initialMetrics={{ frame: { height: 844, width: 390, x: 0, y: 0 }, insets: { bottom: 34, left: 0, right: 0, top: 47 } }}>
@@ -82,7 +84,7 @@ const rowNames = (view: ReturnType<typeof renderScreen>) => view.queryAllByTestI
 beforeEach(() => {
   mockCatalog = { status: 'ready', version: 1, entries };
   mockLibrary = library([personal(idA, 'Press plano'), personal(idB, 'Banca archivada', { isActive: false })], { status: 'ok', data: { links: [link(idA, 'ol:press-banca-barra'), link(idB, 'ol:remo-barra')] } });
-  mockPush.mockReset();
+  mockPush.mockReset(); mockRequest.mockReset();
 });
 
 describe('biblioteca con catálogo (F4.2)', () => {
@@ -177,5 +179,86 @@ describe('biblioteca con catálogo (F4.2)', () => {
     fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
     fireEvent.press(view.getByTestId('catalog-row-ol:remo-barra'));
     expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: 'remo-barra' } });
+  });
+});
+
+describe('favoritos en la biblioteca (F4.2b)', () => {
+  const links = { status: 'ok' as const, data: { links: [link(idA, 'ol:press-banca-barra')] } };
+  const mine = [personal(idA, 'Press plano'), personal(idB, 'Banca archivada', { isActive: false })];
+  const explore = (view: ReturnType<typeof renderScreen>) => fireEvent.press(view.getByRole('radio', { name: 'Explorar' }));
+  const selected = (view: ReturnType<typeof renderScreen>, name: RegExp) => view.getByRole('button', { name }).props.accessibilityState.selected;
+
+  it('marca desde la fila en cada pestaña; el vínculo no pasa el favorito de un espacio al otro', async () => {
+    mockLibrary = library(mine, links);
+    mockRequest.mockImplementation(async (options) => ({ status: 'ok', data: { ...(options.body as object), favorite: options.method === 'PUT' } }));
+    const view = renderScreen();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Marcar Press plano como favorito' })); });
+    expect(mockRequest.mock.calls[0][0]).toMatchObject({ method: 'PUT', body: { kind: 'personal', id: idA } });
+    expect(selected(view, /Press plano (de|como) favorito/)).toBe(true);
+    explore(view);
+    expect(selected(view, /Press de banca con barra (de|como) favorito/)).toBe(false); // su referencia vinculada no se marca
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Marcar Remo con barra como favorito' })); });
+    expect(mockRequest.mock.calls[1][0]).toMatchObject({ method: 'PUT', body: { kind: 'catalog', id: 'ol:remo-barra' } });
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Sacar Remo con barra de favoritos' })); });
+    expect(mockRequest.mock.calls[2][0].method).toBe('DELETE');
+    expect(mockPush).not.toHaveBeenCalled(); // tocar la estrella no abre la ficha
+  });
+
+  it('si falla, la estrella vuelve y se avisa', async () => {
+    mockLibrary = library(mine, links);
+    mockRequest.mockResolvedValue({ status: 'unavailable', reason: 'network', meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' } });
+    const view = renderScreen();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Marcar Press plano como favorito' })); });
+    expect(selected(view, /Press plano (de|como) favorito/)).toBe(false);
+    expect(mockLibrary.announce).toHaveBeenCalledWith('No pudimos guardarlo en favoritos. Probá de nuevo.', { error: true });
+  });
+
+  it('el filtro es de cada pestaña y se suma a los demás, también en Archivados', () => {
+    mockLibrary = library([...mine, personal('44444444-4444-4444-8444-444444444444', 'Remo mío', { muscleGroup: 'espalda' })], links, { status: 'ok', data: { personal: [idA, idB], catalog: ['ol:remo-barra', 'ol:aperturas-mancuernas'] } });
+    const view = renderScreen();
+    fireEvent.press(view.getByTestId('favorites-filter'));
+    expect(view.getByText('Press plano')).toBeTruthy();
+    expect(view.queryByText('Remo mío')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Filtros, 0 activos' }));
+    fireEvent.press(within(view.getByTestId('exercise-filters')).getByRole('radio', { name: 'Archivados' }));
+    fireEvent.press(view.getByRole('button', { name: 'Ver 1 ejercicio' }));
+    expect(view.getByText('Banca archivada')).toBeTruthy();
+    explore(view);
+    expect(view.getByTestId('favorites-filter').props.accessibilityState.checked).toBe(false);
+    fireEvent.press(view.getByTestId('favorites-filter'));
+    expect(rowNames(view)).toEqual(['ol:aperturas-mancuernas', 'ol:remo-barra']);
+    expect(view.getByTestId('catalog-count')).toHaveTextContent('2 ejercicios');
+    choose(view, 'Grupo', ['Espalda']);
+    expect(rowNames(view)).toEqual(['ol:remo-barra']);
+    expect(view.getByTestId('catalog-count')).toHaveTextContent('1 ejercicio');
+  });
+
+  it('una referencia retirada sigue en favoritos, lo dice y se puede sacar', () => {
+    mockLibrary = library(mine, links, { status: 'ok', data: { personal: [], catalog: ['ol:viejo', 'ol:ausente', 'ol:remo-barra'] } });
+    const view = renderScreen();
+    explore(view);
+    expect(rowNames(view)).not.toContain('ol:viejo');
+    fireEvent.press(view.getByTestId('favorites-filter'));
+    expect(rowNames(view)).toEqual(['ol:remo-barra', 'ol:ausente', 'ol:viejo']);
+    expect(view.getAllByText('Ya no está en el catálogo')).toHaveLength(2);
+    expect(view.getByRole('button', { name: 'Sacar Press viejo retirado de favoritos' })).toBeTruthy();
+    expect(view.queryByText(/ol:/)).toBeNull();
+    expect(view.getByTestId('catalog-count')).toHaveTextContent('3 ejercicios');
+  });
+
+  it('sin favoritos ≠ no se pudieron leer', () => {
+    const empty = renderScreen();
+    fireEvent.press(empty.getByTestId('favorites-filter'));
+    expect(empty.getByText('Sin favoritos')).toBeTruthy();
+    explore(empty);
+    fireEvent.press(empty.getByTestId('favorites-filter'));
+    expect(empty.getByText('Sin favoritos en el catálogo')).toBeTruthy();
+    empty.unmount();
+    mockLibrary = library(mine, links, { status: 'unavailable' });
+    const unknown = renderScreen();
+    expect(unknown.queryAllByTestId('favorite-star')).toHaveLength(0); // una estrella vacía diría «no es favorito»
+    expect(unknown.getByTestId('favorites-filter').props.accessibilityState.disabled).toBe(true);
+    explore(unknown);
+    expect(unknown.queryAllByTestId('favorite-star')).toHaveLength(0);
   });
 });

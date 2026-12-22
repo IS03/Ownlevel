@@ -23,7 +23,10 @@ import { planCreateFromCatalog } from './catalog-link-actions';
 import { linkFor } from './catalog-link-state';
 import { CatalogLinkSheet, type CatalogLinkSheetMode } from './catalog-link-sheet';
 import type { CatalogEntry, CatalogPoseImages } from './catalog-types';
+import { FAVORITE_SLOT, FavoriteStar } from './favorite-star';
+import { isFavorite } from './favorites-state';
 import { useCatalogLinks } from './use-catalog-links';
+import { useExerciseFavorites } from './use-exercise-favorites';
 
 export function CatalogDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -60,7 +63,7 @@ function Pose({ images, label, name }: { images: CatalogPoseImages; label: strin
 }
 
 function CatalogDetail({ entry }: { entry: CatalogEntry }) {
-  const library = useExerciseLibrary(), links = useCatalogLinks(library), router = useRouter();
+  const library = useExerciseLibrary(), links = useCatalogLinks(library), favorites = useExerciseFavorites(library), router = useRouter();
   const { colors } = useOwnlevelTheme(), { width } = useWindowDimensions();
   const [sheet, setSheet] = useState<CatalogLinkSheetMode | null>(null);
   // 401/403: la hoja tenía datos protegidos (tus ejercicios); se cierra y se descarta en este mismo render.
@@ -106,9 +109,10 @@ function CatalogDetail({ entry }: { entry: CatalogEntry }) {
   return <>
     <Stack.Screen options={{ title: '', headerLargeTitleEnabled: false, headerStyle: { backgroundColor: colors.background } }} />
     <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content} testID="catalog-detail">
-      <Heading testID="catalog-detail-name">{entry.nameEs}</Heading>
+      <Heading testID="catalog-detail-name" style={styles.title}>{entry.nameEs}</Heading>
+      <FavoriteStar name={entry.nameEs} favorite={isFavorite(favorites.state, { kind: 'catalog', id: entry.ref })} onToggle={() => void favorites.toggle({ kind: 'catalog', id: entry.ref })} style={styles.star} />
       <AppText muted variant="subheadline">{catalogSummary(entry)}</AppText>
-      {entry.status === 'retired' ? <AppText muted variant="footnote">Esta referencia ya no se ofrece para vínculos nuevos. Lo que ya tenías vinculado se conserva.</AppText> : null}
+      {entry.status === 'retired' ? <AppText muted variant="footnote">Ya no está en el catálogo. Lo que ya tenías vinculado se conserva.</AppText> : null}
       {poses.length ? <View style={[styles.poses, !wide && styles.posesStacked]}>{poses.map((pose) => <Pose key={pose.label} images={pose.images} label={pose.label} name={entry.nameEs} />)}</View>
         : <AppText muted variant="footnote">Sin imágenes para este ejercicio.</AppText>}
       <View style={styles.section}>
@@ -148,6 +152,8 @@ function CatalogDetail({ entry }: { entry: CatalogEntry }) {
 
 const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxxl },
+  title: { paddingRight: FAVORITE_SLOT + spacing.sm },
+  star: { position: 'absolute', top: spacing.lg, right: spacing.lg },
   section: { gap: spacing.sm, marginTop: spacing.lg },
   poses: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
   posesStacked: { flexDirection: 'column' },
