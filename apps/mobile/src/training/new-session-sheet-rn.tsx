@@ -32,7 +32,7 @@ function Recommended({ doneToday, onPress, routine, weekday }: { doneToday: bool
   const { colors } = useOwnlevelTheme();
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
-    <PressFeedback variant="card" radius={radius.card} accessibilityHint="Empieza esta rutina" accessibilityLabel={`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`} accessibilityRole="button"
+    <PressFeedback variant="card" radius={radius.card} surface="fill" accessibilityHint="Empieza esta rutina" accessibilityLabel={`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`} accessibilityRole="button"
       onPress={onPress} style={[styles.card, { backgroundColor: colors.action }]} testID="new-session-recommended">
       <AppText style={[styles.overline, { color: colors.onAction }]} variant="caption">Recomendada para {weekday}</AppText>
       <AppText numberOfLines={1} style={{ color: colors.onAction }} variant="title1">{routine.name}</AppText>

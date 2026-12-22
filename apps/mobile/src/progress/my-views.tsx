@@ -1,13 +1,13 @@
 import { ChartBar } from './chart-marks';
 import { useCallback } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, SkeletonBlock, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
@@ -25,30 +25,30 @@ export function exploreParams(d: ExploreViewDefinition): Record<string, string> 
 
 function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onPress: () => void }) {
   const r = view.result;
-  if (r.status === 'unavailable') return <Pressable accessibilityRole="button" accessibilityLabel={`${view.name}. No disponible`} onPress={onPress}
-    testID={`my-view-${view.id}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.6 }]}>
+  if (r.status === 'unavailable') return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}. No disponible`} onPress={onPress}
+    testID={`my-view-${view.id}`} style={styles.tile}>
     <AppText muted variant="footnote">{view.name}</AppText>
     <AppText variant="headline">No disponible</AppText>
     <AppText muted variant="footnote">{r.reason === 'invalid_definition' ? 'Esta medida ya no existe. Podés sacarla en Editar.' : 'No pudimos cargarla.'}</AppText>
-  </Pressable>;
+  </PressFeedback>;
   if (r.kind === 'influence') {
     const data = r.data;
     const difference = groupDifference(data);
     const summary = shortAnswer(data);
-    return <Pressable accessibilityRole="button" accessibilityLabel={`${view.name}. ${difference ? `${difference}. ` : ''}${summary}`} accessibilityHint="Abre la respuesta en Qué influye" onPress={onPress}
-      testID={`my-view-${view.id}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.6 }]}>
+    return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}. ${difference ? `${difference}. ` : ''}${summary}`} accessibilityHint="Abre la respuesta en Qué influye" onPress={onPress}
+      testID={`my-view-${view.id}`} style={styles.tile}>
       <AppText muted variant="footnote">{view.name}</AppText>
       {difference ? <AppText numeric variant="title2">{difference}</AppText> : null}
       <AppText muted numeric variant="footnote">{summary}</AppText>
-    </Pressable>;
+    </PressFeedback>;
   }
   const e = r.data, c = e.current;
   const dots = e.measure.aggregation === 'latest' || e.measure.aggregation === 'best';
   const top = e.breakdown ? [...c.groups].filter(g => g.value !== null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0] : undefined;
   const value = c.value === null ? '—' : valueText(e, c.value);
   const topText = top ? `${top.label} · ${valueText(e, top.value, e.breakdown === 'weekday' && e.measure.aggregation === 'sum')}` : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
-    testID={`my-view-${view.id}`} style={({ pressed }) => [styles.tile, pressed && { opacity: 0.6 }]}>
+  return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
+    testID={`my-view-${view.id}`} style={styles.tile}>
     <AppText muted variant="footnote">{view.name}</AppText>
     <AppText numeric variant="title2">{value}</AppText>
     {c.series && !e.breakdown ? <MiniChart current={c.series} reference={e.reference?.series ?? null} mode={dots ? 'level' : 'bars'} />
@@ -57,7 +57,7 @@ function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onP
         <AppText muted variant="footnote" style={styles.grow}>{top.label}</AppText>
       </View>
       : <AppText muted variant="footnote">{aggregationText(e)}</AppText>}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** Breakdowns with their own order (days, meal moments, time bands) keep it; the rest go from most to least. */
@@ -117,9 +117,9 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
   return <View style={styles.section} testID="my-views" onLayout={onLayout}>
     <View style={[styles.header, standalone && {justifyContent: 'flex-end'}]}>
       {!standalone ? <Heading level={2}>Mis vistas</Heading> : null}
-      {views.length ? <Pressable accessibilityRole="button" accessibilityLabel="Editar Mis vistas" onPress={() => { haptics.selection(); router.push('/(tabs)/progress/views'); }} testID="my-views-edit" style={styles.edit}>
+      {views.length ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Editar Mis vistas" onPress={() => { haptics.selection(); router.push('/(tabs)/progress/views'); }} testID="my-views-edit" style={styles.edit}>
         <AppText variant="headline" style={{ color: colors.primary }}>Editar</AppText>
-      </Pressable> : null}
+      </PressFeedback> : null}
     </View>
     {state.status !== 'ready' && data ? <BlockError
       message="Mostramos tus últimas vistas confirmadas." onRetry={() => void refresh()} /> : null}
@@ -140,10 +140,10 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
         }} />
       </View>)}</View>
       : <AppText muted testID="my-views-empty">Fijá acá lo que más mirás: armalo en Explorar y tocá “Fijar en Mis vistas”.</AppText>}
-    {data && views.length < PROGRESS_VIEWS_MAX ? <Pressable accessibilityRole="button" onPress={() => explore()} testID="my-views-new" style={styles.add}>
+    {data && views.length < PROGRESS_VIEWS_MAX ? <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" onPress={() => explore()} testID="my-views-new" style={styles.add}>
       <AppIcon name="plus" color={colors.primary} size={17} />
       <AppText variant="headline" style={{ color: colors.primary }}>{views.length ? 'Nueva vista' : 'Explorar tus datos'}</AppText>
-    </Pressable> : null}
+    </PressFeedback> : null}
   </View>;
 }
 const styles = StyleSheet.create({

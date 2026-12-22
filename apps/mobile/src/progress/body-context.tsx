@@ -1,12 +1,12 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileApi } from '@/api';
 import { fetchNutritionReport, type ReportDailyRow } from '@/api/nutrition-report';
 import { fetchProgressBody, fetchProgressExplore, fetchProgressMetrics, fetchProgressTraining, type ProgressBodyMetric } from '@/api/progress';
 import { useCachedRead } from '@/api/use-cached-read';
-import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, SkeletonBlock, appIconSize, brandTokens, pressedStyle, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, InlineUnavailable, LinkRow, SheetHeader, PressFeedback, SkeletonBlock, appIconSize, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { fetchNutritionStages } from '@/api/nutrition-stages';
 import { bodyWeekRange, bodyWeekReference, intervalStages } from './body-context-model';
@@ -79,7 +79,6 @@ function ContextPicker({ range, selected, onPick, onClose, interval = false }: {
 function ContextPickerContent({ range, selected, onPick, interval, bottomInset }: { range: DateRange; selected: ContextChoice; onPick: (choice: ContextChoice) => void; interval: boolean; bottomInset: number }) {
   const dismiss = useAppSheetDismiss();
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const { client } = useMobileApi();
   const { start, end } = range;
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressMetrics(c, queryFor({ start, end }), null, signal), [start, end]);
@@ -131,16 +130,16 @@ function ContextPickerContent({ range, selected, onPick, interval, bottomInset }
         {choices.map((choice, index) => {
           const checked = choice.key === selected.key;
           const disabled = !!metricChoiceId(choice.key) && !canPickMetrics;
-          return <Pressable key={choice.key} accessibilityRole="button" accessibilityState={{ selected: checked, disabled }}
+          return <PressFeedback variant="row" radius={radius.inner} key={choice.key} accessibilityRole="button" accessibilityState={{ selected: checked, disabled }}
             accessibilityLabel={choice.detail ? `${choice.label}, ${choice.detail}` : choice.label}
             disabled={disabled} onPress={() => pick(choice)}
-            style={({ pressed }) => [styles.pickerRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, disabled && styles.pickerDisabled, pressedStyle(pressed, reduced)]}>
+            style={[styles.pickerRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, disabled && styles.pickerDisabled]}>
             <View style={styles.pickerText}>
               <AppText variant="headline" style={checked ? { color: colors.primary } : undefined}>{choice.label}</AppText>
               {choice.detail ? <AppText muted variant="footnote">{choice.detail}</AppText> : null}
             </View>
             {checked ? <AppIcon color={colors.primary} name="checkmark" size={appIconSize.row} /> : null}
-          </Pressable>;
+          </PressFeedback>;
         })}
       </View>)}
     </ScrollView>

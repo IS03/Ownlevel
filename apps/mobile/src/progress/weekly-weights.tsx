@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, Separator, appIconSize, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, PressFeedback, Separator, appIconSize, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { displayNutritionDate } from '@/nutrition/day-format';
 import { MIN_WEEKLY_WEIGH_INS, weeklyWeights, type BodyWeekly } from '../../../../src/lib/progress/body-evolution/weekly';
 import { arrowDelta, formatValue } from './progress-format';
@@ -71,14 +71,14 @@ function WeekRow({ week, label, change, stacked }: { week: BodyWeekly['weeks'][n
   if (!hasRecords) return <View accessible accessibilityLabel={spoken} style={[styles.row, styles.withoutChevron]}>{summary}</View>;
 
   return <View>
-    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ expanded: open }}
+    <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ expanded: open }}
       accessibilityHint={open ? 'Ocultá los pesajes de esta semana' : 'Mostrá los pesajes de esta semana'}
-      onPress={() => setOpen(value => !value)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+      onPress={() => setOpen(value => !value)} style={styles.row}>
       {summary}
       <View style={open ? styles.flipped : undefined}>
         <AppIcon name="chevronDown" size={appIconSize.row} color={open ? colors.primary : colors.textMuted} />
       </View>
-    </Pressable>
+    </PressFeedback>
     {open ? <View style={styles.records}>
       {week.weighIns.map(({ date, value }) => {
         const dateLabel = displayNutritionDate(date);
@@ -132,7 +132,6 @@ const styles = StyleSheet.create({
   column: { flexShrink: 1 },
   end: { alignItems: 'flex-end' },
   stacked: { alignItems: 'flex-start', flexDirection: 'column' },
-  pressed: { opacity: 0.7 },
   flipped: { transform: [{ rotate: '180deg' }] },
   records: { gap: spacing.xs, paddingBottom: spacing.sm, paddingLeft: spacing.sm, paddingRight: appIconSize.row + spacing.sm },
   record: { alignItems: 'baseline', flexDirection: 'row', justifyContent: 'space-between', gap: spacing.xs, paddingVertical: spacing.xs },

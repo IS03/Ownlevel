@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { addDays, addMonths, type DateRange } from './progress-range';
 
@@ -40,13 +40,13 @@ export function RangeCalendar({ month, onMonth, marks, max, onDay, fixedWeeks = 
     <View style={[styles.head, records && fontScale > 1.3 && styles.stackedMonth]}>
       <AppText variant="headline" accessibilityLiveRegion={records ? 'polite' : undefined}>{MONTHS[Number(first.slice(5, 7)) - 1]} {first.slice(0, 4)}</AppText>
       <View style={styles.arrows}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Mes anterior" accessibilityState={records ? { disabled: !previousMonth } : undefined}
+        <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Mes anterior" accessibilityState={records ? { disabled: !previousMonth } : undefined}
           disabled={records ? !previousMonth : undefined} style={styles.arrow}
           onPress={() => { if (previousMonth) { triggerHaptic('stepperChange'); onMonth(previousMonth); } }}>
-          <AppIcon name="chevronLeft" color={previousMonth ? colors.primary : colors.border} size={20} /></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Mes siguiente" accessibilityState={{ disabled: !canNext }} disabled={!canNext} style={styles.arrow}
+          <AppIcon name="chevronLeft" color={previousMonth ? colors.primary : colors.border} size={20} /></PressFeedback>
+        <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Mes siguiente" accessibilityState={{ disabled: !canNext }} disabled={!canNext} style={styles.arrow}
           onPress={() => { triggerHaptic('stepperChange'); onMonth(nextMonth); }}>
-          <AppIcon name="chevronRight" color={canNext ? colors.primary : colors.border} size={20} /></Pressable>
+          <AppIcon name="chevronRight" color={canNext ? colors.primary : colors.border} size={20} /></PressFeedback>
       </View>
     </View>
     <View style={styles.row}>{WEEKDAYS.map(d => <View key={d} style={styles.cell}><AppText muted variant="caption">{d}</AppText></View>)}</View>
@@ -57,27 +57,27 @@ export function RangeCalendar({ month, onMonth, marks, max, onDay, fixedWeeks = 
       if (records) {
         const recorded = records.dates.has(day);
         const eligible = !future && records.eligible.has(day);
-        return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel} de ${first.slice(0, 4)}, ${eligible ? 'con registro' : recorded ? 'registro no elegible' : 'sin registro'}`}
+        return <PressFeedback variant="control" radius={radius.chip} surface={mark ? 'fill' : 'default'} key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel} de ${first.slice(0, 4)}, ${eligible ? 'con registro' : recorded ? 'registro no elegible' : 'sin registro'}`}
           accessibilityState={{ disabled: !eligible, selected: !!mark }} disabled={!eligible}
           onPress={() => { triggerHaptic('stepperChange'); onDay(day); }} style={[styles.cell, sized]}>
           <View style={[styles.recordDay, mark && { backgroundColor: colors.action }]}>
             <AppText numeric variant="caption" style={[styles.recordNumber, { color: mark ? colors.onAction : eligible ? colors.text : colors.textMuted }]}>{n}</AppText>
             <View style={[styles.recordMark, recorded && { borderColor: mark ? colors.onAction : colors.textMuted }, eligible && { backgroundColor: mark ? colors.onAction : colors.primary, borderColor: mark ? colors.onAction : colors.primary }]} />
           </View>
-        </Pressable>;
+        </PressFeedback>;
       }
       const band = mark ? (mark.tone === 'a' ? colors.brandSubtle : colors.surfaceRaised) : 'transparent';
       const dot = mark && (mark.start || mark.end) ? (mark.tone === 'a' ? colors.action : colors.textMuted) : null;
       const onDot = mark?.tone === 'a' ? colors.onAction : colors.onPrimary;
       // The band rounds off where a week (or the month) breaks it, so each row reads as one piece.
       const opens = i === 0 || n === 1, closes = i === 6 || n === days, isToday = day === max;
-      return <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel}${isToday ? ', hoy' : ''}`}
+      return <PressFeedback variant="control" radius={radius.full} key={i} accessibilityRole="button" accessibilityLabel={`${dateLabel}${isToday ? ', hoy' : ''}`}
         accessibilityState={{ disabled: future, selected: !!mark }} disabled={future} onPress={() => { triggerHaptic('stepperChange'); onDay(day); }} style={[styles.cell, sized]}>
         <View style={[styles.band, { backgroundColor: band }, opens && styles.bandOpen, closes && styles.bandClose, mark?.start && styles.bandStart, mark?.end && styles.bandEnd]} />
         <View style={[styles.dot, round, dot ? { backgroundColor: dot } : null]}>
           <AppText numeric variant="body" style={{ color: dot ? onDot : future ? colors.border : isToday ? colors.primary : colors.text, fontWeight: dot || isToday ? '700' : '500' }}>{n}</AppText>
         </View>
-      </Pressable>;
+      </PressFeedback>;
     })}</View>)}
   </View>;
 }

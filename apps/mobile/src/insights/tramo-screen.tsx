@@ -1,10 +1,10 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { isDeniedRead } from '@/api/resource';
-import { AppSheet, AppText, ExampleFrame, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
+import { AppSheet, AppText, ExampleFrame, Heading, PressFeedback, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { MISSING_TEXT, binLabel, measured, ownLabel, phrase, ready, type Horizon } from './own-model';
@@ -84,9 +84,9 @@ export function TramoScreen() {
     </View>}
     <View style={styles.method}>
       <AppText muted variant="footnote" style={styles.flex}>Muestra qué coincidió, no por qué.</AppText>
-      <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { haptics.selection(); setMethod(true); }} testID="tramo-method-link">
+      <PressFeedback variant="text" accessibilityRole="button" hitSlop={12} onPress={() => { haptics.selection(); setMethod(true); }} testID="tramo-method-link">
         <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Cómo se calcula</AppText>
-      </Pressable>
+      </PressFeedback>
     </View>
     {method ? <AppSheet onClose={() => setMethod(false)} closeLabel="Cerrar" testID="tramo-method-sheet" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.sheet}><AppText variant="title2" accessibilityRole="header">Cómo se calcula</AppText><OwnMethod tramos /></ScrollView>

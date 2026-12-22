@@ -1,12 +1,12 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsEvidence } from '@/api/performance-insights';
-import { PullRefreshControl, AppIcon, AppText, Button, Heading, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, Button, Heading, PressFeedback, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { contextRows, evidenceMatch, evidenceNote, evidenceSelectionOf, recordRows, resultOf, sideRows, sideTitle, signalRow } from './evidence-model';
 import { FactRow } from './insights-screen';
@@ -37,7 +37,6 @@ export function EvidenceScreen() {
   const key = `performance-insights|evidence|${session}|${exercise}|${lane}`;
   const load = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchInsightsEvidence(c, { session, exercise, lane }, signal), [session, exercise, lane]);
   const { state, data, refresh } = useProgressResource(selection ? client : null, key, load);
-  const reduced = useReduceMotion();
   // The measured extrema are visible; the complete sets, records and context stay one tap away.
   const [detail, setDetail] = useState(false);
   const back = () => { if (router.canGoBack()) router.back(); else router.replace(insightsReturnHref(params) ?? '/(tabs)/train/insights'); };
@@ -102,14 +101,14 @@ export function EvidenceScreen() {
       <AppText muted>Sin una sesión compatible para comparar.</AppText>
       {note ? <AppText muted variant="footnote" testID="evidence-note">{note}</AppText> : null}
     </View>}
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: detail }} accessibilityLabel="Detalle de la comparación: todas las series, señales, récords y contexto" testID="evidence-detail-toggle"
-      onPress={() => setDetail(current => !current)} style={({ pressed }) => [styles.toggle, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+    <PressFeedback variant="row" accessibilityRole="button" accessibilityState={{ expanded: detail }} accessibilityLabel="Detalle de la comparación: todas las series, señales, récords y contexto" testID="evidence-detail-toggle"
+      onPress={() => setDetail(current => !current)} style={[styles.toggle, { borderColor: colors.border }]}>
       <View style={styles.flex}>
         <AppText variant="headline">Detalle de la comparación</AppText>
         <AppText muted variant="footnote">Todas las series, qué se comparó, récords y contexto</AppText>
       </View>
       <AppIcon color={colors.textMuted} name={detail ? 'chevronDown' : 'chevronRight'} size={15} />
-    </Pressable>
+    </PressFeedback>
     {detail ? <>
     {/* #518 · All original sets, including the ones the comparison did not use. */}
     <View testID="evidence-current">

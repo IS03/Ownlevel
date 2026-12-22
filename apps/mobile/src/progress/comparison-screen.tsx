@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchProgressOverview, progressRequestKey, type MetricValueType, type ProgressComparison, type ProgressDestination, type ProgressOverview } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
 import { useCachedRead } from '@/api/use-cached-read';
-import { LinkRow, AppIcon, AppText, BlockError, Button, ChipGroup, GlassSurface, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, atmosphere, brandTokens, glowGradient, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, BlockError, Button, ChipGroup, GlassSurface, Heading, PressFeedback, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, atmosphere, brandTokens, glowGradient, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { CompareSheet } from './period-sheets';
 import { ComparisonChart } from './comparison-chart';
@@ -72,8 +72,8 @@ export function PeriodComparisonContent({ data, view, onView, onOpen }: { data: 
     { topic: 'metrics', text: metrics === null ? 'Métricas: lectura no disponible.' : !metrics.length ? 'Métricas: sin datos en el período elegido.' : null },
     ...(metrics ?? []).filter(m => m.comparison.status !== 'comparable').map(m => ({ topic: 'metrics', text: `${m.name}: ${comparisonText(m.comparison, m.unit, m.valueType)}` })),
   ].filter(item => (topic === 'all' || topic === item.topic) && item.text).map(item => item.text!);
-  const areaHeader = (label: string, destination: ProgressDestination) => <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${label.toLocaleLowerCase('es-AR')} con estos períodos`} onPress={() => { haptics.selection(); onOpen(destination); }}
-    style={({ pressed }) => [styles.areaHeader, pressedStyle(pressed, reduced)]}><Heading level={2} style={styles.grow}>{label}</Heading><AppIcon name="chevronRight" color={colors.textMuted} /></Pressable>;
+  const areaHeader = (label: string, destination: ProgressDestination) => <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`Abrir ${label.toLocaleLowerCase('es-AR')} con estos períodos`} onPress={() => { haptics.selection(); onOpen(destination); }}
+    style={styles.areaHeader}><Heading level={2} style={styles.grow}>{label}</Heading><AppIcon name="chevronRight" color={colors.textMuted} /></PressFeedback>;
   return <Animated.View key={topic} entering={FadeIn.duration(brandTokens.motion.duration.fast)} layout={reduced ? undefined : LinearTransition.duration(brandTokens.motion.duration.fast)} style={styles.content} testID="period-comparison-content">
     {topic === 'all' && data.changes.length ? <View style={styles.content} testID="comparison-changes">
       <Heading level={2}>Qué cambió</Heading>
@@ -119,10 +119,10 @@ export function PeriodComparisonContent({ data, view, onView, onOpen }: { data: 
       </View>)}
     </View> : null}
     {missing.length ? <View style={[styles.area, { borderColor: colors.border }]}>
-      <Pressable testID="comparison-missing-toggle" accessibilityRole="button" accessibilityLabel="Datos que faltan o no se pueden comparar" accessibilityState={{expanded: more}}
+      <PressFeedback variant="row" radius={radius.inner} testID="comparison-missing-toggle" accessibilityRole="button" accessibilityLabel="Datos que faltan o no se pueden comparar" accessibilityState={{expanded: more}}
         onPress={() => { haptics.selection(); onView({ ...view, more: !more }); }} style={styles.areaHeader}>
         <AppText variant="headline" style={styles.grow}>Para completar la comparación</AppText><AppText numeric muted variant="footnote">{missing.length}</AppText><AppIcon name={more ? 'close' : 'chevronDown'} color={colors.textMuted} />
-      </Pressable>
+      </PressFeedback>
       {more ? <View style={styles.content}>{missing.map(item => <AppText key={item} muted variant="footnote">{item}</AppText>)}
         {(show('metrics') ? metrics ?? [] : []).filter(m => m.comparison.status !== 'comparable').map(m => <LinkRow key={m.id} label={`Ver ${m.name.toLocaleLowerCase('es-AR')}`} onPress={() => onOpen({ kind: 'metrics', metricId: m.id })} />)}
       </View> : null}
@@ -141,13 +141,15 @@ function ComparisonReading({ view, onView }: { view: ViewState; onView: (next: V
   return <>
     <ProgressScroll title="Comparar períodos" testID="period-comparison" periodControls={false} initialScrollPosition={view.scroll} onScrollPosition={scroll => onView({ ...view, scroll })} refreshControl={compare ? <RefreshControl refreshing={state.status === 'ready' && state.refreshing} onRefresh={() => void refresh()} tintColor={colors.primary} /> : undefined}>
       <View style={styles.content}>
-        <Pressable testID="comparison-edit-dates" accessibilityRole="button" accessibilityLabel="Editar períodos de comparación" onPress={() => { haptics.selection(); setEditing(true); }}>
-          <GlassSurface interactive style={[styles.dates, (fontScale > 1.3 || width < 375) && styles.stacked]}>
+        {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
+        <GlassSurface interactive style={styles.datesGlass}>
+          <PressFeedback variant="card" radius={radius.card} testID="comparison-edit-dates" accessibilityRole="button" accessibilityLabel="Editar períodos de comparación" onPress={() => { haptics.selection(); setEditing(true); }}
+            style={[styles.dates, (fontScale > 1.3 || width < 375) && styles.stacked]}>
             <View style={styles.figure}><AppText muted variant="caption">Referencia</AppText><AppText numeric variant="headline">{compare ? shortRange(compare, today) : 'Elegí un período'}</AppText>{compare ? <AppText muted numeric variant="caption">{daysBetween(compare.start, compare.end)} días</AppText> : null}</View>
             <AppIcon name="compare" color={colors.textMuted} />
             <View style={styles.figure}><AppText variant="caption" style={{ color: colors.primary }}>Período elegido</AppText><AppText numeric variant="headline">{shortRange(current, today)}</AppText><AppText muted numeric variant="caption">{daysBetween(current.start, current.end)} días{current.end === today ? ' · en curso' : ''}</AppText></View>
-          </GlassSurface>
-        </Pressable>
+          </PressFeedback>
+        </GlassSurface>
         {compare ? <>
           {daysBetween(current.start, current.end) !== daysBetween(compare.start, compare.end) ? <AppText muted variant="footnote">Distinta duración: los totales no son equivalentes. Los promedios conservan sus días utilizados.</AppText> : null}
           {current.start <= compare.end && compare.start <= current.end ? <AppText muted variant="footnote">Los períodos se superponen.</AppText> : null}
@@ -175,7 +177,7 @@ export function PeriodComparisonScreen() {
   return focused ? <ComparisonReading key={key} view={current ? local.view : initialView()} onView={view => setLocal({ client, key, view })} /> : null;
 }
 const styles = StyleSheet.create({
-  content: { gap: spacing.xl }, grow: { flex: 1 }, dates: { padding: spacing.md, borderRadius: radius.card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  content: { gap: spacing.xl }, grow: { flex: 1 }, datesGlass: { borderRadius: radius.card }, dates: { padding: spacing.md, borderRadius: radius.card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pair: { flexDirection: 'row', gap: spacing.lg }, stacked: { flexDirection: 'column', alignItems: 'stretch' }, figure: { flex: 1, gap: spacing.xs },
   pairBlock: { gap: spacing.xs }, area: { gap: spacing.md, paddingVertical: spacing.sm }, areaHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },
   band: { padding: brandTokens.layout.cardPadding, borderRadius: radius.card, gap: spacing.lg },

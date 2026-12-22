@@ -17,6 +17,7 @@ import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-g
 import {
   AppIcon,
   AppText,
+  PressFeedback,
   ScreenGlow,
   SearchField,
   SheetHandle,
@@ -264,7 +265,9 @@ export function LibraryRow({
       : []),
   ];
   const row = (
-    <Pressable
+    <PressFeedback
+      variant="row"
+      radius={brandTokens.radius.inner}
       accessibilityRole="button"
       accessibilityLabel={`${actionLabel} ${name}, ${mealShown(calories)} kilocalorías, ${detail}${active ? '' : ', Archivada'}`}
       accessibilityHint={menu.length ? 'Mantené apretado para ver acciones.' : undefined}
@@ -275,13 +278,13 @@ export function LibraryRow({
         if (!disabled) menu.find((a) => a.label === e.nativeEvent.actionName)?.onPress();
       }}
       onPress={onOpen}
-      style={({ pressed }) => [
+      style={[
         styles.row,
         {
           borderColor: colors.border,
           backgroundColor: highlighted ? colors.brandSubtle : 'transparent',
           borderRadius: brandTokens.radius.inner,
-          opacity: disabled ? 0.45 : pressed ? 0.6 : 1,
+          opacity: disabled ? 0.45 : 1,
         },
       ]}
     >
@@ -295,7 +298,7 @@ export function LibraryRow({
         {mealShown(calories)} kcal
       </AppText>
       <AppIcon name="chevronRight" size={17} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
   );
   return (
     <View testID={testID} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>

@@ -1,7 +1,8 @@
 import { useId, type ReactElement } from 'react';
-import { InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, View, type TextInputProps } from 'react-native';
+import { InputAccessoryView, Keyboard, Platform, StyleSheet, View, type TextInputProps } from 'react-native';
 
 import { layout } from './brand';
+import { PressFeedback } from './press-feedback';
 import { AppText } from './primitives';
 import { spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -21,9 +22,9 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
     id: generated,
     accessory: <InputAccessoryView nativeID={generated}>
       <View style={[styles.bar, { backgroundColor: colors.surface }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
+        <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
           <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText>
-        </Pressable>
+        </PressFeedback>
       </View>
     </InputAccessoryView>,
   };

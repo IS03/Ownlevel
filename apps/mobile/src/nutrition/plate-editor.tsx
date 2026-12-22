@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, LinearTransition } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, GlassSurface, LinkRow, SegmentedControl, Skeleton, SkeletonRows, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, Button, GlassSurface, LinkRow, PressFeedback, SegmentedControl, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { PlateController, PlateState } from './plate-controller';
 import { itemEstimate, parsePlateQuantity, plateable, plateEstimate, plateStep, PLATE_MAX, sourceId, sourceName, sourceUnit, unitLabel,
@@ -27,18 +27,18 @@ function Amount({ item, locked, controller, editable = false }: { item: PlateIte
   const quantity = parsePlateQuantity(item.quantity), leaves = !(quantity > plateStep(unit));
   const step = (delta: number) => { triggerHaptic('stepperChange'); controller.step(id, delta); };
   return <View style={[styles.amount, { backgroundColor: colors.brandSubtle }]} testID={`plate-amount-${id}`}>
-    <Pressable accessibilityRole="button" accessibilityLabel={leaves ? `Sacar ${name} del plato` : `Restar ${name}`} disabled={locked} onPress={() => step(-1)} style={styles.step}>
+    <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={leaves ? `Sacar ${name} del plato` : `Restar ${name}`} disabled={locked} onPress={() => step(-1)} style={styles.step}>
       <AppIcon name={leaves ? 'trash' : 'minus'} size={17} color={colors.primary} />
-    </Pressable>
+    </PressFeedback>
     <View style={styles.amountText}>
       {editable ? <TextInput accessibilityLabel={`Cantidad de ${name}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={item.quantity}
         onChangeText={value => controller.change(id, value)} style={[styles.quantity, { color: colors.text }]} testID={`plate-quantity-${id}`} />
         : <AppText numeric variant="subheadline" style={{ fontWeight: '600' }}>{item.quantity}</AppText>}
       <AppText muted numeric variant="caption">{unitLabel(unit, quantity)}</AppText>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${name}`} disabled={locked} onPress={() => step(1)} style={styles.step}>
+    <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Sumar ${name}`} disabled={locked} onPress={() => step(1)} style={styles.step}>
       <AppIcon name="plus" size={17} color={colors.primary} />
-    </Pressable>
+    </PressFeedback>
   </View>;
 }
 
@@ -54,10 +54,10 @@ function PickRow({ source, item, locked, onAdd, controller }: { source: PlateSou
       <AppText muted numeric variant="footnote">{usable ? detail : 'Sin calorías cargadas'}</AppText>
     </View>
     {item ? <Animated.View entering={FadeIn.duration(200)}><Amount item={item} locked={locked} controller={controller} /></Animated.View>
-      : <Pressable accessibilityRole="button" accessibilityLabel={`Agregar ${name} al plato`} accessibilityState={{ disabled: locked || !usable }}
+      : <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Agregar ${name} al plato`} accessibilityState={{ disabled: locked || !usable }}
         disabled={locked || !usable} onPress={() => onAdd(source)} style={styles.step} testID={`plate-add-${id}`}>
         <View style={[styles.disc, { borderColor: colors.border }, !usable && styles.faded]}><AppIcon name="plus" size={17} color={colors.primary} /></View>
-      </Pressable>}
+      </PressFeedback>}
   </View>;
 }
 
@@ -67,14 +67,14 @@ function PlateBar({ state, onOpen }: { state: PlateState; onOpen: () => void }) 
   const draft = state.draft!, estimate = plateEstimate(draft);
   return <Animated.View entering={reduced ? FadeIn.duration(200) : FadeInDown.duration(280)} exiting={reduced ? FadeOut.duration(200) : FadeOutDown.duration(200)} style={styles.barWrap}>
     <GlassSurface style={styles.bar} interactive>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Ver el plato: ${count(draft.items.length)}${estimate?.calories != null ? `, ${shown(estimate.calories)} kcal` : ''}`} onPress={onOpen} style={styles.barPress} testID="plate-bar">
+      <PressFeedback variant="row" radius={brandTokens.radius.tabBar} accessibilityRole="button" accessibilityLabel={`Ver el plato: ${count(draft.items.length)}${estimate?.calories != null ? `, ${shown(estimate.calories)} kcal` : ''}`} onPress={onOpen} style={styles.barPress} testID="plate-bar">
         <View style={shared.text}>
           <AppText variant="headline">Ver plato</AppText>
           <AppText muted numeric variant="footnote">{count(draft.items.length)}</AppText>
         </View>
         <AppText numeric variant="headline">{estimate?.calories != null ? `${shown(estimate.calories)} kcal` : '—'}</AppText>
         <AppIcon name="chevronRight" size={17} color={colors.textMuted} />
-      </Pressable>
+      </PressFeedback>
     </GlassSurface>
   </Animated.View>;
 }
@@ -82,7 +82,7 @@ function PlateBar({ state, onOpen }: { state: PlateState; onOpen: () => void }) 
 function PlateReviewActions({ label, saving, locked, blocked, onRegister, onEmpty }: {
   label: string; saving: boolean; locked: boolean; blocked: boolean; onRegister: () => void; onEmpty?: () => void;
 }) {
-  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale > 1.3;
   return <GlassSurface interactive style={[styles.bar, styles.reviewActions, stacked && styles.reviewActionsStacked]} testID="plate-review-actions">
@@ -90,10 +90,10 @@ function PlateReviewActions({ label, saving, locked, blocked, onRegister, onEmpt
       <SaveButton capsule numeric label={label} state={saving ? 'saving' : 'idle'} disabled={blocked} testID="plate-register" onPress={onRegister} />
     </View>
     {onEmpty ? <GlassSurface interactive style={styles.emptyCircle}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Vaciar plato" accessibilityState={{ disabled: locked }}
-        disabled={locked} onPress={onEmpty} style={({ pressed }) => [styles.emptyButton, locked && styles.faded, pressedStyle(pressed, reduced)]}>
+      <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel="Vaciar plato" accessibilityState={{ disabled: locked }}
+        disabled={locked} onPress={onEmpty} style={[styles.emptyButton, locked && styles.faded]}>
         <AppIcon name="trash" color={colors.textMuted} size={20} />
-      </Pressable>
+      </PressFeedback>
     </GlassSurface> : null}
   </GlassSurface>;
 }

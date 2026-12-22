@@ -1,8 +1,8 @@
 import { ChartBar } from './chart-marks';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CONNECTION_KEYS, type ConnectionKey, type ConnectionStory, type ConnectionWeek } from '@/api/progress-connections';
-import { AppIcon, AppText, BlockError, Button, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, PressFeedback, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { CONNECTION_NAMES, connectionDelta, connectionMissingText, connectionTitle, connectionsPeriodNames, connectionsPeriodText, spokenDelta } from './connections-model';
 import { figuresFitInRow, useMeasuredWidth } from './figure-layout';
@@ -105,11 +105,11 @@ function Exercises({ story }: { story: Extract<ConnectionStory, { exercises: unk
     <AppText variant="headline">Ejercicios que repetiste en los dos períodos</AppText>
     <AppText muted variant="footnote">1RM estimado de tu mejor sesión en cada uno</AppText>
     {/* The whole name on its own line (free text, often long), the values under it: nothing is cut at any width or text size. */}
-    <View>{story.exercises.map((e, i) => <Pressable key={e.exerciseId} accessibilityRole="button" testID={`connection-exercise-${e.exerciseId}`}
+    <View>{story.exercises.map((e, i) => <PressFeedback variant="row" radius={radius.inner} key={e.exerciseId} accessibilityRole="button" testID={`connection-exercise-${e.exerciseId}`}
       accessibilityLabel={`${e.name}. Antes ${formatValue(e.previousE1rm, 'kg')}, ahora ${formatValue(e.currentE1rm, 'kg')}, ${spokenDelta(e.currentE1rm, e.previousE1rm, 'kg')}, estimado.`}
       accessibilityHint="Abre las medidas de este ejercicio"
       onPress={() => { haptics.selection(); router.push({ pathname: '/(tabs)/progress/trends/exercise/[id]', params: { id: e.exerciseId } }); }}
-      style={({ pressed }) => [styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, pressed && { opacity: 0.6 }]}>
+      style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
       <View style={styles.exercise}>
         <AppText>{e.name}</AppText>
         <View style={styles.values}>
@@ -118,7 +118,7 @@ function Exercises({ story }: { story: Extract<ConnectionStory, { exercises: unk
         </View>
       </View>
       <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-    </Pressable>)}</View>
+    </PressFeedback>)}</View>
   </View>;
 }
 
@@ -179,11 +179,11 @@ export function ConnectionDetailScreen() {
         </View> : <BlockError message={`No pudimos cargar ${title.toLocaleLowerCase('es-AR')}.`} onRetry={() => void refresh()} />}
         <View style={styles.block}>
           <AppText muted variant="footnote">Pasaron al mismo tiempo: no quiere decir que una cosa cause la otra.</AppText>
-          {influence ? <Pressable accessibilityRole="button" testID="connection-influence" style={styles.link}
+          {influence ? <PressFeedback variant="text" accessibilityRole="button" testID="connection-influence" style={styles.link}
             accessibilityLabel={`Mirar en Qué influye si los días con más ${FOOD_NAME[story.key].toLocaleLowerCase('es-AR')} ${influence.spoken}`}
             onPress={() => { haptics.selection(); router.push({ pathname: '/(tabs)/progress/influence/answer', params: influence.params }); }}>
             <AppText variant="headline" style={{ color: colors.primary }}>Mirar en Qué influye: {influence.label} →</AppText>
-          </Pressable> : null}
+          </PressFeedback> : null}
         </View>
       </>}
   </ProgressScroll>;

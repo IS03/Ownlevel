@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMobileApi } from '@/api';
 import { fetchProgressBody, fetchProgressMetrics, fetchProgressTraining, progressRequestKey } from '@/api/progress';
 import { parseInfluenceMeasure } from '@/api/progress-influence';
-import { AppIcon, AppText, SheetHandle, TextField, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, SheetHandle, TextField, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { STATIC_MEASURES, bodyChoices, exerciseChoices, metricChoices, type ExploreChoice, OUTCOME_ONLY } from './explore-model';
@@ -36,15 +36,15 @@ export function ExploreSheet({ title, onClose, children }: { title: string; onCl
 
 function Choice({ choice, selected, first, onPick }: { choice: ExploreChoice; selected: boolean; first: boolean; onPick: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${choice.label}. ${choice.detail}`}
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${choice.label}. ${choice.detail}`}
     testID={`explore-choice-${choice.key}`} onPress={() => { triggerHaptic('stepperChange'); onPick(); }}
-    style={({ pressed }) => [styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, pressed && { opacity: 0.6 }]}>
+    style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
     <View style={styles.grow}>
       <AppText variant="headline" style={selected ? { color: colors.primary } : undefined}>{choice.label}</AppText>
       {choice.detail ? <AppText muted variant="footnote">{choice.detail}</AppText> : null}
     </View>
     {selected ? <AppIcon name="check" color={colors.primary} size={18} /> : null}
-  </Pressable>;
+  </PressFeedback>;
 }
 function Group({ title, choices, selected, onPick, note }: { title: string; choices: ExploreChoice[]; selected: string | null; onPick: (c: ExploreChoice) => void; note?: string }) {
   return <View style={styles.group}>

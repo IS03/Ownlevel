@@ -2,10 +2,10 @@ import { useId, useState, type ReactNode } from 'react';
 import MaskedView from '@react-native-masked-view/masked-view';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { ProgressHabitWeek, ProgressMetricHabit } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, BlockError, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, BlockError, PressFeedback, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 
 import { homeMetricIcon } from './home-metric-icons';
@@ -52,10 +52,10 @@ export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStar
       const coverage = `Promedio · ${item.coverage.registered} de ${days} ${days === 1 ? 'día' : 'días'}`;
       const arrow = habitDirection(item);
       const direction = arrow === '↗' ? '. Subió frente a la semana anterior' : arrow === '↘' ? '. Bajó frente a la semana anterior' : '';
-      return <Pressable accessibilityRole="button" accessibilityLabel={`${item.name}: ${value}. ${coverage}${direction}`}
+      return <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={`${item.name}: ${value}. ${coverage}${direction}`}
         accessibilityHint="Abre esta métrica en Progreso" key={item.id} onPress={() => onOpen(item.id)}
         onLayout={index === 0 ? event => { const h = Math.ceil(event.nativeEvent.layout.height); if (h !== rowHeight) setRowHeight(h); } : undefined}
-        style={({ pressed }) => [styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }, pressed && { opacity: 0.55 }]}
+        style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
         testID={`home-habit-${item.id}`}>
         <AppIcon color={colors.textMuted} name={homeMetricIcon(item.systemKey,definitions.find(d=>d.id===item.id)?.icon)} size={20} />
         <View style={styles.name}>
@@ -66,7 +66,7 @@ export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStar
           {arrow ? <AppText muted testID={`home-habit-${item.id}-direction`} variant="body">{arrow}</AppText> : null}
           <AppText numeric style={styles.number} variant="title2">{value}</AppText>
         </View>
-      </Pressable>;
+      </PressFeedback>;
     })}
     </ScrollingRows>
     {stale ? <Stale /> : null}

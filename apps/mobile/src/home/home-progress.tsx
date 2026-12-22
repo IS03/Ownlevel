@@ -1,8 +1,8 @@
 import { Fragment } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { ProgressBody, ProgressTrainingRecords } from '@/api/progress';
-import { AppText, InlineUnavailable, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
+import { AppText, InlineUnavailable, PressFeedback, SkeletonBlock, useOwnlevelTheme } from '@/design-system';
 
 import { selectProgressRows, type HomeProgressTarget, type ProgressRowModel } from './home-progress-selection';
 import type { HomeResource } from './home-resource';
@@ -27,9 +27,9 @@ function ProgressRow({ onOpen, onRetry, row }: { onOpen: (target: HomeProgressTa
       icon={row.icon} onPress={() => onOpen(row.target)} subtitle={row.subtitle} testID={testID} title={row.title}
       trailing={row.value ? <AppText numeric variant="title2">{row.value}</AppText> : undefined}>
       {row.state === 'stale' ? (
-        <Pressable accessibilityLabel="Reintentar" accessibilityRole="button" hitSlop={8} onPress={onRetry} style={styles.indent}>
+        <PressFeedback variant="text" accessibilityLabel="Reintentar" accessibilityRole="button" hitSlop={8} onPress={onRetry} style={styles.indent}>
           <AppText style={{ color: colors.textMuted }} variant="caption">Sin actualizar · Reintentar</AppText>
-        </Pressable>
+        </PressFeedback>
       ) : null}
     </HomeRow>
   );

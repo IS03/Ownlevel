@@ -1,14 +1,21 @@
 import { useState } from 'react';
 import { NutritionMonthSheet } from './day-calendar';
-import { Pressable } from 'react-native';
-import { AppIcon, AppText, GlassSurface, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet } from 'react-native';
+import { AppIcon, AppText, GlassSurface, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import { displayNutritionDate, nutritionToday } from './day-format';
 export function MealDateControl({ date, onChange, disabled }: { date: string; onChange: (date: string) => void; disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const { colors } = useOwnlevelTheme();
-  return <><Pressable accessibilityRole="button" accessibilityLabel={`Destino: ${date === nutritionToday() ? 'Hoy' : displayNutritionDate(date)}`} disabled={disabled} onPress={() => setOpen(true)} accessibilityState={{ disabled }}>
-    <GlassSurface interactive style={{ minHeight: 44, borderRadius: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12, opacity: disabled ? 0.4 : 1 }}><AppText numeric variant="footnote">{date === nutritionToday() ? 'Hoy' : `${date.slice(8)}/${date.slice(5,7)}`}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></GlassSurface>
-    </Pressable>
+  // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+  return <><GlassSurface interactive style={[styles.glass, { opacity: disabled ? 0.4 : 1 }]}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Destino: ${date === nutritionToday() ? 'Hoy' : displayNutritionDate(date)}`} disabled={disabled} onPress={() => setOpen(true)} accessibilityState={{ disabled }} style={styles.hit}>
+      <AppText numeric variant="footnote">{date === nutritionToday() ? 'Hoy' : `${date.slice(8)}/${date.slice(5,7)}`}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} />
+    </PressFeedback>
+  </GlassSurface>
     {open ? <NutritionMonthSheet date={date} today={nutritionToday()} onClose={() => setOpen(false)} onSelect={next => { onChange(next); setOpen(false); }} /> : null}
   </>;
 }
+const styles = StyleSheet.create({
+  glass: { minHeight: 44, borderRadius: 22, overflow: 'hidden' },
+  hit: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 12 },
+});

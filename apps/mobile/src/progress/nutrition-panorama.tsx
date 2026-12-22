@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AppIcon, AppText, ChipGroup, Heading, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, ChipGroup, Heading, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { nutritionDifference as signed } from './nutrition-values';
@@ -13,7 +13,7 @@ import { ProgressRow } from './progress-row';
 
 const count = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
 export function NutritionTopics({ report, timing, onCompare }: { report: NutritionReport; timing: ReactNode; onCompare: () => void }) {
-  const router = useRouter(), { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const router = useRouter(), { colors } = useOwnlevelTheme();
   const { fontScale, width } = useWindowDimensions();
   const s = report.summary;
   const topics = [
@@ -29,14 +29,14 @@ export function NutritionTopics({ report, timing, onCompare }: { report: Nutriti
       <Heading level={2}>Miralo por partes</Heading>
       <View testID="nutrition-topics-grid">
         {[topics.slice(0, 2), topics.slice(2)].map((pair, row) => <View key={pair[0]!.key} style={stacked ? undefined : styles.gridRow}>
-          {pair.map((topic, column) => <Pressable key={topic.key} testID={`nutrition-topic-${topic.key}`} accessibilityRole="button"
+          {pair.map((topic, column) => <PressFeedback variant="card" radius={0} key={topic.key} testID={`nutrition-topic-${topic.key}`} accessibilityRole="button"
             accessibilityLabel={topic.key === 'targets' ? `Tus objetivos. ${s.belowTargetDays} días por debajo, ${s.exactTargetDays} iguales y ${s.aboveTargetDays} por encima.` : `${NUTRITION_SECTIONS[topic.key]}. ${topic.detail}. ${topic.caption}`} onPress={() => open(topic.key)}
-            style={({ pressed }) => [styles.topic, stacked ? styles.full : styles.half, { borderColor: colors.border },
-              stacked || row > 0 ? styles.rule : null, !stacked && column > 0 ? styles.columnRule : null, pressedStyle(pressed, reduced)]}>
+            style={[styles.topic, stacked ? styles.full : styles.half, { borderColor: colors.border },
+              stacked || row > 0 ? styles.rule : null, !stacked && column > 0 ? styles.columnRule : null]}>
             <View style={styles.topicHead}><AppText variant="subheadline" style={styles.grow}>{NUTRITION_SECTIONS[topic.key]}</AppText><AppIcon name="chevronRight" color={colors.textMuted} size={17} /></View>
             <AppText numeric variant="title2">{topic.detail}</AppText>
             <AppText muted variant="footnote">{topic.caption}</AppText>
-          </Pressable>)}
+          </PressFeedback>)}
         </View>)}
       </View>
     </View>

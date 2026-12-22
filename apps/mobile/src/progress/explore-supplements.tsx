@@ -1,13 +1,13 @@
 // Supplement measures in Explorar (F1.3b, #791): their group in the measure picker and the body of their result. Same query, period,
 // comparison, chart and engine as every other measure; only the reading is specific: numerators, denominators and units, as the API gives them.
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useMobileApi } from '@/api';
 import { type ExploreBucket, type ExploreResult, type ProgressExplore } from '@/api/progress';
 import { fetchSupplementCatalog } from '@/api/supplements';
 import { useCachedRead } from '@/api/use-cached-read';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, LinkRow, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, LinkRow, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { activeSupplements, archivedSupplements } from '@/supplements/model';
 import { amountText, percentText, plural, summaryRows, takesBreakdown, unitDetail, unitKey } from '@/supplements/history-model';
@@ -39,15 +39,15 @@ export function supplementChoices(supplement: { id: string; name: string }): Exp
 
 function StatRow({ choice, stat, selected, onPick }: { choice: ExploreChoice; stat: SupplementStat; selected: boolean; onPick: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${choice.label}. ${choice.detail}`}
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ selected }} accessibilityLabel={`${choice.label}. ${choice.detail}`}
     testID={`explore-choice-${choice.key}`} onPress={() => { triggerHaptic('stepperChange'); onPick(); }}
-    style={({ pressed }) => [styles.stat, pressed && { opacity: 0.6 }]}>
+    style={styles.stat}>
     <View style={styles.grow}>
       <AppText variant="body" style={selected ? { color: colors.primary } : undefined}>{SUPPLEMENT_STAT_LABELS[stat]}</AppText>
       <AppText muted variant="footnote">{choice.detail}</AppText>
     </View>
     {selected ? <AppIcon name="check" color={colors.primary} size={17} /> : null}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** «Suplementos» in the measure picker: one row per supplement that opens its measures. The catalogue is read when the picker opens. */

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import {
   REPORT_NUTRIENTS,
   type NutritionReport,
   type ReportDailyRow,
 } from '@/api/nutrition-report';
-import { AppIcon, AppText, Heading, brandTokens, spacing, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { nutritionValue, nutritionDifference } from './nutrition-values';
 import { formatDelta, formatValue } from './progress-format';
@@ -117,15 +117,15 @@ function DayRow({ d, onDate, divided }: { d: ReportDailyRow; onDate: (date: stri
   const label = d.mealCount > 0 || d.hasNutrition
     ? `${dayLabel(d.date)} ${d.date.slice(0, 4)}${d.isToday ? ', en curso' : ''}: ${d.nutrients.calories.value === null ? 'calorías sin dato' : kcal(d.nutrients.calories.value)}, proteína ${grams(d.nutrients.protein.value)}${partial ? ', calorías parciales' : ''}${proteinPartial ? ', proteína parcial' : ''}${d.imported ? ', registro importado' : ''}`
     : `${dayLabel(d.date)} ${d.date.slice(0, 4)}${d.isToday ? ", en curso" : ""}: sin registro`;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Abre el día en Nutrición" onPress={() => onDate(d.date)}
-    style={({ pressed }) => [styles.dayRow, fontScale > 1.3 && styles.stackedDay, divided && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }, pressed && { opacity: 0.6 }]}>
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Abre el día en Nutrición" onPress={() => onDate(d.date)}
+    style={[styles.dayRow, fontScale > 1.3 && styles.stackedDay, divided && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
     <AppText numeric variant="subheadline" style={styles.dayDate}>{dayLabel(d.date)}</AppText>
     {d.mealCount > 0 || d.hasNutrition ? <>
       <AppText numeric variant="subheadline" style={styles.dayValue}>{kcal(d.nutrients.calories.value)}{partial ? '*' : ''}</AppText>
       <AppText muted numeric variant="subheadline" style={styles.dayValue}>{grams(d.nutrients.protein.value)}{proteinPartial ? '*' : ''}</AppText>
     </> : <AppText muted variant="subheadline" style={styles.dayEmpty}>{d.isToday ? 'en curso' : 'sin registro'}</AppText>}
     <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** Collapsed by default: a quiet header that opens a compact list, never a wall of cards. */
@@ -134,11 +134,11 @@ function Disclosure({ title, detail, open, onToggle, children, testID }: {
 }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
   return <Animated.View layout={reduced ? undefined : LinearTransition.duration(brandTokens.motion.duration.base)} style={styles.section} testID={testID}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}. ${detail}`}
-      onPress={() => { haptics.selection(); onToggle(); }} style={({ pressed }) => [styles.disclosure, pressed && { opacity: 0.6 }]}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${title}. ${detail}`}
+      onPress={() => { haptics.selection(); onToggle(); }} style={styles.disclosure}>
       <View style={styles.grow}><AppText variant="headline">{title}</AppText><AppText muted numeric variant="footnote">{detail}</AppText></View>
       <AppIcon name={open ? 'chevronDown' : 'chevronRight'} color={colors.textMuted} size={17} />
-    </Pressable>
+    </PressFeedback>
     {open ? <Animated.View entering={FadeIn.duration(reduced ? 0 : 200)} exiting={FadeOut.duration(reduced ? 0 : 150)}>{children}</Animated.View> : null}
   </Animated.View>;
 }

@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import type { HistoryRange } from '@/api/history';
 import type { NutritionReport } from '@/api/nutrition-report';
 import type { ProgressDestination, ProgressOverview } from '@/api/progress';
-import { AppIcon, AppText, brandTokens, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useFieldSurface } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { exactPeriodDate, exactPeriodRange } from '@/insights/period-model';
 import { formatValue } from './progress-format';
@@ -15,13 +15,13 @@ export type AtlasDaily = { history?: HistoryRange; report?: NutritionReport; his
 const value = (n: number, unit: string) => formatValue(unit === 'kg' ? Math.round(n * 10) / 10 : n, unit, unit === 'kg' ? undefined : 'integer');
 
 function Area({ label, title, hint, onPress, children }: { label: string; title: string; hint: string; onPress: () => void; children: ReactNode }) {
-  const reduced = useReduceMotion(), { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={`${hint} Abre el detalle de estos 30 días.`}
-    onPress={() => { haptics.selection(); onPress(); }} style={({ pressed }) => [styles.area, pressedStyle(pressed, reduced)]}>
+  const { colors } = useOwnlevelTheme();
+  return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={`${hint} Abre el detalle de estos 30 días.`}
+    onPress={() => { haptics.selection(); onPress(); }} style={styles.area}>
     <View style={styles.heading}><AppText accessibilityRole="header" variant="headline">{title}</AppText>
       <AppIcon name="chevronRight" size={17} color={colors.textMuted} /></View>
     <View pointerEvents="none">{children}</View>
-  </Pressable>;
+  </PressFeedback>;
 }
 
 function WeightLine({ data }: { data: ProgressOverview }) {

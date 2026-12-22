@@ -1,11 +1,16 @@
-import { Alert, Pressable } from 'react-native';
-import { AppIcon, GlassSurface, useOwnlevelTheme } from '@/design-system';
+import { Alert, StyleSheet } from 'react-native';
+import { AppIcon, GlassSurface, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 export type LibraryEditorMenuProps = { actions: TrainingMenuAction[]; disabled: boolean; label?: string };
 export function LibraryEditorMenu({ actions, disabled, label = 'Acciones del editor' }: LibraryEditorMenuProps) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable
+    // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+    <GlassSurface interactive style={styles.glass}>
+    <PressFeedback
+      variant="control"
+      radius={radius.full}
+      style={styles.hit}
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
@@ -24,12 +29,12 @@ export function LibraryEditorMenu({ actions, disabled, label = 'Acciones del edi
         ])
       }
     >
-      <GlassSurface
-        interactive
-        style={{ width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <AppIcon name="more" color={colors.text} size={20} />
-      </GlassSurface>
-    </Pressable>
+      <AppIcon name="more" color={colors.text} size={20} />
+    </PressFeedback>
+    </GlassSurface>
   );
 }
+const styles = StyleSheet.create({
+  glass: { width: 44, height: 44, borderRadius: 999, overflow: 'hidden' },
+  hit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+});

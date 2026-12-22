@@ -2,7 +2,6 @@ import { useContext, useState, type PropsWithChildren, type ReactNode } from 're
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   type ScrollViewProps,
   StyleSheet,
   Text,
@@ -294,6 +293,7 @@ export function Button({
       onPress={onPress}
       testID={testID}
       radius={capsule ? radius.full : radius.button}
+      surface={variant === 'primary' ? 'fill' : 'default'}
       style={[
         styles.button,
         capsule && { borderRadius: radius.full },
@@ -514,7 +514,8 @@ export function InlineUnavailable({
         {message}
       </AppText>
       {actionLabel && onAction ? (
-        <Pressable
+        <PressFeedback
+          variant="text"
           accessibilityLabel={actionLabel}
           accessibilityRole="button"
           hitSlop={8}
@@ -523,7 +524,7 @@ export function InlineUnavailable({
           <AppText style={{ color: colors.primary }} variant="footnote">
             {actionLabel}
           </AppText>
-        </Pressable>
+        </PressFeedback>
       ) : null}
     </View>
   );

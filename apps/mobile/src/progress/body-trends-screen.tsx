@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, ScrollView, View } from 'react-native';
+import { RefreshControl, StyleSheet, ScrollView, View } from 'react-native';
 import { haptics } from '@/platform/haptics';
 import { BodyEditors, BodyStatus, MeasurementRecords, WeightRecords, openTodayWeight, useMeasurementEntry, useWeightEntry, useWeightRequest } from '@/body/body-screen';
 import { useBodyController } from '@/body/use-body-controller';
@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchProgressBody, progressRequestKey, type ProgressBody, type ProgressBodyMetric } from '@/api/progress';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, SegmentedControl, UnavailableState, brandTokens, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, PressFeedback, SegmentedControl, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useNutritionStages } from '@/stages/stages-provider';
 import { chartBands } from './stages-model';
 import { FittedChart } from './fitted-chart';
@@ -50,10 +50,10 @@ function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, 
   const day = (d: string) => shortRange({ start: d, end: d }, today);
   // With too few records, one tap to a longer period (never Personalizado: that one you chose on purpose).
   const longer = LONGER[state.unit];
-  const widen = longer ? <Pressable accessibilityRole="button" testID="body-trend-widen" style={styles.link}
+  const widen = longer ? <PressFeedback variant="text" accessibilityRole="button" testID="body-trend-widen" style={styles.link}
     onPress={() => { haptics.selection(); setState({ ...state, unit: longer, anchor: today, custom: null }); }}>
     <AppText variant="headline" style={{ color: colors.primary }}>Ver {PROGRESS_UNITS.find(u => u.value === longer)!.label.toLocaleLowerCase('es-AR')} →</AppText>
-  </Pressable> : null;
+  </PressFeedback> : null;
   const within = state.unit === 'month' ? periodHeading(state, today).replace(/^Tu /, 'en ') : 'en el período';
   // Stages behind the weight, only if you ask for them (off by default) and only when the range touches one.
   const [showStages, setShowStages] = useState(false);
@@ -203,7 +203,6 @@ function Content({ data, selected, body, editable, selectedDate, onSelect, porta
 function BodyTrends() {
   const { client } = useMobileApi();
   const router = useRouter();
-  const reduced = useReduceMotion();
   const { session } = useMobileAuth();
   const { colors } = useOwnlevelTheme();
   const { query, compare } = useProgressRange();
@@ -274,13 +273,13 @@ function BodyTrends() {
     else router.replace({ pathname: BODY_ROUTE, params: { section: 'measures' } });
   } : undefined;
   return <><ProgressScroll periodPickerTestID="body-period-picker" compactPeriod title={title} testID="body-trends-screen" onBack={backToMeasures} comparisonControls={!journal && !denied}
-    bottomDock={body && !journal && !denied ? <Pressable accessibilityRole="button" accessibilityLabel={measure ? 'Registrar medidas' : 'Registrar peso'}
-      testID="body-add-menu" disabled={!editable} onPress={register}
-      style={({ pressed }) => [pressedStyle(pressed, reduced), !editable && styles.addDisabled]}>
-      <GlassSurface interactive tint={colors.brandSubtle} style={styles.add}>
+    bottomDock={body && !journal && !denied ? <GlassSurface interactive tint={colors.brandSubtle} style={styles.add}>
+      {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
+      <PressFeedback variant="control" radius={radius.tabBar} accessibilityRole="button" accessibilityLabel={measure ? 'Registrar medidas' : 'Registrar peso'}
+        testID="body-add-menu" disabled={!editable} onPress={register} style={[styles.addHit, !editable && styles.addDisabled]}>
         <AppIcon name="plus" color={colors.primary} />
-      </GlassSurface>
-    </Pressable> : null}
+      </PressFeedback>
+    </GlassSurface> : null}
     refreshControl={<RefreshControl refreshing={state.status === 'ready' && state.refreshing}
       onRefresh={() => { void refresh(); void body?.controller.load(); }} tintColor={colors.primary} />}>
     <ReturnToInsights />
@@ -329,5 +328,6 @@ const styles = StyleSheet.create({
   link: { minHeight: 44, justifyContent: 'center' },
   method: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
   add: { width: brandTokens.layout.buttonHeight, height: brandTokens.layout.buttonHeight, borderRadius: radius.tabBar, justifyContent: 'center', alignItems: 'center' },
+  addHit: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center' },
   addDisabled: { opacity: 0.4 },
 });

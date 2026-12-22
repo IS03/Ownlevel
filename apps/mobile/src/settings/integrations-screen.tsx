@@ -1,15 +1,14 @@
 import { useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Share, StyleSheet, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
 import { iosVariant } from '@/config/ios-variant';
 import {
   AppIcon,
   AppText,
   Button,
+  PressFeedback,
   brandTokens,
-  pressedStyle,
   useOwnlevelTheme,
-  useReduceMotion,
   type AppIconName,
 } from '@/design-system';
 import { integrationActionCopy, integrationActionUrl, integrationActionsByDomain } from '@/integrations/action-copy';
@@ -42,22 +41,22 @@ function Section({ title, children }: PropsWithChildren<{ title: string }>) {
 
 function IconButton({ icon, label, disabled = false, onPress }: { icon: AppIconName; label: string; disabled?: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   return (
-    <Pressable
+    <PressFeedback
+      variant="control"
+      radius={brandTokens.radius.full}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         { width: layout.minTouch, minHeight: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
-        pressedStyle(pressed, reduced),
         disabled && { opacity: 0.3 },
       ]}
     >
       <AppIcon name={icon} size={20} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 

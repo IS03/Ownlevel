@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
-import { AppIcon, AppText, radius, sizes, spacing, pressedStyle, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, radius, sizes, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { metricIconGroups, metricIcons } from '@/home/home-metric-icons';
 
 const GAP = spacing.sm;
@@ -31,7 +31,6 @@ type Props = {
  */
 export function MetricIconPicker({ value, fallback, disabled = false, onChange }: Props) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const [width, setWidth] = useState(0);
   const cell = width ? iconGrid(width).cell : MIN_CELL;
   return (
@@ -44,31 +43,31 @@ export function MetricIconPicker({ value, fallback, disabled = false, onChange }
             {metricIcons.filter(icon => icon.group === group.value).map(icon => {
               const selected = value === icon.key, isDefault = value === null && icon.key === fallback;
               return (
-                <Pressable
+                <PressFeedback
                   key={icon.key}
+                  variant="control"
+                  radius={radius.full}
+                  surface={selected ? 'fill' : 'default'}
                   accessibilityRole="radio"
                   accessibilityLabel={'Ícono: ' + icon.label}
                   accessibilityState={{ checked: selected, disabled }}
                   disabled={disabled}
                   hitSlop={SLOP}
                   onPress={() => onChange(selected ? null : icon.key)}
-                  style={({ pressed }) => [
-                    {
-                      width: cell,
-                      height: cell,
-                      borderRadius: radius.full,
-                      borderWidth: 1.5,
-                      borderColor: isDefault ? colors.primary : 'transparent',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: selected ? colors.action : colors.surfaceRaised,
-                    },
-                    pressedStyle(pressed && !disabled, reduced),
-                  ]}
+                  style={{
+                    width: cell,
+                    height: cell,
+                    borderRadius: radius.full,
+                    borderWidth: 1.5,
+                    borderColor: isDefault ? colors.primary : 'transparent',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: selected ? colors.action : colors.surfaceRaised,
+                  }}
                   testID={'metric-icon-' + icon.key}
                 >
                   <AppIcon name={icon.key} size={18} color={selected ? colors.onAction : isDefault ? colors.primary : colors.textMuted} />
-                </Pressable>
+                </PressFeedback>
               );
             })}
           </View>

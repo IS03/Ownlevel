@@ -1,12 +1,12 @@
 import { useCallback } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { fetchProgressConnections, type ConnectionStory } from '@/api/progress-connections';
 import { progressRequestKey } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, Skeleton, SkeletonRows, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import {
   CONNECTION_NAMES, connectionAccessibilityLabel, connectionFacts, connectionMissingText,
@@ -33,17 +33,17 @@ function ReadyConnection({ story }: { story: ConnectionStory }) {
   const router = useRouter();
   const { state, today } = useProgressRange();
   const facts = connectionFacts(story, connectionsPeriodNames(state, today).before);
-  return <Animated.View entering={FadeIn.duration(200)}><Pressable accessibilityRole="button" accessibilityHint="Abre el detalle semana por semana"
+  return <Animated.View entering={FadeIn.duration(200)}><PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityHint="Abre el detalle semana por semana"
     accessibilityLabel={connectionAccessibilityLabel(story)} testID={`connection-${story.key}`}
     onPress={() => { haptics.selection(); router.push({ pathname: '/(tabs)/progress/connections/[key]', params: { key: story.key } }); }}
-    style={({ pressed }) => [styles.story, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}>
+    style={[styles.story, { borderColor: colors.border }]}>
     <View style={styles.value}>
       <AppText variant="headline">{connectionTitle(story)}</AppText>
       <AppText muted numeric variant="footnote">{facts.food}</AppText>
       <AppText muted numeric variant="footnote">{facts.outcome}</AppText>
     </View>
     <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-  </Pressable></Animated.View>;
+  </PressFeedback></Animated.View>;
 }
 
 function ConnectionsSkeleton() {
@@ -81,10 +81,10 @@ export function ConnectionsSection({ resource }: { resource: ConnectionsResource
               <AppText muted numeric variant="footnote" style={styles.value}>{`${CONNECTION_NAMES[story.key]}: todavía no alcanza. ${message}`}</AppText>
             </View>;
           })}
-          {insufficient.length === 4 && state.unit === 'week' ? <Pressable accessibilityRole="button" accessibilityLabel="Ver el mes" testID="connections-view-month" style={styles.month}
+          {insufficient.length === 4 && state.unit === 'week' ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Ver el mes" testID="connections-view-month" style={styles.month}
             onPress={() => { haptics.selection(); setState({ ...state, unit: 'month', custom: null }); }}>
             <AppText variant="headline" style={{ color: colors.primary }}>Con un período más largo hay más para cruzar. Ver el mes →</AppText>
-          </Pressable> : null}
+          </PressFeedback> : null}
         </View> : null}
         {unavailable.map(story => <View key={story.key} testID={`connection-unavailable-${story.key}`}>
           <InlineUnavailable message={`No pudimos cargar ${CONNECTION_NAMES[story.key].toLocaleLowerCase('es-AR')}. Reintentá más tarde.`}

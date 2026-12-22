@@ -20,7 +20,7 @@ export function SummaryScale({ field, value, disabled, onChange }: {
     <View style={styles.options}>
       {options.map(option => {
         const selected = value === option;
-        return <PressFeedback variant="control" radius={radius.md} key={option} testID={`summary-${field}-${option}`} accessibilityRole="radio" disabled={disabled}
+        return <PressFeedback variant="control" radius={radius.md} surface={selected ? 'fill' : 'default'} key={option} testID={`summary-${field}-${option}`} accessibilityRole="radio" disabled={disabled}
           accessibilityLabel={`${label} ${option} de ${maximum}`} accessibilityState={{ selected, disabled }}
           onPress={() => onChange(selected ? null : option)}
           style={[styles.option, {

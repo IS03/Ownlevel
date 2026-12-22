@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { scrollTo, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
-import { AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassPressTarget, GlassSurface, PressFeedback, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { PROGRESS_UNITS, compareRange, currentProgressRange, daysBetween, isCurrentProgressRange, progressRange, rangeTitle, shiftProgressRange, shortRange, type ProgressRangeState, type ProgressUnit } from './progress-range';
 import { useProgressRange } from './progress-range-context';
@@ -14,6 +14,7 @@ const STRETCH = 12;
 const COPIES = 9, MIDDLE = 4;
 // A slightly looser spring than the brand's, so the strip "gives" under the finger instead of snapping.
 const GIVE = { damping: 20, stiffness: 220, mass: 1 };
+const COMPARE_CHIP_RADIUS = 15;
 
 /**
  * R1 · the period strip: one straight glass bar from edge to edge at the top of the page. It loops: past the last
@@ -119,17 +120,17 @@ export function PeriodCaption({ onCustom, compact = false }: { onCustom: () => v
   const current = isCurrentProgressRange(state, today);
   const go = (to: ProgressRangeState | null) => { if (to) { triggerHaptic('stepperChange'); setState(to); } };
   return <View style={styles.caption}>
-    <Pressable accessibilityRole="adjustable" accessibilityLabel={`${title}, ${subtitle}`} testID="progress-period-caption"
+    <PressFeedback variant="text" accessibilityRole="adjustable" accessibilityLabel={`${title}, ${subtitle}`} testID="progress-period-caption"
       accessibilityActions={[{ name: 'decrement', label: 'Período anterior' }, { name: 'increment', label: 'Período siguiente' }, { name: 'activate', label: 'Elegir período' }]}
       onAccessibilityAction={e => { const action = e.nativeEvent.actionName; if (action === 'activate') onCustom(); else go(action === 'increment' ? next : prev); }}
       onPress={onCustom} style={styles.captionText}>
       {/* Wraps instead of cutting the dates you are reading (Dynamic Type, narrow screens). */}
       <AppText muted numeric variant="footnote">{compact ? shortRange(progressRange(state, today), today) : `${title} · ${subtitle}`}</AppText>
-    </Pressable>
-    {!current ? <Pressable accessibilityRole="button" accessibilityLabel="Volver a hoy" hitSlop={10} testID="progress-period-today"
+    </PressFeedback>
+    {!current ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Volver a hoy" hitSlop={10} testID="progress-period-today"
       onPress={() => go(currentProgressRange(state, today))}>
       <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Volver a hoy</AppText>
-    </Pressable> : null}
+    </PressFeedback> : null}
   </View>;
 }
 
@@ -144,15 +145,15 @@ export function CompareChip({ onOpen }: { onOpen: () => void }) {
   const aDays = daysBetween(a.start, a.end), bDays = b ? daysBetween(b.start, b.end) : aDays;
   const lengths = aDays !== bDays ? `A dura ${aDays} ${aDays === 1 ? 'día' : 'días'} y B, ${bDays} ${bDays === 1 ? 'día' : 'días'}: los totales de períodos de distinta duración no son equivalentes.` : null;
   return <View style={styles.compare}><View style={styles.chipRow}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Comparando con ${compareText}.${lengths ? ` ${lengths}` : ''} Cambiar`} onPress={onOpen}
+    <PressFeedback variant="control" radius={COMPARE_CHIP_RADIUS} accessibilityRole="button" accessibilityLabel={`Comparando con ${compareText}.${lengths ? ` ${lengths}` : ''} Cambiar`} onPress={onOpen}
       style={[styles.chip, { backgroundColor: colors.brandSubtle }]} testID="progress-compare-chip">
       <AppText numeric variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>vs. {compareText}</AppText>
-    </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel="Dejar de comparar" hitSlop={10}
+    </PressFeedback>
+    <PressFeedback variant="control" radius={COMPARE_CHIP_RADIUS} accessibilityRole="button" accessibilityLabel="Dejar de comparar" hitSlop={10}
       onPress={() => { triggerHaptic('stepperChange'); setState({ ...state, compare: { kind: 'none' } }); }}
       style={[styles.chipClose, { backgroundColor: colors.brandSubtle }]} testID="progress-compare-clear">
       <AppIcon name="close" color={colors.primary} size={13} />
-    </Pressable>
+    </PressFeedback>
   </View>
     {lengths ? <AppText muted numeric variant="footnote" testID="progress-compare-lengths" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{lengths}</AppText> : null}
   </View>;
@@ -170,13 +171,12 @@ export function ProgressPeriodBlock({ onCustom, onCompare }: { onCustom: () => v
 export function CompareHeaderButton({ onPress }: { onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
   const { compareOn } = useProgressRange();
-  return <Pressable accessibilityRole="button" accessibilityLabel={compareOn ? 'Cambiar la comparación' : 'Comparar con otro período'} onPress={onPress}
-    hitSlop={4} testID="progress-compare-button">
-    <GlassSurface interactive style={styles.headerButton}>
-      <AppIcon name="compare" color={compareOn ? colors.primary : colors.text} size={17} />
-      <AppText variant="subheadline" style={{ fontWeight: '600', color: compareOn ? colors.primary : colors.text }}>Comparar</AppText>
-    </GlassSurface>
-  </Pressable>;
+  // 40 pt glass with a 48 pt target over it (as before: 40 + hitSlop 4): glass is never wrapped, scaled or faded (Diseño 2.0).
+  return <GlassPressTarget height={40} target={48} radius={brandTokens.radius.full} glassStyle={styles.headerButton} style={styles.headerTarget} onPress={onPress} testID="progress-compare-button"
+    accessibilityRole="button" accessibilityLabel={compareOn ? 'Cambiar la comparación' : 'Comparar con otro período'}>
+    <AppIcon name="compare" color={compareOn ? colors.primary : colors.text} size={17} />
+    <AppText variant="subheadline" style={{ fontWeight: '600', color: compareOn ? colors.primary : colors.text }}>Comparar</AppText>
+  </GlassPressTarget>;
 }
 
 const styles = StyleSheet.create({
@@ -191,8 +191,10 @@ const styles = StyleSheet.create({
   captionText: { flex: 1, minHeight: 44, justifyContent: 'center' },
   compare: { gap: 6 },
   chipRow: { flexDirection: 'row', alignSelf: 'flex-start', gap: 2 },
-  chip: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderTopLeftRadius: 15, borderBottomLeftRadius: 15 },
-  chipClose: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopRightRadius: 15, borderBottomRightRadius: 15 },
+  chip: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', borderTopLeftRadius: COMPARE_CHIP_RADIUS, borderBottomLeftRadius: COMPARE_CHIP_RADIUS },
+  chipClose: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderTopRightRadius: COMPARE_CHIP_RADIUS, borderBottomRightRadius: COMPARE_CHIP_RADIUS },
   block: { gap: 6 },
-  headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40, borderRadius: brandTokens.radius.full, overflow: 'hidden' },
+  // The 48 pt target overflows the 40 pt glass by 4 pt each way without changing the header's layout.
+  headerTarget: { marginVertical: -4 },
+  headerButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 40 },
 });

@@ -1,9 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AppText, BlockError, ExampleFrame, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 
 import { formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
@@ -63,10 +63,10 @@ function Days({ dates, onOpenDay, today, trained }: { dates: string[]; onOpenDay
         );
         const label = dayLabel(index, done, isToday);
         return onOpenDay && date <= today ? (
-          <Pressable accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" key={date}
-            onPress={() => onOpenDay(date)} style={({ pressed }) => [styles.day, pressed && { opacity: 0.55 }]} testID={`home-week-day-${date}`}>
+          <PressFeedback variant="control" radius={brandTokens.radius.inner} accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" key={date}
+            onPress={() => onOpenDay(date)} style={styles.day} testID={`home-week-day-${date}`}>
             {content}
-          </Pressable>
+          </PressFeedback>
         ) : <View accessible accessibilityLabel={label} key={date} style={styles.day} testID={`home-week-day-${date}`}>{content}</View>;
       })}
     </View>
@@ -127,9 +127,9 @@ function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
     const name = { protein: 'Proteína', carbs: 'Carbos', fat: 'Grasas' }[key];
     return `${name}: ${metric.value === null ? '—' : `${formatInteger(Math.round(metric.value))} g`}. Promedio de ${metric.denominator} de 7 días con datos${metric.partialDays ? `, ${plural(metric.partialDays, 'día parcial', 'días parciales')}` : ''}`;
   });
-  return <Pressable accessibilityHint="Promedios de días terminados con datos. Abre el reporte de esta semana."
+  return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint="Promedios de días terminados con datos. Abre el reporte de esta semana."
     accessibilityLabel={`${average} kcal promedio, ${coverage}${stat.partialDays ? `, ${plural(stat.partialDays, 'día parcial', 'días parciales')}` : ''}. ${macroLabel.join('. ')}. ${days.map((day, index) => calorieDayLabel(day, index, today)).join('. ')}${calories.status === 'unavailable' ? '. Sin actualizar, última lectura disponible' : ''}`}
-    accessibilityRole="button" onPress={onOpen} style={({ pressed }) => [styles.nutrition, pressed && { opacity: 0.55 }]} testID="home-week-calories">
+    accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories">
     <View style={styles.nutritionHeader}>
       <BigNumber unit="kcal promedio" value={average} />
       <View style={styles.nutritionCoverage}>
@@ -149,7 +149,7 @@ function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
       })}
     </View>
     {calories.status === 'unavailable' ? <AppText muted variant="footnote">Sin actualizar · Última lectura disponible</AppText> : null}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 function calorieDayLabel(day: DayCalories, index: number, today: string) {

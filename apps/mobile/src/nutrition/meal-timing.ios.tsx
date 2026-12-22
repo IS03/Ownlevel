@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, View } from 'react-native';
 import { Button as NativeButton, DatePicker, HStack, Image, Menu, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { accessibilityLabel, datePickerStyle, disabled as nativeDisabled, font, foregroundStyle, frame, glassEffect, padding, tint } from '@expo/ui/swift-ui/modifiers';
-import { AppText, Button, GlassSurface, SheetHandle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppText, Button, GlassSurface, PressFeedback, SheetHandle, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { mealMoments, mealTimingPresentation, type MealTimingProps } from './meal-timing-model';
 export function MealTiming({ date, value, reference, disabled, onChange }: MealTimingProps) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
@@ -31,9 +31,13 @@ export function MealTiming({ date, value, reference, disabled, onChange }: MealT
             {Object.entries(mealMoments).map(([key, label]) => <NativeButton key={key} label={label} onPress={() => onChange(key as keyof typeof mealMoments, value.consumedAt)} />)}
           </Menu>
         </BrandHost>
-        <Pressable accessibilityRole="button" accessibilityLabel={shown ? `Cambiar hora ${shown}` : 'Elegir hora opcional'} disabled={disabled} onPress={openClock}>
-          <GlassSurface interactive style={{ minHeight: 44, borderRadius: 22, paddingHorizontal: 12, justifyContent: 'center' }}><AppText numeric variant="footnote">{shown ?? 'Hora'}</AppText></GlassSurface>
-        </Pressable>
+        {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
+        <GlassSurface interactive style={{ minHeight: 44, borderRadius: 22, overflow: 'hidden' }}>
+          <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={shown ? `Cambiar hora ${shown}` : 'Elegir hora opcional'} disabled={disabled} onPress={openClock}
+            style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: 'center' }}>
+            <AppText numeric variant="footnote">{shown ?? 'Hora'}</AppText>
+          </PressFeedback>
+        </GlassSurface>
       </View>
     </View>
     {clockOpen ? <Modal visible transparent animationType="fade" onRequestClose={() => setClockOpen(false)}>

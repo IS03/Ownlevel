@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { layout, motion } from './brand';
 import { AppIcon, appIconSize } from './icons';
 import { useReduceMotion } from './motion';
+import { PressFeedback } from './press-feedback';
 import { AppText, Button } from './primitives';
 import { radius } from './tokens';
 import { useOwnlevelTheme } from './theme';
 
 export type SaveButtonState = 'idle' | 'saving' | 'done' | 'error';
 const HEIGHT = layout.buttonHeight;
+const SMALL_HEIGHT = 34;
+/** The compact capsule is 34 pt tall; the slop keeps its 44 pt touch area while the press response stays on the capsule itself. */
+const SMALL_SLOP = { top: (layout.minTouch - SMALL_HEIGHT) / 2, bottom: (layout.minTouch - SMALL_HEIGHT) / 2 };
 
 /**
  * Primary save button that shows the save happening (Diseño 2.0, D3): it narrows into a circle with the native spinner while the
@@ -50,14 +54,15 @@ export function SaveButton({ label, accessibilityLabel, state, error, disabled, 
   } : {});
   if (compact) {
     const off = !!disabled || working, ink = colors.onAction;
-    return <Pressable accessibilityRole="button" accessibilityLabel={state === 'saving' ? 'Guardando' : state === 'done' ? 'Guardado' : accessibilityLabel ?? label}
-      accessibilityHint={state === 'error' ? error || 'No se guardó' : undefined}
-      accessibilityState={{ disabled: off, busy: state === 'saving' }} disabled={off} onPress={onPress} testID={testID} style={styles.touch}>
-      <View style={[styles.small, { backgroundColor: colors.action, opacity: disabled && !working ? 0.4 : 1 }]}>
+    return <View style={styles.touch}>
+      <PressFeedback variant="control" radius={radius.full} surface="fill" accessibilityRole="button" accessibilityLabel={state === 'saving' ? 'Guardando' : state === 'done' ? 'Guardado' : accessibilityLabel ?? label}
+        accessibilityHint={state === 'error' ? error || 'No se guardó' : undefined}
+        accessibilityState={{ disabled: off, busy: state === 'saving' }} disabled={off} onPress={onPress} testID={testID} hitSlop={SMALL_SLOP}
+        style={[styles.small, { backgroundColor: colors.action, opacity: disabled && !working ? 0.4 : 1 }]}>
         <AppText variant="subheadline" style={[styles.smallLabel, { color: ink, opacity: working ? 0 : 1 }]}>{label}</AppText>
         {working ? <View style={styles.over}>{state === 'saving' ? <ActivityIndicator color={ink} size="small" /> : <AppIcon name="checkmark" color={ink} size={appIconSize.row} />}</View> : null}
-      </View>
-    </Pressable>;
+      </PressFeedback>
+    </View>;
   }
   if (!working) return <View onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     <Button capsule={capsule} numeric={numeric} label={label} icon={state === 'error' ? 'warning' : undefined} disabled={disabled}
@@ -74,7 +79,7 @@ export function SaveButton({ label, accessibilityLabel, state, error, disabled, 
 const styles = StyleSheet.create({
   row: { alignItems: 'center' },
   touch: { minHeight: layout.minTouch, minWidth: layout.minTouch, justifyContent: 'center', alignItems: 'flex-end' },
-  small: { minHeight: 34, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: 'center' },
+  small: { minHeight: SMALL_HEIGHT, paddingHorizontal: 14, borderRadius: radius.full, justifyContent: 'center' },
   smallLabel: { fontWeight: '600' },
   over: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   pill: { height: HEIGHT, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

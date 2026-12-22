@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { dismissProgressInsight, fetchProgressInsight } from '@/api/progress-insight';
-import { AppIcon, AppText, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { answerText } from './influence-model';
 import { useProgressRange } from './progress-range-context';
@@ -41,12 +41,12 @@ export function InsightRow() {
       <AppText muted numeric variant="footnote">{answerText(reading)} Pasó en {reading.current.pairs} días de los últimos 3 meses.</AppText>
       {error ? <AppText muted variant="footnote">No pudimos guardarlo. Probá de nuevo.</AppText> : null}
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" hitSlop={8} onPress={open} testID="progress-insight-open">
+        <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} onPress={open} testID="progress-insight-open">
           <AppText variant="headline" style={{ color: colors.primary }}>Ver</AppText>
-        </Pressable>
-        <Pressable accessibilityRole="button" hitSlop={8} disabled={busy} onPress={() => void dismiss()} testID="progress-insight-dismiss">
+        </PressFeedback>
+        <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} disabled={busy} onPress={() => void dismiss()} testID="progress-insight-dismiss">
           <AppText muted variant="headline">No me interesa</AppText>
-        </Pressable>
+        </PressFeedback>
       </View>
     </View>
   </View>;

@@ -1,8 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
-import { findNodeHandle, InputAccessoryView, Keyboard, Platform, Pressable, StyleSheet, type ScrollView, type TextInput, useWindowDimensions, View } from 'react-native';
+import { findNodeHandle, InputAccessoryView, Keyboard, Platform, StyleSheet, type ScrollView, type TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { AppIcon, AppSheet, AppText, TextField, appIconSize, brandTokens, pressedStyle, radius, sizes, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, PressFeedback, TextField, appIconSize, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { GUIDE_COMMON, MEASURE_GUIDES } from './body-measure-guides';
@@ -52,9 +52,9 @@ function Field({ field, ctx }: { field: BodyMeasurementField; ctx: FieldsContext
 function GuideClose() {
   const dismiss = useAppSheetDismiss();
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel="Cerrar guía" onPress={() => dismiss()} style={styles.info}>
+  return <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Cerrar guía" onPress={() => dismiss()} style={styles.info}>
     <AppIcon name="close" color={colors.textMuted} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 function MeasureGroup({ planned, ctx }: { planned: PlannedMeasure; ctx: FieldsContext }) {
@@ -62,10 +62,10 @@ function MeasureGroup({ planned, ctx }: { planned: PlannedMeasure; ctx: FieldsCo
   return <View style={styles.group}>
     <View style={styles.measureHeader}>
       <AppText variant="subheadline">{planned.measure.label} <AppText muted variant="subheadline">cm</AppText></AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Cómo medir ${planned.measure.label.toLowerCase()}`}
+      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Cómo medir ${planned.measure.label.toLowerCase()}`}
         style={styles.info} onPress={() => ctx.onGuide(planned.measure.key)} testID={`body-guide-${planned.measure.key}`}>
         <AppIcon name="info" color={colors.textMuted} size={appIconSize.inline} />
-      </Pressable>
+      </PressFeedback>
     </View>
     <View style={[styles.pair, ctx.largeText && styles.stacked]} testID={`body-pair-${planned.measure.key}`}>
       {planned.fields.map((field, index) => <View key={field} style={[styles.group, !ctx.largeText && styles.fieldInRow]}>
@@ -93,15 +93,15 @@ function RegionSection({ zone, open, filled, onToggle, ctx, today }: {
   const layout = reduced ? undefined : LinearTransition.springify().damping(spring.damping).stiffness(spring.stiffness).mass(spring.mass);
   const dates = [...new Set(fields.flatMap(field => ctx.references[field]?.date ?? []))];
   return <Animated.View layout={layout} style={[styles.zone, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${filled} de ${fields.length} medidas`} accessibilityState={{ expanded: open }}
-      onPress={onToggle} testID={`body-region-${key}`} style={({ pressed }) => [styles.region, pressedStyle(pressed, reduced)]}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${label}, ${filled} de ${fields.length} medidas`} accessibilityState={{ expanded: open }}
+      onPress={onToggle} testID={`body-region-${key}`} style={styles.region}>
       <AppText variant="headline" style={styles.regionText}>{label}</AppText>
       <Animated.View key={filled} entering={FadeIn.duration(duration.fast)} style={styles.count} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <AppText muted={filled === 0} numeric variant="footnote" style={filled > 0 ? { color: colors.primary } : undefined}>{filled} de {fields.length}</AppText>
         {filled > 0 ? <AppIcon name="checkmark" color={colors.primary} size={appIconSize.inline} /> : null}
       </Animated.View>
       <Animated.View style={arrow}><AppIcon name="chevronDown" color={colors.textMuted} size={appIconSize.row} /></Animated.View>
-    </Pressable>
+    </PressFeedback>
     {open ? <Animated.View layout={layout} exiting={FadeOut.duration(duration.fast)} style={styles.regionBody}>
       {dates.length ? <AppText muted numeric variant="caption">{dates.length === 1 ? `Anterior · ${referenceDate(dates[0], today)}`
         : `Referencias · ${dates.map(date => referenceDate(date, today)).join(' · ')}`}</AppText> : null}
@@ -195,7 +195,7 @@ function GuideSheet({ measure, onClose }: { measure: PlannedMeasure['measure']['
 function KeyboardAction({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
   return <View style={[styles.accessory, { backgroundColor: colors.surface }]}>
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.info}><AppText variant="headline" style={{ color: colors.primary }}>{label}</AppText></Pressable>
+    <PressFeedback variant="text" accessibilityRole="button" onPress={onPress} style={styles.info}><AppText variant="headline" style={{ color: colors.primary }}>{label}</AppText></PressFeedback>
   </View>;
 }
 

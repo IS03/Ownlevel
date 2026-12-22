@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
 import { useMobileApi } from '@/api';
 import type { ReportDailyRow } from '@/api/nutrition-report';
-import { AppText, Button, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import { displayNutritionDate } from './day-format';
 import { dayRings, nutritionWeek, reportRings } from './day-home-model';
 import { readingLabel } from './day-summary';
@@ -50,13 +50,13 @@ function WeekDay({ day, selected, today, readings, status, colors, onSelect }: {
   day: string; selected: boolean; today: string; readings: ReturnType<typeof dayRings>; status: string | null;
   colors: ReturnType<typeof useOwnlevelTheme>['colors']; onSelect: (date: string) => void;
 }) {
-  return <Pressable accessibilityRole="button" accessibilityState={{ selected }}
+  return <PressFeedback variant="control" radius={radius.inner} accessibilityRole="button" accessibilityState={{ selected }}
     accessibilityLabel={`${displayNutritionDate(day)}${day === today ? ', hoy' : ''}. ${status ?? `Calorías ${readingLabel(readings.calories, 'kcal')}. Proteína ${readingLabel(readings.protein, 'g')}`}`}
     onPress={() => onSelect(day)} style={[styles.day, selected && { backgroundColor: colors.brandSubtle }]} testID={`nutrition-week-${day}`}>
     {/* The weekday initial is enough here; the full date is in the header and in VoiceOver. */}
     <AppText muted={!selected} variant="caption" style={selected && { fontWeight: '700' }}>{weekday(day)}</AppText>
     <NutritionRings readings={readings} size={32} testID={`nutrition-week-rings-${day}`} />
-  </Pressable>;
+  </PressFeedback>;
 }
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1 }, section: { gap: 4 }, week: { flex: 1, minWidth: 308, flexDirection: 'row', justifyContent: 'space-between', gap: 0 },

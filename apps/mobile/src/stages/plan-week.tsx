@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -19,11 +18,11 @@ import {
   AppText,
   Chip,
   Heading,
+  PressFeedback,
   TextField,
   useAppSheetDismiss,
   useOwnlevelTheme,
   useReduceMotion,
-  pressedStyle,
   brandTokens,
 } from "@/design-system";
 import { useTweenedNumber } from "@/nutrition/use-tweened-number";
@@ -87,16 +86,15 @@ function DayColumn({
   }, [height, target, reduced]);
   const bar = useAnimatedStyle(() => ({ height: height.value }));
   return (
-    <Pressable
+    <PressFeedback
+      variant="card"
+      radius={brandTokens.radius.inner}
       accessibilityRole="button"
       accessibilityLabel={`${dayNames[day.weekday - 1]}: ${value === null ? "calorías sin dato" : `${formatNumber(value)} kcal`}, ${draftNumber(day.protein) === null ? "proteína sin dato" : `${day.protein} g de proteína`}${today ? ", hoy" : ""}`}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
-        { flex: 1, minWidth: largeText ? 128 : 44, alignItems: "center", gap: 8 },
-        pressedStyle(pressed, reduced),
-      ]}
+      style={{ flex: 1, minWidth: largeText ? 128 : 44, alignItems: "center", gap: 8 }}
     >
       <PlanNumber value={value} suggested={suggested} />
       <View style={{ height: 100, width: "100%", justifyContent: "flex-end" }}>
@@ -123,7 +121,7 @@ function DayColumn({
         {today ? " ·" : ""}
       </AppText>
       <PlanNumber value={draftNumber(day.protein)} suggested unit=" g" />
-    </Pressable>
+    </PressFeedback>
   );
 }
 export function PlanWeek({
@@ -197,7 +195,9 @@ export function PlanWeek({
         onLayout={(event) => setSummaryHeight(Math.ceil(event.nativeEvent.layout.height))}
         testID="stage-week-summary"
       >
-        <Pressable
+        <PressFeedback
+          variant="card"
+          radius={brandTokens.radius.inner}
           accessibilityRole="button"
           accessibilityLabel="Ajustar todos los días"
           disabled={disabled || !same}
@@ -220,7 +220,7 @@ export function PlanWeek({
               : `${stage.weekdays[0].protein} g de proteína`}{" "}
             · Todos los días
           </AppText>
-        </Pressable>
+        </PressFeedback>
         {notice ? (
           <AppText muted variant="footnote" accessibilityLiveRegion="polite" style={{ marginTop: 12, textAlign: "center" }}>
             {notice}

@@ -2,7 +2,7 @@ import { addDays, shortRange as periodDateRange } from '@/progress/progress-rang
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { ReturnToProgress } from './return-to-progress';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
@@ -10,7 +10,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchInsightsDays, fetchInsightsRelations, fetchInsightsSummaryBefore, fetchSessionTemporal, type DayFact, type InsightsSummary, type PartialDayFact, type PartialRelationSummary, type RelationSummary, type SessionFact } from '@/api/performance-insights';
 import { isDeniedRead } from '@/api/resource';
 import { isDeniedResult } from '@/api/results';
-import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, SheetHeader, UnavailableState, brandTokens, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppSheet, AppText, Button, ChipGroup, ExampleFrame, Heading, PressFeedback, SheetHeader, UnavailableState, brandTokens, spacing, useAppSheetDismiss, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import type { AppIconName } from '@/design-system/icon-names';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
@@ -125,16 +125,15 @@ function ExerciseRows({ lane, session, partial, router, revision, origin, explai
 }
 /** «9 iguales»: the equal exercises in one row, their names in a line; tapping shows each of them. */
 function SameGroup({ names, onOpen }: { names: readonly string[]; onOpen: () => void }) {
-  const reduced = useReduceMotion();
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${names.length} ejercicios quedaron iguales: ${names.join(', ')}. Ver cada uno`} onPress={onOpen} testID="comparisons-same-group"
-    style={({ pressed }) => [styles.sameRow, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={`${names.length} ejercicios quedaron iguales: ${names.join(', ')}. Ver cada uno`} onPress={onOpen} testID="comparisons-same-group"
+    style={styles.sameRow}>
     <View style={styles.flex}>
       <AppText variant="subheadline" style={{ fontWeight: '600' }}>{`${names.length} iguales`}</AppText>
       <AppText muted variant="caption" numberOfLines={1}>{names.join(', ')}</AppText>
     </View>
     <View style={[styles.sameMark, { borderColor: colors.textMuted }]} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 
@@ -299,16 +298,15 @@ function ContextSheetContent({ day, sessions, model, router, origin, sessionId, 
 /** Días más claros · A row with its icon and one line: the same shape for every way out of the screen. */
 function IconRow({ icon, label, detail, spoken, onPress, accent = false, expanded, testID }: { icon: AppIconName; label: string; detail: string; spoken: string; onPress: () => void; accent?: boolean; expanded?: boolean; testID?: string }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
-  return <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={expanded === undefined ? undefined : { expanded }} testID={testID}
-    onPress={() => { haptics.selection(); onPress(); }} style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={expanded === undefined ? undefined : { expanded }} testID={testID}
+    onPress={() => { haptics.selection(); onPress(); }} style={[styles.row, { borderColor: colors.border }]}>
     <AppIcon color={accent ? colors.primary : colors.textMuted} name={icon} size={20} />
     <View style={styles.flex}>
       <AppText variant="headline">{label}</AppText>
       <AppText muted variant="footnote">{detail}</AppText>
     </View>
     <AppIcon color={colors.textMuted} name={expanded ? 'chevronDown' : 'chevronRight'} size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** The reference of most compared exercises, for «frente al sábado 14»; several different ones say «la vez anterior». */
@@ -364,9 +362,9 @@ function SessionComparison({ session, day, partial, model, router, origin, expla
         <AppText muted variant="subheadline" style={styles.heroSay} numeric>{`frente a lo tuyo\nen ${own.compared} de ${own.total} ejercicios`}</AppText>
       </View>
       <AppText muted variant="footnote" numeric testID="comparisons-previous-line">{previousLine}</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Ver cada ejercicio frente a lo tuyo`} testID="comparisons-own-open" onPress={() => { haptics.selection(); setOwnOpen(true); }}>
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Ver cada ejercicio frente a lo tuyo`} testID="comparisons-own-open" onPress={() => { haptics.selection(); setOwnOpen(true); }}>
         <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Cada ejercicio frente a lo tuyo ›</AppText>
-      </Pressable>
+      </PressFeedback>
       <Kicker>Frente a la vez anterior</Kicker>
     </> : <>
       {hero ? <View style={styles.heroLine} testID="comparisons-change-hero">
@@ -431,14 +429,13 @@ function SessionComparison({ session, day, partial, model, router, origin, expla
 
 /** Días más claros · Who and when in one small line, the session's name as the title. Tapping the name opens the session. */
 function SessionTitle({ session, day, partial, router }: { session: SessionFact; day: DayLanes; partial: PartialDayFact['sessions'][number] | undefined; router: ReturnType<typeof useRouter> }) {
-  const reduced = useReduceMotion();
   const name = sessionName(session), time = sessionTime(session);
   return <View style={styles.titleBlock}>
     <Kicker>{`${dayLabel(day.date).split(',')[0]} ${Number(day.date.slice(8, 10))} · ${time.split('–')[0]!.replace('Desde ', '')} · ${referenceOf(session, partial).toLocaleLowerCase('es-AR').replace('frente a la vez anterior', 'frente a la anterior')}`}</Kicker>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Abrir sesión ${name}, ${dayLabel(day.date)} de ${day.date.slice(0, 4)}, ${time}`}
-      onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: session.sessionId } })} style={({ pressed }) => pressedStyle(pressed, reduced)}>
+    <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Abrir sesión ${name}, ${dayLabel(day.date)} de ${day.date.slice(0, 4)}, ${time}`}
+      onPress={() => router.push({ pathname: '/(tabs)/train/history/[id]', params: { id: session.sessionId } })}>
       <Heading level={1}>{name}</Heading>
-    </Pressable>
+    </PressFeedback>
   </View>;
 }
 

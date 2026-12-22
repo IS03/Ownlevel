@@ -1,9 +1,9 @@
 import { cloneElement, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type RefreshControlProps } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type RefreshControlProps } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedStyle, useScrollViewOffset } from 'react-native-reanimated';
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppText, GlassSurface, ScrollScreen, brandTokens, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassPressTarget, GlassSurface, PressFeedback, ScrollScreen, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { CompareHeaderButton, CompareChip, PeriodCaption, PeriodBar, ProgressPeriodBlock, STRIP } from './period-controls';
 import { CompareSheet, CustomRangeSheet } from './period-sheets';
 import { daysBetween, isCurrentProgressRange, progressRange, rangeShortLabel, shortRange } from './progress-range';
@@ -15,6 +15,7 @@ const BAR = 52;
 /** Scrolled distance over which the title shrinks into the compact bar. */
 const SHRINK = 44;
 const SMALL = 21;
+const PERIOD_RADIUS = 14;
 
 /**
  * Every Progreso screen draws its own header: the title row with Comparar fixed at the top and, right under it, the
@@ -94,9 +95,10 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
       {multilineTitle ? <AppText accessibilityRole="header" variant="title1" style={styles.multilineTitle}>{title}</AppText> : null}
       {periodControls ? compactPeriod ? <View style={styles.compactPeriod}>
         <View style={[{ flex: 1 }, compactLarge && { flexBasis: '100%' }]}><PeriodCaption compact onCustom={open.onCustom} /></View>
-        {compactLarge ? <Pressable testID={periodPickerTestID} accessibilityRole="button" accessibilityLabel={`Elegir período de ${title.toLocaleLowerCase('es-AR')}`} onPress={open.onCustom}>
-          <GlassSurface interactive style={styles.periodButton}><AppText numeric variant="subheadline">{periodLabel}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></GlassSurface>
-        </Pressable> : null}
+        {compactLarge ? <GlassSurface interactive style={styles.periodGlass}>
+          <PressFeedback variant="control" radius={PERIOD_RADIUS} testID={periodPickerTestID} accessibilityRole="button" accessibilityLabel={`Elegir período de ${title.toLocaleLowerCase('es-AR')}`} onPress={open.onCustom}
+            style={styles.periodButton}><AppText numeric variant="subheadline">{periodLabel}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></PressFeedback>
+        </GlassSurface> : null}
         {comparisonControls ? <CompareHeaderButton onPress={open.onCompare} /> : null}
         {comparisonControls && compareOn ? <View style={{flexBasis: '100%'}}><CompareChip onOpen={open.onCompare} /></View> : null}
       </View> : <ProgressPeriodBlock {...open} /> : null}
@@ -107,9 +109,11 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
     {bottomDock ? <BottomDock floor={dockFloor}>{bottomDock}</BottomDock> : null}
     <View pointerEvents="box-none" style={[styles.header, { paddingTop: top }]}>
       <View pointerEvents="box-none" style={[styles.bar, { height: barHeight }]}>
-        {root ? null : <Pressable accessibilityRole="button" accessibilityLabel="Volver" hitSlop={4} onPress={onBack ?? (() => router.back())} testID="progress-back">
-          <GlassSurface interactive style={styles.backButton}><AppIcon name="chevronLeft" color={colors.text} size={20} /></GlassSurface>
-        </Pressable>}
+        {/* 40 pt glass with a 48 pt target over it (as before: 40 + hitSlop 4); glass is never wrapped, scaled or faded (Diseño 2.0). */}
+        {root ? null : <GlassPressTarget height={40} target={48} radius={radius.full} glassStyle={styles.backButton} style={styles.backTarget}
+          accessibilityRole="button" accessibilityLabel="Volver" onPress={onBack ?? (() => router.back())} testID="progress-back">
+          <AppIcon name="chevronLeft" color={colors.text} size={20} />
+        </GlassPressTarget>}
         <View pointerEvents="none" style={[styles.titleSlot, { height: barHeight }]}>
           <Animated.View style={[styles.title, titleStyle]}>
             <AppText accessibilityRole="header" numberOfLines={compactPeriod && fontScale > 1.3 ? undefined : 1} variant={root ? 'largeTitle' : 'title2'}>{multilineTitle ? barTitle : title}</AppText>
@@ -119,9 +123,10 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
             <AppText muted numberOfLines={1} numeric variant="caption">{shortRange(progressRange(state, today), today)}</AppText>
           </Animated.View>:null}
         </View>
-        {periodControls ? compactPeriod ? compactLarge ? null : <Pressable testID={periodPickerTestID} accessibilityRole="button" accessibilityLabel={`Elegir período de ${title.toLocaleLowerCase('es-AR')}`} onPress={open.onCustom}>
-          <GlassSurface interactive style={styles.periodButton}><AppText numeric variant="subheadline">{periodLabel}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></GlassSurface>
-        </Pressable> : <CompareHeaderButton onPress={open.onCompare} /> : null}
+        {periodControls ? compactPeriod ? compactLarge ? null : <GlassSurface interactive style={styles.periodGlass}>
+          <PressFeedback variant="control" radius={PERIOD_RADIUS} testID={periodPickerTestID} accessibilityRole="button" accessibilityLabel={`Elegir período de ${title.toLocaleLowerCase('es-AR')}`} onPress={open.onCustom}
+            style={styles.periodButton}><AppText numeric variant="subheadline">{periodLabel}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></PressFeedback>
+        </GlassSurface> : <CompareHeaderButton onPress={open.onCompare} /> : null}
       </View>
     </View>
     {sheet === 'custom' ? <CustomRangeSheet onClose={() => setSheet(null)} /> : null}
@@ -142,9 +147,11 @@ const styles = StyleSheet.create({
   titleSlot: { flex: 1, height: BAR, justifyContent: 'center' },
   title: { transformOrigin: 'left center' },
   rangeUnder: { position: 'absolute', left: 0, right: 0, top: BAR / 2 + 6 },
-  backButton: { width: 40, height: 40, borderRadius: 20, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  backTarget: { marginVertical: -4 },
   // Edge to edge inside the padded page.
   stripSlot: { height: STRIP, marginHorizontal: -16 },
   compactPeriod: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
-  periodButton: { minHeight: 44, paddingHorizontal: 12, borderRadius: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  periodGlass: { borderRadius: PERIOD_RADIUS },
+  periodButton: { minHeight: 44, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
 });

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, SlideInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSheet, AppText, LinkRow, GlassSurface, SheetHandle, useAppSheetDismiss, spacing, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppSheet, AppText, LinkRow, GlassPressTarget, PressFeedback, SheetHandle, useAppSheetDismiss, spacing, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { RangeCalendar, type CalendarMark } from './range-calendar';
@@ -15,6 +15,8 @@ type Draft = { start: string; end: string | null };
 const pick = (draft: Draft | null, day: string): Draft => !draft || draft.end ? { start: day, end: null }
   : day < draft.start ? { start: day, end: draft.start } : { start: draft.start, end: day };
 const complete = (d: Draft | null): DateRange | null => d?.end ? { start: d.start, end: d.end } : null;
+const SHORTCUT_HEIGHT = 34;
+const SHORTCUT_SLOP = (brandTokens.layout.minTouch - SHORTCUT_HEIGHT) / 2;
 
 function PeriodSheetHeader({ title, subtitle, valid, onClose, onDone, confirmLabel = 'Listo', confirmTestID }: {
   title: string; subtitle?: string; valid: boolean; onClose: () => void; onDone: () => void;
@@ -52,15 +54,20 @@ function Sheet({ title, subtitle, valid, onClose, onDone, children }: {
 }
 function Shortcut({ label, active, onPress, disabled = false, testID }: { label: string; active?: boolean; onPress: () => void; disabled?: boolean; testID?: string }) {
   const { colors } = useOwnlevelTheme();
-  // The capsule keeps its look; the touch area reaches the 44 pt minimum around it.
-  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!active, disabled }} disabled={disabled} onPress={() => { triggerHaptic('stepperChange'); onPress(); }} style={styles.shortcutTarget}>
+  // The chosen capsule is a plain raised fill (not glass): its vertical hitSlop reaches the 44 pt minimum.
+  const press = (text: ReactNode) => <PressFeedback variant="control" radius={brandTokens.radius.full} testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!active, disabled }} disabled={disabled}
+    hitSlop={{ top: SHORTCUT_SLOP, bottom: SHORTCUT_SLOP }} onPress={() => { triggerHaptic('stepperChange'); onPress(); }} style={styles.shortcutHit}>{text}</PressFeedback>;
+  // Glass capsule (34 pt) with the 44 pt target over it: glass is never wrapped, scaled or faded (Diseño 2.0).
+  if (!active) return <GlassPressTarget height={SHORTCUT_HEIGHT} radius={brandTokens.radius.full} glassStyle={[styles.shortcut, styles.shortcutHit]} testID={testID}
+    accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: false, disabled }} disabled={disabled} onPress={() => { triggerHaptic('stepperChange'); onPress(); }}>
+    <AppText variant="footnote" style={{ fontWeight: '600', color: colors.text }}>{label}</AppText>
+  </GlassPressTarget>;
+  return <View style={styles.shortcutTarget}>
     {/* The chosen one sinks into the app's own raised tone (never black); glass would wash its fill out. */}
-    {active ? <View style={[styles.shortcut, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-      <AppText variant="footnote" style={{ fontWeight: '700', color: colors.text }}>{label}</AppText>
-    </View> : <GlassSurface interactive style={styles.shortcut}>
-      <AppText variant="footnote" style={{ fontWeight: '600', color: colors.text }}>{label}</AppText>
-    </GlassSurface>}
-  </Pressable>;
+    <View style={[styles.shortcut, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+      {press(<AppText variant="footnote" style={{ fontWeight: '700', color: colors.text }}>{label}</AppText>)}
+    </View>
+  </View>;
 }
 const rangeSubtitle = (r: DateRange | null, today: string, partial: Draft | null) => {
   if (r) { const days = daysBetween(r.start, r.end); return days > PROGRESS_MAX_DAYS ? `Hasta ${PROGRESS_MAX_DAYS} días` : `${shortRange(r, today)} · ${days} días`; }
@@ -162,11 +169,11 @@ function CompareEditor({ proposal, onApplied }: { proposal: DateRange | null; on
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={[styles.ab, fontScale > 1.3 && styles.abStacked]} testID="compare-ab">{(['a', 'b'] as const).map(k => {
         const r = k === 'a' ? rangeA : rangeB, on = editing === k;
-        return <Pressable key={k} accessibilityRole="button" accessibilityState={{ expanded: on }} style={fontScale > 1.3 ? undefined : styles.abItem} testID={`compare-cell-${k}`}
+        return <PressFeedback variant="card" radius={brandTokens.radius.inner} key={k} accessibilityRole="button" accessibilityState={{ expanded: on }} style={fontScale > 1.3 ? undefined : styles.abItem} testID={`compare-cell-${k}`}
           accessibilityLabel={`${k === 'a' ? 'Período elegido' : 'Referencia'}: ${r ? `${shortRange(r, today)}, ${length(r)}` : 'elegí el último día'}`}
           onPress={() => { triggerHaptic('stepperChange'); setEditing(on ? null : k); setMonth((k === 'a' ? draftA : draftB).end ?? (k === 'a' ? draftA : draftB).start); }}>
           <ABCell label={k === 'a' ? 'Período elegido' : 'Referencia'} value={r ? shortRange(r, today) : 'Elegí el último día'} length={length(r)} on={on} />
-        </Pressable>;
+        </PressFeedback>;
       })}</View>
       <View style={styles.shortcuts}>
         <Shortcut label="Período anterior" active={kind === 'previous'} disabled={!rangeA} onPress={() => quick('previous')} />
@@ -205,7 +212,8 @@ const styles = StyleSheet.create({
   noticeSizer: { opacity: 0 },
   notice: { position: 'absolute', left: 0, right: 0, top: 0 },
   shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  shortcutRow: { marginHorizontal: -16, flexGrow: 0 }, shortcutScroll: { paddingHorizontal: 16, gap: 8 }, shortcutGroup: { flexDirection: 'row', gap: 8 }, shortcut: { minHeight: 34, paddingHorizontal: 12, borderRadius: brandTokens.radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent', justifyContent: 'center' },
+  shortcutRow: { marginHorizontal: -16, flexGrow: 0 }, shortcutScroll: { paddingHorizontal: 16, gap: 8 }, shortcutGroup: { flexDirection: 'row', gap: 8 }, shortcut: { borderRadius: brandTokens.radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: 'transparent' },
+  shortcutHit: { minHeight: SHORTCUT_HEIGHT, paddingHorizontal: 12, justifyContent: 'center' },
   ab: { flexDirection: 'row', gap: 8 }, abStacked: { flexDirection: 'column' }, abItem: { flex: 1 },
   shortcutTarget: { minHeight: brandTokens.layout.minTouch, justifyContent: 'center' },
   abCell: { borderRadius: brandTokens.radius.inner, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },

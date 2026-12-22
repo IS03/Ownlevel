@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, PanResponder, Platform, StyleSheet, View } from 'react-native';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 
-import { useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PressFeedback, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import type { HomePageControlProps } from './home-page-control.types';
 
 /** Android/web retain the existing control; iOS resolves the UIKit-specific file. */
@@ -48,11 +48,11 @@ export function HomePageControl({ labels, offset, onScrub, onSelect, page, width
           style={StyleSheet.absoluteFill} testID="home-week-pagination-glass" />
         : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} testID="home-week-pagination-fallback" />}
     </View>
-    {labels.map((label, index) => <Pressable accessibilityLabel={`Página ${index + 1} de ${labels.length}: ${label}`}
+    {labels.map((label, index) => <PressFeedback variant="control" radius={radius.full} accessibilityLabel={`Página ${index + 1} de ${labels.length}: ${label}`}
       accessibilityHint={`Muestra ${label.toLowerCase()} de esta semana. También podés deslizar sobre los puntos`} accessibilityRole="button"
       accessibilityState={{ selected: page === index }} key={label} onPress={() => onSelect(index)} style={styles.pageControl} testID={`home-week-page-${index}`}>
       <View style={[styles.dot, { backgroundColor: colors.textMuted, opacity: 0.35 }]} testID={`home-week-dot-${index}`} />
-    </Pressable>)}
+    </PressFeedback>)}
     <Animated.View pointerEvents="none" style={[styles.activeDot, { backgroundColor: colors.primary,
       transform: [{ translateX: offset.interpolate({ inputRange: [0, Math.max(1, labels.length - 1) * width],
         outputRange: [0, Math.max(0, labels.length - 1) * 44], extrapolate: 'clamp' }) }],

@@ -12,6 +12,7 @@ import {
   AppIcon,
   AppText,
   brandTokens,
+  PressFeedback,
   SkeletonBlock,
   pressedStyle,
   radius,
@@ -44,17 +45,15 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
   const { colors, isDark } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   const image = pending?<ActivityIndicator size="small" color={colors.primary}/>:<AppIcon color={colors.textMuted} name={icon} size={20} />;
-  return (
-    <Pressable
-      accessibilityHint={quick?'Un toque suma tu porción. Mantené apretado para cargar otro valor.':done ? 'Ya lo registraste hoy' : 'Abre la carga de hoy'}
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      accessibilityRole="button"
-      accessibilityState={{ checked: done,busy:pending,disabled }}
-      disabled={disabled} onLongPress={onLongPress}
-      onPress={onPress}
-      style={({ pressed }) => [styles.item, { width }, glass && !reduceMotion ? null : pressedStyle(pressed, reduceMotion)]}
-      testID={testID}
-    >
+  const touch = {
+    accessibilityHint: quick?'Un toque suma tu porción. Mantené apretado para cargar otro valor.':done ? 'Ya lo registraste hoy' : 'Abre la carga de hoy',
+    accessibilityLabel: detail ? `${label}, ${detail}` : label,
+    accessibilityRole: 'button' as const,
+    accessibilityState: { checked: done,busy:pending,disabled },
+    disabled, onLongPress, onPress, testID,
+  };
+  const content = (
+    <>
       <View style={styles.circleWrap}>
         {/* QA: the progress ring lives inside the glass, so the interactive glass carries it when it stretches on touch instead of
             leaving an empty or filled circle behind. */}
@@ -78,8 +77,13 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
       {detail === null ? <SkeletonBlock height={14} width={40} /> : (
         <AppText muted numeric style={styles.detail} variant="footnote">{detail}</AppText>
       )}
-    </Pressable>
+    </>
   );
+  // Liquid Glass: the interactive glass is the response, and the shared press (scale + veil) would scale the glass's
+  // parent (Diseño 2.0), so it keeps its own. Without glass, the shared press response.
+  return glass
+    ? <Pressable {...touch} style={({ pressed }) => [styles.item, { width }, reduceMotion ? pressedStyle(pressed, reduceMotion) : null]}>{content}</Pressable>
+    : <PressFeedback {...touch} variant="control" radius={radius.inner} style={[styles.item, { width }]}>{content}</PressFeedback>;
 }
 
 export type MetricPresentationProps={metricDefinitions?:MetricDefinition[];metricBusyId?:string|null;metricsLocked?:boolean};

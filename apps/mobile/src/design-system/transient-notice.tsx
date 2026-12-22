@@ -9,6 +9,7 @@ import { GlassSurface } from './glass';
 import { AppIcon } from './icons';
 import type { AppIconName } from './icons';
 import { useReduceMotion } from './motion';
+import { PressFeedback } from './press-feedback';
 import { AppText } from './primitives';
 import { useOwnlevelTheme } from './theme';
 import { radius, spacing } from './tokens';
@@ -99,17 +100,17 @@ export function TransientNotice({
           onAccessibilityEscape={canDismiss ? () => onDismiss!() : undefined}>{message}</AppText>
       </Pressable>
       {hasActions ? <View style={[styles.actions, large && styles.actionsLarge]}>
-        {action ? <Pressable accessibilityRole="button" accessibilityLabel={action.accessibilityLabel} accessibilityState={{ disabled: !!action.disabled }} disabled={action.disabled}
+        {action ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={action.accessibilityLabel} accessibilityState={{ disabled: !!action.disabled }} disabled={action.disabled}
           onPress={action.onPress} style={[styles.action, action.disabled && styles.disabled]}>
           <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>{action.label}</AppText>
-        </Pressable> : null}
-        {secondaryAction ? <Pressable accessibilityRole="button" accessibilityLabel={secondaryAction.accessibilityLabel} accessibilityState={{ disabled: !!secondaryAction.disabled }}
+        </PressFeedback> : null}
+        {secondaryAction ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={secondaryAction.accessibilityLabel} accessibilityState={{ disabled: !!secondaryAction.disabled }}
           disabled={secondaryAction.disabled} onPress={secondaryAction.onPress} style={[styles.action, secondaryAction.disabled && styles.disabled]}>
           <AppText variant="footnote" muted numeric>{secondaryAction.label}</AppText>
-        </Pressable> : null}
-        {close ? <Pressable accessibilityRole="button" accessibilityLabel={close.label} onPress={close.onPress} style={styles.close}>
+        </PressFeedback> : null}
+        {close ? <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={close.label} onPress={close.onPress} style={styles.close}>
           <AppIcon name="close" color={colors.textMuted} size={17} />
-        </Pressable> : null}
+        </PressFeedback> : null}
       </View> : null}
     </GlassSurface>
   </Animated.View>;

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NutritionReport, ReportDailyRow } from '@/api/nutrition-report';
-import { AppIcon, AppText, Chip, ChipGroup, Heading, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Chip, ChipGroup, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ChartReadout, ChartOpenAction, ChartExplanation, type ChartReading } from './chart-reading';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { haptics } from '@/platform/haptics';
@@ -183,12 +183,12 @@ function ChartHelp({ compare, stages }: { compare: boolean; stages: boolean }) {
   const { colors } = useOwnlevelTheme();
   const [open, setOpen] = useState(false);
   return <View style={styles.section} testID="nutrition-chart-help">
-    <Pressable accessibilityRole="button" accessibilityLabel="Cómo leer el gráfico" accessibilityState={{ expanded: open }} testID="nutrition-chart-help-toggle"
-      onPress={() => { haptics.selection(); setOpen(value => !value); }} style={({ pressed }) => [styles.help, pressed && { opacity: 0.6 }]}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel="Cómo leer el gráfico" accessibilityState={{ expanded: open }} testID="nutrition-chart-help-toggle"
+      onPress={() => { haptics.selection(); setOpen(value => !value); }} style={styles.help}>
       <AppIcon name="info" color={colors.textMuted} size={17} />
       <AppText muted variant="subheadline" style={styles.grow}>Cómo leer el gráfico</AppText>
       <AppIcon name={open ? 'chevronDown' : 'chevronRight'} color={colors.textMuted} size={15} />
-    </Pressable>
+    </PressFeedback>
     {open ? <View style={styles.helpBody} testID="nutrition-chart-help-body">
       <AppText muted variant="footnote">Cada barra es un día (o el promedio de un bloque en períodos largos). Tocá una para ver su fecha, valor y cobertura; otro toque quita la selección.</AppText>
       <AppText muted variant="footnote">Hueco: ese día no tiene valor. Línea en la base: cero registrado. No son lo mismo.</AppText>

@@ -1,7 +1,7 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { selectedRouteDate } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -9,7 +9,7 @@ import { ReturnToBodyChart } from '@/progress/body-chart-navigation';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import type { BodyMeasurement, BodyMeasurementField, BodyWeightEntry } from '@/api/body';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, ScrollScreen, UnavailableState, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, BlockError } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, Button, Heading, PressFeedback, ScrollScreen, UnavailableState, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection, BlockError } from '@/design-system';
 import type { BodyController, BodyState } from './body-controller';
 import type { WeightEditor } from './body-storage';
 import { MeasurementEditorSheet, WeightEditorSheet } from './body-editor';
@@ -32,15 +32,15 @@ function Row({ title, detail, value, onPress, label, divided, testID }: {
   title: string; detail?: string; value?: string; onPress?: () => void; label: string; divided: boolean; testID?: string;
 }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} testID={testID}
-    style={({ pressed }) => [styles.row, divided && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, pressed && { opacity: 0.6 }]}>
+  return <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={label} disabled={!onPress} onPress={onPress} testID={testID}
+    style={[styles.row, divided && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
     <View style={styles.flex}>
       <AppText numeric variant="body">{title}</AppText>
       {detail ? <AppText muted numeric numberOfLines={2} variant="footnote">{detail}</AppText> : null}
     </View>
     {value ? <AppText numeric variant="headline">{value}</AppText> : null}
     {onPress ? <AppIcon color={colors.textMuted} name="chevronRight" size={15} /> : null}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** Weight entries, newest first, each against the one before it; tapping one edits it. */
@@ -62,9 +62,9 @@ export function WeightRecords({ state, controller, editable, limit, onOpenOrigin
         const date = formatBodyDate(entry.date);
         const label = `Peso del ${date}: ${formatKg(entry.weightKg)}${spoken ? `. ${spoken}` : ''}`;
         return <View key={entry.date} style={[styles.weightRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={editable ? 'Editá este pesaje' : undefined}
+          <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={editable ? 'Editá este pesaje' : undefined}
             disabled={!editable} onPress={() => controller.openWeight(entry)}
-            style={({ pressed }) => [styles.weightEdit, pressed && { opacity: 0.6 }]}>
+            style={styles.weightEdit}>
             <View style={[styles.weightValues, fontScale > 1.3 && styles.weightValuesStacked]}>
               <View style={styles.weightDate}>
                 <AppText numeric variant="subheadline">{shortDate(entry.date, today)}</AppText>
@@ -73,11 +73,11 @@ export function WeightRecords({ state, controller, editable, limit, onOpenOrigin
               <AppText numeric variant="headline">{formatKg(entry.weightKg)}</AppText>
             </View>
             {editable ? <AppIcon color={colors.textMuted} name="chevronRight" size={15} /> : null}
-          </Pressable>
-          {onOpenOriginal ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver original del ${date}`}
-            onPress={() => onOpenOriginal(entry.date)} style={({ pressed }) => [styles.originalAction, pressed && { opacity: 0.6 }]}>
+          </PressFeedback>
+          {onOpenOriginal ? <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Ver original del ${date}`}
+            onPress={() => onOpenOriginal(entry.date)} style={styles.originalAction}>
             <AppIcon color={colors.textMuted} name="book" size={17} />
-          </Pressable> : null}
+          </PressFeedback> : null}
         </View>;
       })}
     </View> : <AppText muted>Todavía no registraste peso.</AppText>}
@@ -123,9 +123,9 @@ export function BodyStatus({ state, controller }: { state: BodyState; controller
     {state.notice ? <View accessibilityRole="alert" style={styles.notice}>
       <AppIcon name="check" color={colors.primary} size={17} />
       <AppText numeric variant="footnote" style={styles.flex}>{state.notice}</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Entendido" hitSlop={8} onPress={() => controller.dismissNotice()}>
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Entendido" hitSlop={8} onPress={() => controller.dismissNotice()}>
         <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Entendido</AppText>
-      </Pressable>
+      </PressFeedback>
     </View> : null}
     {state.intent && !editor ? <View style={styles.section}><AppText variant="footnote">{state.message ?? 'Hay un cambio pendiente de confirmar.'}</AppText>
       <Button label="Comprobar" onPress={() => void controller.recover()} /></View> : null}

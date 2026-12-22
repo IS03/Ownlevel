@@ -1,9 +1,9 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useMobileApi } from '@/api';
 import { isDeniedRead } from '@/api/resource';
-import { AppSheet, AppText, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
+import { AppSheet, AppText, PressFeedback, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { ownSpoken } from './own-model';
@@ -46,9 +46,9 @@ export function OwnScreen() {
       </View>)}
       {data.routines.some(row => row.mean === null) ? <AppText muted variant="footnote" style={styles.section}>«—»: menos de {data.rules.minRoutine} sesiones con lo tuyo armado.</AppText> : null}
     </View> : null}
-    <Pressable accessibilityRole="button" onPress={() => { haptics.selection(); setMethod(true); }} hitSlop={8} testID="own-screen-method">
+    <PressFeedback variant="text" accessibilityRole="button" onPress={() => { haptics.selection(); setMethod(true); }} hitSlop={8} testID="own-screen-method">
       <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Cómo se calcula</AppText>
-    </Pressable>
+    </PressFeedback>
     {method ? <AppSheet onClose={() => setMethod(false)} closeLabel="Cerrar" testID="own-screen-method-sheet" style={{ backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={styles.sheet}><AppText variant="title2" accessibilityRole="header">Cómo se calcula</AppText><OwnMethod /></ScrollView>
     </AppSheet> : null}

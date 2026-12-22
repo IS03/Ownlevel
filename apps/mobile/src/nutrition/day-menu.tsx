@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppIcon, AppText, type AppIconName, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, radius, type AppIconName, useOwnlevelTheme } from '@/design-system';
 import { NutritionGlassButton } from './day-controls';
 
 export type NutritionDayMenuProps = { onSaved?: () => void; onFoods?: () => void; onPlan?: () => void; onEnergy?: () => void; onPhysical?: () => void; onSupplements?: () => void };
@@ -20,10 +20,10 @@ export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysica
       <SafeAreaView style={styles.modal}>
         <Pressable accessibilityLabel="Cerrar menú" onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
         <View accessibilityViewIsModal style={[styles.menu, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {items.map(item => <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ disabled: !item.action }} disabled={!item.action}
+          {items.map(item => <PressFeedback key={item.label} variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ disabled: !item.action }} disabled={!item.action}
             onPress={() => { setOpen(false); item.action?.(); }} style={[styles.row, { borderBottomColor: colors.border }, !item.action && { opacity: 0.45 }]}>
             <AppText variant="subheadline">{item.label}</AppText><AppIcon name={item.icon} color={colors.textMuted} size={20} />
-          </Pressable>)}
+          </PressFeedback>)}
         </View>
       </SafeAreaView>
     </Modal>

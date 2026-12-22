@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { parseInfluenceMeasure, validInfluenceDefinition, influenceCutValue, type InfluenceDefinition, type InfluenceMeasureInfo } from '@/api/progress-influence';
-import { AppText, Button, GlassSurface, SegmentedControl, spacing } from '@/design-system';
+import { AppText, Button, GlassSurface, PressFeedback, SegmentedControl, radius, spacing } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { MeasureSheet, OptionSheet } from './explore-sheets';
@@ -19,7 +19,7 @@ function CutSheet({ cut, measure, onChange, onClose }: { cut: string; measure: I
     options={[{ key: 'median', label: 'Arriba / abajo de tu mediana', detail: 'Los valores iguales a la mediana quedan arriba' }, { key: 'custom', label: 'Un corte propio', detail: '' }]}
     onPick={key => onChange(key === 'median' ? 'median' : `gte:${custom}`)}>
     {cut !== 'median' ? <GlassSurface style={styles.stepper}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Bajar corte" accessibilityState={{ disabled: custom === 0 }} disabled={custom === 0} onPress={() => change(-step)} style={styles.minus}><AppText>−</AppText></Pressable>
+      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Bajar corte" accessibilityState={{ disabled: custom === 0 }} disabled={custom === 0} onPress={() => change(-step)} style={styles.minus}><AppText>−</AppText></PressFeedback>
       <AppText numeric variant="headline" style={styles.center}>{valueText(custom, measure)} o más</AppText>
       <RoutineSheetButton label="Subir corte" icon="plus" onPress={() => change(step)} />
     </GlassSurface> : null}

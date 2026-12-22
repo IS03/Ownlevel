@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Alert, TextInput, View } from 'react-native';
 import { useNavigation, useRouter, useIsFocused, useFocusEffect } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, UnavailableState, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, PressFeedback, UnavailableState, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { BodyEditors, BodyStatus } from '@/body/body-screen';
@@ -331,7 +331,9 @@ export function ConfigurationScreen({ operation }: { operation: Operation }) {
             </AppText>
             <View accessibilityRole="radiogroup" accessibilityLabel="Actividad cotidiana">
               {activities.map((activity) => (
-                <Pressable
+                <PressFeedback
+                  variant="row"
+                  radius={brandTokens.radius.inner}
                   key={activity.value}
                   accessibilityRole="radio"
                   accessibilityLabel={activity.label}
@@ -360,7 +362,7 @@ export function ConfigurationScreen({ operation }: { operation: Operation }) {
                   <AppText muted variant="subheadline">
                     {activity.detail}
                   </AppText>
-                </Pressable>
+                </PressFeedback>
               ))}
             </View>
             </>
@@ -520,9 +522,9 @@ function QuickWeight({ weightKg, latestDate, disabled, onHistory, onSaved }: {
         {shown === null ? 'Sin dato' : `${formatNumber(shown)} kg`}
       </EditorialRow>
       {body ? <BodyStatus state={body.state} controller={body.controller} /> : null}
-      <Pressable accessibilityRole="link" hitSlop={8} onPress={onHistory} style={{ alignSelf: 'flex-start', paddingTop: 12, paddingBottom: 16 }} testID="physical-weight-history">
+      <PressFeedback variant="text" accessibilityRole="link" hitSlop={8} onPress={onHistory} style={{ alignSelf: 'flex-start', paddingTop: 12, paddingBottom: 16 }} testID="physical-weight-history">
         <AppText variant="footnote" style={{ color: colors.primary }}>Ver historial en Cuerpo</AppText>
-      </Pressable>
+      </PressFeedback>
       {body ? <BodyEditors state={body.state} controller={body.controller} /> : null}
     </>
   );

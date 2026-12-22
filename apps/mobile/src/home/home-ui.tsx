@@ -1,13 +1,13 @@
 import { useContext, type PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View, type ViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import {
   AppIcon,
   AppText,
   GlassSurface,
+  PressFeedback,
   brandTokens,
-  pressedStyle,
   radius,
   spacing,
   useOwnlevelTheme,
@@ -60,10 +60,10 @@ export function HomeSection({ action, accessibilityLabel, children, onAction, te
 export function HomeLink({ accessibilityLabel, label, onPress, testID }: { accessibilityLabel?: string; label: string; onPress: () => void; testID?: string }) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" hitSlop={{ bottom: 12, left: 12, right: 12, top: 12 }}
-      onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })} testID={testID}>
+    <PressFeedback variant="text" accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" hitSlop={{ bottom: 12, left: 12, right: 12, top: 12 }}
+      onPress={onPress} testID={testID}>
       <AppText style={[styles.link, { color: colors.primary }]}>{label}</AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -85,17 +85,17 @@ export function HomeButton({ accessibilityHint, label, onPress, testID, tone }: 
   accessibilityHint?: string; label: string; onPress: () => void; testID?: string; tone: 'solid' | 'soft';
 }) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   const palette = tone === 'solid'
     ? { background: colors.action, text: colors.onAction }
     : { background: colors.brandSubtle, text: colors.primary };
+  // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
   return (
-    <Pressable accessibilityHint={accessibilityHint} accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => pressedStyle(pressed, reduceMotion)} testID={testID}>
-      <HomeActionSurface style={styles.button} testID={testID ? `${testID}-glass` : undefined} tint={palette.background}>
+    <HomeActionSurface style={styles.buttonShape} testID={testID ? `${testID}-glass` : undefined} tint={palette.background}>
+      <PressFeedback variant="control" radius={radius.full} surface={tone === 'solid' ? 'fill' : 'default'} accessibilityHint={accessibilityHint} accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
+        style={styles.button} testID={testID}>
         <AppText style={{ color: palette.text }} variant="headline">{label}</AppText>
-      </HomeActionSurface>
-    </Pressable>
+      </PressFeedback>
+    </HomeActionSurface>
   );
 }
 
@@ -137,10 +137,10 @@ export function HomeRow({ accessibilityHint, accessibilityLabel, chevron = false
     return <View accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel} style={styles.rowWrap} testID={testID}>{body}</View>;
   }
   return (
-    <Pressable accessibilityHint={accessibilityHint} accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.rowWrap, { opacity: pressed ? 0.55 : 1 }]} testID={testID}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityHint={accessibilityHint} accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}
+      style={styles.rowWrap} testID={testID}>
       {body}
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -157,10 +157,9 @@ export function HomeSectionHeader({ action, onAction, title }: { action?: string
     <View style={styles.legacyHeader}>
       <AppText accessibilityRole="header" style={styles.legacyTitle}>{title}</AppText>
       {action && onAction ? (
-        <Pressable accessibilityLabel={action} accessibilityRole="button" hitSlop={10} onPress={onAction}
-          style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}>
+        <PressFeedback variant="text" accessibilityLabel={action} accessibilityRole="button" hitSlop={10} onPress={onAction}>
           <AppText style={{ color: colors.primary }} variant="subheadline">{action}</AppText>
-        </Pressable>
+        </PressFeedback>
       ) : null}
     </View>
   );
@@ -171,6 +170,7 @@ const ICON_COLUMN = 36;
 const styles = StyleSheet.create({
   actionShadow: { borderRadius: radius.full, shadowColor: '#000000', shadowOpacity: 0.12, shadowOffset: { width: 0, height: 4 }, shadowRadius: 10, elevation: 3 },
   actionSurface: { borderRadius: radius.full, minHeight: 44, justifyContent: 'center' },
+  buttonShape: { borderRadius: radius.full, minHeight: brandTokens.layout.buttonHeight },
   button: { alignItems: 'center', borderRadius: radius.full, minHeight: brandTokens.layout.buttonHeight, justifyContent: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
   fill: { borderRadius: radius.full, height: '100%' },
   flex: { flex: 1, minWidth: 0 },

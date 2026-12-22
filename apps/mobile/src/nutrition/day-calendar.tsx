@@ -1,10 +1,10 @@
 import { useContext, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useMobileApi } from '@/api';
 import type { NutritionReport } from '@/api/nutrition-report';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { AppIcon, AppSheet, AppText, Button, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, PressFeedback, brandTokens, radius, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { displayNutritionDate, inputNutritionDate, number, parseInputNutritionDate, shiftNutritionDate } from './day-format';
 import { nutritionMonth, reportRings } from './day-home-model';
 import { NutritionCalorieRing } from './day-rings';
@@ -73,12 +73,12 @@ function MonthBody({ date, today, onSelect, picking, setPicking }: {
   }, [client, month, today]);
   return <View style={styles.content}>
     <View style={styles.monthHeader}>
-      {picking ? <View style={styles.arrow} /> : <Pressable accessibilityLabel="Mes anterior" accessibilityRole="button" onPress={() => move(-1)} style={styles.arrow}><AppIcon name="chevronLeft" size={20} color={colors.primary} /></Pressable>}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${monthName(month)}. ${picking ? 'Volver a los días' : 'Elegir mes y año'}`} onPress={() => setPicking(v => !v)} style={styles.title} testID="nutrition-month-title">
+      {picking ? <View style={styles.arrow} /> : <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes anterior" accessibilityRole="button" onPress={() => move(-1)} style={styles.arrow}><AppIcon name="chevronLeft" size={20} color={colors.primary} /></PressFeedback>}
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`${monthName(month)}. ${picking ? 'Volver a los días' : 'Elegir mes y año'}`} onPress={() => setPicking(v => !v)} style={styles.title} testID="nutrition-month-title">
         <AppText accessibilityRole="header" variant="headline" style={picking && { color: colors.primary }}>{monthName(month)}</AppText>
         <AppIcon name={picking ? 'chevronDown' : 'chevronRight'} size={15} color={picking ? colors.primary : colors.textMuted} />
-      </Pressable>
-      {picking ? <View style={styles.arrow} /> : <Pressable accessibilityLabel="Mes siguiente" accessibilityRole="button" onPress={() => move(1)} style={styles.arrow}><AppIcon name="chevronRight" size={20} color={colors.primary} /></Pressable>}
+      </PressFeedback>
+      {picking ? <View style={styles.arrow} /> : <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes siguiente" accessibilityRole="button" onPress={() => move(1)} style={styles.arrow}><AppIcon name="chevronRight" size={20} color={colors.primary} /></PressFeedback>}
     </View>
     <View style={[styles.body, styles.viewport, picking && styles.wheels]} testID="nutrition-month-body">
       {picking ? <MonthWheel month={month} today={today} onChange={setMonth} onDone={next => { setMonth(next); setPicking(false); }} />
@@ -125,12 +125,12 @@ function MonthGrid({ month, selected, today, onSelect, report, loading, unavaila
         if (!day) return <View key={i} style={styles.cell} />;
         const future = day > today, row = rows.get(day), reading = reportRings(row).calories;
         const status = future ? 'Fecha futura' : unavailable ? 'No disponible' : loading ? 'Cargando' : !row?.hasNutrition ? 'Sin día registrado' : `Calorías ${readingLabel(reading, 'kcal')}${reading.target === null ? ', sin objetivo' : ` de ${number(reading.target)} kcal`}`;
-        return <Pressable accessibilityRole="button" accessibilityState={{ disabled: future, selected: day === selected }} accessibilityLabel={`${displayNutritionDate(day)}. ${status}`}
+        return <PressFeedback variant="control" radius={radius.inner} accessibilityRole="button" accessibilityState={{ disabled: future, selected: day === selected }} accessibilityLabel={`${displayNutritionDate(day)}. ${status}`}
           key={day} disabled={future} onPress={() => onSelect(day)} style={[styles.cell, { opacity: future ? 0.4 : 1 }]} testID={`nutrition-month-${day}`}>
           {row?.hasNutrition ? <View style={styles.cellRing}><NutritionCalorieRing reading={reading} testID={`nutrition-month-ring-${day}`} /></View> : null}
           <AppText numeric variant="footnote" style={{ fontWeight: day === selected ? '700' : '400' }}>{Number(day.slice(8))}</AppText>
           {day === selected ? <View style={[styles.selection, { backgroundColor: colors.action }]} /> : null}
-        </Pressable>;
+        </PressFeedback>;
       })}
     </View>)}
   </View>;

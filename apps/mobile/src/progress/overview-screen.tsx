@@ -1,11 +1,11 @@
 import {destinationRoute} from './progress-destination';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { isNutritionDate } from '@/api/nutrition-day';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { fetchProgressOverview, progressRequestKey, type MetricValueType, type ProgressDestination, type ProgressOverview } from '@/api/progress';
-import { AppIcon, AppText, BlockError, Button, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, Heading, PressFeedback, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { MiniChart } from './mini-chart';
 import { InsightRow } from './insight-row';
@@ -35,8 +35,8 @@ function AreaRow({ icon, title, detail, chart, divider, onPress, testID }: {
   icon: AppIconName; title: string; detail: string; chart?: ReactNode; divider: boolean; onPress: () => void; testID: string;
 }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} testID={testID}
-    onPress={() => { haptics.selection(); onPress(); }} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} testID={testID}
+    onPress={() => { haptics.selection(); onPress(); }} style={styles.row}>
     {divider ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
     <AppIcon name={icon} color={colors.textMuted} size={20} />
     <View style={styles.text}>
@@ -45,7 +45,7 @@ function AreaRow({ icon, title, detail, chart, divider, onPress, testID }: {
     </View>
     {chart}
     <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** "Tu octubre": what happened inside the period; the comparison only adds its value and an arrow. */
@@ -106,13 +106,13 @@ function Highlights({ data, open }: { data: ProgressOverview; open: (d: Progress
   ];
   return <View style={[styles.section, styles.spaced]} testID="progress-highlights">
     <Heading level={2}>Lo destacado</Heading>
-    {rows.length ? rows.map((r, i) => <Pressable key={r.key} accessibilityRole="button" accessibilityLabel={`${r.title}. ${r.detail}`}
-      onPress={() => { haptics.selection(); open(r.to); }} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+    {rows.length ? rows.map((r, i) => <PressFeedback variant="row" radius={radius.inner} key={r.key} accessibilityRole="button" accessibilityLabel={`${r.title}. ${r.detail}`}
+      onPress={() => { haptics.selection(); open(r.to); }} style={styles.row}>
       {i > 0 ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
       <AppIcon name={r.icon} color={r.icon === 'trophy' ? colors.primary : colors.textMuted} size={20} />
       <View style={styles.text}><AppText variant="headline">{r.title}</AppText><AppText muted numeric variant="footnote">{r.detail}</AppText></View>
       <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-    </Pressable>) : <AppText muted>Sin récords ni cambios destacados en este período.</AppText>}
+    </PressFeedback>) : <AppText muted>Sin récords ni cambios destacados en este período.</AppText>}
   </View>;
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AppIcon, spacing, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet, View } from 'react-native';
+import { AppIcon, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 
 /** Flat rows shared by the Nutrition progress surfaces, following AreaRow / FlatRow. */
 export function ProgressRow({
@@ -22,15 +22,17 @@ export function ProgressRow({
     </>
   );
   return onPress ? (
-    <Pressable
+    <PressFeedback
+      variant="row"
+      radius={radius.inner}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
+      style={[styles.row, { borderColor: colors.border }]}
     >
       {content}
-    </Pressable>
+    </PressFeedback>
   ) : (
     <View
       testID={testID}
