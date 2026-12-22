@@ -13,7 +13,8 @@ import {
   Button,
   Heading,
   PressFeedback,
-  TextField,
+  FieldRow,
+  FormGroup,
   brandTokens,
   sizes,
   spacing,
@@ -151,7 +152,7 @@ function EditorBody({ editor, state, controller }: Props) {
     disabled = false,
     placeholder?: string,
   ) => (
-    <TextField
+    <FieldRow
       label={label}
       value={d[key]}
       disabled={!editable || disabled}
@@ -201,7 +202,7 @@ function EditorBody({ editor, state, controller }: Props) {
           </View>
           <AppText muted variant="caption">{hasQuick ? `Así se ve en Inicio · un toque suma ${quickText}` : 'Así se ve en Inicio'}</AppText>
         </View>
-        {field('name', 'Nombre', false, !!b && !b.actions.editName, 'Por ejemplo, Agua')}
+        <FormGroup>{field('name', 'Nombre', false, !!b && !b.actions.editName, 'Por ejemplo, Agua')}</FormGroup>
         <View style={{ gap: spacing.md }}>
           <AppText variant="headline">Ícono</AppText>
           <MetricIconPicker
@@ -232,7 +233,7 @@ function EditorBody({ editor, state, controller }: Props) {
               />
               {d.valueType === 'duration'
                 ? <AppText muted variant="footnote">Se carga en horas y minutos.</AppText>
-                : field('unit', 'Unidad (opcional)', false, false, 'Por ejemplo, vasos, ml o pasos')}
+                : <FormGroup>{field('unit', 'Unidad (opcional)', false, false, 'Por ejemplo, vasos, ml o pasos')}</FormGroup>}
             </>
           )}
         </View>

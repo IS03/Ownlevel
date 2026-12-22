@@ -8,7 +8,7 @@ import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated
 import { useMobileApi } from '@/api';
 import { deleteAccount } from '@/api/account';
 import { useMobileAuth } from '@/auth';
-import { AppIcon, AppText, Button, TextField, brandTokens, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, Button, FieldRow, FormGroup, brandTokens, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { EditorialScreen, ScreenTitle } from './editorial';
 
 const WHAT: { icon: AppIconName; text: string }[] = [
@@ -76,16 +76,19 @@ export function DeleteAccountScreen() {
         ))}
       </View>
       <AppText muted>No se puede deshacer. Si después querés volver, empezás de cero.</AppText>
-      <TextField
-        label="Para confirmar, escribí ELIMINAR"
-        value={text}
-        onChangeText={setText}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        disabled={deleting}
-        returnKeyType="done"
-      />
+      <FormGroup>
+        <FieldRow
+          wide
+          label="Para confirmar, escribí ELIMINAR"
+          value={text}
+          onChangeText={setText}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
+          disabled={deleting}
+          returnKeyType="done"
+        />
+      </FormGroup>
       {message ? <AppText accessibilityLiveRegion="polite">{message}</AppText> : null}
       {phase === 'uncertain' ? (
         <Animated.View entering={FadeIn.duration(brandTokens.motion.duration.fast).reduceMotion(ReduceMotion.System)}
