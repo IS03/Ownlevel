@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, appIconSize, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, Button, PressFeedback, appIconSize, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { FEELING_LABELS, feelingKeysFor, type FeelingKey, type FeelingsSnapshot, type TrainingFeelingsJournal } from '@/api/training-feelings';
 import type { ActiveSessionController } from './active-session-controller';
 import { FinishScaleControl } from './finish-controls';
@@ -74,6 +74,9 @@ export function TrainingFeelings({ journal, phase, disabled = false, controller 
   const keys = feelingKeysFor(phase), moment = MOMENT[phase];
   const locked = disabled || !state.ready || state.busy || !!state.pending || state.blocked;
   const draft = inPhase(phase, Object.keys(state.patch));
+  // #829: every answer writes its local draft and marks the journal busy for an instant. «Guardar» is not pressable meanwhile, but
+  // it only looks unavailable for a lasting reason: dimming it on each answer made it flash.
+  const saveDimmed = disabled || !state.ready;
   const otherDraft = inPhase(phase === 'pre' ? 'post' : 'pre', Object.keys(state.patch));
   // Only the pre capture folds: it stays above the exercises for the whole session. Its scales stay open while they hold
   // something unsent (a draft, or a local draft that was not confirmed). Pending writes, conflicts and failed reads keep their
@@ -101,16 +104,16 @@ export function TrainingFeelings({ journal, phase, disabled = false, controller 
         in each other. The title area also folds on touch, but is invisible to VoiceOver, so nothing is announced twice. Both are
         offered only when nothing unsent keeps the scales open: folding never discards, and there is no folded draft. */}
     {phase === 'pre' && !pinned ? <View style={styles.titleRow}>
-      <Pressable accessible={false} disabled={!open && locked} onPress={() => setEditing(value => !value)} style={styles.titleArea} testID={`feelings-${phase}-title`}>
+      <PressFeedback variant="text" accessible={false} disabled={!open && locked} onPress={() => setEditing(value => !value)} style={styles.titleArea} testID={`feelings-${phase}-title`}>
         {title}
-      </Pressable>
+      </PressFeedback>
       {/* One button whose state changes, so VoiceOver focus stays on it when the panel opens or folds. */}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Sensaciones ${moment.spoken}`}
+      <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Sensaciones ${moment.spoken}`}
         accessibilityHint={open ? 'Pliega las escalas.' : `Muestra energía y fatiga. ${moment.hint}`}
         accessibilityState={{ expanded: open, disabled: !open && locked }} disabled={!open && locked} onPress={() => setEditing(value => !value)}
-        style={({ pressed }) => [styles.chevron, { opacity: !open && locked ? 0.45 : pressed ? 0.6 : 1 }]} testID={`feelings-${phase}-edit`}>
+        style={[styles.chevron, { opacity: !open && locked ? 0.45 : 1 }]} testID={`feelings-${phase}-edit`}>
         <View style={open ? styles.chevronOpen : null}><AppIcon color={colors.textMuted} name="chevronDown" size={appIconSize.inline} /></View>
-      </Pressable>
+      </PressFeedback>
     </View> : <View style={styles.titleRow}>{title}</View>}
     <Reveal open={open} testID={`feelings-${phase}-panel`}>
       <View style={styles.panel}>
@@ -132,18 +135,18 @@ export function TrainingFeelings({ journal, phase, disabled = false, controller 
           <View style={styles.saveRow}>
             <AppText muted accessibilityLiveRegion="polite" variant="footnote" style={styles.flex}>{sending ? 'Guardando…' : 'Sin guardar'}</AppText>
             {/* Explicit and compact: the only way this moment writes. It folds only once save() returns the server's receipt. */}
-            <Pressable accessibilityRole="button" accessibilityLabel={sending ? 'Guardando sensaciones' : 'Guardar sensaciones'}
+            <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={sending ? 'Guardando sensaciones' : 'Guardar sensaciones'}
               accessibilityState={{ disabled: locked || sending, busy: sending }} disabled={locked || sending}
               onPress={() => {
                 setSending(true); setEditing(false);
                 void journal.save().then(saved => { if (saved) setEditing(false); }).finally(() => setSending(false));
               }} testID="feelings-pre-save"
-              style={({ pressed }) => [styles.saveTarget, { opacity: locked && !sending ? 0.45 : pressed ? 0.7 : 1 }]}>
-              <View style={[styles.saveCapsule, { backgroundColor: colors.action }]}>
+              style={styles.saveTarget}>
+              <View style={[styles.saveCapsule, { backgroundColor: colors.action, opacity: saveDimmed && !sending ? 0.45 : 1 }]} testID="feelings-pre-save-capsule">
                 {sending ? <ActivityIndicator color={colors.onAction} testID="feelings-pre-saving" />
                   : <AppText variant="subheadline" style={{ color: colors.onAction, fontWeight: '600' }}>Guardar</AppText>}
               </View>
-            </Pressable>
+            </PressFeedback>
           </View>
         </> : null}
       </View>
