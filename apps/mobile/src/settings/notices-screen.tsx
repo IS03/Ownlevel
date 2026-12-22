@@ -17,7 +17,7 @@ import { CLOSE_DAY, defaultCloseDay } from '@/notices/close-day';
 import { Stepper } from './meal-moments-screen';
 import { SettingsSegmented } from './native-segmented';
 import { EditorialExpansion, EditorialMove, EditorialRow, EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
-import { enabledReminderLabel, enabledReminders, noticeGroups } from './notices-model';
+import { chosenMuscleGroupsText, enabledReminderLabel, enabledReminders, noticeGroups } from './notices-model';
 
 type Group = 'live' | keyof typeof noticeGroups;
 const permissionLabel = {
@@ -215,15 +215,16 @@ export function NoticesSettingsScreen({ categories = reminderCategories, now = D
             schedule={daysSchedule(weeklyDays)} missingSelection={weeklyDays.length ? undefined : missingDay}>
             <Weekdays label="Día del resumen" chosen={weeklyDays} multiple={false} onChange={days => set(WEEKLY)({ ...weekly, days })} />
           </ReminderRow>
-          <ReminderRow id={MUSCLES} title="Grupos musculares" detail={`Si alguno de los que elijas pasa ${muscleGap} días sin series.`}
+          <ReminderRow id={MUSCLES} title="Grupos musculares" detail={`El día que alguno de los que elijas llega a ${muscleGap} días sin series.`}
             setting={muscles} onChange={set(MUSCLES)} {...reminderProps} testID="reminder-muscles"
             schedule={`${chosenGroups.length} ${chosenGroups.length === 1 ? 'grupo elegido' : 'grupos elegidos'}`}
             missingSelection={chosenGroups.length ? undefined : 'Elegí al menos un grupo.'}>
             <View accessibilityLabel="Grupos musculares elegidos" style={styles.chips}>
-              {MUSCLE_GROUP_OPTIONS.map(option => <Chip key={option.value} kind="toggle" label={option.label} selected={chosenGroups.includes(option.value)}
+              {MUSCLE_GROUP_OPTIONS.map(option => <Chip key={option.value} kind="toggle" checkmark label={option.label} selected={chosenGroups.includes(option.value)}
                 onPress={() => set(MUSCLES)({ ...muscles, groups: chosenGroups.includes(option.value)
                   ? chosenGroups.filter(group => group !== option.value) : [...chosenGroups, option.value] })} />)}
             </View>
+            <AppText muted variant="footnote" testID="reminder-muscles-chosen">{chosenMuscleGroupsText(chosenGroups, MUSCLE_GROUP_OPTIONS)}</AppText>
             <SettingsSegmented accessibilityLabel="Días sin series" options={GAPS} value={muscleGap}
               onChange={value => set(MUSCLES)({ ...muscles, afterDays: Number(value) })} />
             {chosenGroups.length > 0 && !chosenGroups.some(name => preferences.facts?.muscles?.[name] !== undefined)
