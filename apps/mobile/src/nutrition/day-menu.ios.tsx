@@ -1,11 +1,12 @@
 import { StyleSheet, View } from 'react-native';
-import { Button, Host, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { Button, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityLabel, buttonStyle, contentShape, disabled, frame, menuIndicator, menuStyle, shapes } from '@expo/ui/swift-ui/modifiers';
 import { AppIcon, GlassSurface, useOwnlevelTheme } from '@/design-system';
 import type { NutritionDayMenuProps } from './day-menu';
 
 export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysical }: NutritionDayMenuProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   // Glass and glyph are React Native, like the calendar button: a SwiftUI host inside a scroll trails the page, so
   // the native menu sits over the glass (beside it, not inside) and its empty label only takes the tap.
   return <View style={styles.wrap}>
@@ -14,7 +15,7 @@ export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysica
         <AppIcon name="more" color={colors.text} size={20} />
       </View>
     </GlassSurface>
-    <Host colorScheme={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} testID="nutrition-day-menu">
+    <BrandHost style={StyleSheet.absoluteFill} testID="nutrition-day-menu">
       <Menu label={<HStack modifiers={[frame({ width: 44, height: 44 }), contentShape(shapes.rectangle())]}><Spacer minLength={0} /></HStack>}
         modifiers={[menuStyle('button'), buttonStyle('plain'), menuIndicator('hidden'), accessibilityLabel('Más opciones de nutrición')]}>
         <Button label="Comidas guardadas" systemImage="bookmark" onPress={onSaved} modifiers={[disabled(!onSaved)]} />
@@ -23,7 +24,7 @@ export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysica
         <Button label="Energía" systemImage="flame" onPress={onEnergy} modifiers={[disabled(!onEnergy)]} />
         <Button label="Datos físicos" systemImage="figure.stand" onPress={onPhysical} modifiers={[disabled(!onPhysical)]} />
       </Menu>
-    </Host>
+    </BrandHost>
   </View>;
 }
 const styles = StyleSheet.create({

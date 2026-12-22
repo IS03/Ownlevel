@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
-import { Circle, GlassEffectContainer, Grid, HStack, Host, Image, Picker, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Circle, GlassEffectContainer, Grid, HStack, Image, Picker, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   Animation, accessibilityAddTraits, accessibilityLabel, animation, clipShape, contentShape, fixedSize, font, foregroundStyle, frame, glassEffect, monospacedDigit,
   onGeometryChange, onTapGesture, padding, pickerStyle, shapes, strokeBorder, tag,
@@ -118,7 +119,7 @@ function MonthDay({ cell, ready, onOpenDay, palette, weekday, selected }: {
  * Native version on the brand surface.
  */
 export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   const reduceTransparency = useReduceTransparency();
   const { expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, onRetry, years, intensity, selected = null } = props;
@@ -162,7 +163,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
   const collapsedHeight = glass.collapsed ?? COLLAPSED_FALLBACK;
   const hostHeight = expanded || closing ? glass.open ?? collapsedHeight + MONTH_EXTRA : collapsedHeight;
   return (
-    <Host colorScheme={isDark ? 'dark' : 'light'} style={[styles.host, { height: hostHeight }]} testID="training-week-calendar">
+    <BrandHost style={[styles.host, { height: hostHeight }]} testID="training-week-calendar">
       {/* minHeight 0 pins the container to the host's height: the glass stays at the top even when the sizes differ for a frame. */}
       <GlassEffectContainer modifiers={[frame({ alignment: 'top', maxHeight: FILL, minHeight: 0 })]}>
         <VStack modifiers={[padding({ horizontal: 8, vertical: 12 }), frame({ maxWidth: FILL }),
@@ -237,7 +238,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
           ) : null}
         </VStack>
       </GlassEffectContainer>
-    </Host>
+    </BrandHost>
   );
 }
 

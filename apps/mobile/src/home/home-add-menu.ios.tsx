@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import { Button, Host, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { Button, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityLabel, buttonStyle, contentShape, frame, menuIndicator, menuStyle, shapes } from '@expo/ui/swift-ui/modifiers';
 
 import { AppText, useOwnlevelTheme, brandTokens } from '@/design-system';
@@ -13,7 +14,7 @@ import type { HomeAddMenuProps } from './home-add-menu.types';
  * a SwiftUI host inside a scroll view trails the page, so the native menu sits over the glass with an empty label that only takes the tap.
  */
 export function HomeAddMenu({ onFood, onManual, onPlate, onQuick }: HomeAddMenuProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   return (
     <View>
       <HomeActionSurface testID="home-add-menu-glass">
@@ -21,7 +22,7 @@ export function HomeAddMenu({ onFood, onManual, onPlate, onQuick }: HomeAddMenuP
           <AppText style={[styles.text, { color: colors.primary }]}>+ Comida</AppText>
         </View>
       </HomeActionSurface>
-      <Host onLayoutContent={() => traceStartupNative('add-menu-layout')} colorScheme={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} testID="home-add-menu">
+      <BrandHost onLayoutContent={() => traceStartupNative('add-menu-layout')} style={StyleSheet.absoluteFill} testID="home-add-menu">
         <Menu
           label={<HStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), contentShape(shapes.rectangle())]}><Spacer minLength={0} /></HStack>}
           modifiers={[menuStyle('button'), buttonStyle('plain'), menuIndicator('hidden'), accessibilityLabel('Agregar comida')]}
@@ -31,7 +32,7 @@ export function HomeAddMenu({ onFood, onManual, onPlate, onQuick }: HomeAddMenuP
           <Button label="Alimento por cantidad" onPress={onFood} systemImage="scalemass" />
           <Button label="Plato" onPress={onPlate} systemImage="fork.knife" />
         </Menu>
-      </Host>
+      </BrandHost>
     </View>
   );
 }

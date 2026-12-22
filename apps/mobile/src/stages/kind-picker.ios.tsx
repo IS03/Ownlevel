@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { Button, Host, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { Button, HStack, Menu, Spacer } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityLabel,
   accessibilityValue,
@@ -23,7 +24,7 @@ export function KindPicker({
   suggested,
   placeholder = 'Elegí un tipo',
 }: KindPickerProps) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
   const [size, setSize] = useState({ width: 0, height: 0 });
   const label = value ? kindLabel(value) : placeholder;
@@ -51,7 +52,7 @@ export function KindPicker({
         <AppIcon name="chevronDown" size={17} color={colors.textMuted} />
       </View>
       {measured && !disabled ? (
-        <Host colorScheme={isDark ? 'dark' : 'light'} ignoreSafeArea="all" style={StyleSheet.absoluteFill} testID="stage-kind-menu-host">
+        <BrandHost ignoreSafeArea="all" style={StyleSheet.absoluteFill} testID="stage-kind-menu-host">
           <Menu
             label={<HStack modifiers={[frame(size), contentShape(shapes.rectangle())]}><Spacer minLength={0} /></HStack>}
             modifiers={[
@@ -68,7 +69,7 @@ export function KindPicker({
               />
             ))}
           </Menu>
-        </Host>
+        </BrandHost>
       ) : null}
     </View>
   );

@@ -1,8 +1,7 @@
 import { StyleSheet } from 'react-native';
-import { Button, ConfirmationDialog, Host, Rectangle } from '@expo/ui/swift-ui';
+import { Button, ConfirmationDialog, Rectangle } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import { foregroundStyle, frame } from '@expo/ui/swift-ui/modifiers';
-
-import { useOwnlevelTheme } from '@/design-system';
 
 import { useHoldStartConfirmLock } from './start-confirm-lock';
 import { startConfirmLabel, type StartConfirmProps } from './start-confirm.types';
@@ -12,10 +11,9 @@ import { startConfirmLabel, type StartConfirmProps } from './start-confirm.types
  * The host covers the button without taking touches; a clear rectangle is the anchor.
  */
 export function StartConfirm({ onCancel, onConfirm, open, routineName }: StartConfirmProps) {
-  const { isDark } = useOwnlevelTheme();
   useHoldStartConfirmLock(open);
   return (
-    <Host colorScheme={isDark ? 'dark' : 'light'} pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <BrandHost pointerEvents="none" style={StyleSheet.absoluteFill}>
       <ConfirmationDialog isPresented={open} onIsPresentedChange={presented => { if (!presented) onCancel(); }} title={startConfirmLabel(routineName)} titleVisibility="hidden">
         <ConfirmationDialog.Trigger>
           <Rectangle modifiers={[foregroundStyle('clear'), frame({ maxHeight: 10_000, maxWidth: 10_000 })]} />
@@ -25,6 +23,6 @@ export function StartConfirm({ onCancel, onConfirm, open, routineName }: StartCo
           <Button label="Cancelar" onPress={onCancel} role="cancel" />
         </ConfirmationDialog.Actions>
       </ConfirmationDialog>
-    </Host>
+    </BrandHost>
   );
 }

@@ -1,4 +1,5 @@
-import { Host, Picker, Text } from '@expo/ui/swift-ui';
+import { Picker, Text } from '@expo/ui/swift-ui';
+import { BrandHost } from '@/design-system/brand-host';
 import {
   accessibilityLabel,
   controlSize,
@@ -6,7 +7,6 @@ import {
   pickerStyle,
   tag,
 } from '@expo/ui/swift-ui/modifiers';
-import { useOwnlevelTheme } from '@/design-system';
 import type { SettingsSegmentedProps } from './native-segmented';
 export function SettingsSegmented<T extends string>({
   accessibilityLabel: label,
@@ -15,10 +15,8 @@ export function SettingsSegmented<T extends string>({
   onChange,
   disabled = false,
 }: SettingsSegmentedProps<T>) {
-  const { isDark } = useOwnlevelTheme();
   return (
-    <Host
-      colorScheme={isDark ? 'dark' : 'light'}
+    <BrandHost
       matchContents={{ vertical: true }}
       // Inside a scroll view the hosting view otherwise applies the bars' safe area to its content, drawing the control
       // away from the space React Native reserved for it (it changed with the scroll position).
@@ -43,6 +41,6 @@ export function SettingsSegmented<T extends string>({
           </Text>
         ))}
       </Picker>
-    </Host>
+    </BrandHost>
   );
 }
