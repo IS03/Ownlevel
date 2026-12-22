@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, GlassSurface, LoadingState, PressFeedback, Skeleton, SkeletonRows, radius, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { Alert, StyleSheet, View } from 'react-native';
+import { AppText, Button, GlassSurface, LoadingState, PressFeedback, Skeleton, SkeletonRows, radius, useOwnlevelTheme, brandTokens, DoneTextInput } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { PersonalSavedMeal } from '@/api/nutrition-saved';
 import type { SavedController, SavedState } from './saved-controller';
@@ -325,7 +325,7 @@ export function SavedEditor({ controller, state }: { controller: SavedController
                           >
                             <AppText>−</AppText>
                           </PressFeedback>
-                          <TextInput
+                          <DoneTextInput
                             accessibilityLabel={`Cantidad ${index + 1}`}
                             value={item.quantity}
                             editable={!locked}

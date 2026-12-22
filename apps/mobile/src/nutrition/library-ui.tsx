@@ -7,7 +7,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaProvider, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +25,7 @@ import {
   useReduceMotion,
   SegmentedControl,
   useFieldSurface,
+  DoneTextInput,
 } from '@/design-system';
 import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
@@ -352,7 +352,7 @@ export function LibraryField({
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
   return (
-    <TextInput
+    <DoneTextInput
       accessibilityLabel={label}
       placeholder={placeholder ?? '—'}
       placeholderTextColor={colors.textMuted}

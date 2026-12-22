@@ -1,5 +1,5 @@
-import { StyleSheet, TextInput, View } from 'react-native';
-import { AppText, useOwnlevelTheme, brandTokens, useFieldSurface } from '@/design-system';
+import { StyleSheet, View } from 'react-native';
+import { AppText, useOwnlevelTheme, brandTokens, useFieldSurface, DoneTextInput } from '@/design-system';
 import type { MetricInput } from './day-write-model';
 export type MetricDurationProps = {
   value: MetricInput; disabled: boolean; onChange: (value: MetricInput) => void;
@@ -12,7 +12,7 @@ export function MetricDuration({ value, disabled, onChange }: MetricDurationProp
   const fieldSurface = useFieldSurface();
   return <View style={styles.row}>{(['hours', 'minutes'] as const).map(field => <View key={field} style={styles.column}>
     <AppText muted variant="footnote">{field === 'hours' ? 'Horas' : 'Minutos'}</AppText>
-    <TextInput accessibilityLabel={field === 'hours' ? 'Horas' : 'Minutos'} editable={!disabled} keyboardType="number-pad" value={value[field]}
+    <DoneTextInput accessibilityLabel={field === 'hours' ? 'Horas' : 'Minutos'} editable={!disabled} keyboardType="number-pad" value={value[field]}
       onChangeText={next => onChange({ ...value, [field]: next })} style={[styles.input, { color: colors.text }, fieldSurface]} />
   </View>)}</View>;
 }

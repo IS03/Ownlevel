@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, PressFeedback, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows } from '@/design-system';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { AppText, Button, PressFeedback, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows, DoneTextInput } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { QuickNutrients, QuickOption } from '@/api/nutrition-quick';
 import { displayNutritionDate } from './day-format';
@@ -76,7 +76,7 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
           {draft.option.source.kind !== 'food' ? <View style={shared.text}><AppText variant="headline">{item.label}</AppText><AppText muted numeric variant="caption">{shown(state.preview?.items.find(i => i.id === item.id)?.calories)} kcal</AppText></View> : null}
           <View style={[styles.stepper, { backgroundColor: colors.surface }]}>
             <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel={`Restar ${item.label}`} disabled={locked || numeric <= step} onPress={() => change(-1)} style={styles.step}><AppText muted>−</AppText></PressFeedback>
-            <View style={{ alignItems: 'center', flexShrink: 1 }}><TextInput accessibilityLabel={`Cantidad de ${item.label}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={value} onChangeText={v => controller.change(item.id, v)} style={[styles.quantity, draft.option.source.kind === 'food' && shared.number, { color: colors.text }]} /><AppText muted variant="caption">{item.unit}</AppText></View>
+            <View style={{ alignItems: 'center', flexShrink: 1 }}><DoneTextInput accessibilityLabel={`Cantidad de ${item.label}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={value} onChangeText={v => controller.change(item.id, v)} style={[styles.quantity, draft.option.source.kind === 'food' && shared.number, { color: colors.text }]} /><AppText muted variant="caption">{item.unit}</AppText></View>
             <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel={`Sumar ${item.label}`} disabled={locked} onPress={() => change(1)} style={styles.step}><AppText>+</AppText></PressFeedback>
           </View>
           {state.errors[item.id] ? <AppText accessibilityRole="alert">{state.errors[item.id]}</AppText> : null}

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { type ReactElement, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, ActionSheetIOS, Alert, AppState, DeviceEventEmitter, KeyboardAvoidingView, Modal, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActionSheetIOS, Alert, AppState, DeviceEventEmitter, Keyboard, KeyboardAvoidingView, Modal, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { State, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -143,6 +143,18 @@ describe('native active session screen', () => {
     fireEvent(view.getByLabelText('Contraer PRESS'), 'accessibilityAction', { nativeEvent: { actionName: 'remove' } });
     expect(api.remove).not.toHaveBeenCalled();
     await act(async () => { resolve({ status: 'ok', data: testDetail(), meta }); await resumed; });
+    expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('52,5'); controller.dispose();
+  });
+  it('puts «Listo» over the numeric keyboard of a set, shared by its kg and reps (#814)', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    const kg = view.getByLabelText('Peso serie 1 de PRESS'), reps = view.getByLabelText('Reps serie 1 de PRESS');
+    expect(kg.props.inputAccessoryViewID).toBeTruthy();
+    expect(reps.props.inputAccessoryViewID).toBe(kg.props.inputAccessoryViewID);
+    fireEvent.changeText(kg, '52,5');
+    const before = dismiss.mock.calls.length;
+    fireEvent.press(view.getAllByRole('button', { name: 'Cerrar teclado' })[0]);
+    expect(dismiss.mock.calls.length).toBe(before + 1);
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('52,5'); controller.dispose();
   });
   it('saves a note entered during revalidation after reconciliation, without a false save error', async () => {
@@ -963,8 +975,8 @@ describe('native finish screen (M3.4-2)', () => {
     const modal = () => view.UNSAFE_getAllByType(Modal).find(node => node.props.presentationStyle === 'overFullScreen')!;
     expect(modal().props.animationType).toMatch(/^(slide|fade)$/);
     try {
-      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
-      fireEvent.press(view.getByRole('button', { name: 'Listo' }));
+      fireEvent.press(view.getByTestId('post-workout-done'));
+      fireEvent.press(view.getByTestId('post-workout-done'));
       expect(view.getByTestId('post-workout-screen')).toBeTruthy();
       expect(modal().props).toMatchObject({ visible: true, animationType: 'none' });
       const cover = view.getByTestId('post-workout-exit-cover', { includeHiddenElements: true });

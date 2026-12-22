@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, TextInput, View } from 'react-native';
+import { Alert, View } from 'react-native';
 import { useNavigation, useRouter, useIsFocused, useFocusEffect } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, PressFeedback, UnavailableState, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, Button, FieldRow, FormGroup, Heading, InlineUnavailable, PressFeedback, UnavailableState, brandTokens, useOwnlevelTheme, DoneTextInput } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { BodyEditors, BodyStatus } from '@/body/body-screen';
@@ -537,7 +537,7 @@ function ManualExpenditure({ value, error, disabled, onChange }: {
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-        <TextInput
+        <DoneTextInput
           accessibilityLabel="Tu gasto por día (kcal)"
           value={value}
           editable={!disabled}

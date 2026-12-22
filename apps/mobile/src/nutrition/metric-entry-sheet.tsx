@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps, type RefObject } from
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppSheet, AppText, Button, GlassSurface, PressFeedback, useAppSheetDismiss, useOwnlevelTheme, brandTokens, type AppIconName } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, GlassSurface, PressFeedback, useAppSheetDismiss, useOwnlevelTheme, brandTokens, type AppIconName, DoneTextInput } from '@/design-system';
 import type { NutritionDayMetric } from '@/api/nutrition-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
@@ -210,7 +210,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
             <ExerciseSegmented accessibilityLabel="Cómo cargar la métrica" value={mode} options={[{ value: 'add', label: `Sumar a ${relative}` }, { value: 'replace', label: 'Reemplazar' }]} onChange={changeMode} />
           </View> : null}
           {metric.valueType === 'duration' ? <MetricDuration value={raw} disabled={locked} allowEmpty={mode === 'replace' && metric.value === null} onChange={next => apply(next, mode)} />
-            : <View style={[styles.numberRow, reserveBody && fontScale > 1.3 && styles.largeNumberRow]}><TextInput ref={input} accessibilityLabel={`Valor de ${metric.label}`} autoFocus={!reserveBody && Platform.OS !== 'ios'} editable={!locked} keyboardType={metric.valueType === 'decimal' ? 'decimal-pad' : 'number-pad'}
+            : <View style={[styles.numberRow, reserveBody && fontScale > 1.3 && styles.largeNumberRow]}><DoneTextInput ref={input} accessibilityLabel={`Valor de ${metric.label}`} autoFocus={!reserveBody && Platform.OS !== 'ios'} editable={!locked} keyboardType={metric.valueType === 'decimal' ? 'decimal-pad' : 'number-pad'}
               value={raw.value} placeholder={mode === 'replace' && metric.value !== null ? metricRaw(metric.value, false).value : '0'} placeholderTextColor={colors.textMuted} onChangeText={value => apply({ ...raw, value }, mode)}
               style={[styles.number, { color: colors.text }]} /><AppText muted variant="title2">{metric.unit}</AppText></View>}
           <AppText accessibilityLiveRegion="polite" muted numeric variant="footnote" style={styles.center} testID="nutrition-metric-preview">

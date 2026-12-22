@@ -1,5 +1,5 @@
-import { useId, type ReactElement } from 'react';
-import { InputAccessoryView, Keyboard, Platform, StyleSheet, View, type TextInputProps } from 'react-native';
+import { forwardRef, useId, type ReactElement } from 'react';
+import { InputAccessoryView, Keyboard, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { layout } from './brand';
 import { PressFeedback } from './press-feedback';
@@ -29,6 +29,18 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
     </InputAccessoryView>,
   };
 }
+
+/**
+ * A loose `TextInput` (outside `FieldRow` and `TextField`) with the same «Listo» over the iOS numeric keyboard. The accessory is
+ * positioned absolutely by React Native, so it does not change the layout around the input.
+ */
+export const DoneTextInput = forwardRef<TextInput, TextInputProps>(function DoneTextInput(props, ref) {
+  const done = useKeyboardDone(props.keyboardType, props.inputAccessoryViewID);
+  return <>
+    <TextInput ref={ref} {...props} inputAccessoryViewID={done.id} />
+    {done.accessory}
+  </>;
+});
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: spacing.md },

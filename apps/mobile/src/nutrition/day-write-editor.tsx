@@ -1,7 +1,7 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
-import { Alert,KeyboardAvoidingView,Modal,Platform,StyleSheet,TextInput,View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
-import { AppText,Button,Heading,ScrollScreen,Surface,spacing,useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppText,Button,Heading,ScrollScreen,Surface,spacing,useOwnlevelTheme, brandTokens, DoneTextInput } from '@/design-system';
 import type { NutritionDayMetric } from '@/api/nutrition-day';
 import type { DayWriteController,DayWriteState } from './day-write-controller';
 import { displayNutritionDate } from './day-format';
@@ -22,7 +22,7 @@ export function DayWriteEditor({controller,state,contextField}:{controller:DayWr
       {text:'Seguir editando',style:'cancel'},{text:'Descartar',style:'destructive',onPress:()=>controller.close()},
     ]);else controller.close();
   };
-  const input=(label:string,value:string,onChangeText:(value:string)=>void,decimal=false)=><TextInput accessibilityLabel={label}
+  const input=(label:string,value:string,onChangeText:(value:string)=>void,decimal=false)=><DoneTextInput accessibilityLabel={label}
     editable={!locked} keyboardType={decimal?'decimal-pad':'number-pad'} onChangeText={onChangeText} placeholder="Sin dato" placeholderTextColor={colors.textMuted}
     style={[styles.input,{color:colors.text,borderColor:colors.border}]} value={value}/>;
   const metrics=d.baseline.activity.status==='ok'?d.baseline.activity.data.metrics:[];

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, LinearTransition } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, GlassSurface, LinkRow, PressFeedback, SegmentedControl, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, Button, GlassSurface, LinkRow, PressFeedback, SegmentedControl, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion, useFieldSurface, DoneTextInput } from '@/design-system';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { PlateController, PlateState } from './plate-controller';
 import { itemEstimate, parsePlateQuantity, plateable, plateEstimate, plateStep, PLATE_MAX, sourceId, sourceName, sourceUnit, unitLabel,
@@ -31,7 +31,7 @@ function Amount({ item, locked, controller, editable = false }: { item: PlateIte
       <AppIcon name={leaves ? 'trash' : 'minus'} size={17} color={colors.primary} />
     </PressFeedback>
     <View style={styles.amountText}>
-      {editable ? <TextInput accessibilityLabel={`Cantidad de ${name}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={item.quantity}
+      {editable ? <DoneTextInput accessibilityLabel={`Cantidad de ${name}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={item.quantity}
         onChangeText={value => controller.change(id, value)} style={[styles.quantity, { color: colors.text }]} testID={`plate-quantity-${id}`} />
         : <AppText numeric variant="subheadline" style={{ fontWeight: '600' }}>{item.quantity}</AppText>}
       <AppText muted numeric variant="caption">{unitLabel(unit, quantity)}</AppText>

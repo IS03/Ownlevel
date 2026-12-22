@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
@@ -109,7 +109,7 @@ function WeightNumberField({ value, placeholder, editable, onChangeText }: { val
         onLayout={e => { const next = e.nativeEvent.layout.width; if (next > 0) setMeasured(prev => prev?.fontScale === fontScale && prev.width === next ? prev : { fontScale, width: next }); }}
         style={[styles.number, styles.measure]}>{WEIGHT_REFERENCE_TEXT}</AppText>
     </View>
-    <TextInput accessibilityLabel="Peso" autoFocus={Platform.OS !== 'ios'} editable={editable} keyboardType="decimal-pad" value={value}
+    <DoneTextInput accessibilityLabel="Peso" autoFocus={Platform.OS !== 'ios'} editable={editable} keyboardType="decimal-pad" value={value}
       placeholder={placeholder} placeholderTextColor={colors.textMuted}
       onChangeText={onChangeText} style={[styles.number, styles.field, { color: colors.text, width }]} testID="body-weight-input" />
   </>;
