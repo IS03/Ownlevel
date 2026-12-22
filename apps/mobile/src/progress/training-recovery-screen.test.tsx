@@ -15,7 +15,7 @@ const mockPush = jest.fn(), mockRead = jest.fn<(query: ProgressQuery, selection:
 const mockClient = {} as MobileApiClient;
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn() }), Stack: { Screen: () => null }, useFocusEffect: (callback: () => void | (() => void)) => { jest.requireActual<typeof import('react')>('react').useEffect(callback, [callback]); } }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
 jest.mock('@/training/exercise-segmented', () => jest.requireActual('@/training/exercise-segmented.tsx'));
 jest.mock('@/api/training-recovery', () => ({ ...jest.requireActual<object>('@/api/training-recovery'), fetchTrainingRecovery: (_client: MobileApiClient, query: ProgressQuery, selection: RecoverySelection) => mockRead(query, selection) }));
 const flush = () => act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); });

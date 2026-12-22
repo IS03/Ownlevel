@@ -21,7 +21,7 @@ let mockCanGoBack = true;
 const requests = () => mockRead.mock.calls.map(call => String(call[0].path));
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, setParams: mockSetParams, back: mockBack, replace: mockReplace, canGoBack: () => mockCanGoBack }), useFocusEffect: () => undefined, useLocalSearchParams: () => mockParams }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 jest.mock('@/training/exercise-segmented', () => {
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ExerciseSegmented: ({ options, onChange }: { options: readonly { value: string; label: string }[]; onChange: (value: string) => void }) => <View>{options.map(option => <Pressable key={option.value} accessibilityRole="button" onPress={() => onChange(option.value)}><Text>{option.label}</Text></Pressable>)}</View> };

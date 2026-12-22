@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
-import { AppIcon, AppSheet, AppText, GlassSurface, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
+import { AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
 import { homeMetricIcon } from '@/home/home-metric-icons';
 import { amount } from './day-format';
 import { NutritionSectionHeading } from './day-controls';
@@ -19,11 +19,6 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
   title: string; value: string; target?: string; actionLabel?: string; icon: AppIconName; onPress?: () => void; metric?: NutritionDayMetric;
 }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
-  const highlight = useSharedValue(0);
-  const highlighted = useAnimatedStyle(() => ({ opacity: highlight.value }));
-  const pressFeedback = (pressed: boolean) => highlight.set(withTiming(pressed ? 0.3 : 0, {
-    duration: brandTokens.motion.duration.fast, reduceMotion: ReduceMotion.Never,
-  }));
   // A new metric value: the ring fills to it; without a target the icon gives a small bump instead. Back to «Sin dato» (an undone
   // first reading) the ring drains to empty; the text and VoiceOver read `value`, already «Sin dato» at the confirmation (#510).
   const goal = metric?.target ?? null;
@@ -51,12 +46,11 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
       <AppText numeric variant="headline" accessibilityLabel={value === 'Sin dato' ? 'Sin dato' : undefined}>{value === 'Sin dato' ? '—' : value}</AppText>{target ? <AppText muted numeric variant="caption">{target}</AppText> : null}
     </View>
   </>;
-  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${value}${target ? ` ${target}` : ''}. ${actionLabel ?? 'Editar actividad'}`}
-    onPress={onPress} onPressIn={() => pressFeedback(true)} onPressOut={() => pressFeedback(false)} style={styles.cell} testID={metric ? `nutrition-metric-${metric.id}` : undefined}>
-    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      testID={`nutrition-panel-highlight-${metric?.id ?? icon}`} style={[styles.pressHighlight, { backgroundColor: colors.brandSubtle }, highlighted]} />
+  // The shared press response (champagne veil + a small shrink); the cell keeps its place, so the content never moves.
+  return onPress ? <PressFeedback accessibilityRole="button" accessibilityLabel={`${title}: ${value}${target ? ` ${target}` : ''}. ${actionLabel ?? 'Editar actividad'}`}
+    onPress={onPress} outset={8} radius={20} style={styles.cell} testID={metric ? `nutrition-metric-${metric.id}` : undefined} variant="row">
     {content}
-  </Pressable> : <View style={styles.cell}>{content}</View>;
+  </PressFeedback> : <View style={styles.cell}>{content}</View>;
 }
 export function NutritionDayPanel({ data, onDetail, onMetric }: {
   data: MobileNutritionDayResponse; onDetail: () => void; onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
@@ -117,6 +111,5 @@ const styles = StyleSheet.create({
   section: { gap: 8 }, panel: { borderRadius: 20, padding: 18, gap: 12 }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 8, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12 },
   cell: { flex: 1, minWidth: '42%', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12 },
-  pressHighlight: { position: 'absolute', top: -8, bottom: -8, left: -8, right: -8, borderRadius: 20 },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }, cellText: { flex: 1 },
 });

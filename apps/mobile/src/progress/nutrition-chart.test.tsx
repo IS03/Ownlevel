@@ -1,8 +1,8 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import { ChartBar } from './chart-marks';
 import { pressFittedMark } from './fitted-chart.test-helper';
 import { useState } from 'react';
 import { act, fireEvent, render as renderNative, within } from '@testing-library/react-native';
-import { describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider, radius } from '@/design-system';
@@ -17,7 +17,7 @@ const mockNavigate = jest.fn(), onDate = jest.fn();
 let mockParams: Record<string, unknown> = {};
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ navigate: mockNavigate }), useLocalSearchParams: () => mockParams }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 function Harness({ report, reference }: { report: NutritionReport; reference?: NutritionReport }) {
   const [selection, onSelect] = useState<NutritionInspection>(null);
   const [nutrient, onNutrient] = useState<NutritionChartNutrient>('calories');

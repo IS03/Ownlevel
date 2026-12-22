@@ -59,7 +59,7 @@ export function OwnTramosView({ client, metrics, router, origin, onStatistics, s
         {routine && sessionRoutines.includes(routine) ? <InsightRow label="Ver sesiones de esta rutina" detail="Resultados frente a la vez anterior, cuando están disponibles"
           spoken="Ver sesiones de esta rutina. Resultados frente a la vez anterior, cuando están disponibles" onPress={() => onSessions(routine)} /> : null}
       </View>
-      <SegmentedControl accessibilityLabel="Qué mirar: ese día o la semana anterior" value={horizon} options={HORIZONS} onChange={value => { haptics.selection(); setHorizon(value); }} />
+      <SegmentedControl accessibilityLabel="Qué mirar: ese día o la semana anterior" value={horizon} options={HORIZONS} onChange={setHorizon} />
       {count === 0 ? <AppText muted>Todavía no hay sesiones con «lo tuyo» armado. Cada ejercicio necesita al menos {data.rules.minBase} veces previas.</AppText> : null}
       {ready.length ? <View testID="own-tramos-ready">
         {clear.map(factor => <FactorRow key={factor.key} factor={factor} count={count} metrics={metrics} onPress={() => open(factor)} />)}

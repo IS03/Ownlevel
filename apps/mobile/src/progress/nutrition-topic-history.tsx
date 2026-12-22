@@ -119,7 +119,7 @@ export function NutritionTopicHistory({ section, report, reference, macro, onDat
     <Heading level={2}>Registros del período</Heading>
     {reference ? <>
       <ChipGroup accessibilityLabel="Período de los registros nutricionales" value={activeSide} options={SIDES}
-        onChange={next => { haptics.selection(); setSide(next); }} />
+        onChange={setSide} />
       <AppText numeric muted variant="footnote">{nutritionRangeLabel(active.range)}</AppText>
     </> : null}
     <Selector accessibilityLabel="Agrupar historial nutricional" value={grouping} options={GROUPINGS}

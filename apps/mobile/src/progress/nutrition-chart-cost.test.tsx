@@ -24,7 +24,7 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/api/nutrition-report', () => ({ ...jest.requireActual<object>('@/api/nutrition-report'), fetchNutritionReport: (c: unknown, q: ReportQuery) => mockReport(c, q) }));
 jest.mock('@/api/progress', () => ({ ...jest.requireActual<object>('@/api/progress'), fetchProgressNutritionTiming: (c: unknown, q: ReportQuery) => mockTiming(c, q) }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useLocalSearchParams: () => ({}), useRouter: () => ({ push: mockPush }),
   useFocusEffect: (callback: () => void | (() => void)) => {
     jest.requireActual<typeof import('react')>('react').useEffect(() => {

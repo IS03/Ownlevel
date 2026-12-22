@@ -1,8 +1,9 @@
 import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { StyleSheet, View, type ViewProps } from 'react-native';
 
 import { layout } from './brand';
 import { AppIcon, appIconSize } from './icons';
+import { PressFeedback } from './press-feedback';
 import { AppText, Button } from './primitives';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -50,17 +51,19 @@ export function SheetHeader({ backLabel = 'Volver', closeDisabled = false, close
         {subtitle ? <AppText muted variant="footnote">{subtitle}</AppText> : null}
       </View>
       {onClose ? (
-        <Pressable
+        <PressFeedback
           accessibilityLabel={closeLabel ?? `Cerrar ${title}`}
           accessibilityRole="button"
           accessibilityState={{ disabled: closeDisabled }}
           disabled={closeDisabled}
           hitSlop={4}
           onPress={onClose}
-          style={({ pressed }) => [styles.close, { backgroundColor: pressed ? colors.border : colors.surfaceRaised }, closeDisabled && styles.disabled]}
+          radius={radius.full}
+          style={[styles.close, { backgroundColor: colors.surfaceRaised }, closeDisabled && styles.disabled]}
+          variant="control"
         >
           <AppIcon color={colors.textMuted} name="close" size={appIconSize.inline} />
-        </Pressable>
+        </PressFeedback>
       ) : null}
     </View>
   );

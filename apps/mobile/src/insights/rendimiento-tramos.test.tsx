@@ -22,7 +22,7 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => undefined,
   useLocalSearchParams: () => mockParams,
 }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 type ReadOptions = Parameters<MobileApiClient['read']>[0];
 const mockRead = jest.fn<(options: ReadOptions) => Promise<MobileApiReadResult<unknown>>>();
 const mockClient = { read: mockRead, request: jest.fn() } as unknown as MobileApiClient;

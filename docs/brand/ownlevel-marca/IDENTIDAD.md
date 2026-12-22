@@ -141,6 +141,7 @@ El check de selección usa el token de marca con mayor contraste sobre cada mues
 ## Movimiento y vibración (80 B · Nativo)
 - **Duraciones:** 200 ms en lo rápido y 300 ms en lo normal. Resorte suave sin rebote visible (damping 28, stiffness 240). Al presionar, el elemento se achica al 95 %.
 - **"Reducir movimiento":** si el usuario lo tiene activado, todo pasa a fundidos.
+- **Al tocar:** velo champagne suave (entra 120 ms, sale 200 ms) y achicar a 98,5 % en filas y tarjetas, 95 % en controles; con Reducir movimiento, solo el velo. Valores derivados de los tokens en `apps/mobile/src/design-system/interaction.ts`.
 - **Vibración por evento:**
 
 | Evento | Vibración |

@@ -70,7 +70,7 @@ jest.mock('@/api', () => ({
   useApiResource: (...args: unknown[]) => mockUseApiResource(...args),
   useMobileApi: () => ({ client: mockClient }),
 }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() } }));
 
 const pushId = '11111111-1111-4111-8111-111111111111';
 const pullId = '22222222-2222-4222-8222-222222222222';

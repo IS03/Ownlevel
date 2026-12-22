@@ -25,7 +25,7 @@ import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements
 import { atmosphere, glowGradient } from './atmosphere';
 import { layout } from './brand';
 import { AppIcon, appIconSize, type AppIconName } from './icons';
-import { pressedStyle, useReduceMotion } from './motion';
+import { PressFeedback } from './press-feedback';
 import { radius, sizes, spacing, typography } from './tokens';
 import { useOwnlevelTheme } from './theme';
 import { useWholeWords } from './whole-words';
@@ -276,7 +276,6 @@ export function Button({
   variant = 'primary',
 }: ButtonProps) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   const blocked = disabled || loading;
   const tone = {
     primary: { background: colors.action, border: colors.action, text: colors.onAction },
@@ -286,7 +285,7 @@ export function Button({
   }[variant];
 
   return (
-    <Pressable
+    <PressFeedback
       accessibilityRole="button"
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel ?? label}
@@ -294,20 +293,21 @@ export function Button({
       disabled={blocked}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
+      radius={capsule ? radius.full : radius.button}
+      style={[
         styles.button,
         capsule && { borderRadius: radius.full },
         variant === 'quiet' && styles.buttonQuiet,
         { backgroundColor: tone.background, borderColor: tone.border },
         blocked && styles.disabled,
-        pressedStyle(pressed && !blocked, reduceMotion),
       ]}
+      variant="control"
     >
       {loading ? <ActivityIndicator color={tone.text} size="small" /> : icon ? <AppIcon color={tone.text} name={icon} size={appIconSize.row} /> : null}
       <AppText numeric={numeric} style={{ color: tone.text }} variant="label">
         {label}
       </AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -418,21 +418,19 @@ export function SectionHeader({
         {subtitle ? <AppText muted variant="subheadline">{subtitle}</AppText> : null}
       </View>
       {actionLabel && onAction ? (
-        <Pressable
+        <PressFeedback
           accessibilityLabel={actionLabel}
           accessibilityRole="button"
           hitSlop={6}
           onPress={onAction}
-          style={({ pressed }) => [
-            styles.sectionAction,
-            { opacity: pressed ? 0.55 : 1 },
-          ]}
+          style={styles.sectionAction}
+          variant="text"
         >
           <AppText style={{ color: colors.primary }} variant="subheadline">
             {actionLabel}
           </AppText>
           <AppIcon color={colors.primary} name="chevronRight" size={appIconSize.inline} />
-        </Pressable>
+        </PressFeedback>
       ) : null}
     </View>
   );
@@ -475,26 +473,25 @@ export function PressableSurface({
 }: PressableSurfaceProps) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable
+    <PressFeedback
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      radius={radius.card}
+      style={[
         styles.surface,
         styles.elevated,
-        {
-          backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
-          borderColor: colors.border,
-        },
+        { backgroundColor: colors.surface, borderColor: colors.border },
         disabled ? styles.disabled : null,
         style,
       ]}
+      variant="card"
     >
       {children}
-    </Pressable>
+    </PressFeedback>
   );
 }
 

@@ -12,7 +12,7 @@ const mockPush = jest.fn(), mockNavigate = jest.fn();
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: mockNavigate }), useLocalSearchParams: () => mockParams }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
-jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
 const initialWindow = Dimensions.get('window');
 afterEach(() => { Dimensions.set({ window: initialWindow, screen: Dimensions.get('screen') }); mockParams = {}; jest.clearAllMocks(); });
 const wrap = (children: React.ReactNode, mode: 'light' | 'dark' = 'light') => render(<OwnlevelThemeProvider initialMode={mode}>{children}</OwnlevelThemeProvider>);

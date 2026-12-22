@@ -1,8 +1,9 @@
 import { Children, Fragment, isValidElement, type PropsWithChildren, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { layout } from './brand';
 import { AppIcon, appIconSize, type AppIconName } from './icons';
+import { PressFeedback } from './press-feedback';
 import { AppText, Separator } from './primitives';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -49,7 +50,7 @@ export function ListRow({
     return <View accessible={Boolean(accessibilityLabel)} accessibilityLabel={accessibilityLabel} style={[styles.row, compact && styles.compact]} testID={testID}>{content}</View>;
   }
   return (
-    <Pressable
+    <PressFeedback
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel ?? title}
       accessibilityRole="button"
@@ -57,10 +58,12 @@ export function ListRow({
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.row, compact && styles.compact, pressed && { backgroundColor: colors.surfaceRaised }, disabled && styles.disabled]}
+      radius={radius.inner}
+      style={[styles.row, compact && styles.compact, disabled && styles.disabled]}
+      variant="row"
     >
       {content}
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -93,7 +96,7 @@ export function LinkRow({
     ? <View style={expanded ? styles.flipped : undefined}><AppIcon color={colors.textMuted} name="chevronDown" size={appIconSize.inline} /></View>
     : <AppIcon color={colors.textMuted} name="chevronRight" size={appIconSize.inline} />;
   return (
-    <Pressable
+    <PressFeedback
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel ?? (value ? `${label}, ${value}` : label)}
       accessibilityRole="button"
@@ -102,7 +105,9 @@ export function LinkRow({
       hitSlop={{ left: spacing.xs, right: spacing.xs }}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.link, pressed && { backgroundColor: colors.surfaceRaised }, disabled && styles.disabled]}
+      radius={radius.inner}
+      style={[styles.link, disabled && styles.disabled]}
+      variant="row"
     >
       {kind === 'back' ? <AppIcon color={colors.textMuted} name="chevronLeft" size={appIconSize.inline} /> : null}
       <View style={[styles.linkText, !stacked && styles.linkInline]}>
@@ -110,7 +115,7 @@ export function LinkRow({
         {value ? <AppText muted numeric={numeric} style={!stacked && styles.linkValue} variant="body">{value}</AppText> : null}
       </View>
       {chevron}
-    </Pressable>
+    </PressFeedback>
   );
 }
 
