@@ -1,6 +1,6 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
+import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, PressFeedback } from '@/design-system';
 import Animated, { FadeIn, FadeInUp, LinearTransition, ZoomIn, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
 import { SessionNextTrigger } from './session-next-trigger';
@@ -140,10 +140,10 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
       <View style={styles.row}><AppText muted style={styles.flex} variant="caption">
         {pendingSet ? pendingLabel(draft.sets, draft.sets.findIndex(set => set.localId === pendingSet)) : 'Series completadas'}
       </AppText>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Historial de ${exercise.nameSnapshot}`} disabled={locked}
+        <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Historial de ${exercise.nameSnapshot}`} disabled={locked}
           onPress={() => { Keyboard.dismiss(); onHistory(id); }} style={[styles.historyTrigger, { opacity: locked ? 0.45 : 1 }]}>
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
-        </Pressable></View>
+        </PressFeedback></View>
       {variant}
       {historyCard}
       {loadPattern && onLoadPattern && contextual && draft.decision === 'maintain' ? <LoadPatternRow pattern={loadPattern} disabled={locked}

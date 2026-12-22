@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeWorkoutStartRoutine } from '@/api/home';
 import type { MobileTrainingResponse } from '@/api/training';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, SkeletonBlock, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens } from '@/design-system';
 import { Capsule, Hero } from '@/home/home-dashboard';
 import { elapsedMinutes, headerDate, WEEKDAY_LETTERS } from '@/home/home-day';
 import type { HomeResource } from '@/home/home-resource';
@@ -74,10 +74,10 @@ function DayColumn({ index, mark, onOpenDay }: { index: number; mark: HubDayMark
     return <View accessible accessibilityLabel={label} style={styles.dayColumn} testID={`training-week-day-${date}`}>{content}</View>;
   }
   return (
-    <Pressable accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" onPress={() => onOpenDay(date)}
-      style={({ pressed }) => [styles.dayColumn, { opacity: pressed ? 0.55 : 1 }]} testID={`training-week-day-${date}`}>
+    <PressFeedback variant="control" radius={radius.inner} accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" onPress={() => onOpenDay(date)}
+      style={styles.dayColumn} testID={`training-week-day-${date}`}>
       {content}
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -98,13 +98,13 @@ function HubRow({ accent = false, accessibilityLabel, icon, onPress, testID, tit
 }) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.55 : 1 }]} testID={testID}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)} accessibilityRole="button" onPress={onPress}
+      style={styles.row} testID={testID}>
       {icon ? <AppIcon color={colors.textMuted} name={icon} size={20} /> : null}
       <AppText numberOfLines={1} style={[styles.flex, accent && { color: colors.primary, fontWeight: '600' }]} variant="body">{title}</AppText>
       {value ? <AppText muted numeric variant="subheadline">{value}</AppText> : null}
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -118,13 +118,14 @@ function NewSessionButton({ onPress }: { onPress: () => void }) {
   const { colors, isDark } = useOwnlevelTheme();
   const text = atmosphere[isDark ? 'dark' : 'light'].accentStrong ?? colors.primary;
   return (
-    <Pressable accessibilityHint="Elegí una rutina o entrená libre" accessibilityLabel="Nueva sesión" accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })} testID="training-new-session">
-      <GlassSurface style={[styles.newSession, { borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.7)' }]} tint={alpha(colors.primary, 0.13)}>
+    // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+    <GlassSurface interactive style={[styles.newSession, { borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.7)' }]} tint={alpha(colors.primary, 0.13)}>
+      <PressFeedback variant="control" radius={radius.button} accessibilityHint="Elegí una rutina o entrená libre" accessibilityLabel="Nueva sesión" accessibilityRole="button" onPress={onPress}
+        style={styles.newSessionHit} testID="training-new-session">
         <AppIcon color={text} name="plus" size={17} />
         <AppText style={{ color: text }} variant="headline">Nueva sesión</AppText>
-      </GlassSurface>
-    </Pressable>
+      </PressFeedback>
+    </GlassSurface>
   );
 }
 
@@ -231,15 +232,15 @@ function ComparisonsEntry({ entry, onCompare }: { entry: ComparisonEntry; onComp
 function CompareRow({ description, icon, onPress, testID, title }: { description: string; icon: AppIconName; onPress: () => void; testID: string; title: string }) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable accessibilityLabel={`${title} ${description}`} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.compareRow, { opacity: pressed ? 0.55 : 1 }]} testID={testID}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityLabel={`${title} ${description}`} accessibilityRole="button" onPress={onPress}
+      style={styles.compareRow} testID={testID}>
       <View style={[styles.compareLead, { backgroundColor: colors.brandSubtle }]}><AppIcon color={colors.primary} name={icon} size={20} /></View>
       <View style={styles.flex}>
         <AppText style={{ color: colors.primary, fontWeight: '600' }} variant="headline">{title}</AppText>
         <AppText muted variant="subheadline">{description}</AppText>
       </View>
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -252,8 +253,8 @@ function RoutineRow({ onOpen, onPlay, routine, sessions, today }: {
   const exercises = `${routine.exerciseCount} ${routine.exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`;
   return (
     <View style={styles.routineRow}>
-      <Pressable accessibilityHint="Abre la rutina" accessibilityLabel={`${routine.name}, ${exercises}${last ? `, ${last}` : ''}`} accessibilityRole="button"
-        onPress={() => onOpen(routine.id)} style={({ pressed }) => [styles.routineLead, { opacity: pressed ? 0.55 : 1 }]} testID={`training-routine-${routine.id}`}>
+      <PressFeedback variant="row" radius={radius.inner} accessibilityHint="Abre la rutina" accessibilityLabel={`${routine.name}, ${exercises}${last ? `, ${last}` : ''}`} accessibilityRole="button"
+        onPress={() => onOpen(routine.id)} style={styles.routineLead} testID={`training-routine-${routine.id}`}>
         <AppIcon color={colors.primary} name="dumbbell" size={20} />
         <View style={styles.flex}>
           <View style={styles.routineName}>
@@ -263,14 +264,14 @@ function RoutineRow({ onOpen, onPlay, routine, sessions, today }: {
           <AppText muted numeric variant="subheadline">{exercises}</AppText>
         </View>
         {last ? <AppText muted variant="subheadline">{last}</AppText> : null}
-      </Pressable>
+      </PressFeedback>
       {/* ▶ asks first (anchored native confirmation), so a stray tap never starts a session. */}
       <View style={styles.play}>
         <StartConfirm onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onPlay(routine.id); }} open={confirming} routineName={routine.name} />
-        <Pressable accessibilityHint="Pide confirmación antes de empezar" accessibilityLabel={`Iniciar ${routine.name}`} accessibilityRole="button" hitSlop={4}
-          onPress={() => setConfirming(true)} style={({ pressed }) => [styles.play, { opacity: pressed ? 0.55 : 1 }]} testID={`training-play-${routine.id}`}>
+        <PressFeedback variant="control" radius={radius.full} accessibilityHint="Pide confirmación antes de empezar" accessibilityLabel={`Iniciar ${routine.name}`} accessibilityRole="button" hitSlop={4}
+          onPress={() => setConfirming(true)} style={styles.play} testID={`training-play-${routine.id}`}>
           <AppIcon color={colors.primary} name="play" size={17} />
-        </Pressable>
+        </PressFeedback>
       </View>
     </View>
   );
@@ -341,8 +342,8 @@ const styles = StyleSheet.create({
   line: { height: StyleSheet.hairlineWidth },
   medium: { fontWeight: '500' },
   nameRow: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  newSession: { alignItems: 'center', borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: spacing.xs,
-    height: 50, justifyContent: 'center', overflow: 'hidden' },
+  newSession: { borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth, height: 50, overflow: 'hidden' },
+  newSessionHit: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.xs, justifyContent: 'center' },
   play: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
   routineDot: { borderRadius: radius.full, height: 8, width: 8 },
   routineLead: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.md, minHeight: 56, paddingVertical: spacing.xs },

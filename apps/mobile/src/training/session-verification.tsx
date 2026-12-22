@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { ActivityIndicator, Alert, Pressable } from 'react-native';
-import { AppIcon, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { ActivityIndicator, Alert } from 'react-native';
+import { AppIcon, brandTokens, useOwnlevelTheme, PressFeedback } from '@/design-system';
 import type { ActiveSessionController, SessionSnapshot } from './active-session-controller';
 
 // The controller's existing notice identifies a failed read, not an uncertain write.
@@ -27,9 +27,9 @@ export function SessionVerification({ controller }: { controller: ActiveSessionC
       ...(!checking && !state.intent && !state.finishing ? [{ text: 'Reintentar lectura', onPress: () => void controller.refresh() }] : []),
     ]);
   };
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Muestra qué se pudo comprobar y cómo recuperarlo."
+  return <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Muestra qué se pudo comprobar y cómo recuperarlo."
     accessibilityState={{ busy: checking }} onPress={inspect}
     style={{ minWidth: brandTokens.layout.minTouch, minHeight: brandTokens.layout.minTouch, alignItems: 'center', justifyContent: 'center' }}>
     {checking ? <ActivityIndicator testID="session-background-sync" size="small" color={colors.textMuted} /> : <AppIcon name="info" size={20} color={colors.textMuted} />}
-  </Pressable>;
+  </PressFeedback>;
 }

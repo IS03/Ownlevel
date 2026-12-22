@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedRef, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summary';
 import { prefetchFinishWeek } from './finish-week';
 import type { QuickSessionHistoryDto, SessionDetailDto } from '@/api/active-session';
-import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, PressFeedback } from '@/design-system';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ActiveSessionController, sessionIntentKey } from './active-session-controller';
@@ -179,7 +179,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   const fallbackHeader = !detail || state.status === 'not_found';
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: (!!closedStatus || fallbackHeader) && (!finishOpen || finishTransitionDone) && !leavingReceipt,
-      headerLeft: fallbackHeader ? () => <Pressable accessibilityRole="button" accessibilityLabel="Volver a Entrenar" onPress={returnToTraining} style={{ minHeight: sizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm }}><AppIcon name="chevronLeft" size={20} color={colors.textMuted} /><AppText>Entrenar</AppText></Pressable> : undefined, headerRight: undefined,
+      headerLeft: fallbackHeader ? () => <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Volver a Entrenar" onPress={returnToTraining} style={{ minHeight: sizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm }}><AppIcon name="chevronLeft" size={20} color={colors.textMuted} /><AppText>Entrenar</AppText></PressFeedback> : undefined, headerRight: undefined,
       title: closedStatus === 'discarded' ? 'Sesión eliminada' : closedStatus ? 'Sesión finalizada' : '' });
   }, [closedStatus, colors.textMuted, fallbackHeader, finishOpen, finishTransitionDone, leavingReceipt, navigation, returnToTraining]);
   useEffect(() => {

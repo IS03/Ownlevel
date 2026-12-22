@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import type { MobileApiClient } from '@/api/client';
 import { fetchRoutineOrder, type InsightsRoutineOrderView, type OrderExercise, type OrderPosition } from '@/api/performance-insights';
 import { isDeniedRead } from '@/api/resource';
-import { AppSheet, AppText, Chip, ExampleFrame, Heading, LinkRow, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
+import { AppSheet, AppText, Chip, ExampleFrame, Heading, LinkRow, PressFeedback, radius, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonRows, SkeletonText, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { useProgressResource } from '@/progress/use-progress-resource';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
@@ -116,9 +116,7 @@ function Step({ position, lens, low, index, scale, onOpen }: { position: OrderPo
 }
 /** A whole row as one button with its own spoken summary: the bar and numbers are read once, not piece by piece. */
 function LinkRowLike({ label, onPress, children }: { label: string; onPress: () => void; children: React.ReactNode }) {
-  const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Abre el ejercicio" onPress={onPress}
-    style={({ pressed }) => pressed ? { backgroundColor: colors.surfaceRaised, borderRadius: 12 } : null}>{children}</Pressable>;
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Abre el ejercicio" onPress={onPress}>{children}</PressFeedback>;
 }
 
 function Cut({ lens, position, loss, delay }: { lens: Lens; position: number; loss: number; delay: number }) {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/build/react-navigation/core/usePreventRemove';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,7 @@ import type { RoutineDetail, RoutineTemplatePayload } from '@/api/routine-editor
 import type { MobileApiMutationResult } from '@/api/results';
 import type { MobileTrainingExercise } from '@/api/exercises';
 import { isDeniedRead } from '@/api/resource';
-import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
+import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, PressFeedback, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { appendExercises, draftFromTargets, isTargetsDirty, targetsFromDraft, templatePayload, validateTargetsDraft, type TargetsDraft } from './routine-editor-model';
@@ -226,8 +226,8 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
       : <View style={styles.group}><AppText variant="footnote">Rutina archivada</AppText><AppText muted variant="footnote">Restaurala desde Opciones de rutina para volver a empezar un entrenamiento.</AppText></View>}
     <View style={styles.sectionHeader} testID="routine-exercises-header" onLayout={event => { headerBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; setFloating(scrollMetrics.current.y >= headerBottom.current + scrollMetrics.current.min); }}>
       <AppText accessibilityRole="header" variant="title2">Ejercicios</AppText>
-      {detail.items.length ? <Pressable accessibilityLabel="Agregar ejercicios" accessibilityRole="button" accessibilityElementsHidden={floating} importantForAccessibility={floating ? 'no-hide-descendants' : 'auto'} disabled={rowDisabled || dragging} onPress={() => openForm('picker')} style={styles.add}>
-        <AppText style={{ color: colors.primary }} variant="headline">+ Agregar</AppText></Pressable> : null}
+      {detail.items.length ? <PressFeedback variant="text" accessibilityLabel="Agregar ejercicios" accessibilityRole="button" accessibilityElementsHidden={floating} importantForAccessibility={floating ? 'no-hide-descendants' : 'auto'} disabled={rowDisabled || dragging} onPress={() => openForm('picker')} style={styles.add}>
+        <AppText style={{ color: colors.primary }} variant="headline">+ Agregar</AppText></PressFeedback> : null}
     </View>
     {!detail.items.length ? <EmptyState title="Todavía no tiene ejercicios" description="Agregá el primero para empezar a armar esta rutina." action={<Button label="Agregar ejercicio" onPress={() => openForm('picker')} />} />
       : <RoutineExerciseList key={`${detail.routine.templateVersion}-${detail.items.map(item => item.routineExerciseId).join('|')}-${listEpoch}`} items={detail.items} disabled={rowDisabled} onOpen={openExercise}
@@ -240,7 +240,7 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
       <RoutineSheetButton label="Agregar ejercicios" icon="plus" accent onPress={() => openForm('picker')} /></Animated.View> : null}
     {notice ? <Animated.View testID="routine-editor-notice" onLayout={event => setNoticeHeight(event.nativeEvent.layout.height)} entering={FadeIn.duration(motionDurations.fast)} exiting={FadeOut.duration(motionDurations.fast)} style={[styles.toast, { bottom: overlayBottom }]}>
       <GlassSurface style={styles.toastSurface}><AppText numeric accessibilityRole={notice.error ? 'alert' : undefined} style={{ flex: 1 }} variant="subheadline">{notice.message}</AppText>
-        {notice.undoActive !== undefined ? <Pressable accessibilityLabel="Deshacer cambio de estado" accessibilityRole="button" disabled={rowDisabled || dragging} onPress={() => { if (notice.undoActive !== undefined) void changeStatus(notice.undoActive); }} style={styles.add}><AppText style={{ color: colors.primary }} variant="headline">Deshacer</AppText></Pressable> : null}
+        {notice.undoActive !== undefined ? <PressFeedback variant="text" accessibilityLabel="Deshacer cambio de estado" accessibilityRole="button" disabled={rowDisabled || dragging} onPress={() => { if (notice.undoActive !== undefined) void changeStatus(notice.undoActive); }} style={styles.add}><AppText style={{ color: colors.primary }} variant="headline">Deshacer</AppText></PressFeedback> : null}
       </GlassSurface></Animated.View> : null}
     {detail && form === 'identity' ? <CreateRoutineSheet identity={routineDuplicateSource(detail)} open pending={pending === 'identity'} onClose={closeAndRefresh} onSubmit={submitIdentity} createIdempotencyKey={createIdempotencyKey} /> : null}
     {form === 'duplicate' && duplicateSource ? <CreateRoutineSheet duplicate={duplicateSource} open pending={pending === 'duplicate'} onClose={closeAndRefresh} onSubmit={submitDuplicate} createIdempotencyKey={createIdempotencyKey} /> : null}

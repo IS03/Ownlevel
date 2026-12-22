@@ -1,9 +1,9 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition, ReduceMotion, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { RoutineDetail } from '@/api/routine-editor';
-import { AppIcon, AppText, GlassSurface, TextField, brandTokens, motionDurations, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, PressFeedback, TextField, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { setOrdinal } from './active-session-model';
 import { addSet, exerciseIdentity, removeSet, routineKnowsSetKinds, toggleAdjustment, toggleRoutineSetKind, type TargetsDraft } from './routine-editor-model';
 import { RoutineEditorSheet } from './routine-editor-sheet';
@@ -49,9 +49,9 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
       <View style={styles.header}>
         <RoutineSheetButton label="Cerrar ejercicio" icon="close" onPress={onClose} disabled={pending} />
         <GlassSurface interactive style={styles.history}>
-          <Pressable accessibilityLabel="Historial del ejercicio" accessibilityRole="button" disabled={pending} onPress={onHistory} style={styles.history}>
+          <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Historial del ejercicio" accessibilityRole="button" disabled={pending} onPress={onHistory} style={styles.history}>
             <AppIcon name="clock" color={colors.textMuted} size={20} /><AppText variant="body">Historial</AppText>
-          </Pressable>
+          </PressFeedback>
         </GlassSurface>
         <RoutineSheetButton label={pending ? 'Guardando…' : 'Guardar objetivos'} icon="checkmark" accent pending={pending} disabled={pending || !dirty} onPress={onSave} />
       </View>
@@ -70,13 +70,13 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
             <Swipeable enabled={!pending && (draft.sets.length > 1 || kinds)} overshootRight={false}
             animationOptions={{ ...brandTokens.motion.spring, reduceMotion: ReduceMotion.System }} childrenContainerStyle={{ backgroundColor: colors.background }}
             renderRightActions={() => <View style={styles.actions}>
-              {kinds ? <Pressable accessibilityLabel={ordinal.warmup ? `Marcar ${label.toLocaleLowerCase('es-AR')} como serie de trabajo` : `Marcar ${label.toLocaleLowerCase('es-AR')} como calentamiento`}
+              {kinds ? <PressFeedback variant="control" radius={radius.button} accessibilityLabel={ordinal.warmup ? `Marcar ${label.toLocaleLowerCase('es-AR')} como serie de trabajo` : `Marcar ${label.toLocaleLowerCase('es-AR')} como calentamiento`}
                 accessibilityRole="button" disabled={pending} onPress={() => toggleKind(index)}
-                style={({ pressed }) => [styles.remove, { backgroundColor: colors.brandSubtle }, pressedStyle(pressed, reduceMotion)]}>
-                <AppText variant="footnote" style={{ color: colors.primary }}>{ordinal.warmup ? 'Serie de trabajo' : 'Calentamiento'}</AppText></Pressable> : null}
-              <Pressable accessibilityLabel={`Quitar ${label.toLocaleLowerCase('es-AR')}`} accessibilityRole="button" disabled={pending || draft.sets.length <= 1}
-                onPress={() => remove(index)} style={({ pressed }) => [styles.remove, { backgroundColor: colors.danger, opacity: draft.sets.length <= 1 ? 0.4 : 1 }, pressedStyle(pressed, reduceMotion)]}>
-                <AppIcon name="trash" color={colors.onPrimary} size={17} /><AppText variant="footnote" style={{ color: colors.onPrimary }}>Quitar</AppText></Pressable>
+                style={[styles.remove, { backgroundColor: colors.brandSubtle }]}>
+                <AppText variant="footnote" style={{ color: colors.primary }}>{ordinal.warmup ? 'Serie de trabajo' : 'Calentamiento'}</AppText></PressFeedback> : null}
+              <PressFeedback variant="control" radius={radius.button} accessibilityLabel={`Quitar ${label.toLocaleLowerCase('es-AR')}`} accessibilityRole="button" disabled={pending || draft.sets.length <= 1}
+                onPress={() => remove(index)} style={[styles.remove, { backgroundColor: colors.danger, opacity: draft.sets.length <= 1 ? 0.4 : 1 }]}>
+                <AppIcon name="trash" color={colors.onPrimary} size={17} /><AppText variant="footnote" style={{ color: colors.onPrimary }}>Quitar</AppText></PressFeedback>
             </View>}>
             <View style={styles.setRow} testID={`routine-set-${index + 1}`}>
               {/* A warm-up shows «C» in grey; the working sets keep 1, 2, 3. */}
@@ -109,17 +109,17 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
 }
 function AdjustmentButton({ label, selected, pending, onPress }: { label: string; selected: boolean; pending: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion(), selection = useSharedValue(selected ? 1 : 0);
+  const selection = useSharedValue(selected ? 1 : 0);
   useEffect(() => { selection.value = withTiming(selected ? 1 : 0, { duration: motionDurations.fast }); }, [selected, selection]);
   const animatedStyle = useAnimatedStyle(() => ({ backgroundColor: interpolateColor(selection.value, [0, 1], [colors.surface, colors.brandSubtle]),
     borderColor: interpolateColor(selection.value, [0, 1], [colors.border, colors.primary]) }));
-  return <Animated.View style={[styles.adjustment, animatedStyle]}><Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled: pending }} disabled={pending}
-    onPress={onPress} style={({ pressed }) => [styles.adjustmentContent, pressedStyle(pressed, reduceMotion)]}>
+  return <Animated.View style={[styles.adjustment, animatedStyle]}><PressFeedback variant="control" radius={radius.button} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected, disabled: pending }} disabled={pending}
+    onPress={onPress} style={styles.adjustmentContent}>
     <Animated.View key={selected ? 'selected' : 'clear'} entering={FadeIn.duration(motionDurations.fast)} exiting={FadeOut.duration(motionDurations.fast)}>
       <AppIcon name={selected ? 'checkmark' : 'plus'} size={17} color={selected ? colors.primary : colors.textMuted} />
     </Animated.View>
     <AppText style={{ color: selected ? colors.primary : colors.text }} variant="headline">{label}</AppText>
-  </Pressable></Animated.View>;
+  </PressFeedback></Animated.View>;
 }
 function RestSection({ draft, pending, onChange, error }: { draft: TargetsDraft; pending: boolean; onChange: (draft: TargetsDraft) => void; error?: string }) {
   const { colors } = useOwnlevelTheme();
@@ -134,12 +134,12 @@ function RestSection({ draft, pending, onChange, error }: { draft: TargetsDraft;
   const bodyStyle = useAnimatedStyle(() => ({ height: reduceMotion ? (expanded ? height : 0) : height * reveal.value, opacity: reveal.value }));
   const arrowStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
   return <View style={[styles.rest, { backgroundColor: colors.surface }]}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Cambiar descanso" accessibilityState={{ expanded, disabled: pending }} disabled={pending}
-      onPress={() => { Keyboard.dismiss(); setExpanded(value => !value); }} style={({ pressed }) => [styles.restRow, pressed && { opacity: 0.7 }]}>
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel="Cambiar descanso" accessibilityState={{ expanded, disabled: pending }} disabled={pending}
+      onPress={() => { Keyboard.dismiss(); setExpanded(value => !value); }} style={styles.restRow}>
       <AppIcon name="clock" color={colors.textMuted} size={20} /><AppText style={styles.restTitle} variant="body">Descanso</AppText>
       <AppText muted numeric variant="subheadline">{draft.restMin || draft.restMax ? `${draft.restMin || '—'} – ${draft.restMax || '—'}` : 'Sin descanso'}</AppText>
       <Animated.View style={arrowStyle}><AppIcon name="chevronRight" color={colors.textMuted} size={17} /></Animated.View>
-    </Pressable>
+    </PressFeedback>
     <Animated.View style={[styles.restWindow, bodyStyle]} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
       <View style={styles.preparedRest} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
         <PreparedRestPicker draft={draft} disabled={pending} onChange={changeRest} />

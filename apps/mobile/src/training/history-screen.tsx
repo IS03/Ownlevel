@@ -6,7 +6,7 @@ import { settledWrites } from '@/api/confirmed-read-cache';
 import { readHistorySession } from '@/api/history-session';
 import type { MobileApiClient } from '@/api/client';
 import { fetchTrainingDay, fetchTrainingHistory, fetchTrainingHistoryExercises, fetchTrainingHistoryMonth, type TrainingHistoryExercise, type TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, BlockError, EmptyState, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonText } from '@/design-system';
+import { AppIcon, AppText, BlockError, EmptyState, PressFeedback, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonText } from '@/design-system';
 import { formatDuration } from '@/home/format';
 import { historyReturnParams } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -79,7 +79,7 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
   const { state, reload } = useFocusedRead(load);
   const header = <View style={styles.dayHeader}>
     <AppText variant="title2">{historyDayLabel(date, today)}</AppText>
-    <Pressable accessibilityRole="button" hitSlop={8} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></Pressable>
+    <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></PressFeedback>
   </View>;
   if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? <Skeleton label="Cargando el día"><SkeletonRows count={2} /></Skeleton>
     : <BlockError message="No pudimos cargar este día." onRetry={() => void reload()} testID="history-day-error" />}</View>;
@@ -193,8 +193,8 @@ function ExerciseRow({ exercise, onPress, divided }: { exercise: TrainingHistory
   const { colors } = useOwnlevelTheme();
   const identity = [exercise.muscleLabel ?? exercise.muscleGroup, exercise.implement].filter(Boolean).join(' · ');
   const mark = exercise.lastMark ? exerciseSetLabel({ actualWeightKg: exercise.lastMark.weightKg, actualReps: exercise.lastMark.reps }, exercise.weightMode ?? 'Peso total') : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}. ${mark ? `Última marca ${mark}` : 'Sin marca'}${exercise.lastDate ? `, ${shortDate(exercise.lastDate)}` : ''}`}
-    onPress={onPress} testID={`history-exercise-${exercise.id}`} style={({ pressed }) => [styles.exerciseRow, pressed ? { backgroundColor: colors.surfaceRaised } : null]}>
+  return <PressFeedback variant="row" radius={0} accessibilityRole="button" accessibilityLabel={`${exercise.name}. ${mark ? `Última marca ${mark}` : 'Sin marca'}${exercise.lastDate ? `, ${shortDate(exercise.lastDate)}` : ''}`}
+    onPress={onPress} testID={`history-exercise-${exercise.id}`} style={styles.exerciseRow}>
     {divided ? <View style={[styles.exerciseDivider, { backgroundColor: colors.border }]} /> : null}
     <View style={styles.flex}>
       <AppText numberOfLines={2} variant="headline">{exercise.name}</AppText>
@@ -205,7 +205,7 @@ function ExerciseRow({ exercise, onPress, divided }: { exercise: TrainingHistory
       {exercise.lastDate ? <AppText muted numeric variant="footnote">{shortDate(exercise.lastDate)}</AppText> : null}
     </View>
     <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** HI3: search + muscle chips like the library, Recientes / A–Z, last mark on the right. */

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, findNodeHandle, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 import { useRouter } from 'expo-router';
 import { insightsSessionHref } from '@/insights/navigation';
@@ -7,7 +7,7 @@ import Animated, { FadeIn, LinearTransition, useAnimatedRef } from 'react-native
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { LinkRow, AppIcon, AppText, brandTokens, Heading, ScrollScreen, Surface, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, brandTokens, Heading, PressFeedback, ScrollScreen, Surface, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { formatTimeRange } from '@/home/format';
 import { compactWeekdayDate } from './history-model';
 import { trainingRoutineColor } from './routine-colors';
@@ -35,9 +35,9 @@ function ExerciseRow({ exercise, open, first, onToggle, onOpenExercise }: {
   </View> : null;
   return <Animated.View layout={reduced ? undefined : LinearTransition.duration(brandTokens.motion.duration.base)}
     style={[!first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} testID={`completed-exercise-${exercise.id}`}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ expanded: open }}
       accessibilityLabel={`${exercise.name}. ${exercise.line}${status ? `. ${status.label === '=' ? 'igual que la última vez' : status.label}` : ''}`}
-      onPress={onToggle} style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]} testID={`revisit-toggle-${exercise.id}`}>
+      onPress={onToggle} style={styles.row} testID={`revisit-toggle-${exercise.id}`}>
       {/* Name and sets share one line ("NOMBRE · 90×10 · 90×9 kg"): opening drops only the sets, the name stays put. */}
       <View style={styles.flex}>
         <AppText variant="headline" style={exercise.done ? null : { color: colors.textMuted }}>{exercise.name}
@@ -46,7 +46,7 @@ function ExerciseRow({ exercise, open, first, onToggle, onOpenExercise }: {
       </View>
       {status && !large ? statusText : null}
       <View style={[styles.chevron, open && styles.flipped]}><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></View>
-    </Pressable>
+    </PressFeedback>
     {open ? <Animated.View entering={FadeIn.duration(reduced ? brandTokens.motion.duration.fast : brandTokens.motion.duration.base)} style={styles.expanded} testID={`revisit-detail-${exercise.id}`}>
       {exercise.identity ? <AppText muted variant="footnote">{exercise.identity}</AppText> : null}
       {exercise.sets.map(set => <View key={set.setNumber} style={styles.set} accessible
@@ -59,11 +59,11 @@ function ExerciseRow({ exercise, open, first, onToggle, onOpenExercise }: {
         {set.before ? <AppText muted numeric variant="footnote">antes {set.before}</AppText> : null}
       </View>)}
       {exercise.note ? <AppText muted style={styles.italic}>“{exercise.note}”</AppText> : null}
-      {onOpenExercise ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver historial de ${exercise.name}`} onPress={() => onOpenExercise(exercise.exerciseId)}
+      {onOpenExercise ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Ver historial de ${exercise.name}`} onPress={() => onOpenExercise(exercise.exerciseId)}
         style={styles.link} testID={`completed-exercise-history-${exercise.id}`}>
         <AppText variant="subheadline" style={[styles.strong, { color: colors.primary }]}>Ver historial del ejercicio</AppText>
         <AppIcon name="chevronRight" color={colors.primary} size={17} />
-      </Pressable> : null}
+      </PressFeedback> : null}
     </Animated.View> : null}
   </Animated.View>;
 }
@@ -172,20 +172,20 @@ export function CompletedSessionView({ detail, finished, onHome, onTraining, onO
           <AppText muted numeric style={styles.muscleCount} variant="footnote">{count}</AppText>
         </View>;
       })}
-      {extraMuscles > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: allMuscles }}
+      {extraMuscles > 0 ? <PressFeedback variant="text" accessibilityRole="button" accessibilityState={{ expanded: allMuscles }}
         accessibilityLabel={allMuscles ? `Mostrar sólo los ${FIRST_MUSCLES} grupos principales` : `Ver ${extraMuscles} ${extraMuscles === 1 ? 'grupo muscular' : 'grupos musculares'} más`}
         onPress={() => setAllMuscles(value => !value)} style={styles.more} testID="revisit-muscles-toggle">
         <AppText muted numeric variant="headline">{allMuscles ? 'Mostrar menos' : `+ ${extraMuscles} ${extraMuscles === 1 ? 'grupo' : 'grupos'} más`}</AppText>
-      </Pressable> : null}
+      </PressFeedback> : null}
     </View> : null}
     {/* The rows animate their own moves; the section moves with them, so opening the muscle list never overlaps its heading. */}
     <Animated.View layout={reduced ? undefined : LinearTransition.duration(brandTokens.motion.duration.base)} style={styles.section}>
       <Heading level={2}>Ejercicios</Heading>
       <View>{shown.map((exercise, index) => <ExerciseRow key={exercise.id} exercise={exercise} first={index === 0} open={openIds.has(exercise.id)}
         onToggle={() => toggle(exercise.id)} onOpenExercise={onOpenExercise} />)}</View>
-      {shown.length < model.exercises.length ? <Pressable accessibilityRole="button" onPress={() => setShowAll(true)} style={styles.more} testID="revisit-show-all">
+      {shown.length < model.exercises.length ? <PressFeedback variant="text" accessibilityRole="button" onPress={() => setShowAll(true)} style={styles.more} testID="revisit-show-all">
         <AppText muted variant="headline">+ {model.exercises.length - shown.length} {model.exercises.length - shown.length === 1 ? 'ejercicio' : 'ejercicios'} más</AppText>
-      </Pressable> : null}
+      </PressFeedback> : null}
     </Animated.View>
     {variants ? <Animated.View layout={reduced ? undefined : LinearTransition.duration(brandTokens.motion.duration.base)} style={styles.variants}
       onLayout={event => { variantsY.current = event.nativeEvent.layout.y; if (reviewPending.current) goToVariants(); }}>
