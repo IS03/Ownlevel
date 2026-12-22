@@ -5,7 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { ProgressHabitWeek, ProgressMetricHabit } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, BlockError, PressFeedback, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, BlockError, PressFeedback, SkeletonBlock, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 
 import { homeMetricIcon } from './home-metric-icons';
@@ -64,7 +64,7 @@ export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStar
         </View>
         <View style={styles.value}>
           {arrow ? <AppText muted testID={`home-habit-${item.id}-direction`} variant="body">{arrow}</AppText> : null}
-          <AppText numeric style={styles.number} variant="title2">{value}</AppText>
+          <AnimatedNumber value={item.average} format={n => formatValue(n, item.unit, item.valueType)} style={styles.number} variant="title2" />
         </View>
       </PressFeedback>;
     })}

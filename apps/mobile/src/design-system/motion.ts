@@ -8,14 +8,18 @@ import { motion } from './brand';
 export const motionDurations = motion.duration;
 export const pressScale = motion.pressScale;
 
+/** The last answer of the system: a screen that mounts later starts from it, so nothing moves in the frames before it is asked again. */
+let lastKnown = false;
+
 export function useReduceMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  const [reduced, setReduced] = useState(lastKnown);
   useEffect(() => {
     let alive = true;
+    const update = (value: boolean) => { lastKnown = value; if (alive) setReduced(value); };
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then(value => { if (alive) setReduced(value); })
+      .then(update)
       .catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setReduced);
+    const subscription = AccessibilityInfo.addEventListener?.('reduceMotionChanged', update);
     return () => { alive = false; subscription?.remove(); };
   }, []);
   return reduced;

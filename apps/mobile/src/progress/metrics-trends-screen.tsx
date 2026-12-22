@@ -6,7 +6,7 @@ import { isDeniedRead } from '@/api/resource';
 import { nutritionToday } from '@/nutrition/day-format';
 import { useMobileApi } from '@/api';
 import { fetchProgressMetrics, progressRequestKey, type ProgressMetrics } from '@/api/progress';
-import { AppIcon, AppText, Button, Heading, GlassPressTarget, UnavailableState, brandTokens, spacing, useOwnlevelTheme, usePullRefresh, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, Button, Heading, GlassPressTarget, UnavailableState, brandTokens, spacing, useOwnlevelTheme, usePullRefresh, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { MetricTrendChart, type MetricInspection, type MetricPointSelection } from './metric-trend-chart';
 import { ProgressRow } from './progress-row';
@@ -59,7 +59,8 @@ function Detail({ data, inspection }: { data: ProgressMetrics; inspection: Metri
   const stacked = !figuresFitInRow({ texts: stats.map(x => x.value), width, fontScale, variant: 'headline' });
   return <>
     <View style={styles.numbers} testID="metric-trend-summary" onLayout={onLayout}>
-      <AppText numeric variant="largeTitle" accessibilityLabel={s.average === null ? 'Sin dato' : undefined}>{s.average === null ? '—' : v(s.average)}</AppText>
+      {/* Between metrics of another unit it switches: steps counting down in hours would be no reading of either. */}
+      <AnimatedNumber key={`${m.unit}|${m.valueType}`} value={s.average} format={v} variant="largeTitle" accessibilityLabel={v(s.average)} />
       <AppText muted variant="caption">Promedio diario</AppText>
       <AppText numeric muted>{s.registeredDays} de {s.eligibleDays} días con dato{low ? ' · pocos para un promedio' : ''}</AppText>
     </View>

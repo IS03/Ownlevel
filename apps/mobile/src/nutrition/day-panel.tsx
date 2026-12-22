@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
-import { AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppIconName } from '@/design-system';
 import { homeMetricIcon } from '@/home/home-metric-icons';
 import { amount } from './day-format';
 import { NutritionSectionHeading } from './day-controls';
@@ -12,8 +12,10 @@ import { NutritionDayDetails, metricValue, type DayContextAction } from './day-d
 import { canWriteDay } from './day-write-model';
 import { canEditDayMetric } from './metric-entry-model';
 import { NutritionCalorieRing, ringDrawnTurns } from './day-rings';
-import { useTweenedNumber } from './use-tweened-number';
 import {useMetricPresentations} from '@/metrics/presentation-provider';
+
+/** The ring and its number count together. */
+const RING_COUNT = brandTokens.motion.duration.slow + 150;
 
 function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }: {
   title: string; value: string; target?: string; actionLabel?: string; icon: AppIconName; onPress?: () => void; metric?: NutritionDayMetric;
@@ -24,7 +26,7 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
   const goal = metric?.target ?? null;
   // Past the goal the ring draws base + current lap: draining starts from that drawing, never from the raw count (18.000 / 8.000).
   const drawn = useCallback((value: number) => goal !== null && goal > 0 ? goal * ringDrawnTurns(value / goal) : value, [goal]);
-  const shown = useTweenedNumber(metric?.value ?? null, undefined, { fromEmpty: true, toEmpty: true, drawn });
+  const shown = useTweenedNumber(metric?.value ?? null, RING_COUNT, { fromEmpty: true, toEmpty: true, drawn });
   const bump = useSharedValue(1);
   const [last, setLast] = useState(metric?.value ?? null);
   if ((metric?.value ?? null) !== last) {
@@ -43,7 +45,9 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
     <View style={styles.cellText}>
       <AppText muted variant="caption">{title}</AppText>
       {/* The goal always has its own line (#510): the cell is the same height with or without a reading, so the icon never moves. */}
-      <AppText numeric variant="headline" accessibilityLabel={value === 'Sin dato' ? 'Sin dato' : undefined}>{value === 'Sin dato' ? '—' : value}</AppText>{target ? <AppText muted numeric variant="caption">{target}</AppText> : null}
+      {/* The number counts with its ring (same start, same duration), but a missing reading is «—» at once while the ring still drains. */}
+      {metric ? <AnimatedNumber value={metric.value} format={n => metricValue(metric, n)} duration={RING_COUNT} variant="headline" accessibilityLabel={value} />
+        : <AppText numeric variant="headline" accessibilityLabel={value === 'Sin dato' ? 'Sin dato' : undefined}>{value === 'Sin dato' ? '—' : value}</AppText>}{target ? <AppText muted numeric variant="caption">{target}</AppText> : null}
     </View>
   </>;
   // The shared press response (champagne veil + a small shrink); the cell keeps its place, so the content never moves.

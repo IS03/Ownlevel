@@ -9,7 +9,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import type { MobileApiClient } from '@/api/client';
 import { fetchProgressBody, progressRequestKey, type ProgressBody, type ProgressBodyMetric } from '@/api/progress';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, PressFeedback, SegmentedControl, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppSheet, AppText, Button, Chip, GlassSurface, Heading, PressFeedback, SegmentedControl, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useNutritionStages } from '@/stages/stages-provider';
 import { chartBands } from './stages-model';
 import { FittedChart } from './fitted-chart';
@@ -89,7 +89,7 @@ function Selected({ metric, excluded, storedZeros = [], selectedDate, onSelect, 
   return <View style={styles.section} testID="body-trend-summary" onLayout={onLayout}>
     {safeSummary && metric.last ? <View testID="body-trend-figures" style={[styles.numbers, stacked && styles.stackedNumbers]}>
       <View style={styles.grow} accessible accessibilityLabel={`Último registro: ${lastText}, ${day(metric.last.date)}`}>
-        <AppText numeric variant="largeTitle">{lastText}</AppText>
+        <AnimatedNumber value={metric.last.value} format={n => formatValue(n, metric.unit)} variant="largeTitle" />
         <AppText muted numeric variant="footnote">último registro · {day(metric.last.date)}</AppText>
       </View>
       {changeText !== null && metric.change !== null ? <>

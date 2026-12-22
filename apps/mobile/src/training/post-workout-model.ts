@@ -17,11 +17,15 @@ export type PostWorkoutHero =
 export type PostWorkoutRow = { id: string; kind: 'improvement' | 'added'; title: string; detail: string };
 export type PostWorkoutModel = {
   /** The routine's clean name (or «Entrenamiento»); `announcement` keeps the saved confirmation for VoiceOver. */
-  title: string; announcement: string; line: string; compactLine: string; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
+  title: string; announcement: string; line: string; compactLine: string;
+  /** `line` in parts: what counts up (sets, volume) apart from what never does (the day and the duration). */
+  figures: { lead: string; sets: number; volumeKg: number | null }; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
 };
 
 const MAX_ROWS = 3;
 const number = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);
+/** "24 series". */
+export const setsLabel = (value: number) => plural(value, 'serie', 'series');
 const plural = (value: number, one: string, many: string) => `${number(value)} ${value === 1 ? one : many}`;
 /** "A", "A y B", "A, B y C", "A, B y 2 más". */
 function list(names: string[]) {
@@ -52,6 +56,9 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
   const compactLine = [sessionDuration(finished.startedAt, finished.endedAt), plural(finished.completedSetCount, 'serie', 'series')].filter(Boolean).join(' · ');
   const line = [compactWeekdayDate(finished.logDate), compactLine, volume].filter(Boolean).join(' · ');
 
+  const figures = { lead: [compactWeekdayDate(finished.logDate), sessionDuration(finished.startedAt, finished.endedAt)].filter(Boolean).join(' · '),
+    sets: finished.completedSetCount, volumeKg: volume ? data!.volumeKg : null };
+
   const records = data?.highlights.filter(item => item.kind === 'record') ?? [];
   const recordIds = new Set(records.map(item => item.exerciseId));
   const markOf = (item: (typeof records)[number]) => exerciseSetLabel({ actualWeightKg: item.mark.weightKg, actualReps: item.mark.reps }, item.weightMode);
@@ -80,7 +87,7 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
   const added = (finished.routineAdditions ?? []).filter(item => item.outcome === 'added').map(item => ({
     id: `added-${item.sessionExerciseId}`, kind: 'added' as const, title: `${item.name} se sumó a ${finished.name}`, detail: 'Va a estar en tu próxima sesión' }));
   return {
-    title: finished.routineId ? finished.name : 'Entrenamiento', announcement: finished.routineId ? `${finished.name} guardado` : 'Entrenamiento guardado', line, compactLine, hero,
+    title: finished.routineId ? finished.name : 'Entrenamiento', announcement: finished.routineId ? `${finished.name} guardado` : 'Entrenamiento guardado', line, compactLine, figures, hero,
     rows: [...improved, ...added].slice(0, MAX_ROWS), feelings: sessionFeelings(finished.metadata), note: finished.metadata.notes?.trim() || null,
   };
 }

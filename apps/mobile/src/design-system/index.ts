@@ -23,6 +23,7 @@ export {
   UnavailableState,
 } from './primitives';
 export type { AppTextVariant, ButtonVariant } from './primitives';
+export { AnimatedNumber, useTweenedNumber } from './animated-number';
 export { TextField } from './form';
 export { SearchField } from './search-field';
 export { Chip, ChipGroup, SegmentedControl } from './selection';

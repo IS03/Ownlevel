@@ -5,7 +5,7 @@ import { useMobileApi } from '@/api';
 import { fetchNutritionReport, reportQueryKey, type NutritionReport, type ReportQuery } from '@/api/nutrition-report';
 import { fetchProgressNutritionTiming, progressRequestKey } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, Button, UnavailableState, spacing, typography, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, Button, UnavailableState, spacing, typography, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import type { DateRange } from './progress-range';
 import { nutritionRangeLabel } from './nutrition-topic-comparison';
@@ -91,7 +91,7 @@ function ReportContent({ report, reference, referenceRange, selection, onSelect,
       : `${formatValue(previous, unit, 'integer')}${stat.value !== null ? `, diferencia ${formatDelta(Math.round(stat.value) - Math.round(previous), unit, 'integer')}` : ''}` : null;
     const name = i === 0 ? 'Calorías' : 'Proteína';
     const label = `${name}: ${value === null ? 'sin dato' : `${formatValue(stat.value, unit, 'integer')} por día`}${target ? `. Objetivo histórico promedio ${target}` : ''}${spokenVersus ? `. ${compareText}: ${spokenVersus}` : ''}`;
-    return { key, value, caption: i === 0 ? 'kcal por día' : 'proteína por día', label };
+    return { key, value, number: stat.value, format: (n: number) => formatValue(n, i === 0 ? null : 'g', 'integer'), caption: i === 0 ? 'kcal por día' : 'proteína por día', label };
   });
   const stacked = !figuresFitInRow({ texts: figures.map(f => f.value ?? '—'), width, fontScale, variant: 'heroNumber' });
   const missingDays = report.coverage.missingDays;
@@ -111,7 +111,7 @@ function ReportContent({ report, reference, referenceRange, selection, onSelect,
         <View testID="nutrition-progress-figures" style={[styles.primary, stacked && styles.stacked]}>
           {figures.map(f => (
             <View key={f.key} testID={`nutrition-progress-${f.key}`} style={styles.grow} accessible accessibilityLabel={f.label}>
-              <AppText numeric variant={f.key === 'calories' ? 'heroNumber' : 'title2'}>{f.value ?? '—'}</AppText>
+              <AnimatedNumber value={f.number} format={f.format} variant={f.key === 'calories' ? 'heroNumber' : 'title2'} />
               <AppText muted variant="footnote">{f.caption}</AppText>
             </View>
           ))}

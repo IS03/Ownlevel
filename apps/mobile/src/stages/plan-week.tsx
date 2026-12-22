@@ -14,6 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import {
+  AnimatedNumber,
   AppSheet,
   AppText,
   Chip,
@@ -25,7 +26,6 @@ import {
   useReduceMotion,
   brandTokens,
 } from "@/design-system";
-import { useTweenedNumber } from "@/nutrition/use-tweened-number";
 import { NutritionGlassButton } from "@/nutrition/day-controls";
 import {
   applyDays,
@@ -47,17 +47,15 @@ export function PlanNumber({
   large?: boolean;
   unit?: string;
 }) {
-  const shown = useTweenedNumber(value, 300);
   const { colors } = useOwnlevelTheme();
   return (
-    <AppText
-      numeric
+    <AnimatedNumber
+      value={value}
+      format={(n) => `${formatNumber(n)}${unit}`}
       variant={large ? "title1" : "footnote"}
       muted={suggested}
       style={suggested ? undefined : { color: colors.primary }}
-    >
-      {shown === null ? "—" : `${formatNumber(shown)}${unit}`}
-    </AppText>
+    />
   );
 }
 function DayColumn({

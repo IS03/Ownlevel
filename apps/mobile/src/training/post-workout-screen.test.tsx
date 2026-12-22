@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionSetDto } from '@/api/active-session';
@@ -88,7 +88,9 @@ describe('the receipt screen', () => {
     const view = wrap({ readSummary: async () => { if (state === 'throw') throw new Error('offline'); return { status: 'unavailable', reason: 'network', meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' } }; } });
     await act(async () => {});
     expect(view.getByText('PUSH')).toBeTruthy(); expect(view.queryByTestId(/post-workout-hero/)).toBeNull();
-    expect(view.getByTestId('post-workout-line').props.children).toBe('Mié 30 sept · 1 h 04 min · 24 series');
+    expect(view.getByTestId('post-workout-line').props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series');
+    // The figures count up once, from zero; the day and the duration never do.
+    await waitFor(() => expect(view.getByTestId('post-workout-line-text')).toHaveTextContent('Mié 30 sept · 1 h 04 min · 24 series'));
   });
   it('plays the week first (the seven days at once), then the page comes up without it; a tap skips it', async () => {
     const week: FinishWeek = { sessions: 4, days: ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04']

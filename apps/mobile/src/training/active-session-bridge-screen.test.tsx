@@ -874,7 +874,7 @@ describe('native finish screen (M3.4-2)', () => {
     jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: completedDetail(), meta });
     fireEvent.press(view.getByRole('button', { name: 'Finalizar entrenamiento' }));
     expect(view.queryByText('Quitar')).toBeNull(); // Re-tapping a value clears it; no extra control shifts the layout.
-    expect(view.getByText('320')).toBeTruthy(); expect(view.getByText('kg de volumen')).toBeTruthy();
+    expect(view.getByLabelText('320')).toBeTruthy(); expect(view.getByText('kg de volumen')).toBeTruthy();
     fireEvent.press(view.getByTestId('summary-energyLevel-4'));
     expect(view.queryByTestId('finish-details-toggle')).toBeNull(); // #473: every optional answer is already on the sheet.
     fireEvent(view.getByTestId('summary-painLevel-slider'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
@@ -885,7 +885,7 @@ describe('native finish screen (M3.4-2)', () => {
     expect(mockTrigger.mock.calls.filter(([event]) => event === 'workoutComplete')).toHaveLength(1);
     expect(view.getByTestId('post-workout-screen')).toBeTruthy(); expect(view.getByText('Entrenamiento')).toBeTruthy(); expect(view.queryByText('Entrenamiento guardado')).toBeNull();
     const sheet = within(view.getByTestId('post-workout-screen'));
-    expect(sheet.getByTestId('post-workout-line').props.children).toMatch(/1 serie\b/);
+    expect(sheet.getByTestId('post-workout-line').props.accessibilityLabel).toMatch(/1 serie\b/);
     expect(sheet.getByLabelText('Energía: 4 de 5')).toBeTruthy(); expect(sheet.getByLabelText('Dolor: 0 de 10')).toBeTruthy();
     expect(sheet.queryByLabelText(/Rendimiento/)).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Ver sesión' }));
