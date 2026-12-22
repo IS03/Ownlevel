@@ -105,8 +105,10 @@ function unavailable(dto: ProgressConnections, key: ConnectionStory['key']) {
 let mockTransform: (d: ProgressConnections) => ProgressConnections;
 let mockFailure: boolean, mockPending: boolean, mockDenied: boolean;
 let mockReleases: (() => void)[];
+let mockOverviewFailure: boolean, mockOverviewPending: boolean, mockOverviewReleases: (() => void)[];
 beforeEach(() => { clearConfirmedReads(mockClient as never);
-  jest.clearAllMocks(); mockTransform = d => d; mockFailure = false; mockPending = false; mockDenied = false; mockReleases = [];
+  jest.clearAllMocks(); mockParams = {}; mockTransform = d => d; mockFailure = false; mockPending = false; mockDenied = false; mockReleases = [];
+  mockOverviewFailure = false; mockOverviewPending = false; mockOverviewReleases = [];
   mockRead.mockImplementation(async options => {
     const url = new URL(options.path, 'https://www.ownlevel.fit');
     const range = { start: url.searchParams.get('from')!, end: url.searchParams.get('to')! };
@@ -114,10 +116,12 @@ beforeEach(() => { clearConfirmedReads(mockClient as never);
     const connections = url.pathname.endsWith('/connections');
     if (connections && mockDenied) return { status: 'unauthorized' as const, meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' as const } };
     if (connections && mockFailure) return lost;
+    if (!connections && mockOverviewFailure) return lost;
     const result = () => {
       const raw = connections ? mockTransform(fixture(range, previous)) : overview(range, previous);
       const parsed = options.parse(raw); return parsed === undefined ? lost : ok(parsed);
     };
+    if (!connections && mockOverviewPending) return new Promise(resolve => { mockOverviewReleases.push(() => resolve(result())); });
     return connections && mockPending ? new Promise(resolve => { mockReleases.push(() => resolve(result())); }) : result();
   });
 });
@@ -175,6 +179,45 @@ describe('connections client and independent resource', () => {
     expect(view.queryByTestId('connection-protein_strength')).toBeNull();
     await act(async () => mockReleases[1]()); await flush();
     expect(view.getByTestId('connection-protein_strength')).toBeTruthy();
+  });
+  const toWeek = async (view: Awaited<ReturnType<typeof open>>) => {
+    fireEvent.press(view.getByTestId('progress-period-caption')); fireEvent.press(view.getByTestId('progress-unit-week')); await flush();
+  };
+  const hidden = { includeHiddenElements: true };
+  it('keeps the previous stories only next to the summary of their own period', async () => {
+    const view = await open(); mockPending = true; mockOverviewPending = true;
+    await toWeek(view);
+    expect(view.getByTestId('overview-reading', hidden)).toBeTruthy();
+    expect(view.getByTestId('connection-protein_strength', hidden)).toBeTruthy();
+    // The new summary lands first: the old stories do not stay under the new period's name.
+    await act(async () => mockOverviewReleases[0]()); await flush();
+    expect(view.queryByTestId('connection-protein_strength', hidden)).toBeNull();
+    expect(view.getByTestId('connections-loading')).toBeTruthy();
+    await act(async () => mockReleases[0]()); await flush();
+    expect(view.getByTestId('connection-protein_strength')).toBeTruthy();
+  });
+  it.each([['after the summary', {}], ['first, opened from the portada', { focus: 'connections' }]] as [string, Record<string, string>][])(
+    'never keeps the stories of a period whose summary failed (%s)', async (_, params) => {
+      mockParams = params; mockOverviewFailure = true;
+      const view = await open();
+      expect(view.getByText('No pudimos cargar tu progreso')).toBeTruthy();
+      mockOverviewFailure = false; mockPending = true;
+      await toWeek(view);
+      expect(view.getByTestId('overview-reading')).toBeTruthy();
+      expect(view.queryByTestId('connection-protein_strength', hidden)).toBeNull();
+      expect(view.getByTestId('connections-loading')).toBeTruthy();
+      await act(async () => mockReleases[0]()); await flush();
+      expect(view.getByTestId('connection-protein_strength')).toBeTruthy();
+    });
+  it('a quick second change never brings back stories of an older period than the summary shown', async () => {
+    const view = await open(); mockPending = true;
+    await toWeek(view); // the week's summary lands, its stories do not
+    expect(view.getByTestId('connections-loading')).toBeTruthy();
+    mockOverviewPending = true;
+    fireEvent.press(view.getByTestId('progress-period-caption')); fireEvent.press(view.getByTestId('progress-unit-year')); await flush();
+    expect(view.getByTestId('overview-reading', hidden)).toBeTruthy(); // the week's summary, dimmed
+    expect(view.queryByTestId('connection-protein_strength', hidden)).toBeNull(); // the month's stories stay out
+    expect(view.getByTestId('connections-loading')).toBeTruthy();
   });
   it('a failed connection read leaves the overview usable and retries only its own resource', async () => {
     mockFailure = true; const view = await open();

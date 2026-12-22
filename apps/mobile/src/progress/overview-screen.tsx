@@ -131,7 +131,11 @@ export function ProgressPeriodOverviewScreen() {
   const stagesDetail = stagesRowDetail(useNutritionStages()?.state.list) ?? 'Tus planes, uno al lado del otro';
   const load = useCallback((c: NonNullable<typeof client>, signal: AbortSignal) => fetchProgressOverview(c, query, signal, compare), [query, compare]);
   const { state: status, data, isPrevious, refresh } = useCachedRead(client, 'overview', progressRequestKey(query, compare), load, { keepPrevious: true });
-  const connections = useProgressConnections();
+  const stories = useProgressConnections();
+  // The previous stories only stay beside the previous summary of exactly their period. If that summary never loaded, the new one
+  // already landed, or a quick second change left each on a different period, they go back to their placeholder.
+  const samePrevious = isPrevious && data?.period.start === stories.data?.period.start && data?.period.end === stories.data?.period.end;
+  const connections = stories.isPrevious && !samePrevious ? { ...stories, data: undefined, isPrevious: false } : stories;
   // Opened from «Lo que se movió junto» on the portada: the same section, same period and same reads, shown first.
   const focusConnections = useLocalSearchParams<{ focus?: string }>().focus === 'connections';
   const refreshAll = () => { void Promise.all([refresh(), connections.refresh()]); };
