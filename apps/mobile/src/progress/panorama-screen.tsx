@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { useDeniedReads } from '@/api/use-denied-reads';
 import type { ProgressEditorialFinding, ProgressOverview, ProgressDestination, ProgressSpark } from '@/api/progress';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { AppIcon, AppText, BlockError, Button, GlassSurface, brandTokens, radius, useOwnlevelTheme, ChipGroup, SegmentedControl, SkeletonBlock, UnavailableState, spacing, usePullRefresh, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, BlockError, Button, GlassSurface, PressFeedback, brandTokens, radius, useOwnlevelTheme, ChipGroup, SegmentedControl, SkeletonBlock, UnavailableState, spacing, usePullRefresh, useReduceMotion } from '@/design-system';
 import { exactPeriodRange } from '@/insights/period-model';
 import { progressStateForRange, shortRange, type DateRange } from './progress-range';
 import { usePanoramaReads } from './panorama-resource';
@@ -86,11 +86,11 @@ export function ProgressPanorama({ data, onOpen, points = {}, onPoint = () => un
   return <>
     <PanoramaAtlas data={data} daily={daily} onOpen={openArea} />
     <GlassSurface style={styles.pointsControl}>
-      <Pressable testID="panorama-points-toggle" accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={expanded ? 'Ocultar puntos del resumen' : 'Ver puntos del resumen'}
+      <PressFeedback variant="row" radius={radius.button} testID="panorama-points-toggle" accessibilityRole="button" accessibilityState={{ expanded }} accessibilityLabel={expanded ? 'Ocultar puntos del resumen' : 'Ver puntos del resumen'}
         onPress={() => { haptics.selection(); onToggle(); }} style={styles.pointsButton}>
         <AppIcon name="activity" size={20} color={colors.primary} /><AppText variant="headline" style={styles.grow}>Puntos del resumen</AppText>
         <View style={{ transform: [{ rotate: expanded ? '180deg' : '0deg' }] }}><AppIcon name="chevronDown" size={17} color={colors.textMuted} /></View>
-      </Pressable>
+      </PressFeedback>
     </GlassSurface>
     {expanded ? <View style={styles.expanded} testID="panorama-points">
       <Selector accessibilityLabel="Qué mirar en el resumen" value={kind} options={[{ value: 'training', label: 'Entrenar' }, { value: 'weight', label: 'Peso' }, { value: 'nutrition', label: 'Nutrición' }]}

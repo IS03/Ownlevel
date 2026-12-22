@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { AppIcon, AppText, Button, Surface, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { AppIcon, AppText, Button, PressFeedback, Surface, radius, useOwnlevelTheme, useFieldSurface } from '@/design-system';
 import type { MealController, MealEditorState } from './meal-controller';
 import { validateMealDraft } from './meal-form-model';
 import { MealSheet, mealShown, mealSheetStyles as shared } from './meal-sheet';
@@ -51,11 +51,11 @@ export function ManualMealEntry({ controller, state, done = false }: { controlle
     <View style={styles.titleRow}>
       <View style={styles.flex}>{input('title', 'Título')}</View>
       {/* The optional detail lives behind a note button beside the name. */}
-      <Pressable accessibilityRole="button" accessibilityLabel={note || draft.description ? 'Detalle de la comida' : 'Agregar detalle opcional'} accessibilityState={{ disabled: locked, expanded: note || !!draft.description }}
+      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={note || draft.description ? 'Detalle de la comida' : 'Agregar detalle opcional'} accessibilityState={{ disabled: locked, expanded: note || !!draft.description }}
         disabled={locked} onPress={() => setNote(v => !v || !!draft.description)} hitSlop={4}
         style={[styles.noteButton, { backgroundColor: note || draft.description ? colors.brandSubtle : colors.surface }, locked && { opacity: 0.4 }]} testID="manual-meal-note">
         <AppIcon name="note" color={note || draft.description ? colors.primary : colors.textMuted} size={20} />
-      </Pressable>
+      </PressFeedback>
     </View>
     {note || draft.description ? input('description', 'Descripción') : null}
     <Pressable accessible={false} onPress={() => focus('calories')} style={styles.caloriesBand}>

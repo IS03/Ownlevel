@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppText, GlassSurface, TransientNotice, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion, type NoticePlacement } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, PressFeedback, TransientNotice, brandTokens, spacing, useOwnlevelTheme, type NoticePlacement } from '@/design-system';
 
 export type ToastState = 'info' | 'pending' | 'done';
 
@@ -18,24 +18,27 @@ export function NutritionToast({ message, state = 'info', action, onClose, close
 
 const styles = StyleSheet.create({
   pillDock: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  pill: { minHeight: brandTokens.layout.minTouch, borderRadius: brandTokens.radius.full, overflow: 'hidden', flexDirection: 'row', alignItems: 'center',
-    gap: spacing.sm, paddingHorizontal: spacing.lg },
+  pill: { minHeight: brandTokens.layout.minTouch, borderRadius: brandTokens.radius.full, overflow: 'hidden' },
+  pillHit: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
 });
 
 /** Discreet glass pill above the tab bar, only while another day is shown: back to today in one tap. */
 export function TodayPill({ onPress, onHeight }: { onPress: () => void; onHeight?: (height: number) => void }) {
-  const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(), reduced = useReduceMotion();
+  const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets();
   return <View pointerEvents="box-none" testID="nutrition-today-dock" onLayout={event => onHeight?.(event.nativeEvent.layout.height)}
     style={[styles.pillDock, { bottom: insets.bottom + spacing.sm }]}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Volver a hoy" onPress={onPress} testID="nutrition-today-pill"
-      style={({ pressed }) => pressedStyle(pressed, reduced)}>
+    <View>
       {/* The glass reads a fixed backing, never magnified letters from the scrolling meal beneath it. */}
       <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="nutrition-today-backing"
         style={[StyleSheet.absoluteFill, { borderRadius: brandTokens.radius.full, backgroundColor: colors.background }]} />
+      {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
       <GlassSurface style={styles.pill}>
-        <AppIcon name="calendar" color={colors.primary} size={17} />
-        <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Hoy</AppText>
+        <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel="Volver a hoy" onPress={onPress} testID="nutrition-today-pill"
+          style={styles.pillHit}>
+          <AppIcon name="calendar" color={colors.primary} size={17} />
+          <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Hoy</AppText>
+        </PressFeedback>
       </GlassSurface>
-    </Pressable>
+    </View>
   </View>;
 }

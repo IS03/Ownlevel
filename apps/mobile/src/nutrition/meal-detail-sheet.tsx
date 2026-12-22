@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NutritionDayMeal, NutritionNutrientTotal } from '@/api/nutrition-day';
-import { AppIcon, AppSheet, AppText, GlassSurface, brandTokens, pressedStyle, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
+import { AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, brandTokens, useAppSheetDismiss, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { amount } from './day-format';
 import { mealShown } from './meal-sheet';
@@ -25,12 +25,13 @@ export function dayShare(value: number | null, total: NutritionNutrientTotal, en
 export type MealDetailActions = { onEdit?: () => void; onRepeat?: () => void; onSave?: () => void; onDelete?: () => void };
 
 function Action({ icon, label, primary, onPress }: { icon: AppIconName; label: string; primary?: boolean; onPress: () => void }) {
-  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const { colors } = useOwnlevelTheme();
   const body = <View style={styles.actionBody}><AppIcon name={icon} color={primary ? colors.onAction : colors.primary} size={20} />
     <AppText variant="headline" style={{ color: primary ? colors.onAction : colors.text }}>{label}</AppText></View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.action, pressedStyle(pressed, reduced)]}>
-    {primary ? <View style={[styles.actionFill, { backgroundColor: colors.action }]}>{body}</View> : <GlassSurface interactive style={styles.actionFill}>{body}</GlassSurface>}
-  </Pressable>;
+  const press = (style: object | object[]) => <PressFeedback variant="control" radius={brandTokens.radius.button} surface={primary ? 'fill' : 'default'} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={style}>{body}</PressFeedback>;
+  // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+  return primary ? press([styles.action, styles.actionFill, { backgroundColor: colors.action }])
+    : <GlassSurface interactive style={[styles.action, styles.actionGlass]}>{press(styles.actionFill)}</GlassSurface>;
 }
 function Share({ label, share, color }: { label: string; share: number; color: string }) {
   const { colors } = useOwnlevelTheme();
@@ -130,6 +131,6 @@ const styles = StyleSheet.create({
   shares: { gap: 8 }, share: { flexDirection: 'row', alignItems: 'center', gap: 12 }, shareLabel: { width: 76 },
   track: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' }, bar: { height: 6, borderRadius: 3 }, percent: { minWidth: 44, textAlign: 'right' },
   note: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: brandTokens.radius.inner, alignItems: 'flex-start' },
-  actions: { flexDirection: 'row', gap: 8 }, action: { flex: 1 },
+  actions: { flexDirection: 'row', gap: 8 }, action: { flex: 1 }, actionGlass: { borderRadius: brandTokens.radius.button, overflow: 'hidden' },
   actionFill: { minHeight: 64, borderRadius: brandTokens.radius.button, alignItems: 'center', justifyContent: 'center' }, actionBody: { alignItems: 'center', gap: 4, paddingVertical: 10 },
 });

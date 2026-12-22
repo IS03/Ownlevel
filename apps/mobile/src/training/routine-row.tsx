@@ -25,7 +25,7 @@ function SwipeAction({ full, label, onPress, start, translation, width }: {
   const { colors } = useOwnlevelTheme();
   useAnimatedReaction(() => isFullRoutineSwipe(translation.value, width), value => { runOnJS(full)(value); }, [full, width]);
   return (
-    <PressFeedback variant="row" radius={0} accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
+    <PressFeedback variant="row" radius={0} surface={start ? 'fill' : 'default'} accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
       style={[styles.action, { backgroundColor: start ? colors.action : colors.surfaceRaised }]}>
       <AppIcon color={start ? colors.onAction : colors.text} name={start ? 'playFilled' : 'archive'} size={20} />
       <AppText style={{ color: start ? colors.onAction : colors.text }} variant="footnote">{label}</AppText>

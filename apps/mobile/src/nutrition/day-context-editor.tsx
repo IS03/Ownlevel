@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSheet, AppText, Button, brandTokens, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
+import { AppSheet, AppText, Button, PressFeedback, brandTokens, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
 import { dayWriteDraft } from './day-write-model';
@@ -114,9 +114,9 @@ function ContextForm({ controller, state, running, initialField }: { controller:
           {/* The origin follows the draft: a value written equal to the automatic one is still personal. */}
           {raw ? <AppText variant="subheadline" style={styles.originText}>Personalizado{auto === null ? '' : <AppText muted numeric variant="subheadline"> · automático {amount(auto, 'kcal')}</AppText>}</AppText>
             : <AppText muted variant="subheadline" style={styles.originText}>Automático · según tu plan</AppText>}
-          {editable && raw ? <Pressable accessibilityRole="button" accessibilityLabel={`Volver al automático: ${SHORT[field].toLowerCase()}`} onPress={() => controller.changeContext(field, '')} style={styles.link}>
+          {editable && raw ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Volver al automático: ${SHORT[field].toLowerCase()}`} onPress={() => controller.changeContext(field, '')} style={styles.link}>
             <AppText variant="subheadline" style={{ color: colors.primary }}>Volver al automático</AppText>
-          </Pressable> : null}
+          </PressFeedback> : null}
         </View>
         {state.errors[field] ? <AppText accessibilityRole="alert" variant="footnote" style={{ color: colors.danger }}>{state.errors[field]}</AppText> : null}
       </> : <AppText accessibilityRole="alert">No hay una lectura confirmada del contexto. Conservamos el borrador.</AppText>}

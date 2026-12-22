@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { useMobileApi } from '@/api';
 import { isDeniedRead } from '@/api/resource';
@@ -8,7 +8,7 @@ import { isUuid, SUPPLEMENT_ICON_KEYS } from '@/api/supplements';
 import { fetchSupplementHistory, historyReadKey, type HistoryDay, type SupplementHistory } from '@/api/supplements-history';
 import { useCachedRead } from '@/api/use-cached-read';
 import {
-  AppIcon, AppText, BlockError, Button, EmptyState, Heading, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader,
+  AppIcon, AppText, BlockError, Button, EmptyState, Heading, LinkRow, ListGroup, ListRow, PressFeedback, radius, ScrollScreen, SectionHeader,
   SegmentedControl, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, spacing, UnavailableState, useOwnlevelTheme,
 } from '@/design-system';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
@@ -37,10 +37,10 @@ function DaySheet({ date, supplementId, onClose }: { date: string; supplementId:
 function Stepper({ label, previous, next }: { label: string; previous: (() => void) | null; next: (() => void) | null }) {
   const { colors } = useOwnlevelTheme();
   const arrow = (name: 'chevronLeft' | 'chevronRight', text: string, onPress: (() => void) | null, testID: string) => (
-    <Pressable accessibilityLabel={text} accessibilityRole="button" accessibilityState={{ disabled: !onPress }} disabled={!onPress}
+    <PressFeedback variant="control" radius={radius.full} accessibilityLabel={text} accessibilityRole="button" accessibilityState={{ disabled: !onPress }} disabled={!onPress}
       onPress={() => { triggerHaptic('stepperChange'); onPress?.(); }} style={[styles.arrow, !onPress && styles.off]} testID={testID}>
       <AppIcon color={colors.textMuted} name={name} size={20} />
-    </Pressable>
+    </PressFeedback>
   );
   return (
     <View style={styles.stepper}>

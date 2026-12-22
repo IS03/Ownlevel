@@ -1,8 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { Alert, FlatList, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { LinearTransition, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import { AppIcon, AppSheet, AppText, SaveButton, Surface, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, PressFeedback, SaveButton, Surface, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { QUICK_PINS_MAX, type QuickOption } from '@/api/nutrition-quick';
 import type { QuickPinsController, QuickPinsDraftBase, QuickPinsState } from './quick-pins-controller';
@@ -99,8 +99,8 @@ function EditorBody({ controller, state, saved, start, saving, locked, onSaving,
 
   const header = <View style={styles.top}>
     <View style={styles.bar}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Cancelar" onPress={() => dismiss()} disabled={locked}
-        accessibilityState={{ disabled: locked }} style={styles.barButton} testID="quick-pins-cancel"><AppText variant="body" style={{ color: colors.text }}>Cancelar</AppText></Pressable>
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cancelar" onPress={() => dismiss()} disabled={locked}
+        accessibilityState={{ disabled: locked }} style={styles.barButton} testID="quick-pins-cancel"><AppText variant="body" style={{ color: colors.text }}>Cancelar</AppText></PressFeedback>
       <AppText accessibilityRole="header" variant="headline" style={styles.title}>Fijadas</AppText>
       <SaveButton compact label="Guardar" accessibilityLabel="Guardar fijadas" state={busy ? 'saving' : 'idle'}
         disabled={!dirty || !editable || conflict} onPress={() => void save()} testID="quick-pins-save" />
@@ -110,23 +110,23 @@ function EditorBody({ controller, state, saved, start, saving, locked, onSaving,
       {decidable ? <>
         <AppText muted variant="footnote">Guardadas: {state.confirmed?.items.length ? names(state.confirmed.items.map(item => item.id)) : 'ninguna'}.</AppText>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" onPress={useSaved} style={styles.action} testID="quick-pins-use-saved"><AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Usar las guardadas</AppText></Pressable>
-          <Pressable accessibilityRole="button" onPress={keepMine} style={styles.action} testID="quick-pins-keep-mine"><AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Seguir con mi versión</AppText></Pressable>
+          <PressFeedback variant="text" accessibilityRole="button" onPress={useSaved} style={styles.action} testID="quick-pins-use-saved"><AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Usar las guardadas</AppText></PressFeedback>
+          <PressFeedback variant="text" accessibilityRole="button" onPress={keepMine} style={styles.action} testID="quick-pins-keep-mine"><AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Seguir con mi versión</AppText></PressFeedback>
         </View>
       </> : awaiting ? <AppText muted variant="footnote" testID="quick-pins-editor-reading">Leyendo tus fijadas guardadas… Tu borrador sigue acá.</AppText> : <>
         {/* Without a confirmed reading there is nothing true to choose against: say so, keep the draft, offer only the read. */}
         <AppText muted variant="footnote" testID="quick-pins-editor-unreadable">No pudimos leer tus fijadas guardadas. Tu borrador sigue acá; no se guardó nada.</AppText>
         <View style={styles.actions}>
-          <Pressable accessibilityRole="button" accessibilityState={{ disabled: reading, busy: reading }} disabled={reading} onPress={() => void reread()} style={styles.action} testID="quick-pins-reread">
-            <AppText variant="subheadline" style={{ color: reading ? colors.textMuted : colors.primary, fontWeight: '600' }}>{reading ? 'Leyendo…' : 'Volver a leer'}</AppText></Pressable>
+          <PressFeedback variant="text" accessibilityRole="button" accessibilityState={{ disabled: reading, busy: reading }} disabled={reading} onPress={() => void reread()} style={styles.action} testID="quick-pins-reread">
+            <AppText variant="subheadline" style={{ color: reading ? colors.textMuted : colors.primary, fontWeight: '600' }}>{reading ? 'Leyendo…' : 'Volver a leer'}</AppText></PressFeedback>
         </View>
       </>}
     </Surface> : null}
     {state.phase === 'uncertain' ? <Surface style={styles.notice} testID="quick-pins-editor-uncertain">
       <AppText accessibilityLiveRegion="polite" variant="footnote">{state.message}</AppText>
       <View style={styles.actions}>
-        {state.availability === 'ok' ? <Pressable accessibilityRole="button" onPress={() => void controller.recover().then(settled)} style={styles.action} testID="quick-pins-editor-recover">
-          <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Comprobar</AppText></Pressable> : null}
+        {state.availability === 'ok' ? <PressFeedback variant="text" accessibilityRole="button" onPress={() => void controller.recover().then(settled)} style={styles.action} testID="quick-pins-editor-recover">
+          <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Comprobar</AppText></PressFeedback> : null}
       </View>
     </Surface> : null}
     {!conflict && state.phase !== 'uncertain' && state.error && state.message ? <AppText accessibilityLiveRegion="polite" muted variant="footnote" testID="quick-pins-editor-error">{state.message}</AppText> : null}
@@ -155,13 +155,13 @@ const ChoiceRow = memo(function ChoiceRow({ option, pinned, disabled, onToggle }
   const { colors } = useOwnlevelTheme();
   return <View style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
     <View style={styles.text}><AppText variant="body">{option.name}</AppText><AppText muted numeric variant="footnote">{shown(option.calories)} kcal</AppText></View>
-    <Pressable accessibilityRole="button" accessibilityLabel={pinned ? `Quitar ${option.name} de fijadas` : `Fijar ${option.name}`} accessibilityState={{ selected: pinned, disabled }}
+    <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={pinned ? `Quitar ${option.name} de fijadas` : `Fijar ${option.name}`} accessibilityState={{ selected: pinned, disabled }}
       accessibilityHint={disabled && !pinned ? `Ya tenés ${QUICK_PINS_MAX} fijadas.` : undefined} disabled={disabled} onPress={() => onToggle(option.source.id)}
       style={styles.control} testID={`quick-pins-choice-${option.source.id}`}>
       <View style={[styles.disc, { backgroundColor: pinned ? colors.action : colors.brandSubtle, opacity: disabled ? 0.4 : 1 }]}>
         <AppIcon name="pin" size={20} color={pinned ? colors.onAction : colors.primary} />
       </View>
-    </Pressable>
+    </PressFeedback>
   </View>;
 });
 
@@ -212,9 +212,9 @@ function DraftRow({ id, name, detail, gone, index, count, disabled, order, onMov
         testID={`quick-pins-draft-label-${id}`}>
         <AppText muted={gone} variant="body">{name}</AppText><AppText muted numeric variant="footnote">{detail}</AppText>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${name} de fijadas`} disabled={disabled} onPress={onRemove} style={styles.control} testID={`quick-pins-remove-${id}`}>
+      <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Quitar ${name} de fijadas`} disabled={disabled} onPress={onRemove} style={styles.control} testID={`quick-pins-remove-${id}`}>
         <AppIcon name="minus" size={20} color={disabled ? colors.textMuted : colors.text} />
-      </Pressable>
+      </PressFeedback>
     </View>
   </Animated.View>;
 }

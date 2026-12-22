@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, BlockError, Button, Skeleton, SkeletonRows, UnavailableState, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, BlockError, Button, PressFeedback, Skeleton, SkeletonRows, UnavailableState, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { DEFAULT_MEAL_MOMENT_BANDS, MEAL_MOMENT_BAND_KEYS, type MealMomentBands } from '@/api/nutrition-moment-bands';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
@@ -110,29 +110,31 @@ export function MealMomentsScreen() {
 }
 
 /** A clock moved in half hours (also reused by Ajustes → Avisos for a reminder's time). */
-export function Stepper<T>({ label, value, valueTestID, prefix, earlier, later, writable, onChange, reduceMotion }: {
+export function Stepper<T>({ label, value, valueTestID, prefix, earlier, later, writable, onChange }: {
   label: string; value: number; valueTestID?: string; prefix?: string; earlier: T | null; later: T | null;
-  writable: boolean; onChange: (next: T) => void; reduceMotion: boolean;
+  writable: boolean; onChange: (next: T) => void;
+  /** Unused since the shared press response (PressFeedback reads Reduce Motion itself); kept for existing callers. */
+  reduceMotion: boolean;
 }) {
   const move = (next: T | null) => { if (next && writable) { triggerHaptic('stepperChange'); onChange(next); } };
   return <View style={styles.stepper} accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ text: spokenClock(value) }}
     accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
     onAccessibilityAction={event => { const next = event.nativeEvent.actionName === 'increment' ? later : earlier; if (next && writable) onChange(next); }}>
-    <StepButton icon="minus" label={`${label}, media hora antes`} disabled={!writable || !earlier} onPress={() => move(earlier)} reduceMotion={reduceMotion} />
+    <StepButton icon="minus" label={`${label}, media hora antes`} disabled={!writable || !earlier} onPress={() => move(earlier)} />
     <View style={styles.clock}>
       {prefix ? <AppText muted variant="caption">{prefix}</AppText> : null}
       <AppText numeric variant="title2" testID={valueTestID}>{clockOf(value)}</AppText>
     </View>
-    <StepButton icon="plus" label={`${label}, media hora después`} disabled={!writable || !later} onPress={() => move(later)} reduceMotion={reduceMotion} />
+    <StepButton icon="plus" label={`${label}, media hora después`} disabled={!writable || !later} onPress={() => move(later)} />
   </View>;
 }
 
-function StepButton({ icon, label, disabled, onPress, reduceMotion }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void; reduceMotion: boolean }) {
+function StepButton({ icon, label, disabled, onPress }: { icon: 'plus' | 'minus'; label: string; disabled: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.step, { backgroundColor: colors.surface, opacity: disabled ? 0.4 : 1 }, pressedStyle(pressed, reduceMotion)]}>
+  return <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.step, { backgroundColor: colors.surface, opacity: disabled ? 0.4 : 1 }]}>
     <AppIcon name={icon} size={17} color={colors.text} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** The day from 00 to 24 h with the four moments in steps of one hue and their names on top; the hours without a moment are a dashed gap, not a band. */

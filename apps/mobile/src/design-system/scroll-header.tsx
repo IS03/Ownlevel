@@ -1,10 +1,11 @@
 import { cloneElement, useContext, useState, type ReactElement } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type RefreshControlProps, type ScrollViewProps } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type RefreshControlProps, type ScrollViewProps } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { layout, typeScale } from './brand';
 import { GlassSurface, useReduceTransparency } from './glass';
 import { AppIcon, appIconSize } from './icons';
+import { PressFeedback } from './press-feedback';
 import { Heading, ScrollScreen } from './primitives';
 import { ScrollEdgeBlur } from './scroll-edge';
 import { radius, spacing } from './tokens';
@@ -52,9 +53,12 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
     <ScrollEdgeBlur visible={scrolled} opaque height={headerHeight + (reduceTransparency ? spacing.md : spacing.sm)} fade={spacing.md} testID="detail-scroll-edge" />
     <View testID="detail-header" pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
       <View testID="detail-header-bar" pointerEvents="box-none" style={[styles.bar, { minHeight: minimum }]} onLayout={event => setMeasured(event.nativeEvent.layout.height)}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Volver" testID="detail-header-back" onPress={onBack}>
-          <GlassSurface interactive style={styles.back}><AppIcon name="chevronLeft" color={colors.text} size={appIconSize.row} /></GlassSurface>
-        </Pressable>
+        {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
+        <GlassSurface interactive style={styles.back}>
+          <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Volver" testID="detail-header-back" onPress={onBack} style={styles.backHit}>
+            <AppIcon name="chevronLeft" color={colors.text} size={appIconSize.row} />
+          </PressFeedback>
+        </GlassSurface>
         <Heading level={2} style={styles.title}>{title}</Heading>
       </View>
     </View>
@@ -66,4 +70,5 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: layout.screenPadding, paddingVertical: spacing.xs },
   title: { flex: 1 },
   back: { width: layout.minTouch, height: layout.minTouch, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  backHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { DatePicker } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
 import { accessibilityLabel, datePickerStyle, environment, labelsHidden, tint } from '@expo/ui/swift-ui/modifiers';
 
-import { AppIcon, AppSheet, AppText, GlassSurface, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { inputNutritionDate, parseInputNutritionDate } from '@/nutrition/day-format';
 
 import { formatBodyDate } from './body-model';
@@ -30,10 +30,13 @@ export function BodyDateField({ value, today, editable, onChange, error, compact
   return <View style={styles.wrap}>
     <View style={styles.row}>
       <AppText variant="body" style={styles.grow}>Fecha</AppText>
-      {editable ? compactLabel ? <Pressable accessibilityLabel={`Fecha: ${label}`} accessibilityRole="button"
-        onPress={() => { Keyboard.dismiss(); setOpen(true); }}>
-        <GlassSurface interactive style={styles.control}><AppText numeric>{label}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></GlassSurface>
-      </Pressable> : picker(false)
+      {editable ? compactLabel ? <GlassSurface interactive style={styles.controlShape}>
+        {/* The press response lives inside the glass: the glass itself is never scaled (Diseño 2.0). */}
+        <PressFeedback variant="control" radius={radius.chip} accessibilityLabel={`Fecha: ${label}`} accessibilityRole="button"
+          onPress={() => { Keyboard.dismiss(); setOpen(true); }} style={styles.control}>
+          <AppText numeric>{label}</AppText><AppIcon name="chevronDown" color={colors.textMuted} size={17} />
+        </PressFeedback>
+      </GlassSurface> : picker(false)
       : <AppText muted numeric variant="body" accessibilityLabel={`Fecha: ${compactLabel ? label : full}`}>{compactLabel ? label : full}</AppText>}
     </View>
     {open && compactLabel && editable ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar fecha" style={{ backgroundColor: colors.background }}>
@@ -47,6 +50,7 @@ const styles = StyleSheet.create({
   wrap: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: spacing.md },
   grow: { flex: 1 },
+  controlShape: { borderRadius: radius.chip },
   control: { flexDirection: 'row', alignItems: 'center', minHeight: sizes.touchTarget, borderRadius: radius.chip, paddingHorizontal: spacing.md, gap: spacing.sm },
   picker: { alignItems: 'stretch', padding: spacing.lg },
 });

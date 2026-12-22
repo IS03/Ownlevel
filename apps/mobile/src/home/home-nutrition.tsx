@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AppIcon, AppText, BlockError, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, BlockError, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
 import { formatDecimal, formatInteger } from './format';
@@ -148,7 +148,7 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
   const hint = remaining ? 'Tocá para ver calorías y proteína consumidas' : 'Tocá para ver calorías y proteína restantes';
   return (
     <View>
-      <Pressable accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
+      <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
         accessibilityLabel={remaining && left ? `${calorieLabel}: ${left.value} kcal, objetivo ${formatInteger(target!)}` : `Calorías consumidas: ${consumed}${target !== null && left ? ` de ${formatInteger(target)} kcal, ${left.value} ${left.label}` : ' kcal'}`}
         style={styles.calories} testID="home-calories">
         <View style={styles.numberRow}>
@@ -158,19 +158,19 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
         </View>
         <NutritionSwitchText alternate={left ? over ? 'Calorías por encima del objetivo' : 'Calorías restantes' : 'Calorías consumidas'} color={band.textMuted}
           progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-calorie-label" value="Calorías consumidas" variant="subheadline" />
-      </Pressable>
+      </PressFeedback>
       <View style={styles.caloriesBar}>
         {target !== null ? (
           <HomeBar gradient={gradient('calories')} color={tones.calories[1]} fraction={target > 0 ? n.calories / target : 1} height={8} testID="home-calorie-bar" track={band.track} />
         ) : (
-          <Pressable accessibilityRole="button" hitSlop={8} onPress={onConfigure} style={styles.link}>
+          <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} onPress={onConfigure} style={styles.link}>
             <AppText style={{ color: colors.primary }} variant="subheadline">Configurá tu objetivo de calorías</AppText>
             <AppIcon color={colors.primary} name="chevronRight" size={15} />
-          </Pressable>
+          </PressFeedback>
         )}
       </View>
       <View style={styles.protein}>
-        <Pressable accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
+        <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
           accessibilityLabel={`${proteinLabel}: ${remaining && proteinLeft !== null ? proteinLeft : protein}${proteinTarget !== null ? ` de ${formatDecimal(proteinTarget)} g` : ' g'}`} testID="home-protein">
           <View style={styles.proteinRow}>
             <NutritionSwitchText alternate={proteinTarget !== null ? proteinOver ? 'Proteína por encima' : 'Proteína restante' : 'Proteína'}
@@ -180,7 +180,7 @@ function NutritionBody({ band, colors, n, onConfigure, today }: {
               progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-protein-value"
               value={proteinTarget !== null ? `${protein} / ${formatDecimal(proteinTarget)} g` : `${protein} g`} variant="headline" />
           </View>
-        </Pressable>
+        </PressFeedback>
         {proteinTarget !== null ? (
           <View style={styles.proteinBar}>
             <HomeBar gradient={gradient('protein')} color={tones.protein[1]} fraction={proteinTarget > 0 ? n.proteinG / proteinTarget : 1} height={5} testID="home-protein-bar" track={band.track} />

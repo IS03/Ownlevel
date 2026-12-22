@@ -1,5 +1,5 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
 
 /** A row that opens something. With large text its label and value stack and wrap instead of squeezing (IDENTIDAD.md, Dynamic Type). */
 export function InsightRow({ label, detail, value, spoken, expanded, onPress, heading = false, muted = false }: {
@@ -7,10 +7,9 @@ export function InsightRow({ label, detail, value, spoken, expanded, onPress, he
 }) {
   const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
-  const reduced = useReduceMotion();
   const stacked = fontScale > 1.3;
-  return <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress}
-    style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={expanded === undefined ? undefined : { expanded }} onPress={onPress}
+    style={[styles.row, { borderColor: colors.border }]}>
     <View style={[styles.content, stacked && styles.stacked]}>
       <View style={!stacked ? styles.text : undefined}>
         <AppText muted={muted} variant={heading ? 'headline' : 'body'}>{label}</AppText>
@@ -19,7 +18,7 @@ export function InsightRow({ label, detail, value, spoken, expanded, onPress, he
       {value === undefined ? null : <AppText muted numeric variant="subheadline" style={!stacked ? styles.value : undefined}>{value}</AppText>}
     </View>
     <AppIcon color={colors.textMuted} name={expanded === undefined ? 'chevronRight' : expanded ? 'chevronDown' : 'chevronRight'} size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 const styles = StyleSheet.create({

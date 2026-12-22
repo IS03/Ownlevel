@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppSheet, AppText, Button, GlassSurface, useAppSheetDismiss, pressedStyle, useOwnlevelTheme, useReduceMotion, brandTokens, type AppIconName } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, GlassSurface, PressFeedback, useAppSheetDismiss, useOwnlevelTheme, brandTokens, type AppIconName } from '@/design-system';
 import type { NutritionDayMetric } from '@/api/nutrition-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
@@ -15,12 +15,13 @@ import { MetricDuration } from './metric-duration';
 function SheetControl({ label, icon, disabled, accent, pending, onPress }: {
   label: string; icon: 'close' | 'checkmark'; disabled: boolean; accent?: boolean; pending?: boolean; onPress: () => void;
 }) {
-  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
-  return <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress} style={({ pressed }) => pressedStyle(pressed, reduced)}>
-    <GlassSurface interactive style={[styles.control, accent && { backgroundColor: colors.action }, disabled && !pending && { opacity: 0.4 }]}>
+  const { colors } = useOwnlevelTheme();
+  // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+  return <GlassSurface interactive style={[styles.control, accent && { backgroundColor: colors.action }, disabled && !pending && { opacity: 0.4 }]}>
+    <PressFeedback variant="control" radius={brandTokens.radius.full} surface={accent ? 'fill' : 'default'} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress} style={styles.controlHit}>
       {pending ? <ActivityIndicator color={accent ? colors.onAction : colors.text} /> : <AppIcon name={icon} color={accent ? colors.onAction : colors.text} size={20} />}
-    </GlassSurface>
-  </Pressable>;
+    </PressFeedback>
+  </GlassSurface>;
 }
 /** iOS moves a constant-size sheet with the keyboard, never an animated layout spacer. */
 function KeyboardMetricSheet(props: ComponentProps<typeof AppSheet>) {
@@ -236,7 +237,8 @@ const styles = StyleSheet.create({
   sheet: { maxHeight: '90%', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 8 },
   content: { padding: 16, gap: 16 }, header: { flexDirection: 'row', alignItems: 'center', gap: 12 }, mode: { marginTop: 8 },
   // Name and day sit a little above the buttons' center line.
-  title: { flex: 1, gap: 4, alignSelf: 'flex-start', marginTop: -6 }, center: { textAlign: 'center' }, control: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  title: { flex: 1, gap: 4, alignSelf: 'flex-start', marginTop: -6 }, center: { textAlign: 'center' }, control: { width: 44, height: 44, borderRadius: 999, overflow: 'hidden' },
+  controlHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   numberRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingTop: 8 },
   number: { fontSize: brandTokens.typeScale.heroNumber.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center', minWidth: 32, minHeight: 64, padding: 0 }, status: { gap: 12 },
   reservedBody: { flex: 1 },

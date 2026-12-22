@@ -1,6 +1,6 @@
-import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { ProgressEditorialFinding } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, Heading, brandTokens, radius, spacing, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useFieldSurface } from '@/design-system';
 import { InsightRow } from '@/insights/insight-row';
 import { exactPeriodDate } from '@/insights/period-model';
 import { haptics } from '@/platform/haptics';
@@ -57,11 +57,11 @@ export function ProgressFindings({ items, selected, onSelect, onOpen, sourcesUna
           detail={selected === item.id ? undefined : `${item.description}${item.method === 'progress-nutrition' ? `\nvs. ${shortRange({ start: item.reference.start ?? item.reference.end, end: item.reference.end }, item.period.end)}` : ''}`}
           spoken={`Ver referencia de ${item.title}. ${item.description}. ${findingMethodLabel(item.method)}`}
           expanded={selected === item.id} heading onPress={() => onSelect(selected === item.id ? null : item.id)} /></View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Cómo se calculó: ${item.title}`} testID={`finding-info-${item.id}`}
+        <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Cómo se calculó: ${item.title}`} testID={`finding-info-${item.id}`}
           onPress={() => { haptics.selection(); Alert.alert(item.title, findingExplanation(item), [{ text: 'Listo', style: 'cancel' }]); }}
-          style={({ pressed }) => [styles.info, pressed && { opacity: 0.6 }]}>
+          style={styles.info}>
           <AppIcon name="info" size={20} color={colors.textMuted} />
-        </Pressable>
+        </PressFeedback>
       </View>
       {selected === item.id ? <>
         <Reference item={item} />

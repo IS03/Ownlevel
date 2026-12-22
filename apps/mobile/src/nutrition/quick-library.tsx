@@ -1,7 +1,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent, type ViewToken } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { LinkRow, AppIcon, AppText, Button, Skeleton, SkeletonRows, Surface, brandTokens, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, PressFeedback, Skeleton, SkeletonRows, Surface, brandTokens, radius, useOwnlevelTheme, useFieldSurface, type PressFeedbackProps } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { QuickOption } from '@/api/nutrition-quick';
 import type { QuickController, QuickState } from './quick-controller';
@@ -39,16 +39,16 @@ type RowProps = {
   menu: RowMenu;
 };
 /** The part of a row or card that opens the review and, held, the native menu. Measured: the menu needs its width. */
-function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label, surface }: Omit<RowProps, 'added' | 'pending'> & { children: ReactNode; style?: object; label: string; surface?: 'background' | 'none' }) {
+function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label, surface, variant }: Omit<RowProps, 'added' | 'pending'> & { children: ReactNode; style?: object; label: string; surface?: 'background' | 'none'; variant: 'row' | 'card' }) {
   const [width, setWidth] = useState(0);
   const actions = pin ? pin.pinned ? [{ name: 'unpin', label: 'Desfijar' }] : pin.full ? [] : [{ name: 'pin', label: 'Fijar' }] : [];
   const saved = option.source.kind === 'saved';
   return <View style={styles.menuArea} onLayout={event => { const w = Math.floor(event.nativeEvent.layout.width); if (w !== width) setWidth(w); }}>
     <QuickRowMenu disabled={locked} width={width} name={option.name} onOpen={() => onReview(option)} onAdd={() => onAdd(option)}
       times={QUICK_MENU_TIMES} onTimes={saved && menu.onTimes ? n => menu.onTimes!(option, n) : null} pin={pin} onEdit={saved && menu.onEdit ? () => menu.onEdit!(option) : null} surface={surface}>
-      <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Mantené apretado para más opciones" accessibilityActions={actions}
+      <PressFeedback variant={variant} radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityHint="Mantené apretado para más opciones" accessibilityActions={actions}
         onAccessibilityAction={(event: AccessibilityActionEvent) => { const name = event.nativeEvent.actionName; if (name === 'pin' || name === 'unpin') pin?.onToggle(); }}
-        disabled={locked} onPress={() => onReview(option)} style={style}>{children}</Pressable>
+        disabled={locked} onPress={() => onReview(option)} style={style}>{children}</PressFeedback>
     </QuickRowMenu>
   </View>;
 }
@@ -56,7 +56,7 @@ function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style,
 const QuickRow = memo(function QuickRow({ option, added, pending, locked, onReview, onAdd, pin, menu }: RowProps) {
   const { colors } = useOwnlevelTheme();
   return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
-    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background">
+    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background" variant="row">
       {/* #467/#481 hierarchy, unchanged: a regular name, secondary detail and value. */}
       <View style={shared.text}>
         <AppText variant="body">{option.name}</AppText>
@@ -66,12 +66,12 @@ const QuickRow = memo(function QuickRow({ option, added, pending, locked, onRevi
       <View style={{ alignItems: 'flex-end', gap: 2 }}><AppText muted numeric variant="subheadline">{shown(option.calories)} kcal</AppText>{option.useCount !== null ? <AppText muted variant="caption">{option.useCount} veces</AppText> : null}</View>
     </MenuArea>
     {/* The touch target stays 44 × 44 pt; only the disc drawn inside it is smaller. «+» only ever adds to the day. */}
-    <Pressable accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
         {/* At rest a thin ring (19 of them in a column read as one quiet rhythm); a soft champagne check once added. */}
         <View style={[styles.addDisc, added ? { backgroundColor: colors.brandSubtle } : { borderWidth: 1.5, borderColor: colors.border }]} testID="quick-add-disc">
           {pending ? <ActivityIndicator color={colors.primary} /> : <AppIcon name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
         </View>
-      </Pressable>
+      </PressFeedback>
   </View>;
 });
 
@@ -96,16 +96,16 @@ const PinTile = memo(function PinTile({ option, added, pending, locked, onReview
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface('tile');
   return <View style={[styles.tile, fieldSurface]} testID={`quick-pin-tile-${option.source.id}`}>
-    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.tileText}>
+    <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.tileText} variant="card">
       <AppText numberOfLines={2} variant="footnote" style={{ fontWeight: '600' }}>{option.name}</AppText>
     </MenuArea>
     <View style={styles.tileFoot}>
       <AppText muted numeric variant="caption">{shown(option.calories)} kcal</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
+      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
         <View style={[styles.tileDisc, { backgroundColor: colors.brandSubtle }]}>
           {pending ? <ActivityIndicator color={colors.primary} /> : <AppIcon name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
         </View>
-      </Pressable>
+      </PressFeedback>
     </View>
   </View>;
 });
@@ -267,19 +267,21 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
     const has = present.has(letter), label = letter === '#' ? 'números y símbolos' : letter;
     // The side column is quiet (muted letters, the empty ones faint); only the letter under the finger takes the accent.
     const tint = !has ? { color: colors.textMuted, opacity: side ? 0.3 : 0.45 } : side && !active ? { color: colors.textMuted } : { color: colors.primary };
-    return <Pressable key={letter} accessibilityRole="button" accessibilityLabel={has ? `Ir a la letra ${label}` : `${label}, sin comidas`} accessibilityState={{ disabled: !has }} disabled={!has}
-      onPress={() => { setLettersOpen(false); jump(letter); }} style={side ? styles.sideLetter : styles.letter} testID={`quick-letter-${letter}`}>
-      <AppText numeric variant={side ? 'caption' : 'subheadline'} style={[tint, { fontWeight: '600' }]}>{letter}</AppText>
-    </Pressable>;
+    const props = { accessibilityRole: 'button', accessibilityLabel: has ? `Ir a la letra ${label}` : `${label}, sin comidas`, accessibilityState: { disabled: !has }, disabled: !has,
+      onPress: () => { setLettersOpen(false); jump(letter); }, testID: `quick-letter-${letter}` } satisfies PressFeedbackProps;
+    const text = <AppText numeric variant={side ? 'caption' : 'subheadline'} style={[tint, { fontWeight: '600' }]}>{letter}</AppText>;
+    // The side column lives inside its own pan gesture (SideIndex, the letter under the finger): it keeps the plain Pressable.
+    return side ? <Pressable key={letter} {...props} style={styles.sideLetter}>{text}</Pressable>
+      : <PressFeedback key={letter} variant="control" radius={radius.full} {...props} style={styles.letter}>{text}</PressFeedback>;
   };
   const alphabet = INITIALS.split('');
   // Normal size: the index is a column at the right edge (SideIndex, below). Large text: «Ir a letra» opens the letters.
   const index = !indexed || !compactIndex ? null
     : <View style={styles.compact} testID="quick-letters-compact">
-      <Pressable accessibilityRole="button" accessibilityLabel="Ir a letra" accessibilityState={{ expanded: lettersOpen }} onPress={() => setLettersOpen(value => !value)} style={styles.goto} testID="quick-letters-toggle">
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Ir a letra" accessibilityState={{ expanded: lettersOpen }} onPress={() => setLettersOpen(value => !value)} style={styles.goto} testID="quick-letters-toggle">
         <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Ir a letra</AppText>
         <View style={lettersOpen ? styles.flip : null}><AppIcon name="chevronDown" size={17} color={colors.primary} /></View>
-      </Pressable>
+      </PressFeedback>
       {lettersOpen ? <View style={styles.grid}>{alphabet.map(letter => letterButton(letter))}</View> : null}
     </View>;
   const side = indexed && !compactIndex;

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { LinkRow, AppIcon, AppText, ChipGroup, Heading, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -39,10 +39,10 @@ function Disclosure({ title, children, initialOpen = false, testID, animate = fa
   const [{ open, hasOpened }, setDisclosure] = useState({ open: initialOpen, hasOpened: initialOpen });
   const { colors } = useOwnlevelTheme();
   return <View style={[styles.disclosure, animate && styles.animatedDisclosure, { borderColor: colors.border }]} testID={testID}>
-    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }}
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ expanded: open }}
       onPress={() => setDisclosure(state => ({ open: !state.open, hasOpened: true }))} style={styles.disclosureButton}>
       <AppText variant="headline" style={styles.flex}>{title}</AppText><AppIcon name={open ? 'minus' : 'plus'} size={20} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
     {animate ? <EvolutionReveal open={open} initialOpen={initialOpen}>{hasOpened ? children : null}</EvolutionReveal>
       : open ? <View style={styles.stack}>{children}</View> : null}
   </View>;
@@ -155,10 +155,10 @@ function Routines({ data, open }: { data: ProgressTraining; open: (id: string) =
   return <View style={styles.section} testID="training-routines"><SectionTitle description="Qué repetís y cuánto te lleva.">Tus rutinas</SectionTitle>
     <Selector accessibilityLabel="Ordenar rutinas" value={sortKey} onChange={setSort} options={[{ value: 'sessions', label: 'Más veces' }, ...(data.story ? [{ value: 'averageMinutes' as const, label: 'Más tiempo' }, { value: 'averageExercises' as const, label: 'Más ejercicios' }] : [])]} />
     {current.map(r => <View key={r.id} style={[styles.routine, { borderColor: colors.border }]}>
-      <Pressable testID={`training-routine-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: expanded === r.id }} onPress={() => expand(expanded === r.id ? null : r.id)} style={[styles.between, fontScale > 1.3 && styles.vertical]}>
+      <PressFeedback variant="row" radius={radius.inner} testID={`training-routine-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: expanded === r.id }} onPress={() => expand(expanded === r.id ? null : r.id)} style={[styles.between, fontScale > 1.3 && styles.vertical]}>
         <View style={styles.flex}><AppText variant="title2">{r.name}</AppText>{r.lastDate ? <AppText muted numeric variant="caption">Última vez · {date(r.lastDate)}</AppText> : null}</View>
         <View style={styles.stack}><AppText numeric variant="title2">{sortKey === 'sessions' ? plural(r.sessions, 'vez', 'veces') : sortKey === 'averageMinutes' ? r.averageMinutes === null ? 'Sin dato' : `${fmt(r.averageMinutes)} min` : plural(r.averageExercises!, 'ejercicio', 'ejercicios')}</AppText><AppText muted variant="caption">{sortKey === 'sessions' ? compareOn && data.story ? `${r.previousSessions} en la referencia` : 'en el período' : 'promedio por sesión'}</AppText></View><AppIcon name="chevronDown" color={colors.textMuted} size={17} />
-      </Pressable>
+      </PressFeedback>
       {r[sortKey] !== null ? <View style={[styles.rail, { backgroundColor: colors.border }]}><View style={[styles.fill, { width: `${(r[sortKey] ?? 0) / max * 100}%`, backgroundColor: colors.primary }]} /></View> : null}
       {expanded === r.id ? <View style={[styles.detail, { backgroundColor: colors.surfaceRaised }]} testID={`training-routine-detail-${r.id}`}>
         <View style={styles.stats}><Stat value={fmt(r.sessions)} label="sesiones" /><Stat value={fmt(r.sets)} label="series" /><Stat value={r.averageMinutes === null ? 'Sin dato' : `${fmt(r.averageMinutes)} min`} label="duración media" />{r.averageExercises !== null ? <Stat value={fmt(r.averageExercises)} label="ejercicios por sesión" /> : null}</View>
@@ -184,19 +184,19 @@ function Performance({ data, open }: { data: ProgressTraining; open: (id: string
   const filtered = rows?.filter(e => e.status === selected) ?? [];
   const previousOnly = compareOn ? data.exercises.filter(e => e.sessions === 0) : [];
   return <View style={styles.section} testID="training-performance"><SectionTitle description={data.inPeriod?.method === 'own' ? 'Última sesión frente a lo tuyo: tus registros recientes de cada ejercicio.' : data.inPeriod?.method === 'partial' ? 'Cada ejercicio: su última vez frente a la anterior parecida.' : data.inPeriod?.method === 'strict' ? 'Última vez frente a la anterior compatible, ejercicio por ejercicio.' : 'Primera y última sesión del período, ejercicio por ejercicio.'}>Dónde progresaste</SectionTitle>
-    {rows ? <><View style={styles.performanceCounts}>{([['improved', data.inPeriod?.method === 'partial' ? 'Registro superior' : 'Subieron'], ['stable', 'Iguales'], ['declined', data.inPeriod?.method === 'partial' ? 'Registro inferior' : 'Bajaron'], ['insufficient_data', 'Sin comparar']] as const).map(([status, label]) => <Pressable key={status} testID={`training-performance-${status}`} accessibilityRole="button"
+    {rows ? <><View style={styles.performanceCounts}>{([['improved', data.inPeriod?.method === 'partial' ? 'Registro superior' : 'Subieron'], ['stable', 'Iguales'], ['declined', data.inPeriod?.method === 'partial' ? 'Registro inferior' : 'Bajaron'], ['insufficient_data', 'Sin comparar']] as const).map(([status, label]) => <PressFeedback variant="card" radius={radius.inner} key={status} testID={`training-performance-${status}`} accessibilityRole="button"
       accessibilityLabel={`${label}: ${rows.filter(e => e.status === status).length} ejercicios`} accessibilityState={{ selected: selected === status }} onPress={() => { choose(status); setAll(false); }}
       style={[styles.count, fontScale > 1.3 && styles.largeCount, { backgroundColor: colors.surfaceRaised, borderColor: selected === status ? colors.primary : 'transparent' }]}>
       <AppText numeric variant="title1">{rows.filter(e => e.status === status).length}</AppText><AppText muted variant="caption">{label}</AppText>
-    </Pressable>)}</View><AppText muted variant="footnote">{data.inPeriod?.method === 'partial' ? 'Mismo ejercicio, modo, unidad e implemento. La variante no quedó registrada: una diferencia puede venir de ahí.' : data.inPeriod?.method === 'own' ? 'Mismo ejercicio, implemento y modo registrado frente a tus últimas 3 a 5 veces. No mezcla carga y repeticiones sin carga.' : 'Carga o repeticiones con configuración comparable. Un cambio entre dos sesiones no define toda la tendencia.'}</AppText>
+    </PressFeedback>)}</View><AppText muted variant="footnote">{data.inPeriod?.method === 'partial' ? 'Mismo ejercicio, modo, unidad e implemento. La variante no quedó registrada: una diferencia puede venir de ahí.' : data.inPeriod?.method === 'own' ? 'Mismo ejercicio, implemento y modo registrado frente a tus últimas 3 a 5 veces. No mezcla carga y repeticiones sin carga.' : 'Carga o repeticiones con configuración comparable. Un cambio entre dos sesiones no define toda la tendencia.'}</AppText>
       {(all ? filtered : filtered.slice(0, 3)).map(e => {
         const previous = compareOn ? data.exercises.find(item => item.id === e.id) : null;
-        return <Pressable key={e.id} testID={`training-exercise-${e.id}`} accessibilityRole="button" onPress={() => open(e.id)} style={[styles.exercise, { borderColor: colors.border }]}>
+        return <PressFeedback variant="row" radius={radius.inner} key={e.id} testID={`training-exercise-${e.id}`} accessibilityRole="button" onPress={() => open(e.id)} style={[styles.exercise, { borderColor: colors.border }]}>
           <View style={styles.flex}><AppText variant="headline">{e.name}</AppText><AppText numeric muted variant="subheadline">{signalLine(e.signal) ?? (e.status === 'stable' ? 'Se mantuvo.' : REASON_LABELS[e.reason] ?? (e.reason === 'single_session' ? 'Una sola sesión; todavía sin comparación.' : 'Datos insuficientes.'))}</AppText>
             {data.inPeriod?.method !== 'own' && e.firstDate && e.lastDate ? <AppText numeric muted variant="caption">{shortRange({ start: e.firstDate, end: e.firstDate }, data.today)} → {shortRange({ start: e.lastDate, end: e.lastDate }, data.today)}</AppText> : null}
             {previous ? <AppText muted numeric variant="caption">Frente a {compareText}: {previous.status === 'insufficient_data' ? REASON_LABELS[previous.reason] ?? 'Sin comparación.' : signalLine(previous.signal) ?? 'Estable'}</AppText> : null}
           </View><AppIcon name="chevronRight" color={colors.textMuted} size={17} />
-        </Pressable>;
+        </PressFeedback>;
       })}
       {!filtered.length ? <AppText muted>Sin ejercicios en este grupo.</AppText> : null}
       {filtered.length > 3 ? <LinkRow kind="disclosure" expanded={all} label={all ? 'Mostrar menos' : `Ver los ${filtered.length} ejercicios`} onPress={() => setAll(!all)} /> : null}
@@ -213,11 +213,11 @@ function Muscles({ data, open }: { data: ProgressTraining; open: (id: string) =>
   const max = Math.max(1, ...items.flatMap(m => [m.sets, compareOn ? m.previousSets : 0]));
   return <View style={styles.section} testID="training-breakdown"><SectionTitle description="Series y frecuencia por grupo muscular.">Qué trabajaste</SectionTitle>
     {compareOn && data.story ? <AppText muted variant="caption">Barra: actual · línea fina: referencia</AppText> : null}
-    {items.map(m => <View key={m.key}><Pressable accessibilityRole="button" accessibilityState={{ expanded: selected === m.key }} accessibilityLabel={`${m.label}: ${plural(m.sets, 'serie', 'series')}, ${plural(m.sessions, 'sesión', 'sesiones')}${compareOn && data.story ? `; antes ${m.previousSets} series` : ''}`}
+    {items.map(m => <View key={m.key}><PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ expanded: selected === m.key }} accessibilityLabel={`${m.label}: ${plural(m.sets, 'serie', 'series')}, ${plural(m.sessions, 'sesión', 'sesiones')}${compareOn && data.story ? `; antes ${m.previousSets} series` : ''}`}
       onPress={() => select(selected === m.key ? null : m.key)} style={[styles.muscle, fontScale > 1.3 && styles.vertical]}>
       <AppText style={styles.flex}>{m.label}</AppText><View style={styles.muscleBars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><View style={[styles.fill, { width: `${m.sets / max * 100}%`, backgroundColor: colors.primary }]} />{compareOn && data.story ? <View style={[styles.previousBar, { width: `${m.previousSets / max * 100}%`, backgroundColor: colors.textMuted }]} /> : null}</View>
       <View><AppText numeric variant="subheadline">{plural(m.sets, 'serie', 'series')}</AppText>{compareOn && data.story ? <AppText muted numeric variant="caption">{m.previousSets} antes</AppText> : null}</View>
-    </Pressable>{selected === m.key ? <View style={[styles.detail, { backgroundColor: colors.surfaceRaised }]}><AppText numeric>{plural(m.sessions, 'sesión', 'sesiones')} con este grupo.</AppText><AppText muted variant="footnote">Menos series no equivale a trabajo insuficiente.</AppText>{m.exerciseIds.map(id => <LinkRow key={id} label={data.exercises.find(e => e.id === id)?.name ?? 'Ver ejercicio'} onPress={() => open(id)} />)}</View> : null}</View>)}
+    </PressFeedback>{selected === m.key ? <View style={[styles.detail, { backgroundColor: colors.surfaceRaised }]}><AppText numeric>{plural(m.sessions, 'sesión', 'sesiones')} con este grupo.</AppText><AppText muted variant="footnote">Menos series no equivale a trabajo insuficiente.</AppText>{m.exerciseIds.map(id => <LinkRow key={id} label={data.exercises.find(e => e.id === id)?.name ?? 'Ver ejercicio'} onPress={() => open(id)} />)}</View> : null}</View>)}
     {!items.length ? <AppText muted>Sin grupos musculares registrados en este período.</AppText> : null}
     <AppText muted variant="caption">Repeticiones y cargas, al abrir cada ejercicio. No se suman como si fueran equivalentes entre movimientos.</AppText>
   </View>;

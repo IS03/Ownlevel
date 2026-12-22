@@ -1,12 +1,12 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { fetchProgressStages, type ProgressStages, type ProgressStageSummary } from '@/api/progress-stages';
 import { LinkRow,
-  ScrollScreen, AppText, BlockError, Button, ChipGroup, EmptyState, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, useReduceMotion,
+  ScrollScreen, AppText, PressFeedback, BlockError, Button, ChipGroup, EmptyState, Heading, Skeleton, SkeletonRows, SkeletonSection, UnavailableState, spacing, useOwnlevelTheme, useReduceMotion,
 } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { Reveal } from '@/settings/editorial';
@@ -51,13 +51,13 @@ function Table({ stages, highlight, sources, testID, onPick }: {
   const body = <View>
     <View style={styles.tr}>
       <View style={styles.th} />
-      {stages.map(s => <Pressable key={s.id} disabled={!onPick} accessibilityRole={onPick ? 'button' : undefined}
+      {stages.map(s => <PressFeedback variant="text" key={s.id} disabled={!onPick} accessibilityRole={onPick ? 'button' : undefined}
         accessibilityLabel={onPick ? `Ver ${s.name}` : undefined} onPress={() => { haptics.selection(); onPick?.(s.id); }}
         style={[styles.td, scroll && { width: COL }]}>
         {/* Whole names and dates: the header row grows instead of cutting them (no fixed heights in this table). */}
         <AppText variant="headline" style={[styles.right, s.id === highlight && { color: colors.primary }]}>{s.name}</AppText>
         {repeated(s) ? <AppText muted numeric variant="caption" style={styles.right}>{stageDates(s)}</AppText> : null}
-      </Pressable>)}
+      </PressFeedback>)}
     </View>
     {rows.map(r => <View key={r.key} style={[styles.tr, { borderTopColor: colors.border }, styles.rule]} testID={`${testID}-${r.key}`}>
       <AppText muted variant="footnote" style={styles.th}>{r.label}</AppText>

@@ -1,11 +1,11 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type {
   MobileNutritionDayResponse,
   NutritionDayContext,
   NutritionDayFactor,
   NutritionDayMetric,
 } from '@/api/nutrition-day';
-import { AppIcon, AppText, brandTokens, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { canWriteDay } from './day-write-model';
 import { number } from './day-format';
 import { nutrientReading } from './day-home-model';
@@ -211,10 +211,10 @@ function ContextRows({ data, context, onContext }: { data: MobileNutritionDayRes
         );
         const style = [styles.contextRow, index === 0 && { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }];
         return editable ? (
-          <Pressable key={field} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Abre el ajuste de este día"
-            onPress={() => onContext(data, field)} style={({ pressed }) => [...style, pressed && { opacity: 0.6 }]} testID={`day-context-${field}`}>
+          <PressFeedback key={field} variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint="Abre el ajuste de este día"
+            onPress={() => onContext(data, field)} style={style} testID={`day-context-${field}`}>
             {content}
-          </Pressable>
+          </PressFeedback>
         ) : (
           <View key={field} accessible accessibilityLabel={spoken} style={style} testID={`day-context-${field}`}>{content}</View>
         );

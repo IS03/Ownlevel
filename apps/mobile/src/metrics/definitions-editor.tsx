@@ -3,7 +3,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -14,6 +13,7 @@ import {
   AppText,
   Button,
   Heading,
+  PressFeedback,
   TextField,
   brandTokens,
   sizes,
@@ -309,10 +309,10 @@ function ValueRow({ title, hint, empty, duration, decimal, unit, text, hours, mi
           <AppText muted variant="footnote">{hint}</AppText>
         </View>
         {duration ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={`${title}: ${shownDuration ?? empty}`} accessibilityState={{ expanded: open, disabled }}
+          <PressFeedback variant="control" radius={brandTokens.radius.chip} accessibilityRole="button" accessibilityLabel={`${title}: ${shownDuration ?? empty}`} accessibilityState={{ expanded: open, disabled }}
             disabled={disabled} onPress={onToggle} style={[styles.pill, { backgroundColor: colors.surfaceRaised }]} testID={`${testID}-value`}>
             <AppText numeric variant="subheadline" style={shownDuration ? { fontWeight: '600' } : { color: colors.textMuted }}>{shownDuration ?? empty}</AppText>
-          </Pressable>
+          </PressFeedback>
         ) : (
           <View style={[styles.pill, { backgroundColor: colors.surfaceRaised }]}>
             <TextInput accessibilityLabel={title} value={text} editable={!disabled} onChangeText={onText} placeholder={empty} placeholderTextColor={colors.textMuted}

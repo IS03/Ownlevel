@@ -3,9 +3,9 @@
  * aplica y su número es el de la lista que se va a mostrar. Mismo patrón que los filtros de Mis ejercicios.
  */
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileTrainingMuscleGroup } from '@/api/exercises';
-import { AppIcon, AppText, Button, GlassSurface, brandTokens, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, Button, GlassSurface, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { RoutineFormSheet } from '@/training/routine-form-sheet';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { DEFAULT_CATALOG_FILTERS, exploreCatalog, toggleFilter, type CatalogExploreFilters } from './catalog-explore-model';
@@ -26,25 +26,22 @@ function OptionRows<T extends string>({ options, selected, onToggle }: { options
   const { colors } = useOwnlevelTheme();
   return <View>{options.map((option, index) => {
     const on = selected.includes(option.value);
-    return <Pressable key={option.value} accessibilityRole="checkbox" accessibilityLabel={option.label} accessibilityState={{ checked: on }} onPress={() => onToggle(option.value)}
+    return <PressFeedback variant="row" radius={0} key={option.value} accessibilityRole="checkbox" accessibilityLabel={option.label} accessibilityState={{ checked: on }} onPress={() => onToggle(option.value)}
       style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-      {({ pressed }) => <>
-        {pressed ? <View pointerEvents="none" style={[styles.pressed, { backgroundColor: colors.text }]} /> : null}
-        <AppText style={{ flex: 1 }}>{option.label}</AppText>{on ? <AppIcon name="checkmark" size={15} color={colors.primary} /> : null}
-      </>}
-    </Pressable>;
+      <AppText style={{ flex: 1 }}>{option.label}</AppText>{on ? <AppIcon name="checkmark" size={15} color={colors.primary} /> : null}
+    </PressFeedback>;
   })}</View>;
 }
 
 function CatalogFilterForm({ filters, index, query, groupOptions, implementOptions, onApply, onClose }: Props) {
   const [draft, setDraft] = useState<CatalogExploreFilters>(filters);
-  const { height } = useWindowDimensions(), reduceMotion = useReduceMotion();
+  const { height } = useWindowDimensions();
   const count = exploreCatalog(index, query, draft).length;
   return <View style={styles.root} testID="catalog-filters">
     <View style={styles.header}>
       <View style={styles.side}><GlassSurface interactive style={styles.clearShape}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Limpiar" onPress={() => setDraft(DEFAULT_CATALOG_FILTERS)}
-          style={({ pressed }) => [styles.clear, pressedStyle(pressed, reduceMotion)]}><AppText variant="subheadline">Limpiar</AppText></Pressable>
+        <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Limpiar" onPress={() => setDraft(DEFAULT_CATALOG_FILTERS)}
+          style={styles.clear}><AppText variant="subheadline">Limpiar</AppText></PressFeedback>
       </GlassSurface></View>
       <AppText variant="headline" style={{ flex: 1, textAlign: 'center' }}>Filtros</AppText>
       <View style={[styles.side, { alignItems: 'flex-end' }]}><RoutineSheetButton label="Cerrar filtros" icon="close" onPress={onClose} /></View>
@@ -69,6 +66,5 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.sm },
   label: { marginTop: spacing.sm },
   row: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
-  pressed: { ...StyleSheet.absoluteFill, opacity: 0.06 },
   footer: { paddingHorizontal: spacing.lg, paddingTop: spacing.md },
 });

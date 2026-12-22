@@ -1,7 +1,7 @@
 import { memo } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { AppText, ListGroup, ListRow, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, ListGroup, ListRow, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { weekdayLabels } from './model';
 import { calendarWeeks, cellLabel, dayTitle, DAY_KINDS, type CalendarCell, type DayKind, type Month } from './history-model';
 import type { HistoryDay } from '@/api/supplements-history';
@@ -14,14 +14,14 @@ const Cell = memo(function Cell({ cell, today, selected, onSelect }: { cell: Cal
   const closed = cell.kind === 'future' || cell.kind === 'unread';
   const faded = closed || cell.kind === 'outside';
   return (
-    <Pressable accessibilityLabel={cellLabel(cell, today)} accessibilityRole="button" accessibilityState={{ disabled: closed, selected }} disabled={closed}
+    <PressFeedback variant="control" radius={radius.chip} accessibilityLabel={cellLabel(cell, today)} accessibilityRole="button" accessibilityState={{ disabled: closed, selected }} disabled={closed}
       onPress={() => onSelect(cell.date)} testID={`supplement-day-${cell.date}`}
       style={[styles.cell, selected && { backgroundColor: colors.surfaceRaised }, cell.date === today && { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
       <AppText muted={faded} numeric variant="footnote">{String(cell.number)}</AppText>
       <AppText muted={cell.kind !== 'complete'} style={cell.kind === 'complete' ? { color: colors.primary } : undefined} variant="subheadline">
         {DAY_KINDS[cell.kind].symbol}{cell.extra ? '+' : ''}
       </AppText>
-    </Pressable>
+    </PressFeedback>
   );
 });
 

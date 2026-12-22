@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppIcon, AppText, brandTokens, motionDurations, spacing, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AppIcon, AppText, PressFeedback, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 
 export type ChartReading = { title: string; value: string; detail: string; note?: string; placeholder?: boolean };
@@ -35,11 +35,11 @@ export function ChartReadout({ reading, candidates, testID, accessibilityLabel, 
           entering={fade ? FadeIn.duration(motionDurations.fast) : undefined}>{fields(reading)}</Animated.View>
       </View>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Quitar selección del gráfico" disabled={!onClear}
+    <PressFeedback variant={clearPresentation === 'inline' ? 'control' : 'text'} radius={radius.full} accessibilityRole="button" accessibilityLabel="Quitar selección del gráfico" disabled={!onClear}
       aria-hidden={!onClear} accessibilityElementsHidden={!onClear} importantForAccessibility={onClear ? 'auto' : 'no-hide-descendants'}
       onPress={() => { haptics.selection(); onClear?.(); }} style={[styles.clear, clearPresentation === 'inline' && styles.inlineClear, !onClear && styles.hidden]}>
       {clearPresentation === 'inline' ? <AppIcon name="close" size={17} color={colors.textMuted} /> : <AppText muted variant="subheadline">Ver período completo</AppText>}
-    </Pressable>
+    </PressFeedback>
   </View>;
 }
 
@@ -50,8 +50,8 @@ export function ChartOpenAction({ label, onPress, testID, accessibilityLabel }: 
     <AppText variant="body" style={[styles.grow, { color: onPress ? colors.primary : colors.textMuted }]}>{label}</AppText>
     {onPress ? <AppIcon name="chevronRight" size={20} color={colors.primary} /> : null}
   </>;
-  return onPress ? <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
-    onPress={onPress} style={({ pressed }) => [styles.action, pressed && { opacity: 0.6 }]}>{body}</Pressable>
+  return onPress ? <PressFeedback variant="row" radius={radius.inner} testID={testID} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}
+    onPress={onPress} style={styles.action}>{body}</PressFeedback>
     : <View testID={testID} style={styles.action} accessible accessibilityLabel={`Elegí un punto. ${label}`}>{body}</View>;
 }
 
@@ -59,11 +59,11 @@ export function ChartExplanation({ children, label = 'Cómo se calcula' }: { chi
   const [open, setOpen] = useState(false);
   const { colors } = useOwnlevelTheme();
   return <View style={styles.block}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: open }}
       onPress={() => { haptics.selection(); setOpen(v => !v); }} style={styles.action}>
       <AppIcon name="info" size={17} color={colors.textMuted} /><AppText muted variant="subheadline" style={styles.grow}>{label}</AppText>
       <AppIcon name={open ? 'chevronDown' : 'chevronRight'} size={17} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
     {open ? <View style={styles.block}>{children}</View> : null}
   </View>;
 }

@@ -23,6 +23,12 @@ export const pressedVeil = {
   dark: withAlpha(palette.dark.accent, 0.13),
 } as const;
 
+/**
+ * Sobre un relleno de acción (champagne o blanco) el velo champagne no se ve: ahí va un velo cálido oscuro, el `onAction` de la
+ * marca con transparencia, igual en claro y oscuro (pulido-04b).
+ */
+export const pressedVeilOnFill = withAlpha(palette.dark.onAction, 0.16);
+
 /** Entra rápido (120 ms) y sale con la duración `fast` de la marca (200 ms), con su curva. */
 export const pressTiming = {
   inMs: 120,
@@ -46,6 +52,7 @@ export function useInteractionColors() {
   const { colors, isDark } = useOwnlevelTheme();
   return {
     veil: isDark ? pressedVeil.dark : pressedVeil.light,
+    veilOnFill: pressedVeilOnFill,
     selectedFill: { backgroundColor: colors.action, color: colors.onAction },
     selectedSoft: { backgroundColor: colors.brandSubtle, borderColor: colors.primary },
     focusRing: { borderColor: colors.primary, borderWidth: focusRingWidth },

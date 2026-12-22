@@ -1,5 +1,5 @@
 import { useEffect, useState, type PropsWithChildren } from "react";
-import { Alert, Platform, Pressable, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
+import { Alert, Platform, StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from "react-native";
 import { useRouter } from "expo-router";
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import {
@@ -9,10 +9,9 @@ import {
   LinkRow,
   FieldRow,
   FormGroup,
+  PressFeedback,
   brandTokens,
-  pressedStyle,
   useOwnlevelTheme,
-  useReduceMotion,
 } from "@/design-system";
 import {
   ScreenTitle,
@@ -388,17 +387,18 @@ function TargetsRow({ name, kcal, suggested, disabled, onPress }: {
   name: string; kcal: number | null; suggested: boolean; disabled: boolean; onPress: () => void;
 }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const value = kcal === null ? "Sin completar" : `${formatNumber(kcal)} kcal promedio${suggested ? " · sugerido" : ""}`;
   return (
-    <Pressable
+    <PressFeedback
+      variant="row"
+      radius={brandTokens.radius.inner}
       accessibilityRole="button"
       accessibilityLabel={`Objetivos de ${name}`}
       accessibilityValue={{ text: value }}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.targets, pressedStyle(pressed, reduced), disabled && { opacity: 0.5 }]}
+      style={[styles.targets, disabled && { opacity: 0.5 }]}
     >
       <View style={{ flex: 1, gap: 4 }}>
         <AppText variant="headline">Objetivos</AppText>
@@ -407,7 +407,7 @@ function TargetsRow({ name, kcal, suggested, disabled, onPress }: {
         </AppText>
       </View>
       <AppIcon name="chevronRight" size={20} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 const styles = StyleSheet.create({

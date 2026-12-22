@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { NutritionReport, ReportDailyRow } from '@/api/nutrition-report';
-import { AppIcon, AppText, ChipGroup, Heading, LinkRow, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, ChipGroup, Heading, LinkRow, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { inputNutritionDate as date } from '@/nutrition/day-format';
@@ -58,12 +58,12 @@ function HistoryDisclosure({ title, detail, testID, open, onPress, children }: {
 }) {
   const { colors } = useOwnlevelTheme();
   return <View>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} accessibilityState={{ expanded: open }}
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} accessibilityState={{ expanded: open }}
       testID={testID} onPress={() => { haptics.selection(); onPress(); }}
-      style={({ pressed }) => [styles.disclosure, { borderColor: colors.border }, pressed && styles.pressed]}>
+      style={[styles.disclosure, { borderColor: colors.border }]}>
       <View style={styles.grow}><AppText variant="headline">{title}</AppText><AppText numeric muted variant="footnote">{detail}</AppText></View>
       <AppIcon name={open ? 'chevronDown' : 'chevronRight'} size={17} color={colors.textMuted} />
-    </Pressable>
+    </PressFeedback>
     {open ? children : null}
   </View>;
 }
@@ -159,7 +159,6 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   grow: { flex: 1, gap: spacing.xs },
   disclosure: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
-  pressed: { opacity: 0.6 },
   weeks: { paddingLeft: spacing.sm },
   today: { gap: spacing.xs },
 });

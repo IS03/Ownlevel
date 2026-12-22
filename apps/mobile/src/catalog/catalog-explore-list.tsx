@@ -4,8 +4,8 @@
  * Búsqueda, filtros y scroll viven en la pantalla de biblioteca, por pestaña: volver a Explorar los conserva.
  */
 import { memo, type ReactElement } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
-import { AppIcon, AppText, EmptyState, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { FlatList, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { AppIcon, AppText, EmptyState, PressFeedback, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { GroupChip } from '@/training/group-chip';
 import type { MobileTrainingMuscleGroup } from '@/api/exercises';
 import { CATALOG_ATTRIBUTION } from './catalog-feature';
@@ -17,20 +17,18 @@ const CatalogRow = memo(function CatalogRow({ entry, linked, first, onOpen }: {
 }) {
   const { colors } = useOwnlevelTheme();
   const summary = catalogSummary(entry);
-  return <Pressable accessibilityRole="button" accessibilityLabel={[entry.nameEs, summary, linked ? 'En tu biblioteca' : null].filter(Boolean).join(', ')}
+  // Full-width row inside a clipped column without side padding: a square veil, so no corner is left uncovered.
+  return <PressFeedback variant="row" radius={0} accessibilityRole="button" accessibilityLabel={[entry.nameEs, summary, linked ? 'En tu biblioteca' : null].filter(Boolean).join(', ')}
     accessibilityHint="Abre la ficha del catálogo" onPress={() => onOpen(entry)} testID={`catalog-row-${entry.ref}`}
     style={[styles.row, !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-    {({ pressed }) => <>
-      {pressed ? <View pointerEvents="none" style={[styles.rowFeedback, { backgroundColor: colors.text }]} /> : null}
-      <View style={styles.rowText}>
-        <AppText variant="headline">{entry.nameEs}</AppText>
-        {summary ? <AppText muted variant="footnote">{summary}</AppText> : null}
-        {/* Sin acento: el champagne queda para lo que importa (IDENTIDAD.md); la señal es texto plano. */}
-        {linked ? <AppText variant="footnote" testID="catalog-row-linked">En tu biblioteca</AppText> : null}
-      </View>
-      <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
-    </>}
-  </Pressable>;
+    <View style={styles.rowText}>
+      <AppText variant="headline">{entry.nameEs}</AppText>
+      {summary ? <AppText muted variant="footnote">{summary}</AppText> : null}
+      {/* Sin acento: el champagne queda para lo que importa (IDENTIDAD.md); la señal es texto plano. */}
+      {linked ? <AppText variant="footnote" testID="catalog-row-linked">En tu biblioteca</AppText> : null}
+    </View>
+    <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
+  </PressFeedback>;
 });
 
 export function CatalogExploreList({ catalog, results, linkedRefs, filters, groupOptions, onFilters, onOpen, header, initialOffset, onOffset, androidSearch }: {
@@ -84,6 +82,5 @@ const styles = StyleSheet.create({
   rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' },
   row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm },
   rowText: { flex: 1, gap: spacing.xs },
-  rowFeedback: { ...StyleSheet.absoluteFill, opacity: 0.06 },
   attribution: { paddingHorizontal: spacing.lg, paddingTop: spacing.xl, textAlign: 'center' },
 });

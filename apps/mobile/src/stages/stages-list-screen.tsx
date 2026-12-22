@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useRouter } from "expo-router";
 import {
@@ -6,9 +6,9 @@ import {
   LinkRow,
   Button,
   Heading,
-  pressedStyle,
+  PressFeedback,
+  brandTokens,
   useOwnlevelTheme,
-  useReduceMotion,
 } from "@/design-system";
 import { NutritionGlassButton } from "@/nutrition/day-controls";
 import { ScreenTitle, CountingNumber, EditorialScreen, EditorialSpread, Reveal } from "@/settings/editorial";
@@ -34,7 +34,6 @@ export function StagesListScreen() {
   const shared = useStagesRoute(true);
   const router = useRouter();
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const state = shared?.state,
     list = state?.list;
   const locked = !state || isLocked(state);
@@ -109,7 +108,9 @@ export function StagesListScreen() {
                 AHORA
               </AppText>
               {list.current ? (
-                <Pressable
+                <PressFeedback
+                  variant="card"
+                  radius={brandTokens.radius.inner}
                   accessibilityRole="button"
                   accessibilityLabel={`Ajustar ${list.current.name}`}
                   disabled={locked}
@@ -117,10 +118,7 @@ export function StagesListScreen() {
                     if (shared?.controller.replace(list.current!, "current"))
                       router.push("/settings/stage-plan");
                   }}
-                  style={({ pressed }) => [
-                    { paddingVertical: 20, gap: 12 },
-                    pressedStyle(pressed, reduced),
-                  ]}
+                  style={{ paddingVertical: 20, gap: 12 }}
                 >
                   <EditorialSpread>
                     <Heading level={2} style={{ flexShrink: 1 }}>{list.current.name}</Heading>
@@ -150,7 +148,7 @@ export function StagesListScreen() {
                   {progress ? (
                     <StageProgressBar value={progress.progress} />
                   ) : null}
-                </Pressable>
+                </PressFeedback>
               ) : legacy && legacyStage ? (
                 <View style={{ paddingVertical: 20, gap: 12 }} testID="stages-legacy-plan">
                   <EditorialSpread>
@@ -193,9 +191,10 @@ export function StagesListScreen() {
                     a.id.localeCompare(b.id),
                 )
                 .map((stage) => (
-                  <Pressable
+                  <PressFeedback
+                    variant="row"
+                    radius={brandTokens.radius.inner}
                     key={stage.id}
-                    style={({ pressed }) => pressedStyle(pressed, reduced)}
                     accessibilityRole="button"
                     accessibilityLabel={`Editar ${stage.name}`}
                     disabled={locked}
@@ -205,7 +204,7 @@ export function StagesListScreen() {
                     }}
                   >
                     {row(stage)}
-                  </Pressable>
+                  </PressFeedback>
                 ))}
               {!list.upcoming.length && !state?.loading && !state?.readError ? (
                 <AppText muted>No hay etapas programadas.</AppText>

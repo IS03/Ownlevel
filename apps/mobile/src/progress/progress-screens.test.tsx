@@ -262,12 +262,14 @@ describe('Progress Overview', () => {
   it('Personalizado steps the unit you are on: previous and next month, then back to today', async () => {
     const view = wrap(<ProgressOverviewScreen />); await flush();
     fireEvent.press(view.getByTestId('progress-period-caption'));
-    expect(view.queryByText('Mes siguiente')).toBeNull();
-    fireEvent.press(view.getByText('Mes anterior')); await flush();
+    // The sheet's shortcuts (the header's own arrows share these names): no next month in the current one.
+    const shift = () => within(view.getByTestId('progress-period-shift'));
+    expect(shift().queryByRole('button', { name: 'Mes siguiente' })).toBeNull();
+    fireEvent.press(shift().getByRole('button', { name: 'Mes anterior' })); await flush();
     expect(mockOverview).toHaveBeenLastCalledWith(mockClient, { period: 'custom', from: '2026-09-01', to: '2026-09-30' }, null);
     expect(view.getByTestId('progress-period-caption').props.accessibilityLabel).toBe('Septiembre 2026, 30 días');
     fireEvent.press(view.getByTestId('progress-period-caption'));
-    fireEvent.press(view.getByText('Mes siguiente')); await flush();
+    fireEvent.press(shift().getByRole('button', { name: 'Mes siguiente' })); await flush();
     expect(view.getByText('Tu octubre')).toBeTruthy();
     expect(mockOverview).toHaveBeenCalledTimes(2); // October was already confirmed before visiting September.
   });
@@ -883,7 +885,11 @@ describe('Metrics Trends', () => {
     const dims = jest.spyOn(rnActual, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
     const view = wrap(<MetricsTrendsScreen />); await flush();
     const chip = view.getByRole('radio', { name: 'Pasos' });
-    expect(StyleSheet.flatten(chip.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    // The glass chip stays 36 pt; the touch target over it fills a 44 pt box (GlassPressTarget).
+    expect(StyleSheet.flatten(chip.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0 });
+    let box = chip.parent;
+    while (box && !(StyleSheet.flatten(box.props.style)?.minHeight)) box = box.parent;
+    expect(StyleSheet.flatten(box!.props.style).minHeight).toBeGreaterThanOrEqual(44);
     const toggle = view.getByTestId('metric-archived-toggle');
     expect(toggle.props.accessibilityRole).toBe('button'); expect(toggle.props.accessibilityState).toEqual({ expanded: false });
     fireEvent.press(toggle); expect(view.getByTestId('metric-archived-toggle').props.accessibilityState).toEqual({ expanded: true });

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { withTiming } from 'react-native-reanimated';
 
-import { pressScaleByVariant, pressTiming, pressedVeil } from './interaction';
+import { pressScaleByVariant, pressTiming, pressedVeil, pressedVeilOnFill } from './interaction';
 import { motion, palette } from './brand';
-import { PressFeedback } from './press-feedback';
+import { GlassPressTarget, PressFeedback } from './press-feedback';
 import * as haptics from '@/platform/haptics';
 
 import { OwnlevelThemeProvider } from './theme';
@@ -102,5 +102,29 @@ describe('selection haptics (D4)', () => {
     expect(spy).toHaveBeenCalledTimes(2);
     expect(onChange).toHaveBeenCalledWith('b');
     spy.mockRestore();
+  });
+});
+
+describe('pulido-04b: fill veil and glass targets', () => {
+  const veilColor = (view: ReturnType<typeof render>) => StyleSheet.flatten(view.getByTestId('press-veil', { includeHiddenElements: true }).props.style).backgroundColor;
+  it('on an action fill the veil is the warm dark onAction, the same in light and dark, so it shows on champagne', () => {
+    expect(palette.dark.onAction).toBe('#1A1710');
+    expect(veilColor(setup({ surface: 'fill' }))).toBe(pressedVeilOnFill);
+    expect(veilColor(setup())).toBe(pressedVeil.light);
+  });
+  it('a small glass control keeps the 44 pt target over the glass, never inside a wrapper that scales it', () => {
+    const onPress = jest.fn();
+    const view = render(<OwnlevelThemeProvider><GlassPressTarget height={34} radius={17} testID="chip" accessibilityRole="button" accessibilityLabel="Año pasado" onPress={onPress}>
+      <Text>Año pasado</Text></GlassPressTarget></OwnlevelThemeProvider>);
+    const target = view.getByRole('button', { name: 'Año pasado' });
+    expect(StyleSheet.flatten(target.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0, left: -5, right: -5 });
+    let box = target.parent;
+    while (box && !StyleSheet.flatten(box.props.style)?.minHeight) box = box.parent;
+    expect(StyleSheet.flatten(box!.props.style).minHeight).toBe(44);
+    // The veil is cut back to the 34 pt capsule.
+    expect(StyleSheet.flatten(view.getByTestId('press-veil', { includeHiddenElements: true }).props.style)).toMatchObject({ top: 5, bottom: 5, left: 5, right: 5, borderRadius: 17 });
+    // The glass content is not a second VoiceOver element.
+    expect(view.queryByText('Año pasado')).toBeNull();
+    fireEvent.press(target); expect(onPress).toHaveBeenCalledTimes(1);
   });
 });

@@ -415,7 +415,7 @@ describe('Native Nutrition day', () => {
     const padding = () => { const style = StyleSheet.flatten(scroll().props.contentContainerStyle); return style.paddingBottom ?? style.padding; };
     const normalPadding = padding();
     fireEvent.press(view.getByTestId('nutrition-week-2026-10-01')); await view.findByText('Comida 2026-10-01');
-    const controlHeight = StyleSheet.flatten(within(view.getByTestId('nutrition-today-pill')).UNSAFE_getByType(GlassSurface).props.style).minHeight;
+    const controlHeight = StyleSheet.flatten(within(view.getByTestId('nutrition-today-dock')).UNSAFE_getByType(GlassSurface).props.style).minHeight;
     expect(padding()).toBe(normalPadding + controlHeight + spacing.sm);
     // Measured height, rather than assuming the minimum touch target (Dynamic Type can make it taller).
     fireEvent(view.getByTestId('nutrition-today-dock'), 'layout', { nativeEvent: { layout: { height: 72 } } });

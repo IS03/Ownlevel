@@ -5,7 +5,7 @@ import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/R
 import Animated, { FadeOut, Keyframe, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
-import { AppIcon, AppText, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
@@ -121,10 +121,10 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
     ...(menu.save ? [{ label: 'Guardar como comida', symbol: 'bookmark' as const, onPress: () => menu.save!(meal) }] : []),
     ...(menu.remove ? [{ label: 'Eliminar', symbol: 'trash' as const, onPress: () => confirmDelete(), separated: true, destructive: true }] : []),
   ];
-  const row = <Pressable accessibilityRole="button" accessibilityLabel={`${mealTitle(meal)}, ${amount(meal.calories, 'kcal')}. ${spoken}`} accessibilityHint="Abre el detalle. Mantené apretado para ver acciones."
+  const row = <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${mealTitle(meal)}, ${amount(meal.calories, 'kcal')}. ${spoken}`} accessibilityHint="Abre el detalle. Mantené apretado para ver acciones."
     accessibilityActions={menuActions.map(action => ({ name: action.label, label: action.label }))}
     onAccessibilityAction={event => menuActions.find(action => action.label === event.nativeEvent.actionName)?.onPress()}
-    onPress={() => onOpen(meal)} style={({ pressed }) => [styles.meal, { width: width > 0 ? width : undefined }, pressed && { opacity: 0.6 }]}>
+    onPress={() => onOpen(meal)} style={[styles.meal, { width: width > 0 ? width : undefined }]}>
     <RowFlash active={!!highlighted} />
     {divider ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
     {column ? <AppText muted numeric variant="footnote" style={styles.clock} testID="nutrition-meal-time">{timed ? clock : '—'}</AppText> : null}
@@ -136,7 +136,7 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
     </View>
     {/* The unit is in the section total; the spoken label keeps it. */}
     <AppText numeric variant="subheadline" style={styles.kcal}>{meal.calories === null ? '—' : number(meal.calories)}</AppText>
-  </Pressable>;
+  </PressFeedback>;
   return <Animated.View onLayout={event => setWidth(event.nativeEvent.layout.width)} pointerEvents={removing ? 'none' : 'auto'}
     layout={reduceMotion ? undefined : LinearTransition.duration(brandTokens.motion.duration.base)}
     exiting={removing || removed ? reduceMotion ? FadeOut.duration(brandTokens.motion.duration.fast) : breakAway : undefined}

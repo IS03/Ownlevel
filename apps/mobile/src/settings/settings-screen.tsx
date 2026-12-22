@@ -3,9 +3,9 @@ import { openLegal } from '@/platform/legal';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
-import { AppText, Button, Heading, SkeletonBlock, UnavailableState, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, Heading, PressFeedback, SkeletonBlock, UnavailableState, radius, useOwnlevelTheme } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
 import { clockOf } from './meal-moments-screen';
@@ -71,13 +71,15 @@ export function SettingsScreen() {
           ) : (
             <Heading style={{ flex: 1 }}>{name ?? 'Ajustes'}</Heading>
           )}
-          <Pressable
+          <PressFeedback
+            variant="control"
+            radius={radius.full}
             accessibilityRole="button"
             accessibilityLabel="Cuenta"
             onPress={() => router.push('/settings/account')}
           >
             <AccountAvatar name={name} size={44} />
-          </Pressable>
+          </PressFeedback>
         </View>
       </Reveal>
       <View>
@@ -208,7 +210,8 @@ export function SettingsScreen() {
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         {__DEV__ ? (
-          <Pressable
+          <PressFeedback
+            variant="text"
             accessibilityRole="button"
             accessibilityLabel={`${appVersionLabel()}. Abrir diagnóstico`}
             onPress={() => router.push('/settings/diagnostics')}
@@ -217,14 +220,15 @@ export function SettingsScreen() {
             <AppText muted variant="footnote">
               {appVersionLabel()}
             </AppText>
-          </Pressable>
+          </PressFeedback>
         ) : (
           <AppText muted variant="footnote" style={{ flex: 1 }}>
             {appVersionLabel()}
           </AppText>
         )}
         {(['privacy', 'terms'] as const).map(page => (
-          <Pressable
+          <PressFeedback
+            variant="text"
             key={page}
             accessibilityRole="link"
             onPress={() => openLegal(page)}
@@ -233,7 +237,7 @@ export function SettingsScreen() {
             <AppText muted variant="footnote">
               {page === 'privacy' ? 'Privacidad' : 'Términos'}
             </AppText>
-          </Pressable>
+          </PressFeedback>
         ))}
       </View>
       {catalogEnabled() ? (

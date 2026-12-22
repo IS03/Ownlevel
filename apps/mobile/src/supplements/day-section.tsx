@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
 import type { SupplementCatalog } from '@/api/supplements';
-import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import {
@@ -42,7 +42,7 @@ function summaryLabel(view: SummaryView) {
 export function SupplementSummary({ view, stale, onPress, testID, title }: { view: SummaryView; stale: boolean; onPress: () => void; testID: string; title: string }) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable accessibilityHint="Abre el registro de tomas" accessibilityLabel={`${title}. ${summaryLabel(view)}${stale ? '. Datos sin actualizar' : ''}`} accessibilityRole="button"
+    <PressFeedback variant="row" accessibilityHint="Abre el registro de tomas" accessibilityLabel={`${title}. ${summaryLabel(view)}${stale ? '. Datos sin actualizar' : ''}`} accessibilityRole="button"
       onPress={onPress} style={styles.summary} testID={testID}>
       <SupplementRing fraction={view.fraction} />
       <View style={styles.flex}>
@@ -51,7 +51,7 @@ export function SupplementSummary({ view, stale, onPress, testID, title }: { vie
         {stale ? <AppText muted variant="footnote">Sin actualizar</AppText> : null}
       </View>
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -335,14 +335,14 @@ function OccurrenceRow({ row, busy, onQuick, onConsume, onMore }: {
   const settled = occurrence.state === 'registered' || occurrence.state === 'partial_remainder_skipped';
   return (
     <View style={styles.occurrence} testID={`supplement-row-${supplement.id}-${occurrence.slotKey}`}>
-      <Pressable accessibilityHint="Más opciones de esta toma" accessibilityLabel={label} accessibilityRole="button" onPress={() => onMore(row)} style={styles.occurrenceMain} testID={`supplement-more-${supplement.id}-${occurrence.slotKey}`}>
+      <PressFeedback variant="row" accessibilityHint="Más opciones de esta toma" accessibilityLabel={label} accessibilityRole="button" onPress={() => onMore(row)} style={styles.occurrenceMain} testID={`supplement-more-${supplement.id}-${occurrence.slotKey}`}>
         <AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={20} />
         <View style={styles.flex}>
           <AppText variant="body">{supplement.name}</AppText>
           <AppText muted numeric variant="footnote">{status}</AppText>
         </View>
         {settled ? <AppIcon color={colors.primary} name="check" size={20} /> : null}
-      </Pressable>
+      </PressFeedback>
       {open && occurrence.eligible ? (
         <Button accessibilityLabel={`${occurrence.state === 'partial' ? 'Completar' : 'Registrar'} ${supplement.name}${linked ? ', eligiendo qué pasa con Nutrición' : ''}`}
           disabled={busy} label={occurrence.state === 'partial' ? 'Completar' : 'Registrar'} onPress={() => (linked ? onConsume(row, quantity) : onQuick(row, quantity))}

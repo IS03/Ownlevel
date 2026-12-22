@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows } from '@/design-system';
+import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
+import { AppText, Button, PressFeedback, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { QuickNutrients, QuickOption } from '@/api/nutrition-quick';
 import { displayNutritionDate } from './day-format';
@@ -75,14 +75,14 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
         return <View key={item.id} style={[shared.row, draft.option.source.kind === 'food' && styles.foodQuantity]}>
           {draft.option.source.kind !== 'food' ? <View style={shared.text}><AppText variant="headline">{item.label}</AppText><AppText muted numeric variant="caption">{shown(state.preview?.items.find(i => i.id === item.id)?.calories)} kcal</AppText></View> : null}
           <View style={[styles.stepper, { backgroundColor: colors.surface }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Restar ${item.label}`} disabled={locked || numeric <= step} onPress={() => change(-1)} style={styles.step}><AppText muted>−</AppText></Pressable>
+            <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel={`Restar ${item.label}`} disabled={locked || numeric <= step} onPress={() => change(-1)} style={styles.step}><AppText muted>−</AppText></PressFeedback>
             <View style={{ alignItems: 'center', flexShrink: 1 }}><TextInput accessibilityLabel={`Cantidad de ${item.label}`} editable={!locked} keyboardType="decimal-pad" selectTextOnFocus value={value} onChangeText={v => controller.change(item.id, v)} style={[styles.quantity, draft.option.source.kind === 'food' && shared.number, { color: colors.text }]} /><AppText muted variant="caption">{item.unit}</AppText></View>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${item.label}`} disabled={locked} onPress={() => change(1)} style={styles.step}><AppText>+</AppText></Pressable>
+            <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel={`Sumar ${item.label}`} disabled={locked} onPress={() => change(1)} style={styles.step}><AppText>+</AppText></PressFeedback>
           </View>
           {state.errors[item.id] ? <AppText accessibilityRole="alert">{state.errors[item.id]}</AppText> : null}
         </View>;
       })}
-      {draft.option.source.kind === 'food' ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{[1, 2, 3, 4].map(m => Math.round(draft.option.items[0].quantity * m * 1000) / 1000).map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={`Cantidad ${n}`} disabled={locked} onPress={() => controller.change(draft.option.items[0].id, String(n))} style={[styles.chip, { backgroundColor: Number(draft.quantities[draft.option.items[0].id]?.replace(',', '.')) === n ? colors.brandSubtle : colors.surface }]}><AppText numeric>{n}</AppText></Pressable>)}</View> : null}
+      {draft.option.source.kind === 'food' ? <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8 }}>{[1, 2, 3, 4].map(m => Math.round(draft.option.items[0].quantity * m * 1000) / 1000).map(n => <PressFeedback key={n} variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel={`Cantidad ${n}`} disabled={locked} onPress={() => controller.change(draft.option.items[0].id, String(n))} style={[styles.chip, { backgroundColor: Number(draft.quantities[draft.option.items[0].id]?.replace(',', '.')) === n ? colors.brandSubtle : colors.surface }]}><AppText numeric>{n}</AppText></PressFeedback>)}</View> : null}
       {state.previousDraft?.option.items.length ? <Surface><AppText variant="label">Tus cantidades anteriores, para revisar</AppText>{state.previousDraft.option.items.map(i => <AppText key={i.id}>{`${i.label}: ${state.previousDraft!.quantities[i.id]} ${i.unit}`}</AppText>)}</Surface> : null}
       {/* The same blocks stay put: an instant estimate first, then the server's confirmed preview. */}
       {state.preview ? <MealNutrients value={state.preview.snapshot} /> : estimate && !state.message ? <MealNutrients value={estimate} pending /> : state.previewLoading ? <Skeleton label="Calculando vista previa"><SkeletonRows count={2} detail={false} card /></Skeleton> : null}
@@ -90,9 +90,9 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
         <View style={shared.text}><AppText variant="headline">Porciones</AppText>
           {draft.times ? <AppText muted variant="caption">{`Se registra como ${timesTitle(draft.option.name, draft.times)}`}</AppText> : null}</View>
         <View style={[styles.stepper, fieldSurface]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Una porción menos" disabled={locked || !draft.times} onPress={() => { triggerHaptic('stepperChange'); controller.portions((draft.times ?? 1) - 1); }} style={styles.step}><AppText muted={!draft.times}>−</AppText></Pressable>
+          <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel="Una porción menos" disabled={locked || !draft.times} onPress={() => { triggerHaptic('stepperChange'); controller.portions((draft.times ?? 1) - 1); }} style={styles.step}><AppText muted={!draft.times}>−</AppText></PressFeedback>
           <AppText numeric variant="headline" style={styles.count} accessibilityLabel={`${draft.times ?? 1} ${draft.times ? 'porciones' : 'porción'}`}>{String(draft.times ?? 1)}</AppText>
-          <Pressable accessibilityRole="button" accessibilityLabel="Una porción más" disabled={locked || (draft.times ?? 1) >= QUICK_TIMES_MAX} onPress={() => { triggerHaptic('stepperChange'); controller.portions((draft.times ?? 1) + 1); }} style={styles.step}><AppText>+</AppText></Pressable>
+          <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel="Una porción más" disabled={locked || (draft.times ?? 1) >= QUICK_TIMES_MAX} onPress={() => { triggerHaptic('stepperChange'); controller.portions((draft.times ?? 1) + 1); }} style={styles.step}><AppText>+</AppText></PressFeedback>
         </View>
       </View> : null}
       <MealTiming date={state.date} value={draft} disabled={locked} onChange={(label, time, declared) => controller.timing(label, time, declared)} />

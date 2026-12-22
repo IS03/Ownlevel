@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppIcon, AppText, Button, Skeleton, SkeletonRows, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, Button, PressFeedback, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { NutritionGlassButton } from '@/nutrition/day-controls';
 import { EditorialExpansion, EditorialMove, EditorialScreen, Reveal, ScreenTitle } from '@/settings/editorial';
 import { NutritionToast } from '@/nutrition/nutrition-toast';
@@ -160,13 +160,14 @@ function ArchivedRow({ count, open, onPress }: { count: number; open: boolean; o
   useEffect(() => { angle.set(reduced ? (open ? 90 : 0) : withTiming(open ? 90 : 0, { duration: brandTokens.motion.duration.fast })); }, [angle, open, reduced]);
   const turn = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
   return (
-    <Pressable
+    <PressFeedback
+      variant="row"
       accessibilityRole="button"
       accessibilityLabel={`Archivadas, ${count}`}
       accessibilityState={{ expanded: open }}
       onPress={onPress}
       testID="metric-definitions-archived-toggle"
-      style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: open ? 0 : StyleSheet.hairlineWidth, borderColor: colors.border }, pressedStyle(pressed, reduced)]}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: open ? 0 : StyleSheet.hairlineWidth, borderColor: colors.border }}
     >
       <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface }}>
         <AppIcon name="archive" size={20} color={colors.textMuted} />
@@ -174,7 +175,7 @@ function ArchivedRow({ count, open, onPress }: { count: number; open: boolean; o
       <AppText variant="body" style={{ flex: 1 }}>Archivadas</AppText>
       <AppText muted numeric variant="subheadline">{count}</AppText>
       <Animated.View style={turn}><AppIcon name="chevronRight" size={15} color={colors.textMuted} /></Animated.View>
-    </Pressable>
+    </PressFeedback>
   );
 }
 export function MetricDefinitionsScreen() {

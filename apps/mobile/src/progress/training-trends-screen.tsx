@@ -12,7 +12,7 @@ import {
   progressRequestKey,
   type ProgressTraining,
 } from '@/api/progress';
-import { AppIcon, AppText, Button, ChipGroup, Heading, UnavailableState, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
+import { AppIcon, AppText, Button, ChipGroup, Heading, PressFeedback, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { TrainingStory, TrainingDisclosure, hasTrainingBlocks } from './training-story';
 import { useProgressRange } from './progress-range-context';
@@ -56,15 +56,17 @@ function FlatRow({
     </>
   );
   return onPress ? (
-    <Pressable
+    <PressFeedback
+      variant="row"
+      radius={radius.inner}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, compact && styles.compact, { borderColor: colors.border }, pressed && { opacity: 0.6 }]}
+      style={[styles.row, compact && styles.compact, { borderColor: colors.border }]}
     >
       {content}
-    </Pressable>
+    </PressFeedback>
   ) : (
     <View
       testID={testID}

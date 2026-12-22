@@ -1,12 +1,12 @@
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { confirmedReads, scopedReadKey } from '@/api/confirmed-read-cache';
 import { isDeniedRead } from '@/api/resource';
 import { nutritionToday } from '@/nutrition/day-format';
 import { useMobileApi } from '@/api';
 import { fetchProgressMetrics, progressRequestKey, type ProgressMetrics } from '@/api/progress';
-import { AppIcon, AppText, Button, Heading, GlassSurface, UnavailableState, brandTokens, pressedStyle, spacing, useOwnlevelTheme, usePullRefresh, useReduceMotion, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
+import { AppIcon, AppText, Button, Heading, GlassPressTarget, UnavailableState, brandTokens, spacing, useOwnlevelTheme, usePullRefresh, type AppIconName, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { MetricTrendChart, type MetricInspection, type MetricPointSelection } from './metric-trend-chart';
 import { ProgressRow } from './progress-row';
@@ -22,6 +22,7 @@ import { figuresFitInRow, useMeasuredWidth } from './figure-layout';
 
 const NO_DEFINITIONS: ProgressMetrics['definitions'] = [];
 const PCT = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 });
+const CHIP_HEIGHT = 36;
 
 function Detail({ data, inspection }: { data: ProgressMetrics; inspection: MetricInspection }) {
   const { colors } = useOwnlevelTheme();
@@ -92,18 +93,17 @@ function MetricChip({ label, selected, onPress, icon, quiet = false, archived = 
   /** Only for the control that shows or hides the archived metrics: a disclosure button, not one more metric. */
   expanded?: boolean; testID?: string;
 }) {
-  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const { colors } = useOwnlevelTheme();
   const color = selected ? colors.primary : quiet ? colors.textMuted : colors.text;
   const disclosure = expanded !== undefined;
   // The capsule keeps its look; the touch area reaches the 44 pt minimum around it.
-  return <Pressable accessibilityRole={disclosure ? 'button' : 'radio'} accessibilityState={disclosure ? { expanded } : { selected }}
-    accessibilityLabel={archived ? `${label}, archivada` : label} testID={testID}
-    onPress={() => { triggerHaptic('stepperChange'); onPress(); }} style={({ pressed }) => [styles.chipTarget, pressedStyle(pressed, reduced)]}>
-    <GlassSurface interactive tint={selected ? colors.brandSubtle : undefined} style={styles.chip}>
-      {icon || archived ? <AppIcon name={icon ?? 'archive'} color={color} size={15} /> : null}
-      <AppText variant="subheadline" style={{ color, fontWeight: selected ? '600' : '400' }}>{label}</AppText>
-    </GlassSurface>
-  </Pressable>;
+  // 36 pt glass chip with a 44 pt target over it: the glass is never wrapped, scaled or faded (Diseño 2.0).
+  return <GlassPressTarget height={CHIP_HEIGHT} radius={18} tint={selected ? colors.brandSubtle : undefined} glassStyle={styles.chipHit}
+    accessibilityRole={disclosure ? 'button' : 'radio'} accessibilityState={disclosure ? { expanded } : { selected }}
+    accessibilityLabel={archived ? `${label}, archivada` : label} testID={testID} onPress={() => { triggerHaptic('stepperChange'); onPress(); }}>
+    {icon || archived ? <AppIcon name={icon ?? 'archive'} color={color} size={15} /> : null}
+    <AppText variant="subheadline" style={{ color, fontWeight: selected ? '600' : '400' }}>{label}</AppText>
+  </GlassPressTarget>;
 }
 
 /** Métricas in Progreso (P6): one metric at a time, average per day with data, coverage always visible. No sums, no "target hit" days. */
@@ -199,8 +199,7 @@ const styles = StyleSheet.create({
   stackedStat: { flexBasis: 'auto', flexGrow: 0 },
   statTopDivider: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: spacing.md },
   chipRow: { flexGrow: 0, marginHorizontal: -brandTokens.layout.screenPadding },
-  chipTarget: { minHeight: brandTokens.layout.minTouch, justifyContent: 'center' },
-  chip: { minHeight: 36, borderRadius: 18, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  chipHit: { minHeight: CHIP_HEIGHT, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 6 },
   rule: { width: StyleSheet.hairlineWidth, height: 24, marginHorizontal: 4 },
   chips: { gap: spacing.sm, paddingHorizontal: brandTokens.layout.screenPadding, alignItems: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md, paddingVertical: spacing.sm },

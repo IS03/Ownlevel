@@ -1,11 +1,12 @@
 import { useEffect, type PropsWithChildren, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import {
   AppIcon,
   AppText,
   Heading,
+  PressFeedback,
   atmosphere,
   glowGradient,
   Skeleton,
@@ -13,7 +14,6 @@ import {
   SkeletonText,
   useOwnlevelTheme,
   useReduceMotion,
-  pressedStyle,
   type AppTextVariant,
   brandTokens,
 } from '@/design-system';
@@ -184,17 +184,19 @@ export function EditorialRow({
     minHeight: 64,
   };
   return onPress ? (
-    <Pressable
+    <PressFeedback
+      variant="row"
+      radius={brandTokens.radius.inner}
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityValue={typeof children === 'string' ? { text: children } : undefined}
       accessibilityState={expanded === undefined ? { disabled } : { disabled, expanded }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [style, pressedStyle(pressed, reduced), disabled && { opacity: 0.5 }]}
+      style={[style, disabled && { opacity: 0.5 }]}
     >
       {content}
-    </Pressable>
+    </PressFeedback>
   ) : (
     <View style={style}>{content}</View>
   );

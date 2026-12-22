@@ -1,6 +1,6 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { progressRequestKey } from '@/api/progress';
@@ -8,7 +8,7 @@ import {
   PROGRESS_VIEWS_MAX, deleteProgressView, fetchProgressViews, isInfluenceView, renameProgressView, reorderProgressViews, viewIntentKey, type ProgressViewsRead,
 } from '@/api/progress-views';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, InlineNotice, SaveButton, ScrollScreen, TextField, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
+import { AppIcon, AppText, InlineNotice, PressFeedback, SaveButton, ScrollScreen, TextField, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList } from '@/training/session-native-interactions';
 import { BREAKDOWN_LABELS, DAYS_LABELS } from './explore-model';
@@ -109,15 +109,15 @@ export function ViewsEditScreen() {
           onDrop={next => reorder(next)} onCancel={() => undefined}>
           {views.map((v, index) => <NativeReorderItem key={v.id} id={v.id} gap={0}>
             <View testID={`edit-view-${v.id}`} style={[styles.row, { backgroundColor: colors.background, borderColor: colors.border, borderTopWidth: index ? StyleSheet.hairlineWidth : 0 }]}>
-              <Pressable accessibilityRole="button" accessibilityLabel={`Sacar ${v.name}`} disabled={busy} onPress={() => remove(v)} testID={`edit-view-remove-${v.id}`} style={styles.remove}>
+              <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Sacar ${v.name}`} disabled={busy} onPress={() => remove(v)} testID={`edit-view-remove-${v.id}`} style={styles.remove}>
                 {/* Muted at rest; the confirmation carries the destructive red. */}
                 <AppIcon name="trash" color={colors.textMuted} size={20} />
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`${v.name}. Cambiar el nombre`} disabled={busy} onPress={() => setRenaming(v)} style={styles.copy} testID={`edit-view-rename-${v.id}`}>
+              </PressFeedback>
+              <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${v.name}. Cambiar el nombre`} disabled={busy} onPress={() => setRenaming(v)} style={styles.copy} testID={`edit-view-rename-${v.id}`}>
                 {/* Whole names and details: they wrap at any width or text size instead of being cut. */}
                 <AppText variant="headline">{v.name}</AppText>
                 {detail(v) ? <AppText muted variant="footnote">{detail(v)}</AppText> : null}
-              </Pressable>
+              </PressFeedback>
               <NativeDragHandle testID={`edit-view-drag-${v.id}`} holdDelay={120} disabled={busy} accessibilityLabel={`Ordenar ${v.name}`} accessibilityRole="adjustable"
                 accessibilityValue={{ min: 1, max: ids.length, now: index + 1 }} accessibilityHint="Mantené y arrastrá la manija, o usá las acciones para mover la vista."
                 accessibilityActions={[{ name: 'increment', label: 'Mover abajo' }, { name: 'decrement', label: 'Mover arriba' }]}
@@ -127,10 +127,10 @@ export function ViewsEditScreen() {
             </View>
           </NativeReorderItem>)}
         </NativeReorderList> : <AppText muted>No tenés vistas fijadas.</AppText>}
-        {views.length < PROGRESS_VIEWS_MAX ? <Pressable accessibilityRole="button" onPress={() => { haptics.selection(); router.push('/(tabs)/progress/explore'); }} style={styles.add} testID="edit-view-new">
+        {views.length < PROGRESS_VIEWS_MAX ? <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" onPress={() => { haptics.selection(); router.push('/(tabs)/progress/explore'); }} style={styles.add} testID="edit-view-new">
           <AppIcon name="plus" color={colors.primary} size={20} />
           <AppText variant="headline" style={{ color: colors.primary }}>Nueva vista desde Explorar</AppText>
-        </Pressable> : null}
+        </PressFeedback> : null}
         <AppText muted variant="caption">{views.length} de {PROGRESS_VIEWS_MAX} vistas · tocá una para cambiarle el nombre, o mantené las rayas para ordenarlas.</AppText>
       </>}
     {renaming ? <RenameSheet view={renaming} onDone={m => void done(m)} onClose={() => setRenaming(null)} /> : null}

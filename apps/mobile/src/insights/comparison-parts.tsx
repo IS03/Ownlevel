@@ -1,8 +1,8 @@
 import { ChartBar, ChartSelectionRule } from '@/progress/chart-marks';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { AppIcon, AppSheet, AppText, Heading, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, PressFeedback, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatExercisePct, formatPct, type ArrivalFact } from './comparison-change';
 import { LANE_TITLE, PARTIAL_LIMIT, type Lane } from './insights-model';
@@ -17,17 +17,16 @@ export type StripSession = { sessionId: string; date: string; label: string; rou
 export const shortDate = (date: string) => new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');
 export function SessionStrip({ sessions, selected, onSelect }: { sessions: readonly StripSession[]; selected: string | null; onSelect: (session: StripSession) => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   if (sessions.length < 2) return null;
   return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip} testID="comparisons-session-strip">
-    {sessions.map(session => { const on = session.sessionId === selected; return <Pressable key={session.sessionId} accessibilityRole="button" accessibilityState={{ selected: on }}
+    {sessions.map(session => { const on = session.sessionId === selected; return <PressFeedback key={session.sessionId} variant="control" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityState={{ selected: on }}
       accessibilityLabel={`${session.routine}, ${shortDate(session.date)}: ${session.pct === null ? 'sin cambio medido' : formatPct(session.pct)}`}
       onPress={() => { haptics.selection(); onSelect(session); }} testID={`comparisons-strip-${session.sessionId}`}
-      style={({ pressed }) => [styles.pill, { backgroundColor: on ? colors.brandSubtle : colors.surface }, pressedStyle(pressed, reduced)]}>
+      style={[styles.pill, { backgroundColor: on ? colors.brandSubtle : colors.surface }]}>
       <AppText variant="caption" numeric style={{ color: on ? colors.primary : colors.textMuted }}>{shortDate(session.date)}</AppText>
       <AppText variant="footnote" numberOfLines={1} style={{ color: on ? colors.primary : colors.text }}>{session.routine}</AppText>
       <AppText variant="headline" numeric style={{ color: on ? colors.primary : colors.text }}>{session.pct === null ? '—' : formatPct(session.pct)}</AppText>
-    </Pressable>; })}
+    </PressFeedback>; })}
   </ScrollView>;
 }
 
@@ -41,7 +40,6 @@ export function SessionChart({ sessions, selected, onSelect, onEarlier, loadingE
   sessions: readonly StripSession[]; selected: string | null; onSelect: (session: StripSession) => void; onEarlier?: () => void; loadingEarlier?: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const ref = useRef<ScrollView>(null);
   const ordered = [...sessions].reverse();
   const max = Math.max(3, ...ordered.map(row => Math.abs(row.pct ?? 0)));
@@ -49,19 +47,19 @@ export function SessionChart({ sessions, selected, onSelect, onEarlier, loadingE
   if (!ordered.length) return null;
   return <ScrollView ref={ref} horizontal showsHorizontalScrollIndicator={false} onContentSizeChange={() => ref.current?.scrollToEnd({ animated: false })}
     contentContainerStyle={styles.chartRow} testID="comparisons-session-strip">
-    {onEarlier ? <Pressable accessibilityRole="button" accessibilityLabel="Ver sesiones anteriores" disabled={loadingEarlier} onPress={() => { haptics.selection(); onEarlier(); }} testID="comparisons-earlier"
-      style={({ pressed }) => [styles.earlier, pressedStyle(pressed, reduced)]}>
+    {onEarlier ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Ver sesiones anteriores" disabled={loadingEarlier} onPress={() => { haptics.selection(); onEarlier(); }} testID="comparisons-earlier"
+      style={styles.earlier}>
       <AppIcon name="chevronLeft" size={15} color={colors.textMuted} />
       <AppText muted variant="caption">{loadingEarlier ? 'Cargando' : 'Anteriores'}</AppText>
-    </Pressable> : null}
+    </PressFeedback> : null}
     {ordered.map((session, index) => {
       const on = session.sessionId === selected, pct = session.pct;
       const height = pct === null || pct === 0 ? 0 : Math.max(4, Math.abs(pct) * scale);
       const label = on || index === 0 || index === ordered.length - 1 || (ordered.length - 1 - index) % 4 === 0;
-      return <Pressable key={session.sessionId} accessibilityRole="button" accessibilityState={{ selected: on }}
+      return <PressFeedback key={session.sessionId} variant="control" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityState={{ selected: on }}
         accessibilityLabel={`${session.routine}, ${shortDate(session.date)}: ${pct === null ? 'sin cambio medido' : formatPct(pct)}`}
         onPress={() => { haptics.selection(); onSelect(session); }} testID={`comparisons-strip-${session.sessionId}`}
-        style={({ pressed }) => [styles.barSlot, pressedStyle(pressed, reduced)]}>
+        style={styles.barSlot}>
         <View style={styles.barArea}>
           <ChartSelectionRule selected={on} />
           <View style={[styles.zero, { backgroundColor: colors.border }]} />
@@ -72,7 +70,7 @@ export function SessionChart({ sessions, selected, onSelect, onEarlier, loadingE
         <View style={[styles.dateTag, on && { backgroundColor: colors.brandSubtle }]}>
           <AppText variant="caption" numeric numberOfLines={1} style={{ color: on ? colors.primary : colors.textMuted, fontWeight: on ? '700' : '400' }}>{label ? shortDay(session.date) : ' '}</AppText>
         </View>
-      </Pressable>;
+      </PressFeedback>;
     })}
   </ScrollView>;
 }
@@ -140,18 +138,17 @@ function DivergingMark({ change, stacked }: { change: RowChange; stacked: boolea
 }
 /** One exercise of the session: its name and what was recorded, and the change drawn on the right. The whole row opens its sets. */
 export function DivergingRow({ name, detail, change, spoken, onPress }: { name: string; detail?: string | null; change: RowChange; spoken: string; onPress: () => void }) {
-  const reduced = useReduceMotion();
   const { fontScale, width } = useWindowDimensions();
   const stacked = fontScale > 1.3 || width < 360;
   const scaleNote = change.kind === 'pct' && Math.abs(change.pct) > BAR_MAX ? ` La barra llega al tope de ${BAR_MAX} por ciento.` : '';
-  return <Pressable accessibilityRole="button" accessibilityLabel={spoken + scaleNote} onPress={onPress}
-    style={({ pressed }) => [styles.exRow, stacked && styles.exRowStacked, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={spoken + scaleNote} onPress={onPress}
+    style={[styles.exRow, stacked && styles.exRowStacked]}>
     <View style={stacked ? undefined : styles.flex}>
       <AppText variant="subheadline" style={styles.exName}>{name}</AppText>
       {detail ? <AppText muted variant="caption" numeric>{detail}</AppText> : null}
     </View>
     <DivergingMark change={change} stacked={stacked} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 /** A meal placed on the timeline: only with a time that can be checked. Its size is how much was eaten, when that is known. */
@@ -165,7 +162,6 @@ const ago = (hours: number) => { const whole = Math.floor(hours), minutes = Math
  */
 export function ArrivalTimeline({ start, meals, uncertain, sleep, big = false, onPress, label }: { start: number; meals: readonly TimelineMeal[]; uncertain: number | 'some'; sleep: string | null; big?: boolean; onPress?: () => void; label: string }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const [width, setWidth] = useState(0);
   const span = 12 * 3_600_000, from = start - span, height = big ? 96 : 76, axis = height / 2 + 4, gym = 18;
   const x = (at: number) => ((at - from) / span) * (width - gym - 4);
@@ -185,8 +181,7 @@ export function ArrivalTimeline({ start, meals, uncertain, sleep, big = false, o
     </Svg> : null}
   </View>;
   if (!onPress) return <View accessible accessibilityRole="image" accessibilityLabel={label} testID="comparisons-timeline">{body}</View>;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}. Ver cómo llegaste`} onPress={() => { haptics.selection(); onPress(); }} testID="comparisons-timeline"
-    style={({ pressed }) => pressedStyle(pressed, reduced)}>{body}</Pressable>;
+  return <PressFeedback variant="card" accessibilityRole="button" accessibilityLabel={`${label}. Ver cómo llegaste`} onPress={() => { haptics.selection(); onPress(); }} testID="comparisons-timeline">{body}</PressFeedback>;
 }
 
 /**
@@ -196,19 +191,18 @@ export function ArrivalTimeline({ start, meals, uncertain, sleep, big = false, o
 const STRICT_TEXT = 'Comparamos cada ejercicio con su vez anterior en la misma variante: mismo modo, unidad, implemento y configuración. Tomamos la mejor serie con cada peso que aparece en las dos sesiones. Si subiste de peso con las mismas repeticiones, lo mostramos como «↑ Peso» y no entra en el porcentaje.';
 export function MethodLine({ lanes, testID = 'comparisons-method', lead, leadLabel, leadTestID }: { lanes: readonly Lane[]; testID?: string; lead?: string; leadLabel?: string; leadTestID?: string }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const [open, setOpen] = useState(false);
   const partial = lanes.includes('partial');
   const line = partial ? lanes.includes('strict') ? 'Contexto completo y parcial' : 'Contexto parcial · variante sin registrar' : 'Contexto completo · misma variante';
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`${lead ? `${leadLabel ?? lead}. ` : ''}${line}. ${partial ? 'No sabemos si cambiaste agarre o banco. ' : ''}Cómo comparamos`} onPress={() => { haptics.selection(); setOpen(true); }} testID={testID}
-      style={({ pressed }) => [styles.method, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+    <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={`${lead ? `${leadLabel ?? lead}. ` : ''}${line}. ${partial ? 'No sabemos si cambiaste agarre o banco. ' : ''}Cómo comparamos`} onPress={() => { haptics.selection(); setOpen(true); }} testID={testID}
+      style={[styles.method, { borderColor: colors.border }]}>
       <View style={styles.flex}>
         {lead ? <AppText muted variant="footnote" numeric testID={leadTestID}>{lead}</AppText> : null}
         <AppText muted variant="caption" testID={`${testID}-context`}>{line}</AppText>
       </View>
       <AppText variant="footnote" style={{ color: colors.primary }}>Cómo comparamos</AppText>
-    </Pressable>
+    </PressFeedback>
     {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Cerrar" testID="comparisons-method-sheet" style={{ backgroundColor: colors.background }}>
       <View style={styles.sheet}>
         <Heading level={2}>Cómo comparamos</Heading>

@@ -27,8 +27,15 @@ describe('P1-B5 Comparar', () => {
     expect(view.getByTestId('compare-cell-a').props.accessibilityLabel).toBe('Período elegido: 1–17 oct, 17 días');
     expect(view.getByTestId('compare-cell-b').props.accessibilityLabel).toBe('Referencia: 1–31 ago, 31 días');
     expect(rn.StyleSheet.flatten(view.getByTestId('compare-ab').props.style).flexDirection).toBe('row');
-    for (const label of ['Período anterior', 'Año pasado', 'Personalizado'])
-      expect(rn.StyleSheet.flatten(view.getByRole('button', { name: label }).props.style).minHeight).toBeGreaterThanOrEqual(44);
+    for (const label of ['Período anterior', 'Año pasado', 'Personalizado']) {
+      const shortcut = view.getByRole('button', { name: label });
+      // The chosen capsule (a plain fill) reaches 44 pt with its hitSlop; a glass one has a 44 pt target over it (GlassPressTarget).
+      if (shortcut.props.hitSlop) { expect(rn.StyleSheet.flatten(shortcut.props.style).minHeight + shortcut.props.hitSlop.top + shortcut.props.hitSlop.bottom).toBeGreaterThanOrEqual(44); continue; }
+      expect(rn.StyleSheet.flatten(shortcut.props.style)).toMatchObject({ position: 'absolute', top: 0, bottom: 0 });
+      let box = shortcut.parent;
+      while (box && !(rn.StyleSheet.flatten(box.props.style)?.minHeight)) box = box.parent;
+      expect(rn.StyleSheet.flatten(box!.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    }
     dims.mockRestore();
   });
   it('stacks A over B with large text instead of squeezing the dates', () => {

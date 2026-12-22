@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, brandTokens, pressedStyle, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
@@ -16,21 +16,22 @@ import { WEIGHT_REFERENCE_TEXT, weightFieldWidth, type MeasuredReference } from 
 function SheetControl({ label, icon, disabled, accent, pending, onPress, animate }: {
   label: string; icon: 'close' | 'checkmark'; disabled: boolean; accent?: boolean; pending?: boolean; animate?: boolean; onPress: () => void;
 }) {
-  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const { colors } = useOwnlevelTheme();
   const dim = disabled && !pending ? 0.4 : 1;
   const fade = useAnimatedStyle(() => ({ opacity: animate ? withTiming(dim, { duration: brandTokens.motion.duration.fast }) : dim }));
   const tint = useAnimatedStyle(() => ({
     opacity: animate ? withTiming(disabled && !pending ? 0 : 1, { duration: brandTokens.motion.duration.fast }) : 1,
   }));
-  return <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => pressedStyle(pressed, reduced)}>
-    <Animated.View style={fade}>
-      <GlassSurface interactive style={[styles.control, accent && !animate && { backgroundColor: colors.action }]}>
-        {accent && animate ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.action, borderRadius: radius.tabBar }, tint]} /> : null}
+  // The press response lives inside the glass: the glass itself is never scaled by the touch (Diseño 2.0).
+  return <Animated.View style={fade}>
+    <GlassSurface interactive style={[styles.control, accent && !animate && { backgroundColor: colors.action }]}>
+      {accent && animate ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.action, borderRadius: radius.tabBar }, tint]} /> : null}
+      <PressFeedback variant="control" radius={radius.full} surface={accent ? 'fill' : 'default'} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, busy: pending }} disabled={disabled} onPress={onPress}
+        style={styles.controlHit}>
         {pending ? <ActivityIndicator color={accent ? colors.onAction : colors.text} /> : <AppIcon name={icon} color={accent && (!animate || !disabled) ? colors.onAction : colors.text} size={20} />}
-      </GlassSurface>
-    </Animated.View>
-  </Pressable>;
+      </PressFeedback>
+    </GlassSurface>
+  </Animated.View>;
 }
 function Header({ title, subtitle, close, save }: {
   title: string; subtitle?: string; close: { onPress: () => void; disabled: boolean };
@@ -61,10 +62,10 @@ function Status({ state, controller }: { state: BodyState; controller: BodyContr
 }
 function DeleteLink({ label, confirm, onPress }: { label: string; confirm: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} style={styles.delete}
+  return <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={label} style={styles.delete}
     onPress={() => Alert.alert(confirm, undefined, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Eliminar', style: 'destructive', onPress }])}>
     <AppIcon name="trash" color={colors.danger} size={17} /><AppText variant="body" style={{ color: colors.danger }}>{label}</AppText>
-  </Pressable>;
+  </PressFeedback>;
 }
 /** Leaving with unsaved changes always asks first; while a write is in flight or unresolved it cannot be dismissed. */
 function useClose(state: BodyState, controller: BodyController) {
@@ -231,6 +232,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, gap: 4 },
   center: { textAlign: 'center' },
   control: { width: 44, height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  controlHit: { ...StyleSheet.absoluteFill, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   numberRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 8, paddingTop: 8 },
   number: { fontSize: brandTokens.typeScale.heroNumber.fontSize, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center', minWidth: 32, minHeight: 64, padding: 0 },
   // Same font as the field (no letter spacing: the field has none); only its width is read.

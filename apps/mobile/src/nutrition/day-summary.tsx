@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
-import { AppText, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { NutritionSwitchText } from '@/home/home-nutrition-switch';
 import { number, nutrientAmount } from './day-format';
 import { dayRings, type RingReading } from './day-home-model';
@@ -52,7 +52,7 @@ export function NutritionDaySummary({ data }: { data: MobileNutritionDayResponse
   const canToggle = [raw.calories, raw.protein].some(r => r.target !== null && r.value !== null);
   const status = remaining ? 'Te falta' : 'Llevás';
   const stacked = width < 350 || fontScale > 1.3;
-  return <Pressable accessibilityRole="button" accessibilityState={{ disabled: !canToggle }} disabled={!canToggle}
+  return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityState={{ disabled: !canToggle }} disabled={!canToggle}
     accessibilityLabel={`${status}. Calorías: ${readingLabel(raw.calories, 'kcal', remaining)}. Objetivo: ${raw.calories.target === null ? 'sin objetivo' : number(raw.calories.target)} kcal. Proteína: ${readingLabel(raw.protein, 'g', remaining)}. Objetivo: ${raw.protein.target === null ? 'sin objetivo' : number(raw.protein.target)} g. Carbos: ${n ? nutrientAmount(n.summary.carbsG, n.summary.entryCount, 'g') : 'Sin dato'}. Grasas: ${n ? nutrientAmount(n.summary.fatG, n.summary.entryCount, 'g') : 'Sin dato'}.`}
     accessibilityHint={canToggle ? `Tocá para ver lo que ${remaining ? 'llevás' : 'te falta'}. Los valores negativos indican cuánto superaste el objetivo.` : undefined}
     onPress={() => setRemaining(v => !v)} style={[styles.summary, stacked && styles.stacked]} testID="nutrition-summary">
@@ -70,7 +70,7 @@ export function NutritionDaySummary({ data }: { data: MobileNutritionDayResponse
         </View>)}
       </View>
     </View>
-  </Pressable>;
+  </PressFeedback>;
 }
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },

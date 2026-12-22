@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
@@ -9,13 +9,12 @@ import {
   AppIcon,
   AppText,
   Button,
+  PressFeedback,
   SkeletonBlock,
   brandTokens,
-  pressedStyle,
   radius,
   spacing,
   useOwnlevelTheme,
-  useReduceMotion,
 } from '@/design-system';
 
 import { formatInteger, profileInitial } from './format';
@@ -99,10 +98,10 @@ function HomeHeader({ avatarUrl, date, onSettings, profile }: {
         <AppText muted numberOfLines={1} variant="subheadline">{headerDate(date)}</AppText>
         <AppText accessibilityRole="header" style={styles.title}>Hoy</AppText>
       </View>
-      <Pressable accessibilityLabel="Abrir perfil y ajustes" accessibilityRole="button" hitSlop={8} onPress={onSettings}
-        style={({ pressed }) => [styles.avatarButton, { opacity: pressed ? 0.6 : 1 }]}>
+      <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Abrir perfil y ajustes" accessibilityRole="button" hitSlop={8} onPress={onSettings}
+        style={styles.avatarButton}>
         <Avatar initial={profileInitial(displayName)} url={avatarUrl} />
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }
@@ -112,17 +111,16 @@ export function Capsule({ accessibilityHint, accessibilityLabel, label, onPress,
   accessibilityHint?: string; accessibilityLabel?: string; label: string; onPress: () => void; tone?: 'hero' | 'heroSoft' | 'neutral';
 }) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   const palette = {
     hero: { background: colors.onBrand, text: colors.brandSurface },
     heroSoft: { background: 'rgba(18,18,20,0.12)', text: colors.onBrand },
     neutral: { background: colors.surfaceRaised, text: colors.text },
   }[tone];
   return (
-    <Pressable accessibilityHint={accessibilityHint} accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" hitSlop={4} onPress={onPress}
-      style={({ pressed }) => [styles.capsule, { backgroundColor: palette.background }, pressedStyle(pressed, reduceMotion)]}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityHint={accessibilityHint} accessibilityLabel={accessibilityLabel ?? label} accessibilityRole="button" hitSlop={4} onPress={onPress}
+      style={[styles.capsule, { backgroundColor: palette.background }]}>
       <AppText style={[styles.capsuleLabel, { color: palette.text }]}>{label}</AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 

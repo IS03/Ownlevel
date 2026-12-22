@@ -1,12 +1,12 @@
 import { useEffect } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, ScrollView, StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { SymbolView } from 'expo-symbols';
 import { KeyRound, Mail } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
-import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { AppIcon, brandTokens, GlassSurface, OwnlevelThemeProvider } from '@/design-system';
+import Animated, { FadeIn, FadeOut, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { AppIcon, brandTokens, GlassSurface, OwnlevelThemeProvider, PressFeedback } from '@/design-system';
 import { EntryBars, EntryGradient, type EntryMotion } from './artwork';
 import { EntryLogo } from './logo';
 import appConfig from '../../app.json';
@@ -36,32 +36,31 @@ function ProviderIcon({ name }: { name: 'apple' | 'google' | 'mail' | 'passkey' 
   return <Icon size={20} strokeWidth={2} color={dark.textMuted} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
-function EntryButton({ label, icon, kind = 'text', disabled, busy, done, onPress, reduced }: {
+function EntryButton({ label, icon, kind = 'text', disabled, busy, done, onPress }: {
   label: string; icon?: 'apple' | 'google' | 'mail' | 'passkey'; kind?: 'apple' | 'google' | 'text';
-  disabled?: boolean; busy?: boolean; done?: boolean; onPress?: () => void; reduced: boolean;
+  disabled?: boolean; busy?: boolean; done?: boolean; onPress?: () => void;
 }) {
-  const scale = useSharedValue(1), opacity = useSharedValue(1);
+  const opacity = useSharedValue(1);
   useEffect(() => {
     opacity.set(withTiming(disabled && !busy && !done ? 0.4 : 1, { duration: timing.duration.fast, reduceMotion: ReduceMotion.Never }));
   }, [busy, disabled, done, opacity]);
-  useEffect(() => { if (reduced) scale.set(1); }, [reduced, scale]);
-  const feedback = useAnimatedStyle(() => ({ opacity: opacity.value, transform: [{ scale: scale.value }] }));
-  const press = (pressed: boolean) => {
-    if (reduced) opacity.set(withTiming(pressed ? 0.7 : 1, { duration: timing.duration.fast, reduceMotion: ReduceMotion.Never }));
-    else scale.set(withSpring(pressed ? timing.pressScale : 1, timing.spring));
-  };
-  return <Animated.View style={feedback}>
-    <Pressable accessible accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }}
-      disabled={disabled} onPress={onPress} onPressIn={() => press(true)} onPressOut={() => press(false)}
-      style={[styles.button, kind === 'apple' && styles.apple, kind === 'google' && styles.google]}>
-      {kind === 'google' ? <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const touch = <PressFeedback variant="control" radius={radius.button} surface={kind === 'apple' ? 'fill' : 'default'} accessible accessibilityRole="button" accessibilityLabel={label}
+    accessibilityState={{ disabled: Boolean(disabled), busy: Boolean(busy) }} disabled={disabled} onPress={onPress}
+    style={[styles.button, kind === 'apple' && styles.apple]}>
+    {busy ? <ActivityIndicator color={dark.text} testID="entry-google-indicator" />
+      : done ? <AppIcon name="checkmark" size={20} color={dark.text} />
+        : icon ? <ProviderIcon name={icon} /> : null}
+    <Text style={[styles.buttonText, kind === 'apple' && styles.appleText]}>{label}</Text>
+  </PressFeedback>;
+  // Google: the glass stays outside the press response, so it is never scaled (Diseño 2.0); the shared press lives inside it.
+  return <Animated.View style={fade}>
+    {kind === 'google' ? <View style={[styles.glassShape, styles.google]}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <GlassSurface style={StyleSheet.absoluteFill} visible={!disabled} />
-      </View> : null}
-      {busy ? <ActivityIndicator color={dark.text} testID="entry-google-indicator" />
-        : done ? <AppIcon name="checkmark" size={20} color={dark.text} />
-          : icon ? <ProviderIcon name={icon} /> : null}
-      <Text style={[styles.buttonText, kind === 'apple' && styles.appleText]}>{label}</Text>
-    </Pressable>
+      </View>
+      {touch}
+    </View> : touch}
   </Animated.View>;
 }
 
@@ -108,11 +107,11 @@ export function EntryView({ mode, motion, notice, startup, onGoogle, onSoon, onR
               <Text style={styles.noticeText}>{notice}</Text>
             </Animated.View> : null}
           </View>
-          {mode === 'error' ? <EntryButton label="Reintentar" onPress={onRetry} kind="google" reduced={motion.reduced} /> : <>
-            <EntryButton label="Continuar con Apple" icon="apple" kind="apple" disabled={busy} onPress={onSoon} reduced={motion.reduced} />
-            <EntryButton label="Continuar con Google" icon="google" kind="google" disabled={busy} busy={mode === 'signing-in'} done={mode === 'complete'} onPress={onGoogle} reduced={motion.reduced} />
-            <EntryButton label="Continuar con tu mail" icon="mail" disabled={busy} onPress={onSoon} reduced={motion.reduced} />
-            <EntryButton label="Usar una passkey" icon="passkey" disabled={busy} onPress={onSoon} reduced={motion.reduced} />
+          {mode === 'error' ? <EntryButton label="Reintentar" onPress={onRetry} kind="google" /> : <>
+            <EntryButton label="Continuar con Apple" icon="apple" kind="apple" disabled={busy} onPress={onSoon} />
+            <EntryButton label="Continuar con Google" icon="google" kind="google" disabled={busy} busy={mode === 'signing-in'} done={mode === 'complete'} onPress={onGoogle} />
+            <EntryButton label="Continuar con tu mail" icon="mail" disabled={busy} onPress={onSoon} />
+            <EntryButton label="Usar una passkey" icon="passkey" disabled={busy} onPress={onSoon} />
           </>}
           <Text style={styles.legal}>Al continuar aceptás los{' '}
             <Text accessibilityRole="link" onPress={() => openLegal('terms')} style={styles.link}>Términos</Text>
@@ -138,6 +137,7 @@ const styles = StyleSheet.create({
   noticeText: { ...typeScale.footnote, color: dark.text, textAlign: 'center' },
   button: { minHeight: layout.buttonHeight, borderRadius: radius.button, paddingHorizontal: space.md, paddingVertical: space.sm,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm, overflow: 'hidden' },
+  glassShape: { borderRadius: radius.button, overflow: 'hidden' },
   apple: { backgroundColor: '#FFFFFF' },
   google: { backgroundColor: brandTokens.glass.dark.fill, borderColor: brandTokens.glass.dark.border, borderWidth: 1 },
   buttonText: { ...typeScale.headline, color: dark.text, flexShrink: 1, textAlign: 'center' },

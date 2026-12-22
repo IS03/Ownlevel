@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Rect } from 'react-native-svg';
 import type { InsightsSummary } from '@/api/performance-insights';
-import { AppIcon, AppSheet, AppText, Heading, pressedStyle, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Heading, PressFeedback, radius, spacing, useAppSheetDismiss, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatPct } from './comparison-change';
 import { Kicker } from './comparison-parts';
@@ -87,19 +87,18 @@ const tally = (marks: readonly TimeMark[]) => {
 
 export function ExerciseEntry({ lane, row, onPress }: ListEntry & { onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const marks = timesOf(row), last = lastValue(row), shown = lastText(row);
   const meta = [timesText(row.exposures), shown, manyUncompared(marks) ? 'muchas sin comparar' : null].filter(Boolean).join(' · ');
   const spoken = `${row.name || 'Ejercicio'}. ${meta}. ${capitalize(last.spoken)}.${marks.length ? ` Últimas ${marks.length} veces: ${tally(marks)}.` : ''} ${summarySpoken(lane, row)}`;
-  return <Pressable accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} testID={`comparisons-exercise-${row.exerciseId}`}
-    style={({ pressed }) => [styles.entry, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={spoken} onPress={onPress} testID={`comparisons-exercise-${row.exerciseId}`}
+    style={[styles.entry, { borderColor: colors.border }]}>
     <View style={styles.head}>
       <AppText variant="headline" numberOfLines={2} style={styles.flex}>{row.name || 'Ejercicio'}</AppText>
       <AppText variant="headline" numeric muted={last.mark !== 'up'} testID={`comparisons-exercise-${row.exerciseId}-value`}>{last.value}</AppText>
     </View>
     {marks.length ? <TimeDots marks={marks} /> : null}
     <AppText muted variant="footnote" numeric testID={`comparisons-exercise-${row.exerciseId}-meta`}>{meta}</AppText>
-  </Pressable>;
+  </PressFeedback>;
 }
 const timesText = (count: number) => `${count} ${count === 1 ? 'vez' : 'veces'}`;
 const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase('es-AR') + text.slice(1);
@@ -116,29 +115,28 @@ export function Legend() {
 /** The ones done once, in one row; it opens them as a list. */
 export function SingleGroup({ entries, onOpen }: { entries: readonly ListEntry[]; onOpen: (exerciseId: string) => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const [open, setOpen] = useState(false);
   const window = useSelectorWindowMetrics();
   if (!entries.length) return null;
   const names = entries.map(entry => entry.row.name || 'Ejercicio');
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Con una sola vez, todavía sin con qué comparar: ${names.join(', ')}`} onPress={() => { haptics.selection(); setOpen(true); }} testID="exercise-single-group"
-      style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+    <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={`Con una sola vez, todavía sin con qué comparar: ${names.join(', ')}`} onPress={() => { haptics.selection(); setOpen(true); }} testID="exercise-single-group"
+      style={[styles.single, { borderColor: colors.border }]}>
       <View style={styles.flex}>
         <AppText variant="headline">Con una sola vez</AppText>
         <AppText muted variant="footnote" numberOfLines={1}>{names.join(', ')}</AppText>
       </View>
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-    </Pressable>
+    </PressFeedback>
     {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Descartar lista de ejercicios con una sola vez" testID="exercise-single-sheet" style={{ backgroundColor: colors.background, maxHeight: window.maxHeight }}>
       <SelectorSheetContent title="Con una sola vez" closeLabel="Cerrar ejercicios con una sola vez" testID="exercise-single-options">{dismiss => <>
         <ScrollView testID="exercise-single-options-scroll" style={styles.optionsScroll} contentContainerStyle={[styles.options, { paddingBottom: window.scrollBottomPadding }]} keyboardShouldPersistTaps="handled">
           <AppText muted>Todavía no tienen otra vez con qué compararse.</AppText>
-          {entries.map(entry => <Pressable key={entry.row.exerciseId} accessibilityRole="button" accessibilityLabel={entry.row.name || 'Ejercicio'} onPress={() => dismiss(() => onOpen(entry.row.exerciseId))}
-            style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+          {entries.map(entry => <PressFeedback variant="row" key={entry.row.exerciseId} accessibilityRole="button" accessibilityLabel={entry.row.name || 'Ejercicio'} onPress={() => dismiss(() => onOpen(entry.row.exerciseId))}
+            style={[styles.single, { borderColor: colors.border }]}>
             <AppText style={styles.flex}>{entry.row.name || 'Ejercicio'}</AppText>
             <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-          </Pressable>)}
+          </PressFeedback>)}
         </ScrollView>
       </>}</SelectorSheetContent>
     </AppSheet> : null}
@@ -148,24 +146,22 @@ export function SingleGroup({ entries, onOpen }: { entries: readonly ListEntry[]
 /** The order as a small link («Recientes ▾»): the three orders open in a sheet, so the list starts higher. */
 export function OrderMenu<T extends string>({ value, options, onChange }: { value: T; options: readonly { value: T; label: string }[]; onChange: (value: T) => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const window = useSelectorWindowMetrics();
   const [open, setOpen] = useState(false);
   const current = options.find(option => option.value === value)?.label ?? options[0]?.label ?? '';
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel={`Ordenar ejercicios: ${current}`} hitSlop={12} onPress={() => { haptics.selection(); setOpen(true); }} testID="exercise-order"
-      style={({ pressed }) => pressedStyle(pressed, reduced)}>
+    <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Ordenar ejercicios: ${current}`} hitSlop={12} onPress={() => { haptics.selection(); setOpen(true); }} testID="exercise-order">
       <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>{current} ▾</AppText>
-    </Pressable>
+    </PressFeedback>
     {open ? <AppSheet onClose={() => setOpen(false)} closeLabel="Descartar orden de ejercicios" testID="exercise-order-sheet" style={{ backgroundColor: colors.background, maxHeight: window.maxHeight }}>
       <SelectorSheetContent title="Ordenar ejercicios" closeLabel="Cerrar orden de ejercicios" testID="exercise-order-options">{dismiss => <>
         <ScrollView testID="exercise-order-options-scroll" style={styles.optionsScroll} contentContainerStyle={[styles.options, { paddingBottom: window.scrollBottomPadding }]} keyboardShouldPersistTaps="handled">
-          {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ selected: option.value === value }} accessibilityLabel={option.label}
+          {options.map(option => <PressFeedback variant="row" key={option.value} accessibilityRole="radio" accessibilityState={{ selected: option.value === value }} accessibilityLabel={option.label}
             onPress={() => dismiss(option.value === value ? undefined : () => onChange(option.value))} testID={`exercise-order-${option.value}`}
-            style={({ pressed }) => [styles.single, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+            style={[styles.single, { borderColor: colors.border }]}>
             <AppText style={styles.flex}>{option.label}</AppText>
             {option.value === value ? <AppIcon color={colors.primary} name="check" size={17} /> : null}
-          </Pressable>)}
+          </PressFeedback>)}
         </ScrollView>
       </>}</SelectorSheetContent>
     </AppSheet> : null}
@@ -185,14 +181,13 @@ function useSelectorWindowMetrics() {
 
 function SelectorSheetContent({ title, closeLabel, testID, children }: { title: string; closeLabel: string; testID: string; children: (dismiss: (after?: () => void) => void) => ReactNode }) {
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   const dismiss = useAppSheetDismiss();
   return <View style={styles.sheet} testID={testID}>
     <View style={styles.sheetHeader}>
       <Heading level={2} style={styles.sheetTitle}>{title}</Heading>
-      <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={8} onPress={() => dismiss()} style={({ pressed }) => [styles.sheetClose, pressedStyle(pressed, reduced)]}>
+      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={closeLabel} hitSlop={8} onPress={() => dismiss()} style={styles.sheetClose}>
         <AppIcon color={colors.textMuted} name="close" size={20} />
-      </Pressable>
+      </PressFeedback>
     </View>
     {children(dismiss)}
   </View>;

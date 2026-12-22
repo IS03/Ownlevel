@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { SUPPLEMENT_ICON_KEYS, type SupplementIconKey } from '@/api/supplements';
-import { AppIcon, appIconSize, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, appIconSize, brandTokens, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { supplementIcon } from './model';
 
 export const iconLabels: Record<SupplementIconKey, string> = {
@@ -37,12 +37,12 @@ export function IconPicker({ disabled, value, onChange }: { disabled?: boolean; 
           {row.map(key => {
             const selected = key === value;
             return (
-              <Pressable key={key} accessibilityLabel={iconLabels[key]} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: Boolean(disabled) }}
+              <PressFeedback key={key} variant="control" radius={radius.inner} accessibilityLabel={iconLabels[key]} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: Boolean(disabled) }}
                 disabled={disabled} onPress={() => onChange(key)} testID={`supplement-icon-${key}`}
                 style={{ flex: 1, height: brandTokens.layout.inputHeight, alignItems: 'center', justifyContent: 'center', borderRadius: radius.inner,
                   borderWidth: selected ? 2 : 0, borderColor: colors.primary, backgroundColor: selected ? colors.brandSubtle : colors.surfaceRaised, opacity: disabled ? 0.45 : 1 }}>
                 <AppIcon color={selected ? colors.primary : colors.textMuted} name={supplementIcon(key)} size={appIconSize.row} />
-              </Pressable>
+              </PressFeedback>
             );
           })}
         </View>

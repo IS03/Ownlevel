@@ -1,10 +1,10 @@
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS } from '@/api/body';
 import type { ProgressBody, ProgressBodyMetric } from '@/api/progress';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, Heading, brandTokens, radius, sizes, spacing, useOwnlevelTheme, useAppSheetDismiss } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, Heading, PressFeedback, brandTokens, radius, sizes, spacing, useOwnlevelTheme, useAppSheetDismiss } from '@/design-system';
 import { formatBodyDate } from '@/body/body-model';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { bodyObservationHref } from './body-chart-navigation';
@@ -62,9 +62,9 @@ export function BodyZones({ data, onRegister, disabled }: { data: ProgressBody; 
     <AppText muted variant="footnote">Cada medida conserva la fecha de su último registro. Abrí una zona para explorarla.</AppText>
     <View style={styles.grid}>{ZONES.map(zone => {
       const shown = zone.keys.length > 2 ? [zone.keys.find(key => value(key)) ?? zone.keys[0]] : zone.keys;
-      return <Pressable key={zone.label} accessibilityRole="button" accessibilityLabel={`${zone.label}. ${shown.map(line).join('. ')}. Explorar zona.`}
+      return <PressFeedback variant="card" radius={radius.card} key={zone.label} accessibilityRole="button" accessibilityLabel={`${zone.label}. ${shown.map(line).join('. ')}. Explorar zona.`}
         testID={`body-zone-${zone.label}`} onPress={() => setZoneKey(zone.label)}
-        style={({ pressed }) => [styles.card, stacked ? styles.full : styles.half, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
+        style={[styles.card, stacked ? styles.full : styles.half, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.zoneHeader}><AppText variant="headline" style={styles.grow}>{zone.label}</AppText><AppIcon name="chevronRight" color={colors.textMuted} /></View>
         {shown.map(key => {
           const latest = value(key);
@@ -76,7 +76,7 @@ export function BodyZones({ data, onRegister, disabled }: { data: ProgressBody; 
           </View>;
         })}
         {zone.keys.length > 2 ? <AppText muted variant="caption">Cintura, abdomen, pecho y cadera</AppText> : null}
-      </Pressable>;
+      </PressFeedback>;
     })}</View>
     {opened ? <AppSheet testID="body-zone-sheet" onClose={() => setZoneKey(null)} closeLabel="Cerrar zona" style={{ backgroundColor: colors.background, maxHeight: '85%' }}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.sheet}>
@@ -91,10 +91,10 @@ export function BodyZones({ data, onRegister, disabled }: { data: ProgressBody; 
 function SheetChoice({ label, selected, onChoose }: { label: string; selected?: boolean; onChoose?: () => void }) {
   const dismiss = useAppSheetDismiss();
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.pickerRow} onPress={() => dismiss(onChoose)}>
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }} style={styles.pickerRow} onPress={() => dismiss(onChoose)}>
     <AppText variant="headline">{label}</AppText>
     {selected ? <AppIcon name="checkmark" color={colors.primary} /> : null}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 type DateChoiceProps = {
@@ -276,12 +276,11 @@ export function BodyJournal({ data }: { data: ProgressBody }) {
     <View>{days.slice(0, limit).map(({ date, weight, measures }, index) => {
       const day = formatBodyDate(date);
       const original = bodyObservationHref(date, null, 'journal');
-      return <Pressable key={date} testID={`body-journal-day-${date}`} accessibilityRole="button"
+      return <PressFeedback variant="row" radius={radius.inner} key={date} testID={`body-journal-day-${date}`} accessibilityRole="button"
         accessibilityLabel={[day, weight ? `Peso ${weight}` : '', ...measures.map(([, label]) => label)].filter(Boolean).join(', ')}
         accessibilityHint="Abre los registros originales de esta fecha"
         disabled={!original} onPress={() => { if (original) router.push(original); }}
-        style={({ pressed }) => [styles.journalRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-          pressed && { opacity: 0.7 }]}>
+        style={[styles.journalRow, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
         <View style={styles.grow}>
           <View style={[styles.journalLead, fontScale > 1.3 && styles.stacked]}>
             <AppText numeric variant="headline" style={styles.journalDate}>{day}</AppText>
@@ -291,7 +290,7 @@ export function BodyJournal({ data }: { data: ProgressBody }) {
             <AppText key={key} numeric muted variant="footnote">{label}</AppText>)}</View> : null}
         </View>
         <AppIcon name="chevronRight" color={colors.textMuted} />
-      </Pressable>;
+      </PressFeedback>;
     })}</View>
     {days.length > limit ? <LinkRow kind="disclosure" label="Ver más días del período" onPress={() => setLimit(n => n + daysPerPage)} /> : null}
     {data.excludedSuspect > 0 ? <AppText muted variant="footnote">{data.excludedSuspect} {data.excludedSuspect === 1 ? 'medición sospechosa no cuenta' : 'mediciones sospechosas no cuentan'} en este cuaderno. Siguen disponibles en los registros originales.</AppText> : null}

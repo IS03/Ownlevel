@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, Button, GlassSurface, LoadingState, Skeleton, SkeletonRows, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { Alert, StyleSheet, TextInput, View } from 'react-native';
+import { AppText, Button, GlassSurface, LoadingState, PressFeedback, Skeleton, SkeletonRows, radius, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { PersonalSavedMeal } from '@/api/nutrition-saved';
 import type { SavedController, SavedState } from './saved-controller';
@@ -314,7 +314,9 @@ export function SavedEditor({ controller, state }: { controller: SavedController
                           </AppText>
                         </View>
                         <GlassSurface style={styles.stepper}>
-                          <Pressable
+                          <PressFeedback
+                            variant="control"
+                            radius={radius.full}
                             accessibilityRole="button"
                             accessibilityLabel={`Restar ${label}`}
                             disabled={locked || q == null || q <= step}
@@ -322,7 +324,7 @@ export function SavedEditor({ controller, state }: { controller: SavedController
                             style={styles.step}
                           >
                             <AppText>−</AppText>
-                          </Pressable>
+                          </PressFeedback>
                           <TextInput
                             accessibilityLabel={`Cantidad ${index + 1}`}
                             value={item.quantity}
@@ -334,7 +336,9 @@ export function SavedEditor({ controller, state }: { controller: SavedController
                             onChangeText={(v) => controller.quantity(index, v)}
                             style={[styles.quantity, { color: colors.text }]}
                           />
-                          <Pressable
+                          <PressFeedback
+                            variant="control"
+                            radius={radius.full}
                             accessibilityRole="button"
                             accessibilityLabel={`Sumar ${label}`}
                             disabled={locked || q === undefined || (q ?? 0) + step > 1000000}
@@ -342,7 +346,7 @@ export function SavedEditor({ controller, state }: { controller: SavedController
                             style={styles.step}
                           >
                             <AppText>+</AppText>
-                          </Pressable>
+                          </PressFeedback>
                         </GlassSurface>
                       </View>
                       <LibraryEditorMenu

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useMobileApi } from '@/api';
@@ -11,13 +11,12 @@ import {
   Button,
   GlassSurface,
   Heading,
+  PressFeedback,
   Skeleton,
   SkeletonBlock,
   UnavailableState,
   brandTokens,
-  pressedStyle,
   useOwnlevelTheme,
-  useReduceMotion,
 } from '@/design-system';
 import { NutritionGlassButton } from '@/nutrition/day-controls';
 import { SaveButton } from '@/nutrition/save-button';
@@ -37,7 +36,6 @@ export function AccountScreen() {
   const pending = state?.phase === 'pending' || (state?.phase === 'confirmed' && !state.message);
   const locked = state?.phase !== 'idle' || !!state?.intent;
   const { colors } = useOwnlevelTheme();
-  const reduced = useReduceMotion();
   useEffect(() => {
     if (!state?.notice) return;
     const timer = setTimeout(() => controller?.dismissNotice(), 2200);
@@ -83,19 +81,22 @@ export function AccountScreen() {
   const signOutControl = leaving ? (
     <ActivityIndicator accessibilityLabel="Cerrando sesión" />
   ) : (
-    // A control, so native glass; destructive color because it takes you out of the app.
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Cerrar sesión"
-      onPress={logout}
-      style={({ pressed }) => pressedStyle(pressed, reduced)}
-    >
-      <GlassSurface interactive style={styles.signOut}>
+    // A control, so native glass; destructive color because it takes you out of the app. The press response lives
+    // inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+    <GlassSurface interactive style={styles.signOut}>
+      <PressFeedback
+        variant="control"
+        radius={brandTokens.radius.full}
+        accessibilityRole="button"
+        accessibilityLabel="Cerrar sesión"
+        onPress={logout}
+        style={styles.signOutHit}
+      >
         <AppText variant="headline" style={{ color: colors.danger }}>
           Cerrar sesión
         </AppText>
-      </GlassSurface>
-    </Pressable>
+      </PressFeedback>
+    </GlassSurface>
   );
   // A denied read closes the screen; signing out stays at hand, since that is what may fix it.
   if (state?.read.status === 'denied') return (
@@ -147,7 +148,8 @@ export function AccountScreen() {
             )}
           </View>
         ) : identity ? (
-          <Pressable
+          <PressFeedback
+            variant="text"
             accessibilityRole="button"
             accessibilityLabel="Editar nombre"
             disabled={locked}
@@ -155,7 +157,7 @@ export function AccountScreen() {
             style={{ minHeight: 50, justifyContent: 'center' }}
           >
             <Heading>{identity.displayName ?? 'Elegí tu nombre'}</Heading>
-          </Pressable>
+          </PressFeedback>
         ) : state?.read.status === 'unavailable' ? (
           <BlockError message="No pudimos cargar tu nombre." onRetry={() => void controller?.load()} testID="account-name-error" />
         ) : (
@@ -207,14 +209,16 @@ export function AccountScreen() {
           </AppText>
         ) : null}
         {signOutControl}
-        <Pressable
+        <PressFeedback
+          variant="row"
+          radius={brandTokens.radius.inner}
           accessibilityRole="button"
           accessibilityLabel="Eliminar cuenta"
           accessibilityHint="Borra tu cuenta y todo lo que registraste, también en la Web."
           accessibilityState={{ disabled: leaving }}
           disabled={leaving}
           onPress={() => router.push('/settings/delete-account')}
-          style={({ pressed }) => [styles.delete, pressedStyle(pressed, reduced), leaving && { opacity: 0.5 }]}
+          style={[styles.delete, leaving && { opacity: 0.5 }]}
         >
           <AppIcon name="warning" size={20} color={colors.danger} />
           <View style={{ flex: 1, gap: 4 }}>
@@ -226,7 +230,7 @@ export function AccountScreen() {
             </AppText>
           </View>
           <AppIcon name="chevronRight" size={20} color={colors.danger} />
-        </Pressable>
+        </PressFeedback>
       </EditorialScreen>
       {state?.notice ? <NutritionToast message="Nombre guardado." state="done" /> : null}
     </View>
@@ -238,10 +242,13 @@ const styles = StyleSheet.create({
   signOut: {
     minHeight: brandTokens.layout.buttonHeight,
     borderRadius: 999,
+    overflow: 'hidden',
+  },
+  signOutHit: {
+    minHeight: brandTokens.layout.buttonHeight,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: brandTokens.space.xl,
-    overflow: 'hidden',
   },
   delete: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.md, paddingVertical: brandTokens.space.lg },
 });

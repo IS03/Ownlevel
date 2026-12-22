@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import type { InsightsSummary, OwnFactor } from '@/api/performance-insights';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppSheet, AppText, Chip, Heading, ProgressBar, SegmentedControl, brandTokens, pressedStyle, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Chip, Heading, ProgressBar, PressFeedback, SegmentedControl, brandTokens, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection, InlineUnavailable } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { InsightRow } from './insight-row';
 import type { InsightsOrigin } from './navigation';
@@ -72,9 +72,9 @@ export function OwnTramosView({ client, metrics, router, origin, onStatistics, s
         spoken={`${waiting.length} datos todavía sin datos para comparar: ${waiting.map(factor => ownLabel(factor, metrics)).join(', ')}. Ver por qué`} onPress={() => { haptics.selection(); setSheet('missing'); }} /> : null}
       <View style={styles.method}>
         <AppText muted variant="footnote" style={styles.flex}>Muestra qué coincidió, no por qué.</AppText>
-        <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { haptics.selection(); setSheet('method'); }} testID="own-method-link">
+        <PressFeedback variant="text" accessibilityRole="button" hitSlop={12} onPress={() => { haptics.selection(); setSheet('method'); }} testID="own-method-link">
           <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Cómo se calcula</AppText>
-        </Pressable>
+        </PressFeedback>
       </View>
       <InsightRow label="Todas las relaciones" detail={evaluated ? `Las ${evaluated} que evaluamos, también las que no dieron nada` : 'Las que evaluamos, también las que no dieron nada'} spoken="Ver todas las relaciones" onPress={onStatistics} />
       {sheet ? <AppSheet onClose={() => setSheet(null)} closeLabel="Cerrar" testID={sheet === 'missing' ? 'own-missing-sheet' : 'own-method-sheet'} style={{ backgroundColor: colors.background }}>
@@ -97,11 +97,10 @@ export function OwnTramosView({ client, metrics, router, origin, onStatistics, s
 function FactorRow({ factor, count, metrics, onPress, quiet = false }: { factor: OwnFactor; count: number; metrics: InsightsSummary['metrics']; onPress: () => void; quiet?: boolean }) {
   const { colors } = useOwnlevelTheme();
   const { fontScale, width } = useWindowDimensions();
-  const reduced = useReduceMotion();
   const label = ownLabel(factor, metrics), said = phrase(factor, metrics);
   const tramos = factor.bins.map(bin => `${binLabel(factor, bin)}: ${bin.mean === null ? 'sin dato' : `${bin.mean > 0 ? 'más' : bin.mean < 0 ? 'menos' : ''} ${Math.abs(bin.mean).toString().replace('.', ',')} por ciento`}, ${bin.n} sesiones`).join('; ');
-  return <Pressable accessibilityRole="button" testID={`own-factor-${factor.key}`} accessibilityLabel={`${label}. ${factor.valid} de ${count} sesiones con dato. ${said ? `${said.text}. ` : ''}Tramos frente a lo tuyo: ${tramos}. Ver detalle`}
-    onPress={onPress} style={({ pressed }) => [styles.row, { borderColor: colors.border }, pressedStyle(pressed, reduced)]}>
+  return <PressFeedback variant="row" accessibilityRole="button" testID={`own-factor-${factor.key}`} accessibilityLabel={`${label}. ${factor.valid} de ${count} sesiones con dato. ${said ? `${said.text}. ` : ''}Tramos frente a lo tuyo: ${tramos}. Ver detalle`}
+    onPress={onPress} style={[styles.row, { borderColor: colors.border }]}>
     <View style={styles.flex}>
       <AppText>{label}</AppText>
       <AppText muted variant="footnote" numeric>{`${factor.valid} de ${count} sesiones con dato`}</AppText>
@@ -109,7 +108,7 @@ function FactorRow({ factor, count, metrics, onPress, quiet = false }: { factor:
     </View>
     {fontScale > 1.3 || width < 360 ? null : <TramoBars factor={factor} />}
     <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 const styles = StyleSheet.create({
