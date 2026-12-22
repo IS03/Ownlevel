@@ -71,17 +71,16 @@ describe('session quick history', () => {
     const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
     expect(view.getByText('Sin carga ni reps registradas')).toBeTruthy(); expect(view.getByText('0 kg × 0')).toBeTruthy(); expect(view.queryByText(/RIR objetivo/)).toBeNull(); expect(view.queryByText('40 kg × 8')).toBeNull();
   });
-  it('keeps legacy objectives available on demand, including zero, unset and a separate warm-up', () => {
-    const session = historical(0);
+  it('never shows recorded RIR targets, groups sets that differ only in them and still copies them with «Usar» (#729)', () => {
+    const session = historical(0), use = jest.fn();
     const first = { ...session.sets[0], targetRir: 0, setKind: 'warmup' as const };
-    session.sets = [first, { ...first, setNumber: 2, targetRir: null, setKind: 'work' }];
-    const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={jest.fn()} />));
+    session.sets = [first, { ...first, setNumber: 2, targetRir: null, setKind: 'work' }, { ...first, setNumber: 3, targetRir: 3, setKind: 'work' }];
+    const view = render(wrapper(<SessionQuickHistory exercise={testExercise()} history={{ status: 'ok', data: { [EXERCISE_ID]: [session] } }} onClose={jest.fn()} onRefresh={jest.fn()} onUse={use} />));
     expect(view.getByLabelText('Serie 1, calentamiento: 17,5 kg × 10')).toBeTruthy();
-    expect(view.getByLabelText('Serie 2: 17,5 kg × 10')).toBeTruthy();
-    expect(view.queryByText(/RIR objetivo/)).toBeNull();
-    fireEvent.press(view.getByRole('button', { name: 'Objetivos históricos' }));
-    expect(view.getByText('Calentamiento 1 · RIR objetivo 0')).toBeTruthy();
-    expect(view.getByText('Serie 2 · Sin RIR objetivo')).toBeTruthy();
+    expect(view.getByLabelText('Series 2 a 3: 17,5 kg × 10')).toBeTruthy();
+    expect(view.queryByText(/RIR/)).toBeNull(); expect(view.queryByText(/[Oo]bjetivos históricos/)).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Usar' }));
+    expect(use.mock.calls[0][0]).toMatchObject({ sets: [{ targetRir: 0 }, { targetRir: null }, { targetRir: 3 }] });
   });
   it('groups identical sets and keeps notes and numbering gaps (#513)', () => {
     const session = historical(0), set = { ...session.sets[0], actualWeightKg: 80, actualReps: 8, targetRir: 2 };

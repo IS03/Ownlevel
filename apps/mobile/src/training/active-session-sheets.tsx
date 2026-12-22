@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fetchMobileTrainingExercises, useApiResource } from '@/api';
 import { isDeniedRead } from '@/api/resource';
 import type { MobileApiClient } from '@/api/client';
 import type { QuickSessionHistoryDto, SessionDetailDto, SessionExerciseDto } from '@/api/active-session';
 import type { MobileTrainingExercise, MobileTrainingMuscleGroup } from '@/api/exercises';
-import { LinkRow, AppText, BlockError, Button, Chip, EmptyState, Skeleton, SkeletonRows, Surface, UnavailableState, spacing, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { LinkRow, AppText, BlockError, Button, Chip, EmptyState, PressFeedback, Skeleton, SkeletonRows, Surface, UnavailableState, spacing, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { pickerExercises } from './routine-editor-model';
 import { historyLoadLabel, quickHistoryDate, quickHistoryFold, quickHistoryRows, quickSessions, type QuickHistoryRow } from './active-session-model';
 import { RoutineExercisePickerBody } from './routine-exercise-picker-body';
@@ -96,7 +96,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
   </View></RoutineEditorSheet>;
 }
 /**
- * Completed sets with identical recorded values and kind share one row. Historical objectives stay available separately.
+ * Completed sets with identical recorded values and kind share one row. Recorded RIR targets stay in the data and in «Usar», never on the card (#729).
  * Folding long sessions is visual only: «Usar» always hands over the whole session.
  */
 export function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
@@ -105,10 +105,8 @@ export function QuickHistoryCard({ session, showRoutine, expanded, large, number
   onExpand: () => void; onUse?: (session: QuickSessionHistoryDto) => void;
 }) {
   const { colors, isDark } = useOwnlevelTheme();
-  const [showHistoricalTargets, setShowHistoricalTargets] = useState(false);
   const date = quickHistoryDate(session.logDate);
   const rows = quickHistoryRows(session.sets);
-  const recordedSets = session.sets.filter(set => set.isCompleted);
   const completed = rows.reduce((total, row) => total + row.count, 0);
   const { shown, hiddenSets } = quickHistoryFold(rows, expanded);
   const summary = completed === 0 ? 'Sin series completadas'
@@ -124,16 +122,10 @@ export function QuickHistoryCard({ session, showRoutine, expanded, large, number
     </View>
     {decisionLabel[session.decision] ? <AppText muted variant="footnote">{decisionLabel[session.decision]}</AppText> : null}
     {shown.length ? <View style={styles.sets}>{shown.map(row => <QuickHistorySetRow key={row.from} row={row} large={large} numberWidth={numberWidth} />)}</View> : null}
-    {hiddenSets > 0 ? <Pressable accessibilityRole="button" accessibilityLabel={`Ver ${hiddenSets} series más`} onPress={onExpand} testID="quick-history-more"
-      style={({ pressed }) => [styles.more, { opacity: pressed ? 0.6 : 1 }]}>
+    {hiddenSets > 0 ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Ver ${hiddenSets} series más`} onPress={onExpand} testID="quick-history-more"
+      style={styles.more}>
       <AppText numeric variant="subheadline" style={{ color: colors.primary }}>Ver {hiddenSets} series más</AppText>
-    </Pressable> : null}
-    {recordedSets.some(set => set.targetRir !== null) ? <View>
-      <LinkRow label="Objetivos históricos" kind="disclosure" expanded={showHistoricalTargets} onPress={() => setShowHistoricalTargets(open => !open)} />
-      {showHistoricalTargets ? recordedSets.map(set => <AppText key={set.setNumber} muted numeric variant="footnote">
-        {`${set.setKind === 'warmup' ? 'Calentamiento' : 'Serie'} ${set.setNumber} · ${set.targetRir === null ? 'Sin RIR objetivo' : `RIR objetivo ${set.targetRir}`}`}
-      </AppText>) : null}
-    </View> : null}
+    </PressFeedback> : null}
   </Surface>;
 }
 function QuickHistorySetRow({ row, large, numberWidth }: { row: QuickHistoryRow; large: boolean; numberWidth: number }) {
@@ -157,17 +149,18 @@ function QuickHistorySetRow({ row, large, numberWidth }: { row: QuickHistoryRow;
  */
 function UseAction({ date, disabled, onPress }: { date: string; disabled: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel="Usar" accessibilityHint={`Copia las series del ${date} en este ejercicio.`}
+  return <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Usar" accessibilityHint={`Copia las series del ${date} en este ejercicio.`}
     accessibilityState={{ disabled }} disabled={disabled} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} onPress={onPress}
-    style={({ pressed }) => ({ minHeight: brandTokens.layout.minTouch, minWidth: brandTokens.layout.minTouch, justifyContent: 'center', alignItems: 'flex-end', opacity: disabled ? 0.45 : pressed ? 0.6 : 1 })} testID="quick-history-use">
+    style={{ minHeight: brandTokens.layout.minTouch, minWidth: brandTokens.layout.minTouch, justifyContent: 'center', alignItems: 'flex-end', opacity: disabled ? 0.45 : 1 }} testID="quick-history-use">
     <AppText variant="headline" style={{ color: colors.primary }}>Usar</AppText>
-  </Pressable>;
+  </PressFeedback>;
 }
 const styles = StyleSheet.create({ root: { flex: 1 }, blocks: { marginHorizontal: spacing.lg }, header: { padding: spacing.lg, flexDirection: 'row', alignItems: 'center', gap: spacing.md }, chips: { flexGrow: 0 }, chipContent: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.md }, historyContent: { padding: spacing.lg, gap: spacing.md }, flex: { flex: 1 },
   // Local override of Surface (not global): tighter padding and inner gap than the default card.
   card: { paddingTop: spacing.md, paddingBottom: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.xs, borderWidth: StyleSheet.hairlineWidth },
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  sets: { marginTop: spacing.xs, gap: spacing.xs },
+  // The 44 pt header already leaves air above the first row.
+  sets: { gap: spacing.xs },
   setRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   setBody: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   setBodyStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 },
