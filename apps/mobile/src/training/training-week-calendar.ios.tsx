@@ -46,7 +46,7 @@ function useReduceTransparency(): boolean {
 
 const alpha = (hex: string, value: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${value})`;
 
-type Palette = { halo: string; onPrimary: string; primary: string; text: string; textMuted: string; background: string; intensity?: readonly string[] };
+type Palette = { action: string; halo: string; onAction: string; primary: string; text: string; textMuted: string; background: string; intensity?: readonly string[] };
 /** History: a level paints the circle with the intensity scale; 3–4 are strong enough for the background color as text. */
 const levelFill = (palette: Palette, level?: number) => palette.intensity && level ? palette.intensity[level]! : null;
 const levelText = (palette: Palette, level: number | undefined, future: boolean) => future ? palette.textMuted : level && level >= 3 ? palette.background : palette.text;
@@ -68,13 +68,13 @@ function StripDay({ index, mark, palette, selected }: { index: number; mark: Hub
     );
   }
   const number = Number(mark.date.slice(8));
-  const numberColor = trained ? palette.onPrimary : future ? palette.textMuted : palette.text;
+  const numberColor = trained ? palette.onAction : future ? palette.textMuted : palette.text;
   return (
     <VStack modifiers={[frame({ maxWidth: FILL })]} spacing={8}>
       <Text modifiers={[font({ size: 13, weight: isToday ? 'bold' : 'regular' }), foregroundStyle(isToday ? palette.text : palette.textMuted)]}>{WEEKDAY_LETTERS[index]}</Text>
       <ZStack modifiers={[frame({ height: 46, width: 46 })]}>
         {isToday && trained ? <Circle modifiers={[strokeBorder({ color: palette.halo, shape: 'circle', style: { lineWidth: 3 } }), frame({ height: 46, width: 46 })]} /> : null}
-        {trained ? <Circle modifiers={[foregroundStyle(palette.primary), frame({ height: 40, width: 40 })]} /> :
+        {trained ? <Circle modifiers={[foregroundStyle(palette.action), frame({ height: 40, width: 40 })]} /> :
           isToday ? <Circle modifiers={[strokeBorder({ color: palette.text, shape: 'circle', style: { lineWidth: 2 } }), frame({ height: 40, width: 40 })]} /> : null}
         <Text modifiers={[font({ size: 17, weight: isToday && !trained ? 'bold' : 'semibold' }), monospacedDigit(), foregroundStyle(numberColor)]}>{String(number)}</Text>
       </ZStack>
@@ -102,9 +102,9 @@ function MonthDay({ cell, ready, onOpenDay, palette, weekday, selected }: {
   return (
     <VStack modifiers={[frame({ height: 48, maxWidth: FILL }), ...tap, accessibilityLabel(label)]} spacing={3}>
       <ZStack modifiers={[frame({ height: 36, width: 36 })]}>
-        {cell.isToday ? <Circle modifiers={[foregroundStyle(palette.primary), frame({ height: 36, width: 36 })]} /> : null}
+        {cell.isToday ? <Circle modifiers={[foregroundStyle(palette.action), frame({ height: 36, width: 36 })]} /> : null}
         <Text modifiers={[font({ size: 15, weight: 'semibold' }), monospacedDigit(),
-          foregroundStyle(cell.isToday ? palette.onPrimary : cell.future ? palette.textMuted : palette.text)]}>{String(cell.day)}</Text>
+          foregroundStyle(cell.isToday ? palette.onAction : cell.future ? palette.textMuted : palette.text)]}>{String(cell.day)}</Text>
       </ZStack>
       <Circle modifiers={[foregroundStyle(cell.trained && !cell.isToday ? palette.primary : 'clear'), frame({ height: 4, width: 4 })]} />
     </VStack>
@@ -143,7 +143,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
   }, [closing]);
   if (!liquidGlass() || reduceTransparency) return <TrainingWeekCalendarRN {...props} />;
 
-  const palette: Palette = { halo: alpha(colors.primary, 0.28), onPrimary: colors.onPrimary, primary: colors.primary, text: colors.text, textMuted: colors.textMuted, background: colors.background, intensity };
+  const palette: Palette = { action: colors.action, halo: alpha(colors.primary, 0.28), onAction: colors.onAction, primary: colors.primary, text: colors.text, textMuted: colors.textMuted, background: colors.background, intensity };
   const motion = reduceMotion ? Animation.easeInOut({ duration: 0.2 }) : Animation.smooth({ duration: 0.35 });
   const year = Number(month.slice(0, 4));
   const monthNumber = Number(month.slice(5, 7));

@@ -54,8 +54,8 @@ export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, mon
                 const label = `${HUB_WEEKDAY_NAMES[weekday]} ${cell.day}${cell.isToday ? ', hoy' : ''}${cell.future ? '' : `, ${monthStatus !== 'ready' ? 'actividad no disponible' : cell.level ? `intensidad ${cell.level} de 4` : cell.trained ? 'entrenaste' : 'sin entrenamiento'}`}`;
                 const body = intensity ? levelDay(cell.date, cell.level, cell.isToday, cell.future, 40) : (
                   <>
-                    <View style={[styles.day, cell.isToday && { backgroundColor: colors.primary }]}>
-                      <AppText numeric style={[styles.dayNumber, { color: cell.isToday ? colors.onPrimary : cell.future ? colors.textMuted : colors.text }]}>{cell.day}</AppText>
+                    <View style={[styles.day, cell.isToday && { backgroundColor: colors.action }]}>
+                      <AppText numeric style={[styles.dayNumber, { color: cell.isToday ? colors.onAction : cell.future ? colors.textMuted : colors.text }]}>{cell.day}</AppText>
                     </View>
                     <View style={[styles.dot, { backgroundColor: cell.trained && !cell.isToday ? colors.primary : 'transparent' }]} testID={cell.trained ? `training-month-dot-${cell.date}` : undefined} />
                   </>

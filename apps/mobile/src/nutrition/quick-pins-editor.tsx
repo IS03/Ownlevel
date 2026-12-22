@@ -158,8 +158,8 @@ const ChoiceRow = memo(function ChoiceRow({ option, pinned, disabled, onToggle }
     <Pressable accessibilityRole="button" accessibilityLabel={pinned ? `Quitar ${option.name} de fijadas` : `Fijar ${option.name}`} accessibilityState={{ selected: pinned, disabled }}
       accessibilityHint={disabled && !pinned ? `Ya tenés ${QUICK_PINS_MAX} fijadas.` : undefined} disabled={disabled} onPress={() => onToggle(option.source.id)}
       style={styles.control} testID={`quick-pins-choice-${option.source.id}`}>
-      <View style={[styles.disc, { backgroundColor: pinned ? colors.primary : colors.brandSubtle, opacity: disabled ? 0.4 : 1 }]}>
-        <AppIcon name="pin" size={20} color={pinned ? colors.onPrimary : colors.primary} />
+      <View style={[styles.disc, { backgroundColor: pinned ? colors.action : colors.brandSubtle, opacity: disabled ? 0.4 : 1 }]}>
+        <AppIcon name="pin" size={20} color={pinned ? colors.onAction : colors.primary} />
       </View>
     </Pressable>
   </View>;

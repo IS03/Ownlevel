@@ -129,7 +129,7 @@ function MonthGrid({ month, selected, today, onSelect, report, loading, unavaila
           key={day} disabled={future} onPress={() => onSelect(day)} style={[styles.cell, { opacity: future ? 0.4 : 1 }]} testID={`nutrition-month-${day}`}>
           {row?.hasNutrition ? <View style={styles.cellRing}><NutritionCalorieRing reading={reading} testID={`nutrition-month-ring-${day}`} /></View> : null}
           <AppText numeric variant="footnote" style={{ fontWeight: day === selected ? '700' : '400' }}>{Number(day.slice(8))}</AppText>
-          {day === selected ? <View style={[styles.selection, { backgroundColor: colors.primary }]} /> : null}
+          {day === selected ? <View style={[styles.selection, { backgroundColor: colors.action }]} /> : null}
         </Pressable>;
       })}
     </View>)}

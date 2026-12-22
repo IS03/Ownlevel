@@ -24,9 +24,9 @@ export function SummaryScale({ field, value, disabled, onChange }: {
           accessibilityLabel={`${label} ${option} de ${maximum}`} accessibilityState={{ selected, disabled }}
           onPress={() => onChange(selected ? null : option)}
           style={[styles.option, {
-            borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : colors.surface, opacity: disabled ? 0.5 : 1,
+            borderColor: selected ? colors.action : colors.border, backgroundColor: selected ? colors.action : colors.surface, opacity: disabled ? 0.5 : 1,
           }]}>
-          <AppText style={{ color: selected ? colors.onPrimary : colors.text }} variant="label">{option}</AppText>
+          <AppText style={{ color: selected ? colors.onAction : colors.text }} variant="label">{option}</AppText>
         </Pressable>;
       })}
     </View>

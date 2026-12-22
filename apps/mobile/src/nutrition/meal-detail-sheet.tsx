@@ -26,10 +26,10 @@ export type MealDetailActions = { onEdit?: () => void; onRepeat?: () => void; on
 
 function Action({ icon, label, primary, onPress }: { icon: AppIconName; label: string; primary?: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
-  const body = <View style={styles.actionBody}><AppIcon name={icon} color={primary ? colors.onPrimary : colors.primary} size={20} />
-    <AppText variant="headline" style={{ color: primary ? colors.onPrimary : colors.text }}>{label}</AppText></View>;
+  const body = <View style={styles.actionBody}><AppIcon name={icon} color={primary ? colors.onAction : colors.primary} size={20} />
+    <AppText variant="headline" style={{ color: primary ? colors.onAction : colors.text }}>{label}</AppText></View>;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.action, pressedStyle(pressed, reduced)]}>
-    {primary ? <View style={[styles.actionFill, { backgroundColor: colors.primary }]}>{body}</View> : <GlassSurface interactive style={styles.actionFill}>{body}</GlassSurface>}
+    {primary ? <View style={[styles.actionFill, { backgroundColor: colors.action }]}>{body}</View> : <GlassSurface interactive style={styles.actionFill}>{body}</GlassSurface>}
   </Pressable>;
 }
 function Share({ label, share, color }: { label: string; share: number; color: string }) {

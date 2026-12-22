@@ -33,11 +33,11 @@ function Recommended({ doneToday, onPress, routine, weekday }: { doneToday: bool
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
     <Pressable accessibilityHint="Empieza esta rutina" accessibilityLabel={`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`} accessibilityRole="button"
-      onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: colors.primary, opacity: pressed ? 0.85 : 1 }]} testID="new-session-recommended">
-      <AppText style={[styles.overline, { color: colors.onPrimary }]} variant="caption">Recomendada para {weekday}</AppText>
-      <AppText numberOfLines={1} style={{ color: colors.onPrimary }} variant="title1">{routine.name}</AppText>
+      onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: colors.action, opacity: pressed ? 0.85 : 1 }]} testID="new-session-recommended">
+      <AppText style={[styles.overline, { color: colors.onAction }]} variant="caption">Recomendada para {weekday}</AppText>
+      <AppText numberOfLines={1} style={{ color: colors.onAction }} variant="title1">{routine.name}</AppText>
       <View style={styles.chips}>
-        {chips.map(chip => <View key={chip} style={styles.cardChip}><AppText numeric style={{ color: colors.onPrimary }} variant="caption">{chip}</AppText></View>)}
+        {chips.map(chip => <View key={chip} style={styles.cardChip}><AppText numeric style={{ color: colors.onAction }} variant="caption">{chip}</AppText></View>)}
       </View>
     </Pressable>
   );

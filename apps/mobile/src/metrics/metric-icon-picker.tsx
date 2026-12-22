@@ -61,13 +61,13 @@ export function MetricIconPicker({ value, fallback, disabled = false, onChange }
                       borderColor: isDefault ? colors.primary : 'transparent',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      backgroundColor: selected ? colors.primary : colors.surfaceRaised,
+                      backgroundColor: selected ? colors.action : colors.surfaceRaised,
                     },
                     pressedStyle(pressed && !disabled, reduced),
                   ]}
                   testID={'metric-icon-' + icon.key}
                 >
-                  <AppIcon name={icon.key} size={18} color={selected ? colors.onPrimary : isDefault ? colors.primary : colors.textMuted} />
+                  <AppIcon name={icon.key} size={18} color={selected ? colors.onAction : isDefault ? colors.primary : colors.textMuted} />
                 </Pressable>
               );
             })}
