@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { LoadPattern } from '@/api/active-session';
-import { AppIcon, AppText, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { patternDetail, patternTitle } from './load-pattern-model';
 
@@ -12,17 +12,17 @@ export function LoadPatternRow({ pattern, disabled, onPress }: { pattern: LoadPa
   const { colors } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions();
   const title = patternTitle(pattern), detail = patternDetail(pattern);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} accessibilityHint="Abre las sesiones que lo muestran"
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${title}. ${detail}`} accessibilityHint="Abre las sesiones que lo muestran"
     disabled={disabled} testID={`load-pattern-${pattern.signal}`}
     onPress={() => { haptics.selection(); onPress(); }}
-    style={({ pressed }) => [styles.row, { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 }]}>
+    style={[styles.row, { opacity: disabled ? 0.45 : 1 }]}>
     <AppIcon name="repeat" color={colors.primary} size={17} />
     <View style={[styles.text, fontScale > 1.3 && styles.stacked]}>
       <AppText variant="subheadline">{title}</AppText>
       <AppText muted numeric variant="footnote">{detail}</AppText>
     </View>
     <AppIcon name="chevronRight" color={colors.textMuted} size={15} />
-  </Pressable>;
+  </PressFeedback>;
 }
 const styles = StyleSheet.create({
   row: { minHeight: sizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },

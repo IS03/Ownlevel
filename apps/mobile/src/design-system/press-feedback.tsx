@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, type ReactNode, type Ref } from 'react';
+import { Pressable, StyleSheet, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { pressScaleByVariant, pressTiming, pressedTextOpacity, useInteractionColors, type PressVariant } from './interaction';
@@ -20,6 +20,8 @@ export type PressFeedbackProps = Omit<PressableProps, 'style' | 'children'> & {
   feedback?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
+  /** Para mover el foco de accesibilidad al control (React 19 pasa `ref` como prop). */
+  ref?: Ref<View>;
 };
 
 /**

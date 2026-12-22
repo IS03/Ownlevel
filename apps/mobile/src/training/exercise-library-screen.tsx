@@ -1,5 +1,5 @@
 import { memo, startTransition, useDeferredValue, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, SectionList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Platform, ScrollView, SectionList, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { ReduceMotion } from 'react-native-reanimated';
@@ -13,7 +13,7 @@ import { CatalogFilterSheet } from '@/catalog/catalog-filter-sheet';
 import { linkFor } from '@/catalog/catalog-link-state';
 import { buildCatalogIndex } from '@/catalog/catalog-search';
 import { useCatalogLinks } from '@/catalog/use-catalog-links';
-import { PullRefreshControl, AppIcon, AppText, EmptyState, InlineUnavailable, Skeleton, SkeletonRows, TextField, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, EmptyState, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, TextField, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ExerciseEditorModal, type ExerciseEditorTarget } from './exercise-editor-modal';
 import { ExerciseFilterModal } from './exercise-filter-modal';
 import { ExerciseSegmented } from './exercise-segmented';
@@ -37,25 +37,23 @@ const ExerciseRow = memo(function ExerciseRow({ exercise, routines, disabled, ac
   const assigned = exercise.routineIds.map(id => routines.find(routine => routine.id === id)).filter((routine): routine is MobileTrainingExerciseRoutine => Boolean(routine));
   return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={styles.rowClip}>
     <Swipeable enabled={!disabled} overshootRight={false} animationOptions={{ ...brandTokens.motion.spring, reduceMotion: ReduceMotion.System }} childrenContainerStyle={{ backgroundColor: colors.background }}
-      renderRightActions={() => <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.isActive ? 'Archivar' : 'Restaurar'} ${exercise.name}`} disabled={disabled} onPress={onStatus} style={[styles.swipe, { backgroundColor: colors.background }]}>
-        <View pointerEvents="none" style={[styles.rowFeedback, { backgroundColor: colors.text }]} />
-        <AppIcon name="archive" color={colors.text} size={20} /><AppText variant="footnote">{exercise.isActive ? 'Archivar' : 'Restaurar'}</AppText></Pressable>}>
+      renderRightActions={() => <PressFeedback variant="row" radius={0} accessibilityRole="button" accessibilityLabel={`${exercise.isActive ? 'Archivar' : 'Restaurar'} ${exercise.name}`} disabled={disabled} onPress={onStatus} style={[styles.swipe, { backgroundColor: colors.background }]}>
+        {/* Resting tint that sets the action apart from the row (unchanged); the press response is PressFeedback's. */}
+        <View pointerEvents="none" style={[styles.swipeTint, { backgroundColor: colors.text }]} />
+        <AppIcon name="archive" color={colors.text} size={20} /><AppText variant="footnote">{exercise.isActive ? 'Archivar' : 'Restaurar'}</AppText></PressFeedback>}>
       <TrainingContextMenu name={exercise.name} width={width} disabled={disabled} onOpen={onOpen} actions={[
         ...(exercise.isActive ? [{ label: 'Agregar a una rutina', symbol: 'plus' as const, onPress: onAdd }] : []), { label: 'Editar', symbol: 'pencil', onPress: onEdit },
         { label: exercise.isActive ? 'Archivar' : 'Restaurar', symbol: 'archivebox', onPress: onStatus, separated: true }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ${exercise.name}`} disabled={disabled} onPress={onOpen} testID={`exercise-row-${exercise.id}`}
+        <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`Abrir ${exercise.name}`} disabled={disabled} onPress={onOpen} testID={`exercise-row-${exercise.id}`}
           accessibilityActions={[{ name: 'edit', label: 'Editar' }, { name: 'status', label: exercise.isActive ? 'Archivar' : 'Restaurar' }, ...(exercise.isActive ? [{ name: 'add', label: 'Agregar a una rutina' }] : [])]}
           onAccessibilityAction={event => { if (disabled) return; if (event.nativeEvent.actionName === 'edit') onEdit(); else if (event.nativeEvent.actionName === 'status') onStatus(); else if (event.nativeEvent.actionName === 'add' && exercise.isActive) onAdd(); }}
           style={[styles.row, !first && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}>
-          {({ pressed }) => <>
-            {pressed ? <View pointerEvents="none" style={[styles.rowFeedback, { backgroundColor: colors.text }]} /> : null}
-            <View style={{ flex: 1, gap: spacing.xs }}><AppText variant="headline" testID="exercise-name">{exercise.name}</AppText>{exerciseSummary(exercise) || linked ? <AppText muted variant="footnote">{[exerciseSummary(exercise), linked ? 'Vinculado al catálogo' : null].filter(Boolean).join(' · ')}</AppText> : null}</View>
-            {assigned.length ? <View accessible accessibilityLabel={`En ${assigned.map(routine => routine.name).join(' y ')}`} style={styles.dots}>
-              {assigned.slice(0, 3).map(routine => <View key={routine.id} style={[styles.dot, { backgroundColor: routine.color ? trainingRoutineColor(routine.color, isDark) : colors.textMuted }]} />)}
-              {assigned.length > 3 ? <AppText numeric muted variant="caption">+{assigned.length - 3}</AppText> : null}</View> : null}
-            <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
-          </>}
-        </Pressable>
+          <View style={{ flex: 1, gap: spacing.xs }}><AppText variant="headline" testID="exercise-name">{exercise.name}</AppText>{exerciseSummary(exercise) || linked ? <AppText muted variant="footnote">{[exerciseSummary(exercise), linked ? 'Vinculado al catálogo' : null].filter(Boolean).join(' · ')}</AppText> : null}</View>
+          {assigned.length ? <View accessible accessibilityLabel={`En ${assigned.map(routine => routine.name).join(' y ')}`} style={styles.dots}>
+            {assigned.slice(0, 3).map(routine => <View key={routine.id} style={[styles.dot, { backgroundColor: routine.color ? trainingRoutineColor(routine.color, isDark) : colors.textMuted }]} />)}
+            {assigned.length > 3 ? <AppText numeric muted variant="caption">+{assigned.length - 3}</AppText> : null}</View> : null}
+          <AppIcon name="chevronRight" color={colors.textMuted} size={20} />
+        </PressFeedback>
       </TrainingContextMenu>
     </Swipeable>
   </View>;
@@ -108,8 +106,8 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     headerRight: Platform.OS === 'ios' || exploring ? undefined : () => <RoutineSheetButton label="Nuevo ejercicio" icon="plus" accent disabled={disabled} onPress={() => openEditor({ mode: 'create' })} /> }} />
     {Platform.OS === 'ios' ? <Stack.Toolbar placement="right"><Stack.Toolbar.Button icon="line.3.horizontal.decrease" accessibilityLabel={`Filtros, ${activeFilters} activos`} separateBackground tintColor={activeFilters ? colors.primary : colors.textMuted} disabled={disabled} onPress={openFilters}>{activeFilters ? <Stack.Toolbar.Badge style={{ color: colors.primary, backgroundColor: colors.brandSubtle }}>{String(activeFilters)}</Stack.Toolbar.Badge> : null}</Stack.Toolbar.Button>{exploring ? null : <Stack.Toolbar.Button icon="plus" accessibilityLabel="Nuevo ejercicio" separateBackground tintColor={colors.primary} disabled={disabled} onPress={() => openEditor({ mode: 'create' })} />}</Stack.Toolbar> : null}</>;
   const androidExploreSearch = Platform.OS !== 'ios' ? <View style={styles.search}><TextField label="Buscar en el catálogo" hideLabel search placeholder="Buscar en el catálogo" value={exploreQuery} onChangeText={setExploreQuery} style={{ flex: 1 }} />
-    <Pressable accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilters} activos`} onPress={openFilters} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
-      <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilters ? <AppText numeric variant="caption">{activeFilters}</AppText> : null}</Pressable></View> : null;
+    <PressFeedback variant="control" radius={radius.input} accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilters} activos`} onPress={openFilters} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
+      <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilters ? <AppText numeric variant="caption">{activeFilters}</AppText> : null}</PressFeedback></View> : null;
   const explore = exploring && bundled ? <CatalogExploreList catalog={bundled} results={exploreResults} linkedRefs={linkedRefs} filters={exploreFilters} groupOptions={groupOptions}
     onFilters={update => startTransition(() => setExploreFilters(update))} onOpen={entry => router.push({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: catalogSlug(entry.ref) } })}
     header={<>{Platform.OS !== 'ios' ? <AppText variant="largeTitle">Ejercicios</AppText> : null}{tabs}</>} androidSearch={androidExploreSearch}
@@ -122,8 +120,8 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
       {tabs}
       {library.catalog ? <AppText numeric muted variant="subheadline" style={{ textAlign: 'right' }}>{visible.length} {visible.length === 1 ? 'ejercicio' : 'ejercicios'}</AppText> : null}
       {Platform.OS !== 'ios' ? <View style={styles.search}><TextField label="Buscar ejercicio o músculo" hideLabel search placeholder="Buscar ejercicio o músculo" value={query} onChangeText={setQuery} style={{ flex: 1 }} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilterCount(filters)} activos`} onPress={() => setFiltersOpen(true)} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
-          <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilterCount(filters) ? <AppText numeric variant="caption">{activeFilterCount(filters)}</AppText> : null}</Pressable></View> : null}
+        <PressFeedback variant="control" radius={radius.input} accessibilityRole="button" accessibilityLabel={`Filtros, ${activeFilterCount(filters)} activos`} onPress={() => setFiltersOpen(true)} disabled={disabled} style={[styles.filter, { backgroundColor: colors.surfaceRaised }]}>
+          <AppIcon name="filter" size={20} color={colors.textMuted} />{activeFilterCount(filters) ? <AppText numeric variant="caption">{activeFilterCount(filters)}</AppText> : null}</PressFeedback></View> : null}
       <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <GroupChip label="Todos" selected={!filters.muscleGroups.length} onPress={() => applyFilters(previous => ({ ...previous, muscleGroups: [] }))} />
         {[...MUSCLE_GROUP_OPTIONS, { value: 'none' as const, label: 'Sin clasificar' }].map(group => <GroupChip key={group.value} label={group.label} selected={filters.muscleGroups.includes(group.value)} onPress={() => applyFilters(previous => ({ ...previous, muscleGroups: toggleValue(previous.muscleGroups, group.value) }))} />)}
@@ -143,4 +141,4 @@ export function ExerciseLibraryScreen({ createIdempotencyKey = () => globalThis.
     {library.notice ? <ExerciseNotice {...library.notice} disabled={library.pending} undo={library.notice.undo ? () => void library.status(library.notice!.undo!.exercise, library.notice!.undo!.active) : undefined} /> : null}
   </>;
 }
-const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm }, rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' }, rowFeedback: { ...StyleSheet.absoluteFill, opacity: 0.06 }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });
+const styles = StyleSheet.create({ searchArea: { padding: spacing.lg, gap: spacing.sm }, search: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, filter: { height: 48, minWidth: 44, borderRadius: radius.input, alignItems: 'center', justifyContent: 'center' }, chips: { gap: spacing.sm, paddingVertical: spacing.xs }, section: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm }, row: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm }, rowClip: { marginHorizontal: spacing.lg, overflow: 'hidden' }, dots: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' }, dot: { width: 6, height: 6, borderRadius: radius.full }, swipeTint: { ...StyleSheet.absoluteFill, opacity: 0.06 }, swipe: { width: 88, alignItems: 'center', justifyContent: 'center', gap: spacing.xs } });

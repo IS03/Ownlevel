@@ -1,6 +1,6 @@
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { AppIcon, AppText, Chip, ListGroup, TextField, appIconSize, brandTokens, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, Chip, ListGroup, PressFeedback, TextField, appIconSize, brandTokens, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { MUSCLE_GROUP_OPTIONS, exerciseSummary } from './exercise-library-model';
 import type { RoutineExercisePickerBodyProps } from './routine-exercise-picker-body.types';
 
@@ -10,11 +10,11 @@ const STACK_FONT_SCALE = 1.3;
 /** «Crear…» as its own quiet group: the only champagne label in the list, so it is not mistaken for an exercise. */
 function CreateRow({ label, icon, disabled, onPress }: { label: string; icon: AppIconName; disabled: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceRaised }, disabled && styles.disabled]}>
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
+    style={[styles.row, disabled && styles.disabled]}>
     <AppIcon color={colors.primary} name={icon} size={appIconSize.row} />
     <AppText style={[styles.text, { color: colors.primary }]} variant="headline">{label}</AppText>
-  </Pressable>;
+  </PressFeedback>;
 }
 
 function ExerciseRow({ exercise, props }: { exercise: MobileTrainingExercise; props: RoutineExercisePickerBodyProps }) {
@@ -29,16 +29,16 @@ function ExerciseRow({ exercise, props }: { exercise: MobileTrainingExercise; pr
     </View>
       : selected ? <AppIcon name="check" size={appIconSize.row} color={colors.primary} />
         : props.session ? <AppIcon name="plus" size={appIconSize.inline} color={colors.textMuted} /> : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${exercise.name}${existing ? `, ${stateLabel}` : selected ? ', seleccionado' : ''}`}
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${exercise.name}${existing ? `, ${stateLabel}` : selected ? ', seleccionado' : ''}`}
     accessibilityState={{ disabled: off }} disabled={off} onPress={() => props.onToggle(exercise.id)}
-    style={({ pressed }) => [styles.row, fontScale > STACK_FONT_SCALE && styles.stacked, pressed && { backgroundColor: colors.surfaceRaised }, props.disabled && styles.disabled]}>
+    style={[styles.row, fontScale > STACK_FONT_SCALE && styles.stacked, props.disabled && styles.disabled]}>
     {/* The full name always wraps; an exercise already in the list reads muted and keeps its label. */}
     <View style={styles.text}>
       <AppText muted={existing} variant="headline">{exercise.name}</AppText>
       {summary ? <AppText muted variant="footnote">{summary}</AppText> : null}
     </View>
     {trailing}
-  </Pressable>;
+  </PressFeedback>;
 }
 
 export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps) {

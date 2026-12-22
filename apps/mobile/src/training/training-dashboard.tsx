@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type {
   MobileTrainingCalendarDay,
@@ -12,6 +12,7 @@ import {
   IconCircle,
   InlineUnavailable,
   PressableSurface,
+  PressFeedback,
   Surface,
   radius,
   sizes,
@@ -184,8 +185,8 @@ export function CalendarCard({
       testID="training-calendar"
     >
       <View style={styles.calendarTitleRow}>
-        {onChangeMonth ? <Pressable accessibilityLabel="Mes anterior" accessibilityRole="button" hitSlop={6}
-          onPress={() => onChangeMonth(-1)} style={styles.monthButton}><AppIcon color={colors.primary} name="chevronLeft" size={18} /></Pressable> : null}
+        {onChangeMonth ? <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes anterior" accessibilityRole="button" hitSlop={6}
+          onPress={() => onChangeMonth(-1)} style={styles.monthButton}><AppIcon color={colors.primary} name="chevronLeft" size={18} /></PressFeedback> : null}
         <View style={[styles.flex, onChangeMonth ? styles.centered : null]}>
           <AppText style={styles.calendarTitle} variant="label">
             {formatTrainingMonth(month)}
@@ -196,10 +197,10 @@ export function CalendarCard({
             </AppText>
           ) : null}
         </View>
-        {onChangeMonth ? <Pressable accessibilityLabel="Mes siguiente" accessibilityRole="button" hitSlop={6}
-          onPress={() => onChangeMonth(1)} style={styles.monthButton}><AppIcon color={colors.primary} name="chevronRight" size={18} /></Pressable> : null}
-        {onOpenCalendar ? <Pressable accessibilityLabel="Abrir calendario" accessibilityRole="button" hitSlop={6}
-          onPress={onOpenCalendar} style={styles.monthButton}><AppIcon color={colors.primary} name="calendar" size={18} /></Pressable> : null}
+        {onChangeMonth ? <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes siguiente" accessibilityRole="button" hitSlop={6}
+          onPress={() => onChangeMonth(1)} style={styles.monthButton}><AppIcon color={colors.primary} name="chevronRight" size={18} /></PressFeedback> : null}
+        {onOpenCalendar ? <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Abrir calendario" accessibilityRole="button" hitSlop={6}
+          onPress={onOpenCalendar} style={styles.monthButton}><AppIcon color={colors.primary} name="calendar" size={18} /></PressFeedback> : null}
       </View>
 
       {calendar.status === 'unavailable' ? (
@@ -233,22 +234,14 @@ export function CalendarCard({
                 }
                 const day = daysByDate.get(cell.date);
                 const isToday = cell.date === today;
-                const Cell = onSelectDay ? Pressable : View;
-                return (
-                  <Cell
-                    accessibilityLabel={calendarDayLabel(
-                      day,
-                      cell.date,
-                      weekdayIndex,
-                      today,
-                    )}
-                    accessibilityRole={onSelectDay ? 'button' : undefined}
-                    accessible
-                    key={cell.date}
-                    onPress={onSelectDay ? () => onSelectDay(cell.date) : undefined}
-                    style={styles.calendarCell}
-                    testID={isToday ? 'training-calendar-today' : onSelectDay ? `training-calendar-day-${cell.date}` : undefined}
-                  >
+                const cellLabel = calendarDayLabel(
+                  day,
+                  cell.date,
+                  weekdayIndex,
+                  today,
+                );
+                const cellBody = (
+                  <>
                     <View
                       style={[
                         styles.dayNumber,
@@ -280,7 +273,32 @@ export function CalendarCard({
                         />
                       ))}
                     </View>
-                  </Cell>
+                  </>
+                );
+                return onSelectDay ? (
+                  <PressFeedback
+                    accessibilityLabel={cellLabel}
+                    accessibilityRole="button"
+                    accessible
+                    key={cell.date}
+                    onPress={() => onSelectDay(cell.date)}
+                    radius={radius.inner}
+                    style={styles.calendarCell}
+                    testID={isToday ? 'training-calendar-today' : `training-calendar-day-${cell.date}`}
+                    variant="control"
+                  >
+                    {cellBody}
+                  </PressFeedback>
+                ) : (
+                  <View
+                    accessibilityLabel={cellLabel}
+                    accessible
+                    key={cell.date}
+                    style={styles.calendarCell}
+                    testID={isToday ? 'training-calendar-today' : undefined}
+                  >
+                    {cellBody}
+                  </View>
                 );
               })}
             </View>

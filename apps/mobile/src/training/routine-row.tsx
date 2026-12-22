@@ -1,10 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { ReduceMotion, runOnJS, useAnimatedReaction, type SharedValue } from 'react-native-reanimated';
 
 import type { MobileTrainingRoutine } from '@/api/routines';
-import { AppIcon, AppText, brandTokens, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { RoutineContextMenu } from './routine-context-menu';
 import { trainingRoutineColor } from './routine-colors';
 import { StartConfirm } from './start-confirm';
@@ -25,11 +25,11 @@ function SwipeAction({ full, label, onPress, start, translation, width }: {
   const { colors } = useOwnlevelTheme();
   useAnimatedReaction(() => isFullRoutineSwipe(translation.value, width), value => { runOnJS(full)(value); }, [full, width]);
   return (
-    <Pressable accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
+    <PressFeedback variant="row" radius={0} accessibilityLabel={label} accessibilityRole="button" onPress={onPress}
       style={[styles.action, { backgroundColor: start ? colors.action : colors.surfaceRaised }]}>
       <AppIcon color={start ? colors.onAction : colors.text} name={start ? 'playFilled' : 'archive'} size={20} />
       <AppText style={{ color: start ? colors.onAction : colors.text }} variant="footnote">{label}</AppText>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -64,7 +64,7 @@ export function RoutineRow({ routine, disabled, onOpen, onColor, onDuplicate, on
         renderRightActions={(_progress, translation) => <SwipeAction full={trackFullSwipe} label={statusLabel} onPress={status} translation={translation} width={width} />}
         testID={`routine-swipe-${routine.id}`}>
         <RoutineContextMenu width={width} disabled={disabled || confirm} onColor={color} onEdit={open} onDuplicate={duplicate} onStart={start} onStatus={status} routine={routine}>
-          <Pressable accessibilityActions={[
+          <PressFeedback variant="row" radius={0} accessibilityActions={[
             ...(routine.isActive ? [{ name: 'start', label: 'Empezar entrenamiento' }, { name: 'color', label: 'Cambiar color' }] : []),
             { name: 'edit', label: 'Editar rutina' }, { name: 'duplicate', label: 'Duplicar' }, { name: 'status', label: statusLabel },
           ]} accessibilityHint="Tocá para editar. Mantené apretado para ver acciones."
@@ -72,7 +72,7 @@ export function RoutineRow({ routine, disabled, onOpen, onColor, onDuplicate, on
             accessibilityState={{ disabled }} disabled={disabled} onAccessibilityAction={event => {
               const action = event.nativeEvent.actionName;
               if (action === 'start') start(); else if (action === 'color') color(); else if (action === 'status') status(); else if (action === 'edit') open(); else if (action === 'duplicate') duplicate();
-            }} onPress={open} style={({ pressed }) => [styles.row, { width: width > 0 ? width : undefined, backgroundColor: pressed ? colors.surfaceRaised : colors.surface }]}>
+            }} onPress={open} style={[styles.row, { width: width > 0 ? width : undefined, backgroundColor: colors.surface }]}>
             {routine.color ? <View accessibilityElementsHidden style={[styles.strip, { backgroundColor: trainingRoutineColor(routine.color, isDark), opacity: routine.isActive ? 1 : 0.45 }]}
               testID={`routine-color-${routine.id}-${routine.color}`} /> : null}
             <View style={styles.copy}>
@@ -80,7 +80,7 @@ export function RoutineRow({ routine, disabled, onOpen, onColor, onDuplicate, on
               <AppText muted numeric variant="subheadline">{routineMetadata(routine)}</AppText>
             </View>
             <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
-          </Pressable>
+          </PressFeedback>
         </RoutineContextMenu>
       </Swipeable>
       <StartConfirm onCancel={() => setConfirm(false)} onConfirm={() => { setConfirm(false); if (!disabled) onStart(); }} open={confirm} routineName={routine.name} />

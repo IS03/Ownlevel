@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { MobileRoutineColorKey } from '@/api/home';
 import { MOBILE_ROUTINE_COLOR_KEYS } from '@/api/routine-color';
-import { AppIcon, AppText, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { trainingRoutineCheckColor, trainingRoutineColor, trainingRoutineColorLabel } from './routine-colors';
 
 export function RoutineColorPicker({ color, disabled, onChange }: {
@@ -15,13 +15,13 @@ export function RoutineColorPicker({ color, disabled, onChange }: {
         {[MOBILE_ROUTINE_COLOR_KEYS.slice(0, 6), MOBILE_ROUTINE_COLOR_KEYS.slice(6)].map((row, index) => (
           <View key={index} style={styles.row} testID="routine-color-row">
             {row.map(option => (
-              <Pressable accessibilityLabel={trainingRoutineColorLabel(option)} accessibilityRole="radio"
+              <PressFeedback variant="control" radius={radius.full} accessibilityLabel={trainingRoutineColorLabel(option)} accessibilityRole="radio"
                 accessibilityState={{ checked: color === option, disabled }} disabled={disabled} key={option}
-                onPress={() => onChange(option)} style={({ pressed }) => [styles.target, { borderColor: color === option ? colors.text : 'transparent', opacity: pressed ? 0.7 : 1 }]}>
+                onPress={() => onChange(option)} style={[styles.target, { borderColor: color === option ? colors.text : 'transparent' }]}>
                 <View style={[styles.swatch, { backgroundColor: trainingRoutineColor(option, isDark) }]}>
                   {color === option ? <AppIcon color={trainingRoutineCheckColor(option, isDark)} name="checkmark" size={20} /> : null}
                 </View>
-              </Pressable>
+              </PressFeedback>
             ))}
           </View>
         ))}

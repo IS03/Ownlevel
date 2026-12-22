@@ -1,6 +1,6 @@
 import type { PropsWithChildren } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
@@ -11,7 +11,7 @@ import { isDeniedRead } from '@/api/resource';
 import { useCachedRead } from '@/api/use-cached-read';
 import type { MobileTrainingRoutine } from '@/api/routines';
 import type { MobileApiMutationResult } from '@/api/results';
-import { PullRefreshControl, AppIcon, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, Separator, Surface, UnavailableState, motionDurations, pressedStyle, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
+import { PullRefreshControl, AppIcon, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, PressFeedback, Separator, Surface, UnavailableState, motionDurations, radius, sizes, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
@@ -45,22 +45,20 @@ function mutationErrorMessage(result: MobileApiMutationResult<unknown>): string 
 
 function RoundButton({ disabled, label, onPress }: { disabled: boolean; label: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   return <GlassSurface interactive style={styles.round}>
-    <Pressable accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.round, pressedStyle(pressed, reduceMotion)]}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={styles.round}>
       <AppIcon color={label === 'Nueva rutina' ? colors.primary : colors.text} name={label === 'Nueva rutina' ? 'plus' : label === 'Ordenar rutinas' ? 'reorder' : 'chevronLeft'} size={20} />
-    </Pressable>
+    </PressFeedback>
   </GlassSurface>;
 }
 
 function DoneButton({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
   return <GlassSurface interactive style={styles.done}>
-    <Pressable accessibilityLabel="Guardar orden" accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
-      onPress={onPress} style={({ pressed }) => [styles.done, pressedStyle(pressed, reduceMotion)]}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Guardar orden" accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled}
+      onPress={onPress} style={styles.done}>
       <AppText style={{ color: colors.primary }} variant="headline">Listo</AppText>
-    </Pressable>
+    </PressFeedback>
   </GlassSurface>;
 }
 
@@ -322,14 +320,14 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
         ? 'No aparecen al empezar un entrenamiento. Sus sesiones y su historial quedan intactos.'
         : 'Editar una rutina no cambia tus sesiones anteriores.'}</AppText>
     </View>
-    {!archivedOnly && !orderDraft && resource?.status === 'ok' ? <Pressable accessibilityLabel={`Archivadas, ${archived.length}`} accessibilityRole="button"
+    {!archivedOnly && !orderDraft && resource?.status === 'ok' ? <PressFeedback variant="row" radius={radius.card} accessibilityLabel={`Archivadas, ${archived.length}`} accessibilityRole="button"
       disabled={Boolean(pending)} onPress={() => router.push('/(tabs)/train/routines/archived')}
-      style={({ pressed }) => [styles.archived, { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 }]}>
+      style={[styles.archived, { backgroundColor: colors.surface }]}>
       <AppIcon color={colors.textMuted} name="archive" size={20} />
       <AppText style={styles.flex} variant="body">Archivadas</AppText>
       <AppText muted numeric variant="subheadline">{archived.length}</AppText>
       <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
-    </Pressable> : null}
+    </PressFeedback> : null}
   </RoutinesScrollScreen>;
 
   return <>
@@ -338,10 +336,10 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
       style={[styles.toast, { bottom: insets.bottom + spacing.lg }]}>
       <GlassSurface style={styles.toastSurface}>
         <AppText accessibilityRole={shownNotice.error ? 'alert' : undefined} style={styles.flex} variant="subheadline">{shownNotice.message}</AppText>
-        {shownNotice.undo ? <Pressable accessibilityLabel="Deshacer archivado" accessibilityRole="button" disabled={Boolean(pending)}
+        {shownNotice.undo ? <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Deshacer archivado" accessibilityRole="button" disabled={Boolean(pending)}
           onPress={() => { if (shownNotice.undo) void changeStatus(shownNotice.undo, true); }} style={[styles.undo, { backgroundColor: colors.brandSubtle }]}>
           <AppText style={{ color: colors.primary }} variant="headline">Deshacer</AppText>
-        </Pressable> : null}
+        </PressFeedback> : null}
       </GlassSurface>
     </Animated.View> : null}
     {createOpen || duplicateSource ? <CreateRoutineSheet key={duplicateSource?.id ?? 'new'} duplicate={duplicateSource ?? undefined} createIdempotencyKey={createIdempotencyKey} onClose={() => { if (!pendingRef.current) { setCreateOpen(false); setDuplicateSource(null); } }}

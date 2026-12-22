@@ -1,6 +1,6 @@
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
+import { ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, InlineUnavailable, Skeleton, SkeletonRows, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { trainingRoutineColor } from './routine-colors';
 import { plural, sessionRowTiming, sessionTotals, volumeLabel } from './history-model';
 import type { ReadState } from './use-read';
@@ -9,9 +9,9 @@ import type { ReadState } from './use-read';
 export function SessionRow({ session, onPress, divided }: { session: TrainingHistorySession; onPress: () => void; divided?: boolean }) {
   const { colors, isDark } = useOwnlevelTheme(), { fontScale } = useWindowDimensions();
   const timing = sessionRowTiming(session), volume = volumeLabel(session.volumeKg);
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${session.routineName}. ${timing}. ${sessionTotals(session)}`}
+  return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${session.routineName}. ${timing}. ${sessionTotals(session)}`}
     testID={`history-session-${session.id}`} onPress={onPress}
-    style={({ pressed }) => [styles.sessionRow, pressed ? { backgroundColor: colors.surfaceRaised } : null]}>
+    style={styles.sessionRow}>
     {divided ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
     {session.routineColor ? <View style={[styles.identity, { backgroundColor: trainingRoutineColor(session.routineColor, isDark) }]} /> : null}
     <View style={[styles.sessionContent, fontScale > 1.3 && styles.stacked]}><View style={styles.flex}>
@@ -23,7 +23,7 @@ export function SessionRow({ session, onPress, divided }: { session: TrainingHis
       {volume ? <AppText muted numeric variant="footnote">{volume}</AppText> : null}
     </View></View>
     <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 export function ListCard({ children }: { children: React.ReactNode }) {
@@ -37,10 +37,10 @@ export function SegmentedControl<T extends string>({ options, value, onChange, l
   return <View accessibilityLabel={label} accessibilityRole="tablist" style={[styles.segmented, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
     {options.map(option => {
       const selected = option.value === value;
-      return <Pressable key={option.value} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(option.value)}
+      return <PressFeedback key={option.value} variant="control" radius={radius.md - 2} feedback={!selected} accessibilityRole="tab" accessibilityState={{ selected }} onPress={() => onChange(option.value)}
         style={[styles.segment, selected ? { backgroundColor: colors.surface, borderColor: colors.border } : null]}>
         <AppText style={{ color: selected ? colors.text : colors.textMuted }} variant="label">{option.label}</AppText>
-      </Pressable>;
+      </PressFeedback>;
     })}
   </View>;
 }

@@ -1,6 +1,6 @@
 import { useState, type PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { AppIcon, appIconSize, AppText, brandTokens, Heading, spacing, useOwnlevelTheme } from '@/design-system';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AppIcon, appIconSize, AppText, brandTokens, Heading, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
 import { historyDomainLabels, type HistoryFact } from '@/api/history';
 
 // Presentation only: the historical date never inherits a Progress reporting period.
@@ -8,11 +8,10 @@ export const historyAreaLabels = (fact: HistoryFact) => historyDomainLabels(fact
 
 export function HistoryLink({ label, accessibilityLabel, onPress }: { label: string; accessibilityLabel?: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress}
-    style={({ pressed }) => [styles.link, pressed && { backgroundColor: colors.surfaceRaised }]}>
+  return <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.link}>
     <AppText variant="subheadline" style={styles.linkText}>{label}</AppText>
     <AppIcon name="chevronRight" color={colors.textMuted} size={appIconSize.inline} />
-  </Pressable>;
+  </PressFeedback>;
 }
 
 export function HistorySection({ title, actionLabel, actionText, onPress, children }: PropsWithChildren<{ title: string; actionLabel: string; actionText: string; onPress: () => void }>) {
@@ -29,11 +28,11 @@ export function HistorySection({ title, actionLabel, actionText, onPress, childr
 export function HistoryDetails({ label, children }: PropsWithChildren<{ label: string }>) {
   const [expanded, setExpanded] = useState(false), { colors } = useOwnlevelTheme();
   return <View style={styles.details}>
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }}
-      onPress={() => setExpanded(value => !value)} style={({ pressed }) => [styles.link, pressed && { backgroundColor: colors.surfaceRaised }]}>
+    <PressFeedback variant="row" accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded }}
+      onPress={() => setExpanded(value => !value)} style={styles.link}>
       <AppText variant="subheadline" style={styles.linkText}>{label}</AppText>
       <AppIcon name={expanded ? 'chevronDown' : 'chevronRight'} color={colors.textMuted} size={appIconSize.inline} />
-    </Pressable>
+    </PressFeedback>
     {expanded ? children : null}
   </View>;
 }

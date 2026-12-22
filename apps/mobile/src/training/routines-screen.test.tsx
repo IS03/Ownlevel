@@ -5,7 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { MobileTrainingRoutinesResponse } from '@/api/routines';
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { darkColors, lightColors, OwnlevelThemeProvider } from '@/design-system';
 import { RoutinesScreen } from './routines-screen';
 
 const mockDuplicate = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -229,12 +229,12 @@ describe('routine library', () => {
 
   it.each([false, true])('keeps the pressed row opaque so swipe actions cannot bleed through (dark=%s)', dark => {
     const view = renderScreen({ dark });
-    let row = view.getByRole('button', { name: /Abrir rutina PUSH/ }).parent;
-    while (row && typeof row.props.style !== 'function') row = row.parent;
-    expect(row).not.toBeNull();
-    const style = StyleSheet.flatten(row!.props.style({ pressed: true }));
+    // pulido-04: the shared press response (PressFeedback) answers with a champagne veil over a solid row; it never fades it.
+    const row = view.getByRole('button', { name: /Abrir rutina PUSH/ });
+    const style = StyleSheet.flatten(row.props.style);
     expect(style.opacity ?? 1).toBe(1);
-    expect(style.backgroundColor).toBe(dark ? '#27272A' : '#DFD8C8');
+    expect(style.backgroundColor).toBe(dark ? darkColors.surface : lightColors.surface);
+    expect(within(row).getByTestId('press-veil', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('requires confirmation before passing a swipe action to the shared starter', async () => {

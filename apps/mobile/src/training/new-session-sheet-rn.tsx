@@ -1,9 +1,9 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { BottomSheet, Host, RNHostView } from '@expo/ui';
 import { useEffect, useRef } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, BlockError, InlineUnavailable, Skeleton, SkeletonRows, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, BlockError, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
 
 import { NEW_SESSION_COPY as COPY, routineDetail, type NewSessionRoutine, type NewSessionSheetProps } from './new-session-sheet.types';
 
@@ -15,8 +15,8 @@ function Row({ icon, onPress, subtitle, testID, title, trailing }: {
 }) {
   const { colors } = useOwnlevelTheme();
   return (
-    <Pressable accessibilityLabel={`${title}, ${subtitle}${trailing ? `, ${trailing}` : ''}`} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.row, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.6 : 1 }]} testID={testID}>
+    <PressFeedback variant="row" radius={radius.button} accessibilityLabel={`${title}, ${subtitle}${trailing ? `, ${trailing}` : ''}`} accessibilityRole="button" onPress={onPress}
+      style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]} testID={testID}>
       <View style={[styles.icon, { backgroundColor: colors.brandSubtle }]}><AppIcon color={colors.primary} name={icon} size={17} /></View>
       <View style={styles.flex}>
         <AppText numberOfLines={1} variant="body">{title}</AppText>
@@ -24,7 +24,7 @@ function Row({ icon, onPress, subtitle, testID, title, trailing }: {
       </View>
       {trailing ? <View style={[styles.chip, { backgroundColor: colors.surfaceRaised }]}><AppText muted variant="caption">{trailing}</AppText></View> : null}
       <AppIcon color={colors.textMuted} name="chevronRight" size={15} />
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -32,14 +32,14 @@ function Recommended({ doneToday, onPress, routine, weekday }: { doneToday: bool
   const { colors } = useOwnlevelTheme();
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
-    <Pressable accessibilityHint="Empieza esta rutina" accessibilityLabel={`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`} accessibilityRole="button"
-      onPress={onPress} style={({ pressed }) => [styles.card, { backgroundColor: colors.action, opacity: pressed ? 0.85 : 1 }]} testID="new-session-recommended">
+    <PressFeedback variant="card" radius={radius.card} accessibilityHint="Empieza esta rutina" accessibilityLabel={`Recomendada para ${weekday}: ${routine.name}. ${chips.join('. ')}`} accessibilityRole="button"
+      onPress={onPress} style={[styles.card, { backgroundColor: colors.action }]} testID="new-session-recommended">
       <AppText style={[styles.overline, { color: colors.onAction }]} variant="caption">Recomendada para {weekday}</AppText>
       <AppText numberOfLines={1} style={{ color: colors.onAction }} variant="title1">{routine.name}</AppText>
       <View style={styles.chips}>
         {chips.map(chip => <View key={chip} style={styles.cardChip}><AppText numeric style={{ color: colors.onAction }} variant="caption">{chip}</AppText></View>)}
       </View>
-    </Pressable>
+    </PressFeedback>
   );
 }
 
@@ -48,17 +48,17 @@ function Header({ onBack, onClose, subtitle, title }: { onBack?: () => void; onC
   return (
     <View style={styles.header}>
       {onBack ? (
-        <Pressable accessibilityLabel="Volver a Nueva sesión" accessibilityRole="button" hitSlop={8} onPress={onBack} style={[styles.round, { backgroundColor: colors.surfaceRaised }]} testID="new-session-back">
+        <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Volver a Nueva sesión" accessibilityRole="button" hitSlop={8} onPress={onBack} style={[styles.round, { backgroundColor: colors.surfaceRaised }]} testID="new-session-back">
           <AppIcon color={colors.text} name="chevronLeft" size={15} />
-        </Pressable>
+        </PressFeedback>
       ) : null}
       <View style={styles.flex}>
         <AppText accessibilityRole="header" variant="title2">{title}</AppText>
         {subtitle ? <AppText muted variant="footnote">{subtitle}</AppText> : null}
       </View>
-      <Pressable accessibilityLabel="Cerrar" accessibilityRole="button" hitSlop={8} onPress={onClose} style={[styles.round, { backgroundColor: colors.surfaceRaised }]} testID="new-session-close">
+      <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Cerrar" accessibilityRole="button" hitSlop={8} onPress={onClose} style={[styles.round, { backgroundColor: colors.surfaceRaised }]} testID="new-session-close">
         <AppIcon color={colors.text} name="close" size={15} />
-      </Pressable>
+      </PressFeedback>
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View, useW
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, brandTokens, useOwnlevelTheme, useReduceMotion, PressFeedback } from '@/design-system';
 import { isKgWeightMode } from '@/api/session-highlights';
 import { triggerHaptic } from '@/platform/haptics';
 import { formatTimeRange } from '@/home/format';
@@ -118,11 +118,11 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
                 <FinishPainControl field="painLevel" label="Dolor" value={summary.painLevel} disabled={!editable} onChange={painLevel => change({ painLevel })} />
               </View>
               {/* The note is edited in its own sheet (autofocus, keyboard, cancel/confirm); its row is always here, never folded away. */}
-              <Pressable accessibilityRole="button" accessibilityLabel={summary.notes ? `Editar nota: ${summary.notes}` : 'Agregar una nota, opcional'} disabled={!editable} onPress={() => setNoteOpen(true)}
+              <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={summary.notes ? `Editar nota: ${summary.notes}` : 'Agregar una nota, opcional'} disabled={!editable} onPress={() => setNoteOpen(true)}
                 style={[styles.note, { backgroundColor: colors.surface }]} testID="finish-open-note">
                 <AppIcon name="note" color={colors.textMuted} size={20} /><View style={styles.flex}><AppText numberOfLines={2}>{summary.notes || 'Agregar una nota'}</AppText>
                   {!summary.notes ? <AppText muted variant="caption">Cómo te sentiste, algo para la próxima</AppText> : null}</View><AppIcon name="chevronRight" color={colors.textMuted} size={17} />
-              </Pressable>
+              </PressFeedback>
             </View>}
           </ScrollView>
           <View pointerEvents="box-none" onLayout={event => setControlsHeight(event.nativeEvent.layout.height)}

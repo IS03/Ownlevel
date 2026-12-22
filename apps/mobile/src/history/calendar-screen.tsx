@@ -1,12 +1,12 @@
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { FadeIn, runOnJS } from 'react-native-reanimated';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileApiClient } from '@/api/client';
 import { fetchHistoryRange, type HistoryFact } from '@/api/history';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, BlockError, brandTokens, GlassSurface, InlineUnavailable, ListRow, radius, ScrollScreen, Separator, Skeleton, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppIcon, AppText, BlockError, brandTokens, GlassSurface, InlineUnavailable, ListRow, PressFeedback, radius, ScrollScreen, Separator, Skeleton, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { displayNutritionDate } from '@/nutrition/day-format';
 import { buildTrainingMonth, formatTrainingMonth } from '@/training/calendar';
@@ -28,10 +28,12 @@ function domainMarks(fact?: HistoryFact): (boolean | null)[] {
 /** A round glass control (IDENTIDAD.md § Vidrio: controls only), 44 pt. */
 function MonthButton({ icon, label, disabled, onPress }: { icon: 'chevronLeft' | 'chevronRight'; label: string; disabled: boolean; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [pressed && styles.pressed]}>
-    <GlassSurface interactive style={styles.round}><AppIcon name={icon} size={20} color={disabled ? colors.border : colors.text} /></GlassSurface>
-  </Pressable>;
+  // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
+  return <GlassSurface interactive style={styles.round}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={styles.roundHit}>
+      <AppIcon name={icon} size={20} color={disabled ? colors.border : colors.text} />
+    </PressFeedback>
+  </GlassSurface>;
 }
 
 /**
@@ -84,10 +86,10 @@ export function HistoryCalendarScreen() {
       <MonthButton icon="chevronLeft" label="Mes anterior" disabled={false} onPress={() => go(-1)} />
       <View style={styles.title}>
         <AppText accessibilityRole="header" variant="title2" style={styles.center}>{formatTrainingMonth(month)}</AppText>
-        {thisMonth && month !== thisMonth ? <Pressable accessibilityRole="button" accessibilityLabel="Volver a este mes" onPress={() => { haptics.selection(); setMonth(thisMonth); }}
-          style={({ pressed }) => [styles.todayChip, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
+        {thisMonth && month !== thisMonth ? <PressFeedback variant="control" radius={radius.chip} accessibilityRole="button" accessibilityLabel="Volver a este mes" onPress={() => { haptics.selection(); setMonth(thisMonth); }}
+          style={[styles.todayChip, { backgroundColor: colors.surfaceRaised }]}>
           <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Hoy</AppText>
-        </Pressable> : <AppText muted variant="footnote" style={styles.center}>Tocá un día para ver sus registros</AppText>}
+        </PressFeedback> : <AppText muted variant="footnote" style={styles.center}>Tocá un día para ver sus registros</AppText>}
       </View>
       <MonthButton icon="chevronRight" label="Mes siguiente" disabled={!canNext} onPress={() => go(1)} />
     </View> : null}
@@ -107,8 +109,7 @@ export function HistoryCalendarScreen() {
           {weeks.map((week, i) => <View key={i} style={styles.row}>{week.map((cell, j) => {
             if (!cell) return <View key={j} style={styles.cell} />;
             const future = cell.date > data.today, marks = domainMarks(facts.get(cell.date)), isToday = cell.date === data.today;
-            return <Pressable key={cell.date} style={({ pressed }) => [styles.cell, isToday && { borderColor: colors.primary, borderWidth: 1.5 },
-              pressed && !future && { backgroundColor: colors.surfaceRaised }]}
+            return <PressFeedback key={cell.date} variant="control" radius={radius.inner} style={[styles.cell, isToday && { borderColor: colors.primary, borderWidth: 1.5 }]}
               accessibilityRole="button" accessibilityLabel={`${cell.date}. ${describe(cell.date)}`}
               accessibilityHint={isToday ? 'Hoy, en curso. Abre los registros de esta fecha exacta.' : 'Abre los registros de esta fecha exacta.'}
               accessibilityState={{ disabled: future }} disabled={future} onPress={() => router.push(historyDayHref(cell.date, month!))}>
@@ -117,7 +118,7 @@ export function HistoryCalendarScreen() {
                 {marks.map((value, k) => <View key={k} style={[styles.mark, { backgroundColor: !future && value === true ? series[k] : 'transparent',
                   borderColor: !future && value === null ? series[k] : 'transparent' }]} />)}
               </View>
-            </Pressable>;
+            </PressFeedback>;
           })}</View>)}
         </Animated.View>
       </GestureDetector>}
@@ -138,8 +139,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { flex: 1, alignItems: 'center', gap: spacing.xs },
   center: { textAlign: 'center' },
+  roundHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   round: { width: brandTokens.layout.minTouch, height: brandTokens.layout.minTouch, borderRadius: brandTokens.layout.minTouch / 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  pressed: { transform: [{ scale: 0.95 }] },
   todayChip: { minHeight: 28, paddingHorizontal: 12, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   grid: { gap: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center' }, weekday: { flex: 1, textAlign: 'center', paddingVertical: spacing.sm },

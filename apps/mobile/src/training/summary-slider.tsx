@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { AppText, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, spacing, useOwnlevelTheme, PressFeedback } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 
 const THUMB = 28;
@@ -39,8 +39,8 @@ export function SummarySlider({ field, label, minimumLabel, value, minimum, maxi
     <View style={styles.header}>
       <AppText variant="label">{label}</AppText>
       <View style={styles.headerValue}>
-        {value !== null && !disabled ? <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${label.toLowerCase()}`} hitSlop={12}
-          onPress={() => onChange(null)}><AppText style={{ color: colors.primary }} variant="caption">Quitar</AppText></Pressable> : null}
+        {value !== null && !disabled ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Quitar ${label.toLowerCase()}`} hitSlop={12}
+          onPress={() => onChange(null)}><AppText style={{ color: colors.primary }} variant="caption">Quitar</AppText></PressFeedback> : null}
         <AppText muted={value === null} variant={value === null ? 'caption' : 'label'}>{value === null ? 'Sin responder' : `${value}/${maximum}`}</AppText>
       </View>
     </View>

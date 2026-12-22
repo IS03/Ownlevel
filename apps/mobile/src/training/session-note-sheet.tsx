@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenStack, ScreenStackItem } from 'react-native-screens';
-import { AppIcon, AppText, radius, sizes, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppIcon, AppText, radius, sizes, spacing, useOwnlevelTheme, brandTokens, PressFeedback } from '@/design-system';
 
 export function SessionNoteSheet({ name, value, editable, onSave, onClose }: {
   name: string; value: string; editable: boolean; onSave: (notes: string) => Promise<boolean>; onClose: () => void;
@@ -35,14 +35,14 @@ export function SessionNoteSheet({ name, value, editable, onSave, onClose }: {
   const body = <SafeAreaView edges={['bottom']} style={[styles.sheet, { backgroundColor: colors.background }]}>
     {/* Header is outside keyboard avoidance/scrolling: Guardar never moves below the keyboard. */}
     <View testID="note-sheet-header" style={[styles.header, { borderBottomColor: colors.border }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Cerrar Nota del ejercicio" disabled={saving} onPress={requestClose} style={styles.close}>
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar Nota del ejercicio" disabled={saving} onPress={requestClose} style={styles.close}>
         <AppIcon name="close" color={colors.textMuted} size={20} />
-      </Pressable>
+      </PressFeedback>
       <AppText accessibilityRole="header" variant="label" style={styles.title}>Nota del ejercicio</AppText>
-      <Pressable accessibilityRole="button" accessibilityLabel="Guardar nota" accessibilityState={{ disabled: !editable || !changed || saving }}
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Guardar nota" accessibilityState={{ disabled: !editable || !changed || saving }}
         disabled={!editable || !changed || saving} onPress={() => void save()} style={styles.save}>
         <AppText variant="label" style={{ color: colors.primary, opacity: !editable || !changed || saving ? 0.4 : 1 }}>Guardar</AppText>
-      </Pressable>
+      </PressFeedback>
     </View>
     <KeyboardAvoidingView testID="note-keyboard-body" style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>

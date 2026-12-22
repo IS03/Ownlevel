@@ -1,6 +1,6 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, BlockError, GlassSurface, InlineUnavailable, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppIcon, AppText, BlockError, GlassSurface, InlineUnavailable, PressFeedback, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { WEEKDAY_LETTERS } from '@/home/home-day';
 
 import { shiftHubMonth } from './training-hub-data';
@@ -26,23 +26,23 @@ export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, mon
   return (
     <GlassSurface style={styles.glass} testID="training-week-calendar">
       <View onLayout={event => { if (!expanded) onCollapsedHeight?.(event.nativeEvent.layout.height + 2 * spacing.md); }}>
-      <Pressable accessibilityHint={expanded ? 'Cierra el calendario' : 'Abre el calendario del mes'} accessibilityLabel="Semana" accessibilityRole="button"
+      <PressFeedback variant="card" radius={radius.inner} accessibilityHint={expanded ? 'Cierra el calendario' : 'Abre el calendario del mes'} accessibilityLabel="Semana" accessibilityRole="button"
         accessibilityState={{ expanded }} onPress={expanded ? onCollapse : onExpand} testID="training-week-strip">
         {intensity ? <View style={styles.row}>{marks.map((mark, index) => <View key={mark.date} style={styles.stripCell}>
           <AppText muted style={styles.letter}>{WEEKDAY_LETTERS[index]}</AppText>{levelDay(mark.date, mark.level, mark.isToday, mark.future, 40)}</View>)}</View>
           : <HubWeekStrip marks={marks} />}
-      </Pressable>
+      </PressFeedback>
       </View>
       {expanded ? (
         <View style={styles.month} testID="training-month-calendar">
           <View style={[styles.header, { borderTopColor: colors.border }]}>
             <AppText accessibilityRole="header" numeric style={styles.flex} variant="headline">{hubMonthName(month, true)}</AppText>
-            <Pressable accessibilityLabel="Mes anterior" accessibilityRole="button" onPress={() => onMonth(shiftHubMonth(month, -1))} style={styles.arrow}>
+            <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes anterior" accessibilityRole="button" onPress={() => onMonth(shiftHubMonth(month, -1))} style={styles.arrow}>
               <AppIcon color={colors.primary} name="chevronLeft" size={17} />
-            </Pressable>
-            <Pressable accessibilityLabel="Mes siguiente" accessibilityRole="button" onPress={() => onMonth(shiftHubMonth(month, 1))} style={styles.arrow}>
+            </PressFeedback>
+            <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes siguiente" accessibilityRole="button" onPress={() => onMonth(shiftHubMonth(month, 1))} style={styles.arrow}>
               <AppIcon color={colors.primary} name="chevronRight" size={17} />
-            </Pressable>
+            </PressFeedback>
           </View>
           <View style={styles.row}>
             {WEEKDAY_LETTERS.map((letter, index) => <View accessibilityElementsHidden key={index} style={styles.letterCell}><AppText muted style={styles.letter}>{letter}</AppText></View>)}
@@ -63,10 +63,10 @@ export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, mon
                 return cell.future ? (
                   <View accessible accessibilityLabel={label} key={cell.date} style={styles.cell} testID={`training-month-day-${cell.date}`}>{body}</View>
                 ) : (
-                  <Pressable accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" key={cell.date}
-                    onPress={() => onOpenDay(cell.date)} style={({ pressed }) => [styles.cell, { opacity: pressed ? 0.55 : 1 }]} testID={`training-month-day-${cell.date}`}>
+                  <PressFeedback variant="control" radius={radius.inner} accessibilityHint="Abre este día en el historial" accessibilityLabel={label} accessibilityRole="button" key={cell.date}
+                    onPress={() => onOpenDay(cell.date)} style={styles.cell} testID={`training-month-day-${cell.date}`}>
                     {body}
-                  </Pressable>
+                  </PressFeedback>
                 );
               })}
             </View>

@@ -1,5 +1,5 @@
 import { Modal, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { AppIcon, AppText, Separator, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Separator, radius, sizes, spacing, useOwnlevelTheme, PressFeedback } from '@/design-system';
 import type { SessionNextOptionsProps } from './session-next-options.types';
 
 /** Native Modal fallback; iOS uses an anchored SwiftUI popover. */
@@ -11,19 +11,19 @@ export function SessionNextOptions(props: SessionNextOptionsProps) {
       <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={props.onClose} />
       <View accessibilityViewIsModal onAccessibilityEscape={props.onClose} style={[styles.popup, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.titleRow}><AppText style={styles.flex} variant="label">Próxima vez</AppText>
-          <Pressable accessibilityLabel="Cerrar opciones de próxima vez" accessibilityRole="button" onPress={props.onClose} style={styles.close}>
+          <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Cerrar opciones de próxima vez" accessibilityRole="button" onPress={props.onClose} style={styles.close}>
             <AppIcon name="close" size={20} color={colors.textMuted} />
-          </Pressable>
+          </PressFeedback>
         </View><AppText muted variant="caption">{props.name}</AppText><Separator />
         {([
           ['increase_weight', 'Más peso'], ['increase_reps', 'Más repeticiones'],
           ...(props.decision === 'custom' ? [['custom', props.decisionNote || 'Recordatorio anterior']] : []),
-        ] as [SessionNextOptionsProps['decision'], string][]).map(([decision, label]) => <Pressable key={decision} accessibilityRole="checkbox" accessibilityLabel={label}
+        ] as [SessionNextOptionsProps['decision'], string][]).map(([decision, label]) => <PressFeedback variant="row" radius={radius.sm} key={decision} accessibilityRole="checkbox" accessibilityLabel={label}
           accessibilityState={{ checked: props.decision === decision, disabled: !props.editable }} disabled={!props.editable}
           onPress={() => { props.onDecision(decision); props.onClose(); }} style={styles.option}>
           <AppIcon name={props.decision === decision ? 'checkmark' : 'plus'} size={20} color={colors.primary} />
           <AppText style={[styles.flex, { color: colors.primary }]}>{label}</AppText>
-        </Pressable>)}
+        </PressFeedback>)}
         {props.routineLinked || props.addToRoutineName ? <><Separator /><View style={styles.option}>
           <AppText style={styles.flex}>{applyLabel}</AppText>
           <Switch accessibilityLabel={applyLabel} disabled={!props.editable} value={props.applyToRoutine}

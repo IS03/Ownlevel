@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type Ref } from 'react';
-import { Keyboard, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn } from 'react-native-reanimated';
-import { LinkRow, AppIcon, AppSheet, AppText, brandTokens, Button, Chip, SaveButton, Surface, TextField, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, brandTokens, Button, Chip, PressFeedback, SaveButton, Surface, TextField, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import type { MobileApiClient } from '@/api/client';
 import { CONFIGURATION_AFTER_NOTE, CONFIGURATION_HINT, CONFIGURATION_LABEL_MAX, CONFIGURATION_MIXED_NOTE, ExerciseConfigurationJournal, exerciseConfigurationApi, normalizeConfigurationLabel, sameConfiguration,
   type ConfigurationValue, type ConfigurationView, type PreviousConfiguration } from '@/api/training-exercise-configuration';
@@ -103,10 +103,10 @@ function VariantForm({ name, view, onSave }: { name: string; view: Configuration
           <AppText accessibilityRole="header" variant="headline">Variante · {name}</AppText>
           <AppText muted variant="footnote" testID="exercise-variant-current">Ahora: {variantText(current)}</AppText>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Qué es una variante" accessibilityState={{ expanded: help }} hitSlop={spacing.xs}
-          onPress={() => { haptics.selection(); setHelp(open => !open); }} style={({ pressed }) => [styles.icon, pressed && { opacity: 0.6 }]} testID="exercise-variant-help">
+        <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Qué es una variante" accessibilityState={{ expanded: help }} hitSlop={spacing.xs}
+          onPress={() => { haptics.selection(); setHelp(open => !open); }} style={styles.icon} testID="exercise-variant-help">
           <AppIcon name="info" color={help ? colors.primary : colors.textMuted} size={20} />
-        </Pressable>
+        </PressFeedback>
         <RoutineSheetButton label="Cerrar variante" icon="close" disabled={saving} onPress={() => dismiss()} />
       </View>
       {help ? <AppText accessibilityLiveRegion="polite" muted variant="footnote" testID="exercise-variant-hint">{CONFIGURATION_HINT}</AppText> : null}
@@ -201,14 +201,14 @@ export function SessionVariantsSection({ journal, exercises, editable, open, onT
   const recorded = snapshot.server ? exercises.filter(exercise => journal.view(exercise.id).value !== null).length : 0;
   const status = recorded ? `${recorded} ${recorded === 1 ? 'registrada' : 'registradas'}` : 'Opcional';
   return <View style={styles.section} testID="session-variants">
-    <Pressable ref={headerRef} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`Variantes de ejercicios. ${status}`}
-      onPress={() => { haptics.selection(); onToggle(); }} style={({ pressed }) => [styles.toggle, pressed && { opacity: 0.6 }]} testID="session-variants-toggle">
+    <PressFeedback variant="row" ref={headerRef} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`Variantes de ejercicios. ${status}`}
+      onPress={() => { haptics.selection(); onToggle(); }} style={styles.toggle} testID="session-variants-toggle">
       <View style={styles.flex}>
         <AppText variant="headline">Variantes de ejercicios</AppText>
         <AppText muted numeric variant="footnote" testID="session-variants-status">{status}</AppText>
       </View>
       <View style={open ? styles.flipped : null}><AppIcon name="chevronDown" color={colors.textMuted} size={17} /></View>
-    </Pressable>
+    </PressFeedback>
     {open ? <Animated.View entering={FadeIn.duration(reduced ? brandTokens.motion.duration.fast : brandTokens.motion.duration.base)} style={styles.section} testID="session-variants-rows">
       <VariantRows journal={journal} exercises={exercises} editable={editable} />
     </Animated.View> : null}
