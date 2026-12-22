@@ -4,6 +4,7 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 
 import { layout, motion, palette } from './brand';
 import { GlassSurface } from './glass';
+import { AppIcon, appIconSize } from './icons';
 import { triggerMetricHaptic } from '@/platform/haptics';
 import { useReduceMotion } from './motion';
 import { PressFeedback } from './press-feedback';
@@ -24,10 +25,15 @@ type ChipProps = {
   kind?: 'radio' | 'toggle';
   /** Placement inside the caller's layout (a grid cell). */
   style?: ViewStyle;
+  /**
+   * A check next to the label while selected, so the choice does not rest on the outline alone (#785). For lists where several
+   * can be on at once and it matters which ones are (what a reminder watches).
+   */
+  checkmark?: boolean;
 };
 
 /** Chip: height 34, radius 10 (IDENTIDAD.md § Sistema). */
-export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', label, onPress, selected, style }: ChipProps) {
+export function Chip({ accessibilityLabel, checkmark = false, disabled = false, kind = 'radio', label, onPress, selected, style }: ChipProps) {
   const { colors } = useOwnlevelTheme();
   return (
     <PressFeedback
@@ -49,7 +55,10 @@ export function Chip({ accessibilityLabel, disabled = false, kind = 'radio', lab
         disabled && styles.disabled,
       ]}
     >
-      <AppText style={[style ? styles.cellText : null, selected ? styles.selectedText : null]} variant="subheadline">{label}</AppText>
+      {checkmark && selected ? <View style={styles.checked}>
+        <AppIcon name="checkmark" color={colors.text} size={appIconSize.inline} />
+        <AppText style={[style ? styles.cellText : null, styles.selectedText]} variant="subheadline">{label}</AppText>
+      </View> : <AppText style={[style ? styles.cellText : null, selected ? styles.selectedText : null]} variant="subheadline">{label}</AppText>}
     </PressFeedback>
   );
 }
@@ -158,6 +167,7 @@ const styles = StyleSheet.create({
     minHeight: layout.chipHeight,
     paddingHorizontal: spacing.md,
   },
+  checked: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   group: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   segmented: { borderRadius: radius.pill, padding: spacing.xs },
   segmentRow: { flexDirection: 'row' },

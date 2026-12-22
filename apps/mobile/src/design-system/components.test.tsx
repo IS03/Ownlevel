@@ -8,7 +8,8 @@ import { TextField } from './form';
 import { LinkRow, ListGroup, ListRow } from './list';
 import { pressedStyle } from './motion';
 import { Button, EmptyState, InlineNotice, Surface, UnavailableState, type ButtonVariant } from './primitives';
-import { ChipGroup, SegmentedControl } from './selection';
+import { AppIcon } from './icons';
+import { Chip, ChipGroup, SegmentedControl } from './selection';
 import { SheetHeader } from './sheet';
 import { OwnlevelThemeProvider, type ThemeMode } from './theme';
 
@@ -83,6 +84,23 @@ describe('Selection', () => {
     expect(flat(high.props.style).backgroundColor).toBe(palette.light.elevated);
     fireEvent.press(view.getByText('Alta'));
     expect(onChange).toHaveBeenCalledWith('high');
+  });
+
+  it.each(['light', 'dark'] as const)('a toggle chip with checkmark shows a check only while selected (#785, %s)', mode => {
+    const view = inTheme(<>
+      <Chip kind="toggle" checkmark label="Cardio" selected onPress={() => undefined} />
+      <Chip kind="toggle" checkmark label="Abdomen" selected={false} onPress={() => undefined} />
+    </>, mode);
+    expect(view.getByRole('checkbox', { name: 'Cardio' }).props.accessibilityState).toEqual({ checked: true, disabled: false });
+    expect(view.getByRole('checkbox', { name: 'Abdomen' }).props.accessibilityState).toEqual({ checked: false, disabled: false });
+    expect(view.UNSAFE_getAllByType(AppIcon)).toHaveLength(1);
+    expect(view.getByText('Cardio')).toBeTruthy();
+    expect(view.getByText('Abdomen')).toBeTruthy();
+  });
+
+  it('a chip without checkmark keeps its look (#785)', () => {
+    const view = inTheme(<Chip kind="toggle" label="Lun" selected onPress={() => undefined} />);
+    expect(view.UNSAFE_queryAllByType(AppIcon)).toHaveLength(0);
   });
 
   it('segmented control marks the selected option and respects disabled', () => {
