@@ -20,7 +20,7 @@ import {
 import { formatInteger, profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
 import { elapsedMinutes, headerDate, readAge } from './home-day';
-import { HomeNowRow, durationLabel, homeNow } from './home-now';
+import { homeDayPlan, HomeNowRow, durationLabel, homeNow } from './home-now';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
 import { HomeSupplements, drawsSupplements } from './home-supplements';
 import type { SupplementSurface } from '@/supplements/use-day';
@@ -221,7 +221,7 @@ function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOp
   const doneToday = home.date === today && week.status === 'ok' ? [...week.data.todaySessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
   if (nowRow) {
     return <HomeNowRow now={now()} onOpenCompletedSession={onOpenCompletedSession} onOpenDay={() => onOpenDay(today)} onOpenSession={onOpenSession}
-      onStartWorkout={onStartWorkout} state={homeNow({ active, plan: null, sessions: doneToday })} />;
+      onStartWorkout={onStartWorkout} state={homeNow({ active, plan: homeDayPlan(home, today), sessions: doneToday })} />;
   }
   if (active) {
     const detail = `${elapsedMinutes(active.startedAt, now())} min · ${active.exercisesCompleted} de ${active.totalExercises} ejercicios`;
