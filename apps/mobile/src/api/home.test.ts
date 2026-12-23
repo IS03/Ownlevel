@@ -56,6 +56,15 @@ describe('Mobile Home runtime parser', () => {
     expect(parseMobileHomeResponse(home)).toEqual(home);
   });
 
+  it('reads how many meals miss a value, accepts an older server without it and rejects an impossible count', () => {
+    const data = home.nutrition.status === 'ok' ? home.nutrition.data : null;
+    const withMissing = (missingMeals: unknown) => ({ ...home, nutrition: { status: 'ok', data: { ...data, mealCount: 2, missingMeals } } });
+    expect(parseMobileHomeResponse(withMissing({ calories: 2, proteinG: 1, carbsG: 9 }))?.nutrition)
+      .toEqual({ status: 'ok', data: { ...data, mealCount: 2, missingMeals: { calories: 2, proteinG: 1 } } });
+    expect(parseMobileHomeResponse(home)?.nutrition).toEqual(home.nutrition);
+    for (const wrong of [null, { calories: 1 }, { calories: 3, proteinG: 0 }, { calories: -1, proteinG: 0 }]) expect(parseMobileHomeResponse(withMissing(wrong))).toBeNull();
+  });
+
   it('preserves explicit partial unavailable blocks', () => {
     expect(
       parseMobileHomeResponse({

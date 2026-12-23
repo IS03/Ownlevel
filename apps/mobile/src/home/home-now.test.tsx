@@ -167,6 +167,17 @@ describe('Nutrition: no record, real zero, partial, failed and cached differ', (
     expect(view.getByLabelText('Proteína: sin registro, objetivo 160 g')).toBeTruthy();
     expect(view.getByText('Parcial · Faltan datos: calorías (2 de 2 comidas), proteína (2 de 2)')).toBeTruthy();
   });
+  it('/home alone tells an unknown or partial total from a zero, with the day reading failed', () => {
+    const unknown = nutrition({ calories: 0, proteinG: 0, mealCount: 2, missingMeals: { calories: 2, proteinG: 0 } }, failed);
+    expect(unknown.getByText('Comidas sin calorías cargadas')).toBeTruthy();
+    expect(unknown.getByLabelText('Proteína: 0 de 160 g')).toBeTruthy();
+    expect(unknown.getByText('Parcial · Faltan datos: calorías (2 de 2 comidas)')).toBeTruthy(); unknown.unmount();
+    const zero = nutrition({ calories: 0, proteinG: 0, mealCount: 2, missingMeals: { calories: 0, proteinG: 0 } }, failed);
+    expect(zero.getByLabelText('Calorías consumidas: 0 de 2.600 kcal, 2.600 restantes')).toBeTruthy();
+    expect(zero.queryByTestId('home-nutrition-partial')).toBeNull(); zero.unmount();
+    // Its count wins over a day reading taken a moment earlier.
+    expect(nutrition({ missingMeals: { calories: 1, proteinG: 0 } }, ready(day())).getByText('Parcial · Faltan datos: calorías (1 de 3 comidas)')).toBeTruthy();
+  });
   it('a partial day keeps its known total, says what is missing and gives no macro share', () => {
     const view = nutrition({}, ready(day({ missing: { proteinG: 1, carbsG: 2 } })));
     expect(view.getByLabelText('Calorías consumidas: 1.840 de 2.600 kcal, 760 restantes')).toBeTruthy();

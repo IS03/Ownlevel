@@ -19,6 +19,7 @@ export type MobileHomeNutritionSource = {
     total_protein_g: number | null;
   };
   mealCount: number;
+  missingMeals: { calories: number; proteinG: number };
   context: {
     targets: {
       calories: number | null;
@@ -78,7 +79,7 @@ export function buildMobileHomeResponse(
     profile: mapReadResult(sources.profile, (profile) => ({
       displayName: profile?.display_name?.trim() || null,
     })),
-    nutrition: mapReadResult(sources.nutrition, ({ dayLog, mealCount, context }) => ({
+    nutrition: mapReadResult(sources.nutrition, ({ dayLog, mealCount, missingMeals, context }) => ({
       calories: dayLog.total_calories_consumed ?? 0,
       calorieTarget: context.targets.calories,
       proteinG: dayLog.total_protein_g ?? 0,
@@ -87,6 +88,10 @@ export function buildMobileHomeResponse(
       waterL: context.consumption.waterL,
       waterTargetL: context.targets.waterL,
       energyBalanceKcal: context.metrics.energyBalanceKcal,
+      missingMeals: {
+        calories: missingMeals.calories,
+        proteinG: missingMeals.proteinG,
+      },
     })),
     training: {
       activeSession: mapReadResult(sources.activeSession, (session) =>

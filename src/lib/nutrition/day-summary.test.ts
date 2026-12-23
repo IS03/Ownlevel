@@ -19,9 +19,18 @@ describe("Home nutrition summary", () => {
     vi.clearAllMocks();
   });
 
-  it("counts the same active meals without downloading their rows", async () => {
+  it("counts the active meals and the ones without a value in a single query", async () => {
     getOrCreateDayLog.mockResolvedValue({ id: "day-1" });
-    const is = vi.fn().mockResolvedValue({ count: 4, error: null });
+    const is = vi.fn().mockResolvedValue({
+      count: 4,
+      data: [
+        { final_calories: 500, final_protein_g: 30 },
+        { final_calories: 0, final_protein_g: 0 },
+        { final_calories: null, final_protein_g: null },
+        { final_calories: 200, final_protein_g: null },
+      ],
+      error: null,
+    });
     const eq = vi.fn(() => ({ is }));
     const select = vi.fn(() => ({ eq }));
     const from = vi.fn(() => ({ select }));
@@ -33,8 +42,13 @@ describe("Home nutrition summary", () => {
     const result = await getNutritionDaySummary("2026-08-28", context);
 
     expect(result.mealCount).toBe(4);
+    expect(result.missingMeals).toEqual({ calories: 1, proteinG: 2 });
+    expect(from).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledWith("meal_entries");
-    expect(select).toHaveBeenCalledWith("id", { count: "exact", head: true });
+    expect(select).toHaveBeenCalledWith(
+      "final_calories, final_protein_g",
+      { count: "exact" },
+    );
     expect(eq).toHaveBeenCalledWith("day_log_id", "day-1");
     expect(is).toHaveBeenCalledWith("deleted_at", null);
   });
