@@ -79,7 +79,7 @@ function ReportContent({ report, reference, referenceRange, selection, onSelect,
     {report.range.notice ? <AppText accessibilityRole="alert">{report.range.notice}</AppText> : null}
     {compareOn && !reference ? <AppText muted numeric variant="caption">Período elegido</AppText> : null}
     {referenceRange && !reference ? <AppText muted numeric variant="footnote">B · {nutritionRangeLabel(referenceRange)}</AppText> : null}
-    <NutritionTopicContent key={`${reportQueryKey(report.range.requested)}|${section}`} section={section} report={report} reference={reference} onDate={openDate} />
+    <NutritionTopicContent key={section} section={section} report={report} reference={reference} onDate={openDate} />
   </>;
   const figures = (['calories', 'protein'] as const).map((key, i) => {
     const stat = report.summary.metrics[key], unit = i === 0 ? 'kcal' : 'g';

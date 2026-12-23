@@ -2,24 +2,32 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AppIcon, AppText, ChipGroup, Heading, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, ChipGroup, Heading, PressFeedback, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
-import { nutritionDifference as signed } from './nutrition-values';
+import { nutritionDifference as signed, nutritionValue } from './nutrition-values';
 import { NUTRITION_SECTIONS, type NutritionSection } from './nutrition-sections';
 import { NutritionTopicHistory, type NutritionMacro } from './nutrition-topic-history';
 import { NutritionTopicOverview } from './nutrition-topic-overview';
 import { ProgressRow } from './progress-row';
 
 const count = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
+/** The tile names the unit once, under the three values. */
+const grams = (n: number) => nutritionValue(n, 'g').replace(/ g$/, '');
 export function NutritionTopics({ report, timing, onCompare }: { report: NutritionReport; timing: ReactNode; onCompare: () => void }) {
   const router = useRouter(), { colors } = useOwnlevelTheme();
   const { fontScale, width } = useWindowDimensions();
   const s = report.summary;
+  const macros = ([['protein', 'P', 'Proteína'], ['carbs', 'C', 'Carbohidratos'], ['fat', 'G', 'Grasas']] as const)
+    .map(([key, letter, name]) => ({ key, letter, name, stat: s.metrics[key] }));
+  const [p, c, g] = macros.map(({ stat }) => stat.denominator);
+  const macroDays = p === c && c === g ? p ? `${count(p)} con dato` : null : `${p}, ${c} y ${g} días con dato`;
+  const partialMacros = macros.some(({ stat }) => stat.partialDays > 0);
   const topics = [
     { key: 'protein', detail: s.proteinComparableDays ? `${s.proteinHitDays} de ${s.proteinComparableDays} días` : 'Sin días comparables', caption: 'Con el objetivo de esa fecha alcanzado' },
     { key: 'targets', detail: `${s.belowTargetDays} ↓ · ${s.aboveTargetDays} ↑`, caption: `${s.exactTargetDays} con resultado exacto` },
-    { key: 'macros', detail: 'P · C · G', caption: 'Cada nutriente y sus registros' },
+    { key: 'macros', detail: macros.map(({ name, stat }) => `${name}: ${stat.value === null ? 'sin dato' : `${nutritionValue(stat.value, 'g', true)} por día, ${count(stat.denominator)}`}`).join('. '),
+      caption: macroDays ? `Gramos por día · ${macroDays}${partialMacros ? ' · con sumas parciales' : ''}` : 'Sin días con dato' },
     { key: 'balance', detail: signed(s.accumulatedBalance.value), caption: `${count(s.accumulatedBalance.denominator)} comparables · estimado` },
   ] as const;
   const stacked = fontScale > 1.3 || width < 375;
@@ -34,7 +42,12 @@ export function NutritionTopics({ report, timing, onCompare }: { report: Nutriti
             style={[styles.topic, stacked ? styles.full : styles.half, { borderColor: colors.border },
               stacked || row > 0 ? styles.rule : null, !stacked && column > 0 ? styles.columnRule : null]}>
             <View style={styles.topicHead}><AppText variant="subheadline" style={styles.grow}>{NUTRITION_SECTIONS[topic.key]}</AppText><AppIcon name="chevronRight" color={colors.textMuted} size={17} /></View>
-            <AppText numeric variant="title2">{topic.detail}</AppText>
+            {topic.key === 'macros' ? <View style={styles.macros}>
+              {macros.map(({ key, letter, stat }) => <View key={key}>
+                <AnimatedNumber value={stat.value} format={grams} variant="headline" />
+                <AppText muted variant="caption">{letter}</AppText>
+              </View>)}
+            </View> : <AppText numeric variant="title2">{topic.detail}</AppText>}
             <AppText muted variant="footnote">{topic.caption}</AppText>
           </PressFeedback>)}
         </View>)}
@@ -84,6 +97,7 @@ const styles = StyleSheet.create({
   gridRow: { flexDirection: 'row' },
   topic: { padding: spacing.md, gap: spacing.sm },
   topicHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  macros: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: spacing.sm },
   half: { flex: 1 },
   full: { width: '100%' },
   rule: { borderTopWidth: StyleSheet.hairlineWidth },

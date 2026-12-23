@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildNutritionHistoryGroups, defaultNutritionGrouping, summarizeNutritionRows,
+  buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, summarizeNutritionRows,
 } from '../../../apps/mobile/src/progress/nutrition-history-model';
 import { buildMobileNutritionReport } from './nutrition-report';
 import {
@@ -206,12 +206,31 @@ describe('nutrition local history summaries', () => {
   });
 
   it('selects the default granularity from the visible range length', () => {
-    expect(defaultNutritionGrouping(7)).toBe('day');
-    expect(defaultNutritionGrouping(14)).toBe('day');
-    expect(defaultNutritionGrouping(15)).toBe('week');
-    expect(defaultNutritionGrouping(62)).toBe('week');
-    expect(defaultNutritionGrouping(30)).toBe('week');
-    expect(defaultNutritionGrouping(90)).toBe('month');
+    // #724 D2: up to three weeks, around a month, three calendar months or more.
+    for (const days of [1, 7, 14, 21]) expect(defaultNutritionGrouping(days)).toBe('day');
+    for (const days of [22, 30, 31, 62, 88]) expect(defaultNutritionGrouping(days)).toBe('week');
+    for (const days of [89, 90, 92, 366]) expect(defaultNutritionGrouping(days)).toBe('month');
+  });
+
+  it('never lands a three-month preset on weeks, whatever the months are', () => {
+    for (let month = 0; month < 12; month++) for (const day of [1, 15, 28]) {
+      const end = new Date(Date.UTC(2027, month, day)).toISOString().slice(0, 10);
+      const range = resolveNutritionReportRange({ period: '3m' }, end);
+      const days = Math.round((Date.parse(range.end) - Date.parse(range.start)) / 86_400_000) + 1;
+      expect(defaultNutritionGrouping(days)).toBe('month');
+    }
+  });
+
+  it('splits the energy of a single day, only when its three nutrients are complete', () => {
+    const report = serverReport();
+    const on = (date: string) => dayMacroSplit(report.days.find(row => row.date === date)!);
+    // 100 g × 4, 80 g × 4 and 50 g × 9 over 1.170 kcal.
+    const split = on('2026-09-28')!;
+    expect([split.protein, split.carbs, split.fat]).toEqual([400, 320, 450].map(kcal => kcal / 1170 * 100));
+    expect(on('2026-10-01')).toEqual({ protein: 100, carbs: 0, fat: 0 }); // recorded zeros count
+    expect(on('2026-09-30')).toBeNull(); // partial sums
+    expect(on('2026-10-02')).toBeNull(); // protein unknown
+    expect(on('2026-10-03')).toBeNull(); // no meals
   });
 
   it('keeps leap day inside the February part of a week that crosses into March', () => {

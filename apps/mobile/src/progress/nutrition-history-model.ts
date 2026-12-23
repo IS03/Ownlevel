@@ -8,8 +8,22 @@ export type NutritionHistoryGroup = {
   summary: NutritionReport['summary']; weeks: NutritionHistoryGroup[];
 };
 
+/** #724 D2 · Up to three weeks reads by day, around a month by week, and from three calendar months (89 days at least) by month. */
 export function defaultNutritionGrouping(days: number): NutritionGrouping {
-  return days <= 14 ? 'day' : days <= 62 ? 'week' : 'month';
+  return days <= 21 ? 'day' : days < 89 ? 'week' : 'month';
+}
+
+/**
+ * Share of the day's energy per macro (4/4/9 kcal per gram), in percent, unrounded. Only for one day whose three nutrients are complete:
+ * a partial sum or a period average (each nutrient has its own days) would mix different bases.
+ */
+export function dayMacroSplit({ nutrients: { protein: p, carbs: c, fat: f } }: ReportDailyRow): { protein: number; carbs: number; fat: number } | null {
+  if ([p, c, f].some(n => n.status !== 'complete' || n.value === null)) return null;
+  const kcal = { protein: p.value! * 4, carbs: c.value! * 4, fat: f.value! * 9 };
+  const total = kcal.protein + kcal.carbs + kcal.fat;
+  if (total <= 0) return null;
+  const share = (n: number) => n / total * 100;
+  return { protein: share(kcal.protein), carbs: share(kcal.carbs), fat: share(kcal.fat) };
 }
 
 const nutrient = (key: ReportNutrient) => (day: ReportDailyRow) => day.nutrients[key].value;
