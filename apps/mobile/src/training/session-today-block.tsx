@@ -32,8 +32,9 @@ export function SessionTodayBlock({ goal, last, mode, suggestion, use }: {
   </View>;
 }
 function TodayRow({ label, value, meta, spoken, action, testID }: { label: string; value?: string; meta?: string; spoken: string; action?: ReactNode; testID: string }) {
-  return <View style={styles.line}>
-    <View accessible accessibilityLabel={spoken} style={styles.fill} testID={testID}><RowText label={label} value={value} meta={meta} /></View>
+  const large = useWindowDimensions().fontScale > 1.3;
+  return <View style={large ? styles.lineLarge : styles.line}>
+    <View accessible accessibilityLabel={spoken} style={large ? null : styles.fill} testID={testID}><RowText label={label} value={value} meta={meta} /></View>
     {action}
   </View>;
 }
@@ -60,6 +61,6 @@ function RowText({ label, value, meta }: { label: string; value?: string; meta?:
 const LABEL_WIDTH = 80;
 const styles = StyleSheet.create({
   block: { gap: spacing.xs }, fill: { flex: 1 }, dim: { opacity: 0.45 },
-  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, press: { minHeight: sizes.touchTarget },
+  line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, press: { minHeight: sizes.touchTarget, paddingVertical: spacing.xs }, lineLarge: { alignItems: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }, stacked: { gap: 0 },
 });

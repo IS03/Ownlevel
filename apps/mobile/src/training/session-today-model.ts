@@ -39,7 +39,7 @@ export function lastTimeLabel(session: QuickSessionHistoryDto, mode: string | nu
   return groups.map(group => setLoadLabel(group.weight, group.reps.length ? group.reps.join(', ') : null, mode)).filter(label => label !== null).join(' · ') || null;
 }
 /** For VoiceOver: «×» and the dash of a range are read as words. */
-export const spokenLoad = (label: string) => label.replace(/ × (\d[\d, –]*\d|\d)/g, ' por $1 reps').replace(/(\d)–(\d)/g, '$1 a $2');
+export const spokenLoad = (label: string) => label.replace(/ × (\d[\d, –]*\d|\d)/g, (_match, reps: string) => ` por ${reps} ${reps === '1' ? 'rep' : 'reps'}`).replace(/(\d)–(\d)/g, '$1 a $2');
 
 /** How an exercise was set up in an earlier session, as frozen in that session. */
 export type ExerciseContext = { implement: string | null; weightMode: string | null };

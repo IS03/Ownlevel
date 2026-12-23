@@ -27,7 +27,7 @@ describe('Objetivo', () => {
   ])('%s', (_name, sets, mode, expected) => { expect(goalLabel(sets, mode)).toBe(expected); });
   it('reads one number today and is ready for a range', () => {
     expect(repsGoalLabel({ min: 8, max: 8 })).toBe('8'); expect(repsGoalLabel({ min: 8, max: 10 })).toBe('8–10');
-    expect(spokenLoad('60 kg × 8–10 · 62,5 kg × 6')).toBe('60 kg por 8 a 10 reps · 62,5 kg por 6 reps');
+    expect(spokenLoad('60 kg × 8–10 · 62,5 kg × 6')).toBe('60 kg por 8 a 10 reps · 62,5 kg por 6 reps'); expect(spokenLoad('45 s × 1')).toBe('45 s por 1 rep');
   });
 });
 describe('Última vez', () => {
