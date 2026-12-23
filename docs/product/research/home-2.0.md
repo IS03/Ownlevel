@@ -1,23 +1,44 @@
 # Inicio 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**. **Actualización 23/12/2026: tramo 1 integrado ([#862](https://github.com/IS03/Ownlevel/pull/862)); tramos 2 y 3 sin iniciar.**
+14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**. **Actualización 23/12/2026: tramos 1 ([#862](https://github.com/IS03/Ownlevel/pull/862)) y 2 ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)) integrados; tramo 3 sin iniciar.**
 
 ## Estado de ejecución — 23/12/2026
 
 | Tramo | Alcance | Estado |
 |---|---|---|
 |1|Oportunidades 1, 2, 3 y 4, con P8 y P9|Integrado en main ([#862](https://github.com/IS03/Ownlevel/pull/862)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
-|2|Preferencias por cuenta (7–13 y 16 según corresponda), lecturas solo de lo visible, densidad, privacidad, métricas propias|No iniciado.|
-|3|Tipo de día en `/home` (14, D2)|No iniciado.|
+|2|Cero real en `/home`, preferencias por cuenta (P7), densidad (D6), modo privado (D5, P10), métricas propias (D9), balance opcional (D7) y lecturas solo de lo visible|Integrado en main ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
+|3|Tipo de día en `/home` (14, D2); habilita plan y descanso en «Ahora»|Siguiente. No iniciado ni autorizado.|
 
 Cómo quedó el tramo 1:
 
 - **Ahora** (`apps/mobile/src/home/home-now.tsx`): sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica. Los dos niveles de plan están escritos y probados, pero ninguna lectura de Inicio trae todavía un plan confirmado: no se muestran hasta el tramo 3. Con el día abierto dice «Hasta ahora».
-- **Desactivar Ahora:** no existe un ajuste de Inicio por cuenta. La fila depende de `HOME_NOW_ROW_ENABLED`; apagada, vuelve el bloque anterior. El interruptor del usuario (D3) va en el tramo 2.
+- **Desactivar Ahora:** en el tramo 1 dependía de `HOME_NOW_ROW_ENABLED`; el tramo 2 lo reemplazó por el interruptor del usuario (D3). Apagada, vuelve el bloque anterior.
 - **Agua:** solo lectura. Sin registro, cero, sin objetivo y sobre el objetivo se distinguen.
 - **Grupos musculares:** series completas de trabajo por grupo, sin juicio de volumen ni recuperación.
-- **Vacío:** `/home` manda `0` en calorías y proteína tanto para un cero real como para un total desconocido. Inicio lo resuelve con la cantidad de comidas y con la lectura del día que ya tenía. Si esa lectura falla, un día con comidas sin calorías cargadas todavía se ve como 0: corregirlo pide ampliar el contrato (total nulo o cantidad de comidas sin dato) en un PR propio.
+- **Vacío:** `/home` manda `0` en calorías y proteína tanto para un cero real como para un total desconocido. Inicio lo resuelve con la cantidad de comidas y con la lectura del día que ya tenía. El tramo 2 amplió el contrato: `/home` manda cuántas comidas no tienen el dato. Contra un servidor anterior, y con la lectura del día fallida, todavía puede verse 0.
 - **Tira semanal (D8):** sin cambios; queda para después, con paridad comprobada.
+
+Cómo quedó el tramo 2:
+
+- **Preferencias** (`home-preferences.ts`, `home-preferences-storage.ts`): solo en el dispositivo, clave versionada por cuenta, leídas detrás del splash antes de iniciar los recursos. Sin nada guardado, Inicio queda como estaba. Una lectura fallida no pisa lo guardado. No se sincronizan entre dispositivos.
+- **Orden:** botones Subir y Bajar siempre visibles; no hay arrastre.
+- **Entrenamiento oculto:** la sesión en curso, o la imposibilidad de comprobarla, aparece igual arriba de todo. «Ahora» es la forma de ese módulo, no uno aparte.
+- **Métricas propias:** mismos IDs. Siguen a Nutrición hasta el primer cambio; una métrica nueva aparece al final.
+- **Densidad:** Compacta solo reduce espacios. Con letra del sistema mayor a 1,3 se usa Cómoda.
+- **Modo privado** (`home-view.tsx`): tapa textos, metas, proporciones dibujadas, etiquetas de VoiceOver y avisos de guardado. Con calorías tapa también macros y balance, porque permiten calcularlas. Se vuelve a tapar al perder foco, en `inactive` o segundo plano y al cambiar de cuenta. No es un bloqueo. Las métricas propias se reconocen por nombre y unidad: una con nombre poco claro puede quedar a la vista. La miniatura del selector de apps solo se puede comprobar en el iPhone.
+- **Lecturas** (`home-data.ts`): «Esta semana» es dueña de `calories`, `habits` y `training`; «Progreso», de `progressBody` y `progressRecords`. `home` y `today` se piden siempre. Al ocultar se descarta lo leído y al mostrar se lee de cero cuando Inicio está en pantalla.
+- **Conteo de solicitudes** (`home-gating.test.tsx`, lectores simulados; no mide tiempo, bytes ni red):
+
+| Módulos ocultos | Frío | Tibio | Foco > 30 s, primer plano o pull | Tras comida | Tras peso | Tras sesión |
+|---|---|---|---|---|---|---|
+|Antes, cualquiera|7|4|7|4|4|5|
+|Ninguno|7|4|7|4|4|5|
+|Esta semana|4|2|4|2|3|3|
+|Progreso|5|2|5|4|3|4|
+|Los dos|2|0|2|2|2|2|
+
+- **Corrección al contraste de abajo:** `recent` e `historyComplete` ya no alimentan la hoja «Última vez», que carga sus propios datos. Hoy `training` solo lo usa «Esta semana».
 
 ## Fuente y alcance
 
