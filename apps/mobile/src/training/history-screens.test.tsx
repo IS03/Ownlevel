@@ -1,7 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Alert, RefreshControl } from 'react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Alert, Dimensions, RefreshControl, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SessionDetailDto } from '@/api/active-session';
@@ -801,5 +801,46 @@ describe('history session presentation polish', () => {
     await flush(); expect(view.getByTestId('completed-session')).toBeTruthy();
     setFocused(false); setFocused(true); await flush();
     expect(view.queryByTestId('completed-session')).toBeNull(); expect(view.getByTestId('history-session-unavailable')).toBeTruthy();
+  });
+});
+
+describe('#814 (19) · densidad compacta, piloto en Historial', () => {
+  const original = Dimensions.get('window');
+  afterEach(() => { act(() => { Dimensions.set({ window: original }); }); });
+  const styleOf = (view: ReturnType<typeof wrap>, id: string) => StyleSheet.flatten(view.getByTestId(id).props.style);
+  const exercise = { id: ID(5), name: 'PRESS', muscleGroup: 'pecho', muscleLabel: 'Pecho', implement: 'Barra', weightMode: 'Peso total', lastDate: '2026-09-29', lastMark: { weightKg: 40, reps: 8 } };
+  async function rows(fontScale: number) {
+    Dimensions.set({ window: { ...original, width: 390, fontScale } });
+    mockHistory.mockResolvedValue(ok({ sessions: [row(ID(1), '2026-09-29')], nextCursor: null })); mockMonth.mockResolvedValue(ok({ month: '2026-09', days: [] }));
+    mockExercises.mockResolvedValue(ok([exercise]));
+    const sessions = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
+    const session = styleOf(sessions, `history-session-${ID(1)}`); sessions.unmount();
+    mockParams.current = { tab: 'exercises' };
+    const exercises = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
+    return { session, exercise: styleOf(exercises, `history-exercise-${ID(5)}`) };
+  }
+  it('takes air out of the rows and keeps 44 pt to touch', async () => {
+    const compact = await rows(1);
+    expect(compact.session).toMatchObject({ minHeight: 44, paddingVertical: 4 });
+    expect(compact.exercise).toMatchObject({ minHeight: 44, paddingVertical: 4 });
+  });
+  it('large text keeps the comfortable spacing', async () => {
+    const roomy = await rows(1.6);
+    expect(roomy.session).toMatchObject({ minHeight: 44, paddingVertical: 12 });
+    expect(roomy.exercise).toMatchObject({ minHeight: 64, paddingVertical: 8 });
+  });
+  it('«Ver todo» keeps 44 pt with its slop', async () => {
+    mockParams.current = { date: '2026-09-29' }; mockMonth.mockResolvedValue(ok({ month: '2026-09', days: [] }));
+    mockDay.mockResolvedValue(ok({ sessions: [], summary: { sessionCount: 0, completedSets: 0, volumeKg: 0, durationMilliseconds: 0 } }));
+    const view = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
+    const { top, bottom } = view.getByRole('button', { name: 'Ver todo' }).props.hitSlop;
+    expect(top + bottom + 20).toBeGreaterThanOrEqual(44); expect(bottom).toBeLessThanOrEqual(4); // the next block starts 4 pt below
+  });
+  it('the rows on their way are as tall as the compact ones', async () => {
+    Dimensions.set({ window: { ...original, fontScale: 1 } });
+    mockHistory.mockReturnValue(new Promise(() => undefined)); mockMonth.mockResolvedValue(ok({ month: '2026-09', days: [] }));
+    const view = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
+    const rows = view.getAllByTestId('history-skeleton-row', { includeHiddenElements: true });
+    expect(rows).toHaveLength(5); expect(StyleSheet.flatten(rows[0]!.props.style)).toMatchObject({ minHeight: 44, paddingVertical: 4 });
   });
 });

@@ -1,29 +1,45 @@
 import { ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { trainingRoutineColor } from './routine-colors';
 import { plural, sessionRowTiming, sessionTotals, volumeLabel } from './history-model';
 import type { ReadState } from './use-read';
 
+/**
+ * #814 (19) · Compact density, a pilot in Historial only and with no setting until Inicio 2.0. It takes air out between lines and
+ * rows, never type size or the 44 pt touch area. Large text keeps the comfortable spacing.
+ */
+export function useCompactRows(): boolean {
+  return useWindowDimensions().fontScale <= 1.3;
+}
+
 /** One completed session (HI1): routine color strip (none = no strip), start · duration, series and volume on the right. */
 export function SessionRow({ session, onPress, divided }: { session: TrainingHistorySession; onPress: () => void; divided?: boolean }) {
-  const { colors, isDark } = useOwnlevelTheme(), { fontScale } = useWindowDimensions();
+  const { colors, isDark } = useOwnlevelTheme(), compact = useCompactRows();
   const timing = sessionRowTiming(session), volume = volumeLabel(session.volumeKg);
   return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${session.routineName}. ${timing}. ${sessionTotals(session)}`}
     testID={`history-session-${session.id}`} onPress={onPress}
-    style={styles.sessionRow}>
+    style={[styles.sessionRow, compact && styles.compactRow]}>
     {divided ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
     {session.routineColor ? <View style={[styles.identity, { backgroundColor: trainingRoutineColor(session.routineColor, isDark) }]} /> : null}
-    <View style={[styles.sessionContent, fontScale > 1.3 && styles.stacked]}><View style={styles.flex}>
+    <View style={[styles.sessionContent, !compact && styles.stacked]}><View style={[styles.flex, compact && styles.tight]}>
       <AppText variant="headline">{session.routineName}</AppText>
       <AppText muted numeric variant="footnote">{timing}</AppText>
     </View>
-    <View style={[styles.totals, fontScale > 1.3 && styles.stackedTotals]}>
+    <View style={[styles.totals, compact ? styles.tight : styles.stackedTotals]}>
       <AppText numeric variant="subheadline">{plural(session.completedSets, 'serie')}</AppText>
       {volume ? <AppText muted numeric variant="footnote">{volume}</AppText> : null}
     </View></View>
     <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
   </PressFeedback>;
+}
+
+/** The rows on their way, as tall as the ones that arrive in either density. */
+export function HistoryRowsSkeleton({ count }: { count: number }) {
+  if (!useCompactRows()) return <SkeletonRows count={count} />;
+  return <View>{Array.from({ length: count }, (_, index) => <View key={index} testID="history-skeleton-row" style={styles.skeletonRow}>
+    <SkeletonText variant="headline" width={index % 2 ? '44%' : '58%'} /><SkeletonText variant="footnote" width={index % 2 ? '38%' : '30%'} />
+  </View>)}</View>;
 }
 
 export function ListCard({ children }: { children: React.ReactNode }) {
@@ -82,6 +98,8 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
   stackedTotals: { alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   sessionRow: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  skeletonRow: { minHeight: brandTokens.layout.minTouch, justifyContent: 'center', paddingVertical: spacing.xs },
+  compactRow: { paddingVertical: spacing.xs }, tight: { gap: 0 },
   divider: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },
   identity: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginVertical: spacing.xs },
   totals: { alignItems: 'flex-end', gap: 2 },

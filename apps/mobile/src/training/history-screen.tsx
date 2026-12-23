@@ -6,7 +6,7 @@ import { settledWrites } from '@/api/confirmed-read-cache';
 import { readHistorySession } from '@/api/history-session';
 import type { MobileApiClient } from '@/api/client';
 import { fetchTrainingDay, fetchTrainingHistory, fetchTrainingHistoryExercises, fetchTrainingHistoryMonth, type TrainingHistoryExercise, type TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, BlockError, EmptyState, PressFeedback, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonText } from '@/design-system';
+import { AppIcon, AppText, BlockError, EmptyState, PressFeedback, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonText } from '@/design-system';
 import { formatDuration } from '@/home/format';
 import { historyReturnParams } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -19,7 +19,7 @@ import { exerciseSetLabel } from './exercise-detail-model';
 import { MUSCLE_GROUP_OPTIONS } from './exercise-library-model';
 import { ExerciseSegmented } from './exercise-segmented';
 import { GroupChip } from './group-chip';
-import { HistoryScroll, ListCard, SessionRow, StaleNotice } from './history-components';
+import { HistoryRowsSkeleton, HistoryScroll, ListCard, SessionRow, StaleNotice, useCompactRows } from './history-components';
 import { dayTotalsLabel, groupSessionsByDate, historyDayLabel, mergeHistoryPage, mondayOf, shiftDay, shortDate, volumeLabel } from './history-model';
 import { useFocusedRead } from './use-read';
 
@@ -68,23 +68,26 @@ function useHistoryMonths(client: MobileApiClient | null, months: readonly strin
   return { levels, unavailable: states.some(state => state === 'unavailable'), reload };
 }
 
+/** «Ver todo» is 20 pt tall: 44 with the slop, mostly upwards: what follows starts 4 pt below and would take the touch. */
+const LINK_SLOP = { top: 20, bottom: 4, left: spacing.sm, right: spacing.sm };
 function Stat({ value, label }: { value: string; label: string }) {
-  return <Surface style={styles.stat}><AppText numeric variant="headline" numberOfLines={1} adjustsFontSizeToFit>{value}</AppText><AppText muted variant="caption">{label}</AppText></Surface>;
+  const compact = useCompactRows();
+  return <Surface style={[styles.stat, compact && styles.compactStat]}><AppText numeric variant="headline" numberOfLines={1} adjustsFontSizeToFit>{value}</AppText><AppText muted variant="caption">{label}</AppText></Surface>;
 }
 
 /** HI2: one chosen day — its totals and sessions, with "Ver todo" back to the full list. */
 function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApiClient | null; date: string; today: string; onAll: () => void; onOpen: (id: string) => void; }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme(), compact = useCompactRows();
   const load = useCallback((signal: AbortSignal) => client ? fetchTrainingDay(client, date, signal) : Promise.resolve(UNAVAILABLE), [client, date]);
   const { state, reload } = useFocusedRead(load);
-  const header = <View style={styles.dayHeader}>
+  const header = <View style={[styles.dayHeader, compact && styles.compactHeader]}>
     <AppText variant="title2">{historyDayLabel(date, today)}</AppText>
-    <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></PressFeedback>
+    <PressFeedback variant="text" accessibilityRole="button" hitSlop={LINK_SLOP} onPress={onAll}><AppText variant="subheadline" style={{ color: colors.primary }}>Ver todo</AppText></PressFeedback>
   </View>;
-  if (state.status !== 'ready') return <View style={styles.group}>{header}{state.status === 'loading' ? <Skeleton label="Cargando el día"><SkeletonRows count={2} /></Skeleton>
+  if (state.status !== 'ready') return <View style={[styles.group, compact && styles.compactGroup]}>{header}{state.status === 'loading' ? <Skeleton label="Cargando el día"><HistoryRowsSkeleton count={2} /></Skeleton>
     : <BlockError message="No pudimos cargar este día." onRetry={() => void reload()} testID="history-day-error" />}</View>;
   const { sessions, summary } = state.data, volume = volumeLabel(summary.volumeKg), duration = formatDuration(summary.durationMilliseconds);
-  return <View style={styles.group} testID="history-day">
+  return <View style={[styles.group, compact && styles.compactGroup]} testID="history-day">
     {header}
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
     {sessions.length === 0 ? <EmptyState title="No entrenaste este día" description="Elegí otro día en el calendario o mirá todas tus sesiones." /> : <>
@@ -104,9 +107,10 @@ type More = { base: unknown; sessions: TrainingHistorySession[]; cursor: string 
 function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: MobileApiClient | null; today: string; refreshKey: number; endKey: number; onOpen: (id: string) => void; }) {
   const load = useCallback((signal: AbortSignal) => client ? fetchTrainingHistory(client, null, signal) : Promise.resolve(UNAVAILABLE), [client]);
   const { state, reload } = useFocusedRead(load);
+  const compact = useCompactRows();
   const [more, setMore] = useState<More | null>(null);
   useEffect(() => { if (refreshKey) void reload(); }, [refreshKey, reload]);
-  if (state.status !== 'ready') return state.status === 'loading' ? <Skeleton label="Cargando sesiones"><SkeletonText variant="caption" width="30%" /><SkeletonRows count={5} /></Skeleton>
+  if (state.status !== 'ready') return state.status === 'loading' ? <Skeleton label="Cargando sesiones"><SkeletonText variant="caption" width="30%" /><HistoryRowsSkeleton count={5} /></Skeleton>
     : <BlockError message="No pudimos cargar tus sesiones. Tus datos siguen seguros." onRetry={() => void reload()} testID="history-sessions-error" />;
   const extra = more?.base === state.data ? more : null;
   const sessions = extra ? mergeHistoryPage(state.data.sessions, extra.sessions) : state.data.sessions;
@@ -124,8 +128,8 @@ function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: Mo
     <LoadOnEnd endKey={endKey} ready={!!cursor && !extra?.loading && !extra?.failed} onLoad={() => void loadMore()} />
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
     {sessions.length === 0 ? <EmptyState title="Todavía no terminaste ningún entrenamiento" description="Cuando finalices uno, va a aparecer acá con su día." />
-      : groupSessionsByDate(sessions).map(group => <View key={group.date} style={styles.group}>
-        <View style={styles.dayHeader}><AppText variant="title2">{historyDayLabel(group.date, today)}</AppText>
+      : groupSessionsByDate(sessions).map(group => <View key={group.date} style={[styles.group, compact && styles.compactGroup]}>
+        <View style={[styles.dayHeader, compact && styles.compactHeader]}><AppText variant="title2">{historyDayLabel(group.date, today)}</AppText>
           <AppText muted numeric variant="footnote">{dayTotalsLabel(group.sessions)}</AppText></View>
         <View>{group.sessions.map((session, index) => <SessionRow key={session.id} session={session} divided={index > 0} onPress={() => onOpen(session.id)} />)}</View>
       </View>)}
@@ -190,17 +194,17 @@ function SessionsTab({ initialDate, today, refreshKey, endKey, expanded, onExpan
   </View>;
 }
 function ExerciseRow({ exercise, onPress, divided }: { exercise: TrainingHistoryExercise; onPress: () => void; divided: boolean }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme(), compact = useCompactRows();
   const identity = [exercise.muscleLabel ?? exercise.muscleGroup, exercise.implement].filter(Boolean).join(' · ');
   const mark = exercise.lastMark ? exerciseSetLabel({ actualWeightKg: exercise.lastMark.weightKg, actualReps: exercise.lastMark.reps }, exercise.weightMode ?? 'Peso total') : null;
   return <PressFeedback variant="row" radius={0} accessibilityRole="button" accessibilityLabel={`${exercise.name}. ${mark ? `Última marca ${mark}` : 'Sin marca'}${exercise.lastDate ? `, ${shortDate(exercise.lastDate)}` : ''}`}
-    onPress={onPress} testID={`history-exercise-${exercise.id}`} style={styles.exerciseRow}>
+    onPress={onPress} testID={`history-exercise-${exercise.id}`} style={[styles.exerciseRow, compact && styles.compactExercise]}>
     {divided ? <View style={[styles.exerciseDivider, { backgroundColor: colors.border }]} /> : null}
-    <View style={styles.flex}>
+    <View style={[styles.flex, compact && styles.tight]}>
       <AppText numberOfLines={2} variant="headline">{exercise.name}</AppText>
       {identity ? <AppText muted numberOfLines={1} variant="footnote">{identity}</AppText> : null}
     </View>
-    <View style={styles.totals}>
+    <View style={[styles.totals, compact && styles.tight]}>
       {mark ? <AppText numeric variant="subheadline">{mark}</AppText> : null}
       {exercise.lastDate ? <AppText muted numeric variant="footnote">{shortDate(exercise.lastDate)}</AppText> : null}
     </View>
@@ -222,7 +226,7 @@ function ExercisesTab({ refreshKey, sort, onOpen }: { refreshKey: number; sort: 
       normalize([exercise.name, exercise.muscleGroup, exercise.muscleLabel, exercise.implement].filter(Boolean).join(' ')).includes(needle));
     return sort === 'az' ? [...filtered].sort((left, right) => left.name.localeCompare(right.name, 'es-AR')) : filtered;
   }, [group, query, sort, state]);
-  if (state.status !== 'ready') return <View style={styles.tab} testID={`history-exercises-${state.status}`}>{state.status === 'loading' ? <Skeleton label="Cargando ejercicios"><SkeletonRows count={5} /></Skeleton>
+  if (state.status !== 'ready') return <View style={styles.tab} testID={`history-exercises-${state.status}`}>{state.status === 'loading' ? <Skeleton label="Cargando ejercicios"><HistoryRowsSkeleton count={5} /></Skeleton>
     : <BlockError message="No pudimos cargar tus ejercicios. Tus datos siguen seguros." onRetry={() => void reload()} testID="history-exercises-error" />}</View>;
   return <View style={styles.tab} testID="history-exercises">
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
@@ -301,6 +305,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   totals: { alignItems: 'flex-end', gap: 2 },
   exerciseRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  // #814 (19): compact pilot. Rows still measure 44 pt or more.
+  compactGroup: { gap: spacing.xs }, compactHeader: { paddingTop: spacing.xs }, compactStat: { padding: spacing.sm }, tight: { gap: 0 },
+  compactExercise: { minHeight: brandTokens.layout.minTouch, paddingVertical: spacing.xs },
   exerciseDivider: { position: 'absolute', top: 0, left: spacing.md, right: 0, height: StyleSheet.hairlineWidth },
   tab: { gap: spacing.md }, hidden: { display: 'none' },
   // flexGrow 0: a horizontal ScrollView grows by default and stretched the chips when the list got short.
