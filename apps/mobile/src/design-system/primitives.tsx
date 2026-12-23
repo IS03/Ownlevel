@@ -122,6 +122,8 @@ type ScrollScreenProps = PropsWithChildren<
     scrollEdge?: boolean;
     /** Keep scrolling text out of a floating native tab bar, without fading or deforming it. iOS only. */
     bottomBackdrop?: boolean;
+    /** Registers this scroll with the native tab bar, which can then minimize as it moves (#814, 2). iOS 26. */
+    minimizesTabBar?: boolean;
     edgeExtra?: number;
     /** Length of the blur's soft bottom edge (see ScrollEdgeBlur). */
     edgeFade?: number;
@@ -143,6 +145,7 @@ export function ScrollScreen({
   safeAreaEdges = ['left', 'right', 'bottom'],
   scrollEdge = false,
   bottomBackdrop = false,
+  minimizesTabBar = false,
   edgeExtra = EDGE_EXTRA,
   edgeFade,
   scrollRef,
@@ -168,7 +171,7 @@ export function ScrollScreen({
       testID={testID}
     >
       {glow ? <ScreenGlow /> : null}
-      <ScrollBottomBoundary enabled={protectBottom}>
+      <ScrollBottomBoundary enabled={protectBottom} tabBar={minimizesTabBar}>
       <Animated.ScrollView
         ref={scrollRef}
         {...scrollViewProps} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}

@@ -15,7 +15,7 @@ export function SessionRestAccessory({ navigation, inline = false }: { navigatio
   return <Pressable accessibilityRole="button"
     accessibilityLabel={`Descanso de ${navigation.timer.exerciseName}: ${restCountdownLabel(navigation.seconds)}. Volver a la rutina en curso`}
     onPress={navigation.openSession} style={[styles.timer, inline && styles.inline]} testID="session-rest-accessory">
-    {inline ? <AppText numeric variant="label" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.primary }}>{restCountdownLabel(navigation.seconds)}</AppText> : <>
+    {inline ? <AppText numeric variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: colors.primary }}>{restCountdownLabel(navigation.seconds)}</AppText> : <>
     <AppIcon name="clock" size={17} color={colors.primary} />
     <AppText numeric variant="label" style={{ color: colors.primary }}>{restCountdownLabel(navigation.seconds)}</AppText>
     <AppText muted numberOfLines={1} variant="caption" style={styles.flex}>· {navigation.timer.exerciseName}</AppText></>}
@@ -47,6 +47,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, flex: { flex: 1 },
   timerGlass: { flex: 1, borderRadius: brandTokens.radius.full, overflow: 'hidden' },
   timer: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
-  inline: { justifyContent: 'center', paddingHorizontal: spacing.sm },
+  inline: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.sm },
   circle: { width: brandTokens.layout.buttonHeight, height: brandTokens.layout.buttonHeight, borderRadius: brandTokens.radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

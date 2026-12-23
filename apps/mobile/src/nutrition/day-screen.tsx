@@ -30,6 +30,7 @@ import { nutritionWeek } from './day-home-model';
 import { NutritionWeek } from './day-week';
 import { NutritionDayContent, type MealActions, type MealRemoval } from './day-content';
 import { prefetchNutritionWeek, useNutritionDayResource } from './day-resource';
+import { compactBarEnabled } from '@/training/compact-bar';
 import { useMealController } from './use-meal-controller';
 import { useDayWriteController } from './use-day-write-controller';
 import { DayWriteEditor } from './day-write-editor';
@@ -97,7 +98,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
   }, [client, date, loaded, today]));
   const pull = usePullRefresh(runRefresh);
   // Like every other tab: the native Liquid Glass bar and its own scroll edge effect, no backing layer of ours (#348).
-  return <ScrollScreen scrollEdge testID="nutrition-day-screen"
+  return <ScrollScreen scrollEdge minimizesTabBar={compactBarEnabled()} testID="nutrition-day-screen"
     contentContainerStyle={bottomClearance ? { paddingBottom: brandTokens.layout.screenPadding + bottomClearance } : undefined} refreshControl={
     <RefreshControl colors={[colors.primary]} onRefresh={pull.onRefresh}
       progressBackgroundColor={colors.surface} refreshing={pull.refreshing}
