@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import type { SessionSetDto } from '@/api/active-session';
-import { appendSessionSet, draftUsingHistory, knowsSetKinds, setOrdinal, toggleSetKind, compactHistoryDate, exerciseDraft, exercisePayload, historyLoadLabel, historySetLabel, moveSessionSet, quickHistoryFold, quickHistoryRows, parseStoredExerciseDraft, removeSessionSet, resetSessionSet, restoreRestDeadline, restRemaining, restSeconds, shouldSignalRestEnd, sameExercisePayload, setProgress } from './active-session-model';
+import { appendSessionSet, draftUsingHistory, knowsSetKinds, setOrdinal, toggleSetKind, compactHistoryDate, exerciseDraft, exercisePayload, historyLoadLabel, historySetLabel, moveSessionSet, quickHistoryFold, quickHistoryRows, parseStoredExerciseDraft, removeSessionSet, resetSessionSet, restoreRestDeadline, restRemaining, restSeconds, shouldSignalRestEnd, sameExercisePayload, setProgress, SET_STEPS, stepSetValue } from './active-session-model';
 import { EXERCISE_ID, SESSION_ID, VERSION, testExercise, testPayload } from './active-session-test-fixtures';
 
 describe('native active-session product model', () => {
@@ -178,5 +178,21 @@ describe('#537 · tipo de serie', () => {
     const stored = { version: 1, sessionId: SESSION_ID, sessionExerciseId: EXERCISE_ID, serverUpdatedAt: VERSION, basePayload: kinded(), draft, writeId: 'w' };
     expect(parseStoredExerciseDraft(stored, SESSION_ID, EXERCISE_ID)).not.toBeNull();
     expect(parseStoredExerciseDraft({ ...stored, draft: { ...draft, sets: draft.sets.map(set => ({ ...set, setKind: 'cooldown' })) } }, SESSION_ID, EXERCISE_ID)).toBeNull();
+  });
+});
+
+describe('#814 (13) · pasos de los botones +/-', () => {
+  it('uses the fixed step of each unit and writes with a decimal comma', () => {
+    expect(SET_STEPS).toMatchObject({ kg: { step: 2.5 }, reps: { step: 1 }, seconds: { step: 5 } });
+    expect(stepSetValue('80', 'kg', 1)).toBe('82,5'); expect(stepSetValue('81,25', 'kg', -1)).toBe('78,75');
+    expect(stepSetValue('8', 'reps', 1)).toBe('9'); expect(stepSetValue('45', 'seconds', -1)).toBe('40');
+  });
+  it('stays within the limits of typing', () => {
+    expect(stepSetValue('1', 'kg', -1)).toBe('0'); expect(stepSetValue('0', 'kg', -1)).toBeNull();
+    expect(stepSetValue('1000', 'reps', 1)).toBeNull(); expect(stepSetValue('9999', 'kg', 1)).toBe('9999,99'); expect(stepSetValue('9999,99', 'kg', 1)).toBeNull();
+  });
+  it('missing is not zero, and a half typed value is left alone', () => {
+    expect(stepSetValue('', 'reps', -1)).toBeNull(); expect(stepSetValue('', 'kg', 1)).toBe('2,5');
+    expect(stepSetValue('8,5', 'reps', 1)).toBeNull(); expect(stepSetValue('-', 'kg', 1)).toBeNull();
   });
 });
