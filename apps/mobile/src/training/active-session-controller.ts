@@ -6,7 +6,7 @@ import {
 import type { MobileApiClient } from '@/api/client';
 import type { MobileApiRequestResult } from '@/api/results';
 import {
-  draftIsDirty, emptySessionSummary, exerciseDraft, exercisePayload, finishMetadata, restSeconds, restoreRestDeadline, restoreSetStopwatch, sameExercisePayload, setProgress,
+  completionValues, draftIsDirty, emptySessionSummary, exerciseDraft, exercisePayload, finishMetadata, restSeconds, restoreRestDeadline, restoreSetStopwatch, sameExercisePayload, setProgress,
   stopwatchSeconds, summaryIsValid, TIME_MODE, type RestDeadline, type SetStopwatch, type SessionExerciseDraft, type SessionSummaryDraft, type StoredExerciseDraft,
 } from './active-session-model';
 import { SessionDraftRepository, type StructuralIntent } from './active-session-storage';
@@ -491,17 +491,16 @@ export class ActiveSessionController {
     return completed;
   }
   /**
-   * #645 · «Completar serie» from the Lock Screen or the Dynamic Island: the very row it showed, still pending, with what it
-   * showed. Empty values take the plan (the load the activity displayed); a row with nothing typed or planned is never
-   * completed from there. Same path as a tap here: the draft, its autosave (CAS) and the automatic rest.
+   * #645 · «Completar serie» from the Lock Screen, the Dynamic Island or the row's own check: the very row it showed, still
+   * pending, with what it showed. Empty values take the plan (the load the activity displayed); a row with nothing typed or planned is never
+   * completed. Same path as any edit here: the draft, its autosave (CAS) and the automatic rest.
    */
   completeShownSet(id: string, setId: string) {
     const entry = this.entries.get(id);
     if (!entry || !this.canEdit(id)) return false;
     const row = entry.snapshot.draft.sets.find(set => set.localId === setId);
     if (!row || row.isCompleted) return false;
-    const text = (value: number | null) => value === null ? '' : String(value).replace('.', ',');
-    const reps = row.actualReps.trim() || text(row.targetReps), weight = row.actualWeightKg.trim() || text(row.targetWeightKg);
+    const { reps, weight } = completionValues(row);
     if (!reps && !weight) return false;
     if (reps !== row.actualReps || weight !== row.actualWeightKg) {
       this.change(id, draft => ({ ...draft, sets: draft.sets.map(set => set.localId === setId ? { ...set, actualReps: reps, actualWeightKg: weight } : set) }), true);

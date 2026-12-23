@@ -111,6 +111,14 @@ export function resetSessionSet(draft: SessionExerciseDraft, index: number): Ses
   return { ...draft, sets: draft.sets.map((set, position) => position === index
     ? { ...set, actualReps: '', actualWeightKg: '', isCompleted: false, notes: null } : set) };
 }
+/**
+ * What completing a pending set records, as text: what is typed and, for each empty value, the plan. The Lock Screen, the tap and what
+ * the row shows before it read it from here, so they cannot differ. Never history nor a suggestion.
+ */
+export function completionValues(set: Pick<SessionExerciseDraft['sets'][number], 'actualReps' | 'actualWeightKg' | 'targetReps' | 'targetWeightKg'>): { reps: string; weight: string } {
+  const planned = (value: number | null) => value === null ? '' : String(value).replace('.', ',');
+  return { reps: set.actualReps.trim() || planned(set.targetReps), weight: set.actualWeightKg.trim() || planned(set.targetWeightKg) };
+}
 export function setProgress(draft: SessionExerciseDraft) {
   const completed = draft.sets.filter(set => set.isCompleted).length;
   return { completed, total: draft.sets.length, complete: draft.sets.length > 0 && completed === draft.sets.length };
