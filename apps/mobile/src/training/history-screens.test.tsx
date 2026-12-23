@@ -834,6 +834,13 @@ describe('#814 (19) · densidad compacta, piloto en Historial', () => {
     mockDay.mockResolvedValue(ok({ sessions: [], summary: { sessionCount: 0, completedSets: 0, volumeKg: 0, durationMilliseconds: 0 } }));
     const view = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
     const { top, bottom } = view.getByRole('button', { name: 'Ver todo' }).props.hitSlop;
-    expect(top + bottom + 20).toBeGreaterThanOrEqual(44);
+    expect(top + bottom + 20).toBeGreaterThanOrEqual(44); expect(bottom).toBeLessThanOrEqual(4); // the next block starts 4 pt below
+  });
+  it('the rows on their way are as tall as the compact ones', async () => {
+    Dimensions.set({ window: { ...original, fontScale: 1 } });
+    mockHistory.mockReturnValue(new Promise(() => undefined)); mockMonth.mockResolvedValue(ok({ month: '2026-09', days: [] }));
+    const view = wrap(<HistoryScreen now={() => new Date(2026, 8, 30, 12)} />); await flush();
+    const rows = view.getAllByTestId('history-skeleton-row', { includeHiddenElements: true });
+    expect(rows).toHaveLength(5); expect(StyleSheet.flatten(rows[0]!.props.style)).toMatchObject({ minHeight: 44, paddingVertical: 4 });
   });
 });

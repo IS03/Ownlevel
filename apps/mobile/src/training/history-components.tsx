@@ -1,6 +1,6 @@
 import { ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, Button, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, InlineUnavailable, PressFeedback, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, brandTokens, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
 import { trainingRoutineColor } from './routine-colors';
 import { plural, sessionRowTiming, sessionTotals, volumeLabel } from './history-model';
 import type { ReadState } from './use-read';
@@ -32,6 +32,14 @@ export function SessionRow({ session, onPress, divided }: { session: TrainingHis
     </View></View>
     <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
   </PressFeedback>;
+}
+
+/** The rows on their way, as tall as the ones that arrive in either density. */
+export function HistoryRowsSkeleton({ count }: { count: number }) {
+  if (!useCompactRows()) return <SkeletonRows count={count} />;
+  return <View>{Array.from({ length: count }, (_, index) => <View key={index} testID="history-skeleton-row" style={styles.skeletonRow}>
+    <SkeletonText variant="headline" width={index % 2 ? '44%' : '58%'} /><SkeletonText variant="footnote" width={index % 2 ? '38%' : '30%'} />
+  </View>)}</View>;
 }
 
 export function ListCard({ children }: { children: React.ReactNode }) {
@@ -90,6 +98,7 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
   stackedTotals: { alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   sessionRow: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.md },
+  skeletonRow: { minHeight: brandTokens.layout.minTouch, justifyContent: 'center', paddingVertical: spacing.xs },
   compactRow: { paddingVertical: spacing.xs }, tight: { gap: 0 },
   divider: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },
   identity: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginVertical: spacing.xs },
