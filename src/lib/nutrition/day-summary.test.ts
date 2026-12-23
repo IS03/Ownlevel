@@ -20,7 +20,14 @@ describe("Home nutrition summary", () => {
   });
 
   it("counts the active meals and the ones without a value in a single query", async () => {
-    getOrCreateDayLog.mockResolvedValue({ id: "day-1" });
+    getOrCreateDayLog.mockResolvedValue({
+      id: "day-1",
+      gym_override: true,
+      gym_effective_snapshot: true,
+      gym_source_snapshot: "workout",
+      work_effective_snapshot: false,
+      work_source_snapshot: "schedule",
+    });
     const is = vi.fn().mockResolvedValue({
       count: 4,
       data: [
@@ -43,6 +50,11 @@ describe("Home nutrition summary", () => {
 
     expect(result.mealCount).toBe(4);
     expect(result.missingMeals).toEqual({ calories: 1, proteinG: 2 });
+    // The type of day travels in the row already read: one RPC and one select, as before.
+    expect(result.context.gym).toEqual({ effective: true, source: "workout" });
+    expect(result.context.work).toEqual({ effective: false, source: "schedule" });
+    expect(result.dayLog.gym_override).toBe(true);
+    expect(getOrCreateDayLog).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledWith("meal_entries");
     expect(select).toHaveBeenCalledWith(

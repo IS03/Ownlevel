@@ -9,6 +9,7 @@ import type { ReadResult } from "@/lib/resilient-read";
 import { handleMobileAuthenticatedRequest } from "./auth";
 import type {
   MobileApiErrorResponse,
+  MobileHomeDayTypeDto,
   MobileHomeResponse,
   MobileReadResult,
 } from "./contracts";
@@ -17,10 +18,13 @@ export type MobileHomeNutritionSource = {
   dayLog: {
     total_calories_consumed: number | null;
     total_protein_g: number | null;
+    gym_override: true | null;
   };
   mealCount: number;
   missingMeals: { calories: number; proteinG: number };
   context: {
+    work: { effective: boolean | null; source: "schedule" | "override" | null };
+    gym: { effective: boolean; source: "workout" | "override" | "none" };
     targets: {
       calories: number | null;
       proteinG: number | null;
@@ -53,6 +57,36 @@ function mapReadResult<T, U>(
     : { status: "unavailable" };
 }
 
+/**
+ * The day's type from the snapshots resolve_nutrition_context left in day_logs, a row /home already reads.
+ * gym_override means "I trained and could not record it": it is something done, never a plan. The resolver labels it
+ * "workout" as well, so the source says "workout" only when nothing else explains the day or a session of today does.
+ */
+export function buildMobileHomeDayType(
+  nutrition: MobileHomeSources["nutrition"],
+  training: MobileHomeSources["training"],
+): MobileHomeDayTypeDto {
+  const dayType: MobileHomeDayTypeDto = {
+    training: { state: "unknown", source: null },
+    work: { state: "unknown", source: null },
+  };
+  if (nutrition.status !== "ok") return dayType;
+
+  const { gym, work } = nutrition.data.context;
+  if (gym.effective && gym.source !== "none") {
+    const declared = nutrition.data.dayLog.gym_override === true;
+    const hasSession = training.status === "ok" && training.data.todaySessions.length > 0;
+    dayType.training = {
+      state: "done",
+      source: declared && !hasSession ? "override" : gym.source,
+    };
+  }
+  if (work.effective !== null && work.source !== null) {
+    dayType.work = { state: work.effective ? "work" : "off", source: work.source };
+  }
+  return dayType;
+}
+
 export class MobileHomeUnavailableError extends Error {
   constructor() {
     super("Mobile Home unavailable");
@@ -76,6 +110,7 @@ export function buildMobileHomeResponse(
 
   return {
     date,
+    dayType: buildMobileHomeDayType(sources.nutrition, sources.training),
     profile: mapReadResult(sources.profile, (profile) => ({
       displayName: profile?.display_name?.trim() || null,
     })),

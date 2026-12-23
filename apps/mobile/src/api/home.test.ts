@@ -65,6 +65,17 @@ describe('Mobile Home runtime parser', () => {
     for (const wrong of [null, { calories: 1 }, { calories: 3, proteinG: 0 }, { calories: -1, proteinG: 0 }]) expect(parseMobileHomeResponse(withMissing(wrong))).toBeNull();
   });
 
+  it('reads the type of day; an older server, a new state or one without a source is unknown and never costs Home', () => {
+    const dayType = (value: unknown) => parseMobileHomeResponse({ ...home, dayType: value })?.dayType;
+    const unknown = { state: 'unknown', source: null };
+    const known = { training: { state: 'done', source: 'workout' }, work: { state: 'off', source: 'schedule' } };
+    expect(dayType({ ...known, sleep: 1 })).toEqual(known);
+    expect(dayType({ training: { state: 'rest', source: 'override' }, work: unknown })).toEqual({ training: { state: 'rest', source: 'override' }, work: unknown });
+    expect(parseMobileHomeResponse(home)).not.toHaveProperty('dayType');
+    for (const wrong of [null, 'rest', {}, { training: { state: 'rest', source: 'none' }, work: { state: 'off', source: null } }, { training: { state: 'rest', source: 'workout' }, work: { state: 'holiday', source: 'schedule' } },
+      { training: { state: 'toString', source: 'override' }, work: { state: 'off' } }]) expect(dayType(wrong)).toEqual({ training: unknown, work: unknown });
+  });
+
   it('preserves explicit partial unavailable blocks', () => {
     expect(
       parseMobileHomeResponse({
