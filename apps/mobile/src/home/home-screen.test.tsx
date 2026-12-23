@@ -226,7 +226,9 @@ describe('Home screen', () => {
     await settle();
     expect(view.getByTestId('home-screen')).toBeTruthy();
     expect(view.queryByTestId('home-progress')).toBeNull();
-    for (const fetcher of allFetchers()) expect(fetcher).toHaveBeenCalledTimes(1);
+    // Progreso is hidden: its two reads never start, the rest once each.
+    const hidden = [mockFetchProgressBody, mockFetchProgressRecords];
+    for (const fetcher of allFetchers()) expect(fetcher).toHaveBeenCalledTimes(hidden.includes(fetcher as never) ? 0 : 1);
     read.mockRestore();
   });
 
@@ -741,6 +743,15 @@ describe('Home screen', () => {
     fireEvent.press(view.getByRole('button', { name: 'Reintentar' }));
     await settle();
     expect(mockFetchHome).toHaveBeenCalledTimes(2);
+  });
+
+  it('a hidden module, which asks for nothing, never keeps Inicio waiting when all it shows has failed', async () => {
+    await resetHomePreferencesForTests('u1', { hidden: ['progress'] });
+    const failed = () => Promise.resolve({ status: 'unavailable', reason: 'network', meta });
+    for (const fetcher of allFetchers()) fetcher.mockImplementation(failed);
+    const view = await renderScreen();
+    expect(view.getByTestId('home-unavailable')).toBeTruthy();
+    expect(mockFetchProgressBody).not.toHaveBeenCalled();
   });
 
   it('when only the summary fails, its blocks say so with a retry and the rest of Inicio stays', async () => {

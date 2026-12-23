@@ -128,6 +128,16 @@ export class ApiResourceController<T> {
     if (this.state.status === 'ready' && this.state.refreshing) this.update({ ...this.state, refreshing: false });
   }
 
+  /** Nobody shows this reading any more: a read in flight is dropped and nothing confirmed stays, so the next one starts from zero. */
+  reset(): void {
+    if (this.disposed || (this.state.status === 'loading' && !this.inFlight)) return;
+    this.abortController?.abort();
+    this.inFlight = null;
+    this.abortController = null;
+    this.discardConfirmed();
+    this.update({ status: 'loading', trigger: 'initial' });
+  }
+
   refresh(trigger: ResourceRefreshTrigger): Promise<void> {
     if (this.disposed) {
       return Promise.resolve();
@@ -207,21 +217,22 @@ export class ApiResourceController<T> {
 /**
  * `refreshOnForeground`: asked when the app returns to the foreground. A screen that stays mounted while hidden (a tab)
  * passes its visibility, so it refreshes when shown instead of reading for nobody.
+ * `enabled`: false while no part of the screen shows this reading. It asks for nothing and keeps nothing; true reads it again.
  */
-export function useApiResource<T>(loader: ResourceLoader<T>, options: { refreshOnForeground?: () => boolean } = {}) {
+export function useApiResource<T>(loader: ResourceLoader<T>, options: { enabled?: boolean; refreshOnForeground?: () => boolean } = {}) {
   const [controller] = useState(() => new ApiResourceController(loader));
-  const foregroundRef = useRef(options.refreshOnForeground);
-  useEffect(() => { foregroundRef.current = options.refreshOnForeground; });
+  const { enabled = true } = options;
+  const foregroundRef = useRef(options.refreshOnForeground), enabledRef = useRef(enabled);
+  useEffect(() => { foregroundRef.current = options.refreshOnForeground; enabledRef.current = enabled; });
   const [state, setState] = useState<ApiResourceState<T>>(
     controller.getSnapshot(),
   );
 
   useEffect(() => {
     const unsubscribe = controller.subscribe(setState);
-    void controller.refresh('initial');
     let previousAppState = AppState.currentState;
     const appStateSubscription = AppState.addEventListener('change', (nextState) => {
-      if (shouldRefreshOnForeground(previousAppState, nextState) && (foregroundRef.current?.() ?? true)) {
+      if (shouldRefreshOnForeground(previousAppState, nextState) && enabledRef.current && (foregroundRef.current?.() ?? true)) {
         void controller.refresh('foreground');
       }
       previousAppState = nextState;
@@ -233,6 +244,9 @@ export function useApiResource<T>(loader: ResourceLoader<T>, options: { refreshO
       controller.dispose();
     };
   }, [controller]);
+  useEffect(() => {
+    if (enabled) void controller.refresh('initial'); else controller.reset();
+  }, [controller, enabled]);
 
   const refresh = useCallback(
     () => controller.refresh('manual'),

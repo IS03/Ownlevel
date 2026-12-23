@@ -16,8 +16,8 @@ export function useNutritionReportResource(client: MobileApiClient | null, query
   const load = useCallback((c: MobileApiClient, signal: AbortSignal, background?: boolean) => fetchNutritionReport(c, {
     period, ...(from !== undefined ? { from } : {}), ...(to !== undefined ? { to } : {}),
   }, signal, background), [period, from, to]);
-  const { state, refresh, reload } = useCachedRead(client, 'nutrition-report', date, load);
-  return { date, state, refresh, reload };
+  const { state, refresh, reload, snapshot } = useCachedRead(client, 'nutrition-report', date, load);
+  return { date, state, refresh, reload, snapshot };
 }
 
 /** Reads a range in the background (calendar months) so opening it shows real data at once. */

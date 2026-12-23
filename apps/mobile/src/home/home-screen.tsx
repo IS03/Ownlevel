@@ -106,7 +106,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   const { session } = useMobileAuth();
   const { colors } = useOwnlevelTheme();
   const router = useRouter();
-  const resources = useHomeResources(client, now);
+  const resources = useHomeResources(client, now, preferences.hidden);
   const { refresh } = resources;
   const reveal = useReveal();
   const pull = usePullRefresh(refresh);
@@ -176,7 +176,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   // A failed summary takes only its own blocks with it. The whole screen gives way when no other read has or may still get
   // something to show, and always after a denied read: nothing protected stays on screen behind a 401/403.
   if (!home.data && home.status === 'unavailable') {
-    const others = [resources.today, resources.calories, resources.habits, resources.training, resources.progressBody, resources.progressRecords].map(read => read.state);
+    const others = resources.active.filter(read => read !== 'home').map(read => resources[read].state);
     const denied = [resources.home.state, ...others].some(isDeniedRead);
     if (denied || !others.some(state => state.status === 'loading' || homeResource<unknown>(state).data !== undefined)) return <HomeUnavailable onRetry={refresh} />;
   }

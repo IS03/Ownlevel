@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 
 import { useApiResource } from '@/api';
@@ -10,6 +10,7 @@ import type { MobileApiReadResult } from '@/api/results';
 import { fetchTrainingHistory, type TrainingHistorySession } from '@/api/training-history';
 
 import { homeDay } from './home-day';
+import type { HomeModule } from './home-preferences';
 import { useSharedHomeRead, useSharedTodayRead } from './shared-home-read';
 import { prefetchPanorama } from '@/progress/panorama-resource';
 import { prefetchNutritionWeek } from '@/nutrition/day-resource';
@@ -83,6 +84,13 @@ export const HOME_READ_DOMAINS = {
 } as const satisfies Record<string, readonly WriteDomain[]>;
 export type HomeRead = keyof typeof HOME_READ_DOMAINS;
 const HOME_READS = Object.keys(HOME_READ_DOMAINS) as HomeRead[];
+/** The reads only one module shows. /home and today belong to several and to Entrenar: they are always read. */
+const MODULE_READS: Partial<Record<HomeModule, readonly HomeRead[]>> = {
+  week: ['calories', 'habits', 'training'],
+  progress: ['progressBody', 'progressRecords'],
+};
+const NOTHING_HIDDEN: readonly HomeModule[] = [];
+const HELD = { status: 'loading', trigger: 'initial' } as const;
 type Revisions = Record<HomeRead, number>;
 const revisionsOf = (client: MobileApiClient | null) =>
   Object.fromEntries(HOME_READS.map(read => [read, settledWritesFor(client, HOME_READ_DOMAINS[read])])) as Revisions;
@@ -103,8 +111,18 @@ export function shouldRefreshOnFocus(last: { at: number; day: string } | null, n
   return !last || last.day !== day || now - last.at >= HOME_FOCUS_REFRESH_MS;
 }
 
-/** Home's reads, issued in parallel; each block renders from its own state. */
-export function useHomeResources(client: MobileApiClient | null, now: () => Date = () => new Date()) {
+/**
+ * Home's reads, issued in parallel; each block renders from its own state. The reads of a hidden module are not asked for, at any
+ * moment, and what they had is dropped: shown again, the module reads from zero instead of passing an old value for the current one.
+ */
+export function useHomeResources(client: MobileApiClient | null, now: () => Date = () => new Date(), hidden: readonly HomeModule[] = NOTHING_HIDDEN) {
+  const off = hidden.flatMap(module => MODULE_READS[module] ?? []).sort().join();
+  const wanted = useMemo(() => HOME_READS.filter(read => !off.split(',').includes(read)), [off]);
+  // Hiding applies at once; showing waits for Inicio to be on screen (the switch lives in Ajustes, in front of it).
+  const [shown, setShown] = useState(wanted);
+  const active = useMemo(() => wanted.filter(read => shown.includes(read)), [shown, wanted]);
+  if (active.length !== shown.length) setShown(active);
+  const reads = (read: HomeRead) => active.includes(read);
   // Home stays mounted as a tab: returning to the foreground refreshes it only when it is the visible screen. Hidden,
   // it catches up on its next focus (interval, new day or a settled write), as when switching tabs.
   const visible = useRef(false);
@@ -116,15 +134,31 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
   const home = useSharedHomeRead(client, currentDay, foreground);
   const today = useSharedTodayRead(client, currentDay, foreground);
   const reportDay = homeDay(now());
-  const calories = useNutritionReportResource(client, { period: 'custom', from: reportDay.weekStart, to: reportDay.today });
+  const report = useNutritionReportResource(reads('calories') ? client : null, { period: 'custom', from: reportDay.weekStart, to: reportDay.today });
+  // The report is shared: hiding the module leaves it to Nutrición, so what is retained may be old when the module comes back. It
+  // stays loading here until a reading is confirmed (or reused as fresh, or fails), as the module's other reads do.
+  const reportOn = reads('calories'), { snapshot: reportNow, state: reportState } = report;
+  const [held, setHeld] = useState(!reportOn);
+  if (!reportOn && !held) setHeld(true);
+  // After the report's own effect, which has already asked for it if it was not fresh.
+  useEffect(() => {
+    if (!reportOn || !held) return;
+    let current = true;
+    void Promise.resolve().then(() => {
+      const state = reportNow();
+      if (current && state.status !== 'loading' && !(state.status === 'ready' && state.refreshing)) setHeld(false);
+    });
+    return () => { current = false; };
+  }, [held, reportNow, reportOn, reportState]);
+  const calories = held ? { ...report, state: HELD } : report;
   const habits = useApiResource(useCallback((signal: AbortSignal) =>
-    client ? fetchProgressHabitWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { refreshOnForeground: foreground });
+    client ? fetchProgressHabitWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { enabled: reads('habits'), refreshOnForeground: foreground });
   const training = useApiResource(useCallback((signal: AbortSignal) =>
-    client ? loadTrainingWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { refreshOnForeground: foreground });
+    client ? loadTrainingWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { enabled: reads('training'), refreshOnForeground: foreground });
   const progressBody = useApiResource(useCallback((signal: AbortSignal) =>
-    client ? fetchProgressBody(client, { period: '7' }, signal) : Promise.resolve(unavailable), [client]), { refreshOnForeground: foreground });
+    client ? fetchProgressBody(client, { period: '7' }, signal) : Promise.resolve(unavailable), [client]), { enabled: reads('progressBody'), refreshOnForeground: foreground });
   const progressRecords = useApiResource(useCallback((signal: AbortSignal) =>
-    client ? fetchProgressTrainingRecords(client, { period: '30' }, signal) : Promise.resolve(unavailable), [client]), { refreshOnForeground: foreground });
+    client ? fetchProgressTrainingRecords(client, { period: '30' }, signal) : Promise.resolve(unavailable), [client]), { enabled: reads('progressRecords'), refreshOnForeground: foreground });
 
   // Latest refresh/reload of each read, by name: the focus logic reaches them through a ref. `refresh(true)` comes from
   // the focus (interval, new day): the shared /home reading is reused if Entrenar confirmed it under 30 s ago and no
@@ -134,8 +168,8 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     home: { refresh: fromFocus => home.ensure(fromFocus ? 'initial' : 'manual'), reload: home.reload },
     today, calories, habits, training, progressBody, progressRecords,
   };
-  const actionsRef = useRef(actions);
-  useEffect(() => { actionsRef.current = actions; });
+  const actionsRef = useRef(actions), activeRef = useRef(active);
+  useEffect(() => { actionsRef.current = actions; activeRef.current = active; });
 
   const lastFocus = useRef<{ at: number; day: string; writes: Revisions } | null>(null);
   const markRefreshed = useCallback(() => {
@@ -146,7 +180,7 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     const moved = new Set(homeReadsMovedSince(lastFocus.current?.writes, revisionsOf(client)));
     markRefreshed();
     // A pending read may predate the write; refresh() would join it and accept stale data.
-    return Promise.all(HOME_READS.map(read => moved.has(read) ? actionsRef.current[read].reload() : actionsRef.current[read].refresh(fromFocus)));
+    return Promise.all(activeRef.current.map(read => moved.has(read) ? actionsRef.current[read].reload() : actionsRef.current[read].refresh(fromFocus)));
   }, [client, markRefreshed]);
   const pullRefresh = useCallback(() => refreshNow(), [refreshNow]);
   const focusHome = home.focus;
@@ -156,29 +190,33 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     const blur = () => { visible.current = false; blurHome(); stopWarming.current?.(); };
     const day = homeDay(now()).today;
     const last = lastFocus.current;
+    // A module shown again: its reads start now, from zero; the lists below are the ones already on screen.
+    setShown(wanted);
     // The first focus coincides with the initial reads.
     if (last === null) { markRefreshed(); warmOnFocus.current(); return blur; }
     if (shouldRefreshOnFocus(last, now().getTime(), day)) { refreshNow(true); return blur; }
     // Inside the interval, the same day: only the reads a settled write may have moved, and the interval keeps running.
-    const current = revisionsOf(client), moved = homeReadsMovedSince(last.writes, current);
+    const current = revisionsOf(client), moved = homeReadsMovedSince(last.writes, current).filter(read => activeRef.current.includes(read));
+    // A hidden read keeps no value to be behind of: it counts as caught up too.
+    lastFocus.current = { ...last, writes: current };
     if (moved.length) {
-      lastFocus.current = { ...last, writes: current };
       void Promise.all(moved.map(read => actionsRef.current[read].reload()));
     } else warmOnFocus.current();
     return blur;
-  }, [client, focusHome, markRefreshed, now, refreshNow]));
+  }, [client, focusHome, markRefreshed, now, refreshNow, wanted]));
 
   // After a write made from Home (a daily metric): reload its blocks now. Only those count as caught up, so any other
   // read the write moved (the habit week) still reloads on the next focus.
   const invalidate = useCallback(() => {
-    const reloaded: HomeRead[] = ['home', 'today', 'calories'];
+    const reloaded = (['home', 'today', 'calories'] as const).filter(read => activeRef.current.includes(read));
     const previous = lastFocus.current?.writes, current = revisionsOf(client);
     markRefreshed();
     if (lastFocus.current && previous) lastFocus.current.writes = { ...previous, ...Object.fromEntries(reloaded.map(read => [read, current[read]])) };
     void Promise.all(reloaded.map(read => actionsRef.current[read].reload()));
   }, [client, markRefreshed]);
 
-  const homeSettled = [home, today, calories, habits, training, progressBody, progressRecords].every(resource =>
+  const resources = { home, today, calories, habits, training, progressBody, progressRecords };
+  const homeSettled = active.map(read => resources[read]).every(resource =>
     resource.state.status !== 'loading' && !(resource.state.status === 'ready' && resource.state.refreshing));
   const warmDay = homeDay(now()).today;
   useEffect(() => {
@@ -191,5 +229,5 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     return () => { stopWarming.current?.(); stopWarming.current = null; };
   }, [client, homeSettled, warmDay]);
 
-  return { calories, habits, home, progressBody, progressRecords, refresh: pullRefresh, invalidate, today, training };
+  return { ...resources, active, refresh: pullRefresh, invalidate };
 }
