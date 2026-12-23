@@ -16,7 +16,7 @@ const names = Object.keys(sfSymbolNames) as AppIconName[];
 
 describe('AppIcon foundation', () => {
   it('every semantic name has an SF Symbol (iOS) and a Lucide icon (Android): no fallback needed', () => {
-    expect(names).toHaveLength(91); // 17 metric icons added in #535, 7 supplement icons (F1.2a), share and chevronUp (#803), star and starFilled (F4.2b).
+    expect(names).toHaveLength(93); // 17 metric icons added in #535, 7 supplement icons (F1.2a), share and chevronUp (#803), star and starFilled (F4.2b), eye and eyeOff (Inicio 2.0).
     expect(sfSymbolNames.hourglass).toBe('hourglass');
     expect(sfSymbolNames.minus).toBe('minus');
     expect(sfSymbolNames.capsule).toBe('capsule');

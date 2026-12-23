@@ -10,6 +10,9 @@ export type AppIconName =
   | 'pen' | 'music' | 'phone' | 'study' | 'dog' | 'checklist' | 'money'
   | 'reorder'
   | 'dragHandle'
+  // Private mode of Inicio: show and hide what it covers.
+  | 'eye'
+  | 'eyeOff'
   | 'archive'
   | 'bookmark'
   // Favorite (F4.2b): outline at rest, filled when marked.
@@ -130,6 +133,8 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   sun: 'sun.max',
   sunset: 'sunset',
   moon: 'moon.fill',
+  eye: 'eye',
+  eyeOff: 'eye.slash',
   mug: 'cup.and.saucer.fill',
   nutrition: 'fork.knife',
   note: 'note.text',

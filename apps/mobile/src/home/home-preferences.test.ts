@@ -64,12 +64,12 @@ describe('Inicio metrics (D9)', () => {
 });
 
 describe('Inicio preferences: one account on this device', () => {
-  it('nothing stored, or something broken, is Inicio as it was and writes nothing', async () => {
-    for (const port of [memory(), memory({ [homePreferencesKey('a')]: '{broken' })]) {
+  it('nothing stored is Inicio as it was; something broken too, but covered (it may have been private). Neither writes', async () => {
+    for (const [port, preferences] of [[memory(), DEFAULT_HOME_PREFERENCES], [memory({ [homePreferencesKey('a')]: '{broken' }), { ...DEFAULT_HOME_PREFERENCES, privateMode: true, privateCalories: true }]] as const) {
       const store = new HomePreferencesStore(port, 'a');
       expect(store.getSnapshot().status).toBe('loading');
       await store.load();
-      expect(store.getSnapshot()).toEqual({ status: 'ready', preferences: DEFAULT_HOME_PREFERENCES, persistenceFailed: false });
+      expect(store.getSnapshot()).toEqual({ status: 'ready', preferences, persistenceFailed: false });
       expect(port.setItem).not.toHaveBeenCalled();
     }
   });

@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
@@ -27,8 +27,9 @@ import type { SupplementSurface } from '@/supplements/use-day';
 import { HomeProgress, type HomeProgressTarget } from './home-progress';
 import { HomeRegister, type HomeRegisterTarget, type MetricPresentationProps } from './home-register';
 import type { HomeResource } from './home-resource';
-import { HEADER_SLACK, homeLayout } from './home-layout';
+import { HEADER_SLACK, homeLayouts } from './home-layout';
 import { DEFAULT_HOME_PREFERENCES, type HomeModule, type HomePreferences } from './home-preferences';
+import { COMPACT_MAX_FONT_SCALE, HomeViewProvider } from './home-view';
 import { HomeButton, HomeGutter, HomeRow, HomeRowSeparator } from './home-ui';
 import { HomeWeek } from './home-week';
 
@@ -46,6 +47,9 @@ export type HomeDashboardProps = MetricPresentationProps & {
   now?: () => number;
   /** The account's own Inicio: modules, order, «Ahora», metrics and balance. */
   preferences?: HomePreferences;
+  /** Private mode: whether what it covers is being shown now, and the control that turns it. */
+  revealed?: boolean;
+  onReveal?: () => void;
   onConfigureNutrition: () => void;
   /** Opens an existing Nutrition loading flow: manual meal, food search or the quick list. */
   onMealEntry: (entry: HomeMealEntry) => void;
@@ -92,9 +96,10 @@ function Avatar({ initial, url }: { initial: string | null; url: string | null }
 }
 
 /** Large-title header (iOS): the date, "Hoy", and the profile photo (Perfil y Ajustes). */
-function HomeHeader({ avatarUrl, date, onSettings, profile }: {
-  avatarUrl: string | null; date: string; onSettings: () => void; profile: MobileHomeResponse['profile'] | undefined;
+function HomeHeader({ avatarUrl, concealed, date, onReveal, onSettings, profile }: {
+  avatarUrl: string | null; concealed: boolean; date: string; onReveal?: () => void; onSettings: () => void; profile: MobileHomeResponse['profile'] | undefined;
 }) {
+  const { colors } = useOwnlevelTheme();
   const displayName = profile?.status === 'ok' ? profile.data.displayName : null;
   return (
     <View style={styles.header}>
@@ -102,6 +107,12 @@ function HomeHeader({ avatarUrl, date, onSettings, profile }: {
         <AppText muted numberOfLines={1} variant="subheadline">{headerDate(date)}</AppText>
         <AppText accessibilityRole="header" style={styles.title}>Hoy</AppText>
       </View>
+      {onReveal ? (
+        <PressFeedback variant="control" radius={radius.full} accessibilityHint={concealed ? 'Se vuelven a ocultar al salir de Inicio' : undefined}
+          accessibilityLabel={concealed ? 'Mostrar datos ocultos' : 'Ocultar datos'} accessibilityRole="button" onPress={onReveal} style={styles.reveal} testID="home-reveal">
+          <AppIcon color={concealed ? colors.textMuted : colors.primary} name={concealed ? 'eyeOff' : 'eye'} size={20} />
+        </PressFeedback>
+      ) : null}
       <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Abrir perfil y ajustes" accessibilityRole="button" hitSlop={8} onPress={onSettings}
         style={styles.avatarButton}>
         <Avatar initial={profileInitial(displayName)} url={avatarUrl} />
@@ -249,6 +260,10 @@ function OfflineNotice({ confirmedAt, now, onRetry }: { confirmedAt: number; now
 export function HomeDashboard(props: HomeDashboardProps) {
   const { avatarUrl, calories, day, home, onNavigate, onRefresh, preferences = DEFAULT_HOME_PREFERENCES, today, training } = props;
   const now = props.now ?? Date.now;
+  const { fontScale } = useWindowDimensions();
+  // The system's text size rules: with large text Compacta gives way to Cómoda.
+  const layout = homeLayouts[preferences.density === 'compact' && fontScale <= COMPACT_MAX_FONT_SCALE ? 'compact' : 'comfortable'];
+  const concealed = preferences.privateMode && !props.revealed;
   const data = home.data;
   const stale = home.status === 'unavailable' && !!data;
   const failed = home.status === 'unavailable' && !data;
@@ -281,14 +296,16 @@ export function HomeDashboard(props: HomeDashboardProps) {
         onOpen={props.onOpenProgress} onRetry={onRefresh} records={props.progressRecords} />
     ),
   };
+  const view = { layout, privacy: { body: concealed, calories: concealed && preferences.privateCalories } };
   return (
-    <View style={styles.dashboard} testID="real-home-dashboard">
+    <HomeViewProvider value={view}><View style={{ gap: layout.headerToToday }} testID="real-home-dashboard">
       <HomeGutter style={styles.top}>
-        <HomeHeader avatarUrl={avatarUrl} date={date} onSettings={() => onNavigate('settings')} profile={data?.profile} />
+        <HomeHeader avatarUrl={avatarUrl} concealed={concealed} date={date} onReveal={preferences.privateMode ? props.onReveal : undefined} onSettings={() => onNavigate('settings')} profile={data?.profile} />
         {stale && home.confirmedAt !== null ? <OfflineNotice confirmedAt={home.confirmedAt} now={now} onRetry={onRefresh} /> : null}
       </HomeGutter>
       {/* Kept readings stay at full contrast: the notice and each block's age say they are not current. */}
-      <View style={styles.modules} testID="home-modules">
+      {/* sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off; a block that draws nothing adds none. */}
+      <View style={{ gap: layout.sectionGap - HEADER_SLACK }} testID="home-modules">
         {resume ? <HomeGutter testID="home-resume">{trainingBlock}</HomeGutter> : null}
         {shown.map((module, index) => <Fragment key={module}>{blocks[module](index === 0 && !resume)}</Fragment>)}
         {shown.length || resume ? null : (
@@ -299,7 +316,7 @@ export function HomeDashboard(props: HomeDashboardProps) {
           </HomeGutter>
         )}
       </View>
-    </View>
+    </View></HomeViewProvider>
   );
 }
 
@@ -312,7 +329,6 @@ const styles = StyleSheet.create({
   avatarPhoto: { height: AVATAR, width: AVATAR },
   capsule: { alignItems: 'center', borderRadius: radius.full, justifyContent: 'center', minHeight: 34, paddingHorizontal: 14 },
   capsuleLabel: { ...brandTokens.typeScale.subheadline, fontWeight: '600' },
-  dashboard: { gap: homeLayout.headerToToday },
   flex: { flex: 1, minWidth: 0 },
   header: { alignItems: 'flex-end', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
   hero: { alignItems: 'center', borderRadius: radius.card, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, overflow: 'hidden', paddingHorizontal: spacing.lg, paddingVertical: 14 },
@@ -320,11 +336,10 @@ const styles = StyleSheet.create({
   heroLabel: { ...brandTokens.typeScale.footnote, fontWeight: '600', opacity: 0.7 },
   heroSubtitle: { ...brandTokens.typeScale.footnote, opacity: 0.75 },
   heroTitle: { ...brandTokens.typeScale.title2, marginTop: 1 },
-  /** sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off; a block that draws nothing adds none. */
-  modules: { gap: homeLayout.sectionGap - HEADER_SLACK },
   notice: { alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   /** Entrenamiento and Nutrición keep the whole gap above them. */
   plainBlock: { marginTop: HEADER_SLACK },
+  reveal: { alignItems: 'center', height: brandTokens.layout.minTouch, justifyContent: 'center', marginBottom: 2, width: brandTokens.layout.minTouch },
   skeleton: { borderRadius: radius.button },
   top: { gap: spacing.md },
   title: { ...brandTokens.typeScale.largeTitle },

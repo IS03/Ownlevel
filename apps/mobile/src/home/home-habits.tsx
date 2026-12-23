@@ -12,6 +12,7 @@ import { homeMetricIcon } from './home-metric-icons';
 import {useMetricPresentations} from '@/metrics/presentation-provider';
 import type { HomeResource } from './home-resource';
 import { StaleNote } from './home-ui';
+import { HIDDEN_LABEL, HiddenValue, isPrivateMetric, useHomePrivacy } from './home-view';
 
 /** Only a server-comparable change carries a neutral direction arrow. */
 export function habitDirection(item: ProgressMetricHabit): string | null {
@@ -24,6 +25,7 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
 }) {
   const { colors } = useOwnlevelTheme();
   const definitions=useMetricPresentations();
+  const privacy = useHomePrivacy();
   const { fontScale, width } = useWindowDimensions();
   // One row's real height (it grows with the text size), so the window shows exactly `limit` rows and a hint of the next.
   const [rowHeight, setRowHeight] = useState<number>(() => Math.max(brandTokens.layout.minTouch, Math.ceil((typography.body.lineHeight + typography.caption.lineHeight) * fontScale)));
@@ -55,9 +57,10 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
       // Monday to today: each metric counts the days it has, out of the days the week has had so far.
       const days = item.coverage.eligible ?? data.completedDays + (data.includesToday ? 1 : 0);
       const coverage = `Promedio · ${item.coverage.registered} de ${days} ${days === 1 ? 'día' : 'días'}`;
-      const arrow = habitDirection(item);
+      const covered = isPrivateMetric(item, privacy);
+      const arrow = covered ? null : habitDirection(item);
       const direction = arrow === '↗' ? '. Subió frente a la semana anterior' : arrow === '↘' ? '. Bajó frente a la semana anterior' : '';
-      return <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={`${item.name}: ${value}. ${coverage}${direction}`}
+      return <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={`${item.name}: ${covered ? HIDDEN_LABEL : value}. ${coverage}${direction}`}
         accessibilityHint="Abre esta métrica en Progreso" key={item.id} onPress={() => onOpen(item.id)}
         onLayout={index === 0 ? event => { const h = Math.ceil(event.nativeEvent.layout.height); if (h !== rowHeight) setRowHeight(h); } : undefined}
         style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
@@ -69,7 +72,7 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
         </View>
         <View style={styles.value}>
           {arrow ? <AppText muted testID={`home-habit-${item.id}-direction`} variant="body">{arrow}</AppText> : null}
-          <AnimatedNumber value={item.average} format={n => formatValue(n, item.unit, item.valueType)} style={styles.number} variant="title2" />
+          {covered ? <HiddenValue variant="title2" /> : <AnimatedNumber value={item.average} format={n => formatValue(n, item.unit, item.valueType)} style={styles.number} variant="title2" />}
         </View>
       </PressFeedback>;
     })}

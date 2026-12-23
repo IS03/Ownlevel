@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { Alert, RefreshControl, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, AppState, RefreshControl, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useMobileApi } from '@/api';
 import { isDeniedRead } from '@/api/resource';
@@ -70,16 +70,37 @@ function sessionAvatarUrl(metadata: Record<string, unknown> | undefined): string
 /** The device is still saying how this account's Inicio is (milliseconds, and already read behind the splash): nothing is drawn or asked for yet. */
 export function HomeScreen({ now }: { now?: () => Date }) {
   const { session } = useMobileAuth();
-  const { snapshot } = useHomePreferences(session?.user.id);
+  const { snapshot, store } = useHomePreferences(session?.user.id);
+  // A failed read is tried again each time Inicio is on screen (reading once is enough: it does nothing once ready).
+  useFocusEffect(useCallback(() => { void store?.load(); }, [store]));
   if (snapshot.status === 'loading') return (
     <ScrollScreen safeAreaEdges={['top', 'left', 'right', 'bottom']} testID="home-hydrating">
       <Skeleton label="Cargando Inicio"><SkeletonRows count={4} /></Skeleton>
     </ScrollScreen>
   );
-  return <HydratedHome now={now} preferences={snapshot.preferences} />;
+  // Unreadable: whether private mode was on is unknown, so Inicio opens covered; one tap shows it.
+  const preferences = snapshot.status === 'unreadable' ? { ...snapshot.preferences, privateMode: true, privateCalories: true } : snapshot.preferences;
+  // Keyed by account: neither its reads nor what it revealed outlive it.
+  return <HydratedHome key={session?.user.id} now={now} preferences={preferences} />;
 }
 
 const currentTime = () => new Date();
+/**
+ * Private mode (D5): what the user asked to see is covered again as soon as Inicio stops being in front of them: another screen or
+ * tab, the app switcher or the background (iOS passes through `inactive` before it takes the switcher's picture), or another
+ * account. It covers what is drawn; it is not a lock.
+ */
+function useReveal() {
+  const [revealed, setRevealed] = useState(false);
+  const cover = useCallback(() => setRevealed(false), []);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => { if (state !== 'active') cover(); });
+    return () => subscription.remove();
+  }, [cover]);
+  useFocusEffect(useCallback(() => cover, [cover]));
+  return { revealed, toggle: useCallback(() => { haptics.selection(); setRevealed(current => !current); }, []) };
+}
+
 function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; preferences: HomePreferences }) {
   const { client } = useMobileApi();
   const { session } = useMobileAuth();
@@ -87,6 +108,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   const router = useRouter();
   const resources = useHomeResources(client, now);
   const { refresh } = resources;
+  const reveal = useReveal();
   const pull = usePullRefresh(refresh);
   const configuration = useNutritionConfiguration(resources.invalidate);
   // Quick load of a daily metric right here (same sheet as Nutrición › Tu día).
@@ -192,6 +214,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
           onRefresh={refresh}
           onStartWorkout={newSession.open}
           preferences={preferences}
+          revealed={reveal.revealed} onReveal={reveal.toggle}
           progressBody={homeResource(resources.progressBody.state)}
           progressRecords={homeResource(resources.progressRecords.state)}
           today={homeResource(resources.today.state)}

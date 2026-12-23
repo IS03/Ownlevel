@@ -19,6 +19,7 @@ jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: mockUser } } }) }));
 jest.mock('@/metrics/presentation-provider', () => ({ useMetricPresentations: () => mockDefinitions }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('./native-segmented', () => jest.requireActual('./native-segmented.tsx'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 
 const definition = (id: string, name: string, sortOrder: number, isActive = true) => ({ id, name, sortOrder, isActive } as unknown as MetricDefinition);
@@ -90,6 +91,28 @@ describe('Ajustes → Inicio', () => {
     const read = await show();
     fireEvent.press(read.getByRole('button', { name: 'Métricas de Inicio' }));
     expect(read.getByText('No hay métricas activas para mostrar.')).toBeTruthy();
+  });
+  it('density is one of two, and large text says it uses Cómoda', async () => {
+    const view = await show();
+    expect(view.getByRole('radio', { name: 'Cómoda' }).props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(view.getByRole('radio', { name: 'Compacta' }));
+    await settle();
+    expect(await stored()).toMatchObject({ density: 'compact' });
+    expect(view.queryByText(/usa siempre Cómoda/u)).toBeNull(); view.unmount();
+    mockFontScale = 2;
+    expect((await show()).getByText(/usa siempre Cómoda/u)).toBeTruthy();
+  });
+  it('private mode is off at first; calories wait for it, and it promises no lock', async () => {
+    const view = await show();
+    const calories = () => view.getByRole('switch', { name: 'Ocultar también calorías' });
+    expect(view.getByRole('switch', { name: 'Ocultar peso y medidas' }).props.value).toBe(false);
+    expect(calories().props).toMatchObject({ disabled: true, value: false });
+    fireEvent(view.getByRole('switch', { name: 'Ocultar peso y medidas' }), 'valueChange', true);
+    await settle();
+    fireEvent(calories(), 'valueChange', true);
+    await settle();
+    expect(await stored()).toMatchObject({ privateMode: true, privateCalories: true });
+    expect(view.getByText(/no reemplaza el bloqueo del teléfono/u)).toBeTruthy();
   });
   it('resets only after confirming', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);

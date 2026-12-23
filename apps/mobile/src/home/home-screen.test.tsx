@@ -10,7 +10,7 @@ import { OwnlevelThemeProvider } from '@/design-system';
 import { onFirstData, resetFirstData } from '@/entry/first-data';
 import { HOME_FOCUS_REFRESH_MS, useHomeResources } from './home-data';
 import { HomeScreen } from './home-screen';
-import { homePreferencesKey, resetHomePreferencesForTests } from './home-preferences-storage';
+import { homePreferencesKey, homePreferencesStore, resetHomePreferencesForTests } from './home-preferences-storage';
 import { sharedHomeRead } from './shared-home-read';
 import { homeProgressHabits, homeProgressBody, homeProgressRecords, homeProgressTraining } from './home-test-fixtures';
 
@@ -77,7 +77,8 @@ jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
 const mockOpenMetric = jest.fn<(id: string) => Promise<void>>();
 // The quick metric sheet (same as Nutrición › Tu día) is covered by its own Nutrition tests.
 jest.mock('./use-home-metric-entry', () => ({ useHomeMetricEntry: () => ({ open: mockOpenMetric, loading: null, error: null, clearError: () => {}, element: null }) }));
-jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'u1', user_metadata: { avatar_url: 'https://lh3.googleusercontent.com/a/p' } } } }) }));
+let mockUserId = 'u1';
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: mockUserId, user_metadata: { avatar_url: 'https://lh3.googleusercontent.com/a/p' } } } }) }));
 jest.mock('@/nutrition/config-provider', () => ({ useNutritionConfiguration: () => ({ controller: { open: mockConfigOpen } }) }));
 jest.mock('@/api', () => ({
   ...jest.requireActual<object>('@/api'),
@@ -148,8 +149,9 @@ const report = { today: '2026-10-10', range: { start: '2026-10-05', end: '2026-1
 let clock = SATURDAY_NIGHT.getTime();
 const now = () => new Date(clock);
 
+const screenElement = () => <OwnlevelThemeProvider initialMode="light"><HomeScreen now={now} /></OwnlevelThemeProvider>;
 async function renderScreen() {
-  const view = render(<OwnlevelThemeProvider initialMode="light"><HomeScreen now={now} /></OwnlevelThemeProvider>);
+  const view = render(screenElement());
   await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
   return view;
 }
@@ -225,6 +227,47 @@ describe('Home screen', () => {
     expect(view.getByTestId('home-screen')).toBeTruthy();
     expect(view.queryByTestId('home-progress')).toBeNull();
     for (const fetcher of allFetchers()) expect(fetcher).toHaveBeenCalledTimes(1);
+    read.mockRestore();
+  });
+
+  it('private mode opens covered, and covers again behind the app switcher, on another screen and for another account', async () => {
+    await resetHomePreferencesForTests('u1', { privateMode: true });
+    const view = await renderScreen();
+    await focus();
+    const covered = () => view.queryByRole('button', { name: 'Mostrar datos ocultos' }) !== null && view.queryAllByText('78,4 kg').length === 0;
+    const reveal = () => { fireEvent.press(view.getByRole('button', { name: 'Mostrar datos ocultos' })); expect(covered()).toBe(false); expect(view.getByText('78,4 kg')).toBeTruthy(); };
+    expect(covered()).toBe(true);
+    // The first press of the app switcher is `inactive`: covered before the background.
+    reveal();
+    act(() => { appStateListeners.slice().forEach(listener => listener('inactive')); });
+    expect(covered()).toBe(true);
+    act(() => { appStateListeners.slice().forEach(listener => listener('active')); });
+    expect(covered()).toBe(true);
+    reveal();
+    act(() => blur());
+    expect(covered()).toBe(true);
+    // By hand too.
+    reveal();
+    fireEvent.press(view.getByRole('button', { name: 'Ocultar datos' }));
+    expect(covered()).toBe(true);
+    reveal();
+    mockUserId = 'u2';
+    await homePreferencesStore('u2', { getItem: async () => JSON.stringify({ privateMode: true }), setItem: async () => undefined }).load();
+    view.rerender(screenElement());
+    expect(covered()).toBe(true);
+    mockUserId = 'u1';
+  });
+
+  it('when the device cannot say whether private mode was on, Inicio opens covered and tries again on focus', async () => {
+    await resetHomePreferencesForTests();
+    const read = jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('locked')).mockResolvedValue(null);
+    const view = await renderScreen();
+    expect(view.getByTestId('home-screen')).toBeTruthy();
+    expect(view.queryByText('78,4 kg')).toBeNull();
+    expect(view.getByTestId('home-nutrition-hidden')).toBeTruthy();
+    await focus();
+    expect(view.getByText('78,4 kg')).toBeTruthy();
+    expect(view.queryByTestId('home-reveal')).toBeNull();
     read.mockRestore();
   });
 
