@@ -149,13 +149,13 @@ describe('Nutrition panorama and topic histories', () => {
     expect(view.queryByText('0 g')).toBeNull();
   });
 
-  it('keeps historical zero labels exact and preserves a positive value below display precision', () => {
+  it('labels a day within 5 % of its own target or expenditure, and preserves a positive value below display precision', () => {
     const exact = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-02' });
     exact.days[0] = { ...exact.days[0]!, targetDeviationKcal: 0, energyBalanceKcal: 0 };
     const targets = wrap(<NutritionTopicContent section="targets" report={exact} onDate={jest.fn()} />);
-    expect(targets.getByText('Exacto')).toBeTruthy();
+    expect(targets.getAllByText('Igual al objetivo (±5 %)').length).toBeGreaterThan(0);
     const balance = wrap(<NutritionTopicContent section="balance" report={exact} onDate={jest.fn()} />);
-    expect(balance.getByText('Balance cero')).toBeTruthy();
+    expect(balance.getAllByText('Neutro (±5 %)').length).toBeGreaterThan(0);
 
     const macro = reportFixture();
     macro.days = macro.days.map(day => ({ ...day, nutrients: { ...day.nutrients, protein: { ...day.nutrients.protein, value: 0.04 } } }));

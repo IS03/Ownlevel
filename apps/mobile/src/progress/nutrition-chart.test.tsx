@@ -275,7 +275,7 @@ describe('#519 · selector Calorías / Proteína', () => {
     expect(view.getByTestId('nutrition-chart-reference-plot')).toBeTruthy();
     expect(view.getByTestId('nutrition-chart-reference-2026-07-01-bar').props.accessibilityState.selected).toBe(true);
     expect(within(view.getByTestId('nutrition-chart-inspection')).getByText('100 g')).toBeTruthy();
-    expect(view.getByLabelText(/^Proteína · Comparación/).props.accessibilityRole).toBe('adjustable');
+    expect(view.getByLabelText(/^Proteína · B · Referencia/).props.accessibilityRole).toBe('adjustable');
     expect(StyleSheet.flatten(view.getByTestId('nutrition-chart-reference-plot').props.style).minHeight).toBeGreaterThanOrEqual(44);
     spy.mockRestore();
   });
@@ -346,7 +346,9 @@ it('never replaces a lost reference selection with the current average, and offe
   const r = daily(), reference = daily();
   r.summary.metrics.calories = { value: 7777, denominator: 2, partialDays: 0 };
   const view = renderNative(tree(r, reference)); await flush();
-  pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-10-01-bar'));
+  // Same length: one paired plot. Its date belongs to A until B is chosen.
+  pressFittedMark(view.getByTestId('nutrition-chart-paired-2026-10-01-bar'));
+  fireEvent.press(within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }));
   view.rerender(tree(r)); await flush();
   expect(within(view.getByTestId('nutrition-chart-readout')).getByText('Sin lectura')).toBeTruthy();
   expect(within(view.getByTestId('nutrition-chart-readout')).queryByText('7.777 kcal')).toBeNull();

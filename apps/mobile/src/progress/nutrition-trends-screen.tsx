@@ -9,9 +9,9 @@ import { AnimatedNumber, AppIcon, AppText, Button, UnavailableState, spacing, ty
 import { PeriodReading } from './period-reading';
 import { ProgressScroll } from './progress-scroll';
 import type { DateRange } from './progress-range';
-import { nutritionRangeLabel } from './nutrition-topic-comparison';
+import { NutritionTopicComparison, nutritionRangeLabel } from './nutrition-topic-comparison';
 import { useProgressRange } from './progress-range-context';
-import { PRESET_LABELS, formatDelta, formatValue } from './progress-format';
+import { PRESET_LABELS, formatValue } from './progress-format';
 import { ProgressRow } from './progress-row';
 import { useProgressResource } from './use-progress-resource';
 import { useCachedRead } from '@/api/use-cached-read';
@@ -71,7 +71,7 @@ type InspectionProps = { selection: NutritionInspection; onSelect: (next: Nutrit
 const NO_DAILY_EQUIVALENT = 'La portada promedia los días completos de ese intervalo y este gráfico muestra cada día: no hay un dato equivalente para seleccionar.';
 function ReportContent({ report, reference, referenceRange, selection, onSelect, portada, nutrient, onNutrient, stages, onStages, onCompare }: { report: NutritionReport; reference?: NutritionReport; referenceRange?: DateRange } & InspectionProps) {
   const router = useRouter();
-  const { compareOn, compareText } = useProgressRange();
+  const { compareOn } = useProgressRange();
   const section = nutritionSection(useLocalSearchParams().section);
   const openDate = (date: string) => { const href = nutritionChartDayHref(date, section); if (href) router.push(href); };
   const { width, fontScale, onLayout } = useMeasuredWidth();
@@ -83,15 +83,11 @@ function ReportContent({ report, reference, referenceRange, selection, onSelect,
   </>;
   const figures = (['calories', 'protein'] as const).map((key, i) => {
     const stat = report.summary.metrics[key], unit = i === 0 ? 'kcal' : 'g';
-    const previous = reference?.summary.metrics[key].value;
     const targetStat = report.summary.metrics[i === 0 ? 'targetCalories' : 'targetProtein'];
     const value = stat.value === null ? null : formatValue(stat.value, i === 0 ? null : 'g', 'integer');
     const target = targetStat.value === null ? null : `${formatValue(targetStat.value, unit, 'integer')} (${targetStat.denominator} ${targetStat.denominator === 1 ? 'día' : 'días'})`;
-    // The reference value keeps its unit; the difference is between the two rounded daily averages, as before.
-    const spokenVersus = compareOn && reference ? previous === null || previous === undefined ? 'sin dato'
-      : `${formatValue(previous, unit, 'integer')}${stat.value !== null ? `, diferencia ${formatDelta(Math.round(stat.value) - Math.round(previous), unit, 'integer')}` : ''}` : null;
     const name = i === 0 ? 'Calorías' : 'Proteína';
-    const label = `${name}: ${value === null ? 'sin dato' : `${formatValue(stat.value, unit, 'integer')} por día`}${target ? `. Objetivo histórico promedio ${target}` : ''}${spokenVersus ? `. ${compareText}: ${spokenVersus}` : ''}`;
+    const label = `${name}: ${value === null ? 'sin dato' : `${formatValue(stat.value, unit, 'integer')} por día`}${target ? `. Objetivo histórico promedio ${target}` : ''}`;
     return { key, value, number: stat.value, format: (n: number) => formatValue(n, i === 0 ? null : 'g', 'integer'), caption: i === 0 ? 'kcal por día' : 'proteína por día', label };
   });
   const stacked = !figuresFitInRow({ texts: figures.map(f => f.value ?? '—'), width, fontScale, variant: 'heroNumber' });
@@ -117,19 +113,9 @@ function ReportContent({ report, reference, referenceRange, selection, onSelect,
             </View>
           ))}
         </View>
-        {compareOn && reference ? <View testID="nutrition-comparison-table">
-          {[{name:'Este período', data:report}, {name:compareText ? `Anterior · ${compareText}` : 'Anterior', data:reference}].map(row => <View key={row.name} accessible
-            accessibilityLabel={`${row.name}. ${daysText(row.data)}. Calorías: ${formatValue(row.data.summary.metrics.calories.value, 'kcal', 'integer')}. Proteína: ${formatValue(row.data.summary.metrics.protein.value, 'g', 'integer')}.`}
-            style={{paddingVertical:spacing.sm, gap:spacing.xs}}>
-            <View style={[styles.primary, stacked && styles.stacked]}>
-              <AppText variant="footnote" style={styles.grow}>{row.name}</AppText>
-              <AppText numeric variant="footnote">{formatValue(row.data.summary.metrics.calories.value, 'kcal', 'integer')} · {formatValue(row.data.summary.metrics.protein.value, 'g', 'integer')}</AppText>
-            </View>
-            <AppText muted variant="caption">{daysText(row.data)}</AppText>
-          </View>)}
-        </View> : <AppText muted numeric variant="footnote">{daysText(report)}</AppText>}
-
+        {compareOn && reference ? null : <AppText muted numeric variant="footnote">{daysText(report)}</AppText>}
       </View>
+      {compareOn && reference ? <NutritionTopicComparison section="overview" report={report} reference={reference} /> : null}
       {portada ? <PortadaPointNote point={portada} matched={false} reason={NO_DAILY_EQUIVALENT} /> : null}
       <NutritionChart report={report} reference={reference} selection={selection} onSelect={onSelect} onDate={openDate} nutrient={nutrient} onNutrient={onNutrient} stages={stages} onStages={onStages} />
       <NutritionTopics report={report} timing={<TimingEntry />} onCompare={onCompare} />
@@ -179,9 +165,9 @@ function ReportWithReference({ report, referenceRange, selection, onSelect, refr
   );
 }
 /** The comparison goes with the report on screen: a previous report is never set against the new reference. */
-function HeldReport({ compares, ...props }: { compares: boolean } & Omit<ComponentProps<typeof ReportWithReference>, 'referenceRange'>) {
+function HeldReport(props: Omit<ComponentProps<typeof ReportWithReference>, 'referenceRange'>) {
   const { compare } = useProgressRange();
-  return <ReportWithReference {...props} referenceRange={compares ? compare ?? undefined : undefined} />;
+  return <ReportWithReference {...props} referenceRange={compare ?? undefined} />;
 }
 function NutritionReportResource() {
   const { client } = useMobileApi(),
@@ -233,7 +219,6 @@ function NutritionReportResource() {
             <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada de este período." onRetry={() => void refresh()} />
           ) : null}
           <HeldReport
-            compares={section !== 'coverage'}
             onCompare={() => setOpenCompare(true)} refreshRevision={referenceRevision}
             report={data}
             selection={selection} onSelect={onSelect} portada={portada} nutrient={nutrient} onNutrient={setNutrient} stages={stages} onStages={setStages}

@@ -6,6 +6,7 @@ import { isDeniedRead } from '@/api/resource';
 import { PullRefreshControl, LinkRow, AppText, Button, Heading, Surface, UnavailableState, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 import { useMobileApi } from '@/api';
 import { REPORT_PRESETS, type NutritionReport, type ReportDailyRow, type ReportMetric, type ReportQuery, type ReportStatistic } from '@/api/nutrition-report';
+import { tallyNutritionDays } from '@/progress/nutrition-history-model';
 import { useNutritionReportResource } from './report-resource';
 import { amount, displayNutritionDate, inputNutritionDate, nutritionToday, parseInputNutritionDate, shiftNutritionDate } from './day-format';
 
@@ -40,6 +41,7 @@ function Evolution({report}:{report:NutritionReport}) {
 }
 export function NutritionReportSummary({report,onDate}:{report:NutritionReport;onDate:(date:string)=>void}) {
   const {summary,coverage}=report;
+  const {target,balance}=tallyNutritionDays(report.days);
   return <View style={styles.section}>
     {report.status==='partial'?<AppText>Reporte con cobertura parcial</AppText>:null}
     {report.range.preset!==report.range.requested.period?<AppText>Mostrando {labels[report.range.preset]}.</AppText>:null}
@@ -50,8 +52,8 @@ export function NutritionReportSummary({report,onDate}:{report:NutritionReport;o
       <AppText muted>Promedios sobre días finalizados con datos. Hoy queda fuera del resumen.</AppText>
       {(['calories','targetCalories','targetDeviation','expenditure','balance'] as ReportMetric[]).map(k=><Statistic key={k} label={`${metricLabels[k]} promedio`} stat={summary.metrics[k]} metric={k}/>)}
       <Statistic label="Balance acumulado" metric="balance" stat={summary.accumulatedBalance}/>
-      <AppText muted>Objetivo: {summary.belowTargetDays} por debajo · {summary.exactTargetDays} iguales · {summary.aboveTargetDays} por encima.</AppText>
-      <AppText muted>Balance: {summary.deficitDays} déficit · {summary.neutralDays} neutros · {summary.surplusDays} superávit.</AppText>
+      <AppText muted>Objetivo: {target.below} por debajo · {target.near} iguales (±5 %) · {target.above} por encima.</AppText>
+      <AppText muted>Balance: {balance.below} déficit · {balance.near} neutros (±5 %) · {balance.above} superávit.</AppText>
       {summary.goalStages.length>0?<AppText>Etapas: {summary.goalStages.join(', ')}</AppText>:null}
     </Surface>
     <Surface style={styles.section}><Heading level={2}>Macros</Heading>

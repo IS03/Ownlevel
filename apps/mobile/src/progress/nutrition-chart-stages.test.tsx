@@ -153,8 +153,9 @@ describe('#531 · Etapas en el gráfico de Nutrición', () => {
     const plain = withStages(reportFixture({ period: 'custom', from: '2026-09-25', to: '2026-10-04' }), () => null);
     const view = render(tree(plain, daily())); await flush();
     fireEvent.press(chip(view));
-    expect(view.queryByTestId('nutrition-chart-current-stage-names', H)).toBeNull();
-    expect(view.getByTestId('nutrition-chart-reference-stage-name-2026-09-25', H)).toBeTruthy();
+    expect(view.queryByTestId('nutrition-chart-paired-stage-names', H)).toBeNull();
+    fireEvent.press(within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }));
+    expect(view.getByTestId('nutrition-chart-paired-stage-name-2026-09-25', H)).toBeTruthy();
   });
   it.each(['light', 'dark'] as const)('large text in %s: names stay one line as wide as their run, bars keep 44 pt and the scroll', async mode => {
     const rn = jest.requireActual<typeof import('react-native')>('react-native');
@@ -214,9 +215,9 @@ describe('#531 · el desglose del bloque es accesible', () => {
     const view = render(tree(daily(), reference)); await flush();
     fireEvent.press(chip(view));
     const bar = view.getByTestId(`nutrition-chart-reference-${blocks[1].start}-bar`);
-    expect(bar.props.accessibilityLabel).toMatch(/Etapas del bloque: Volumen, 7 días, Comparación · /);
+    expect(bar.props.accessibilityLabel).toMatch(/Etapas del bloque: Volumen, 7 días, B · Referencia/);
     pressFittedMark(bar);
-    expect(region(view)).toMatch(/, Comparación · .+, Etapas del bloque: Volumen, 7 días$/);
+    expect(region(view)).toMatch(/, B · Referencia, Etapas del bloque: Volumen, 7 días$/);
     // A (daily) still says each day's stage, not a block breakdown.
     expect(view.getByTestId('nutrition-chart-current-2026-09-25-bar').props.accessibilityLabel).toContain('Etapa: Volumen');
     expect(view.getByTestId('nutrition-chart-current-2026-09-25-bar').props.accessibilityLabel).not.toContain('Etapas del bloque');

@@ -6,7 +6,7 @@ import { AppIcon, AppText, ChipGroup, Heading, LinkRow, PressFeedback, brandToke
 import { haptics } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { inputNutritionDate as date } from '@/nutrition/day-format';
-import { buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, type NutritionGrouping, type NutritionHistoryGroup } from './nutrition-history-model';
+import { balanceMatch, buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, targetMatch, type NutritionGrouping, type NutritionHistoryGroup } from './nutrition-history-model';
 import { NutritionReportDays } from './nutrition-report-details';
 import type { NutritionSection } from './nutrition-sections';
 import { nutritionDifference as signed, nutritionValue as value } from './nutrition-values';
@@ -18,7 +18,7 @@ export type NutritionMacro = 'protein' | 'carbs' | 'fat';
 type Filter = 'all' | 'data' | 'partial' | 'missing';
 const GROUPINGS = [{ value: 'day', label: 'Día' }, { value: 'week', label: 'Semana' }, { value: 'month', label: 'Mes' }] as const;
 const FILTERS = [{ value: 'all', label: 'Todos' }, { value: 'data', label: 'Con dato' }, { value: 'partial', label: 'Parciales' }, { value: 'missing', label: 'Sin dato' }] as const;
-const SIDES = [{ value: 'A', label: nutritionSideLabel.A }, { value: 'B', label: nutritionSideLabel.B }] as const;
+const SIDES = [{ value: 'A', label: 'A' }, { value: 'B', label: 'B' }] as const;
 const monthFormat = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const count = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
 const groupRange = ({ start, end }: NutritionHistoryGroup) => start === end ? date(start) : `${date(start)} – ${date(end)}`;
@@ -35,8 +35,8 @@ function TopicDay({ day, section, nutrient, onDate }: {
   const partial = input.status === 'partial';
   const amount = section === 'macros' || section === 'protein' ? value(input.value, 'g')
     : section === 'balance' ? signed(day.energyBalanceKcal) : value(input.value, 'kcal');
-  const note = section === 'balance' ? day.energyBalanceKcal === 0 ? 'Balance cero' : null
-    : section === 'targets' && day.targetDeviationKcal === 0 ? 'Exacto' : null;
+  const note = section === 'balance' ? balanceMatch(day) === 'near' ? 'Neutro (±5 %)' : null
+    : section === 'targets' && targetMatch(day) === 'near' ? 'Igual al objetivo (±5 %)' : null;
   const detail = section === 'protein' ? `Objetivo: ${value(day.targetProteinG, 'g')}${partial ? ' · suma parcial' : ''}`
     : section === 'targets' ? `Objetivo: ${value(day.targetCalories, 'kcal')} · diferencia ${signed(day.targetDeviationKcal)}${partial ? ' · calorías parciales' : ''}`
     : section === 'balance' ? `Registradas: ${value(input.value, 'kcal')} · gasto estimado: ${value(day.expenditureKcal, 'kcal')}${partial ? ' · calorías parciales' : ''}`
@@ -136,9 +136,9 @@ export function NutritionTopicHistory({ section, report, reference, macro, onDat
   return <View style={styles.section} testID="nutrition-topic-history">
     <Heading level={2}>Registros del período</Heading>
     {reference ? <>
-      <ChipGroup accessibilityLabel="Período de los registros nutricionales" value={activeSide} options={SIDES}
-        onChange={setSide} />
-      <AppText numeric muted variant="footnote">{nutritionRangeLabel(active.range)}</AppText>
+      <Selector accessibilityLabel="Período de los registros nutricionales" value={activeSide} options={SIDES}
+        onChange={next => { haptics.selection(); setSide(next); }} />
+      <AppText numeric muted variant="footnote">{nutritionSideLabel[activeSide]} · {nutritionRangeLabel(active.range)}</AppText>
     </> : null}
     <Selector accessibilityLabel="Agrupar historial nutricional" value={grouping} options={GROUPINGS}
       onChange={next => { haptics.selection(); setGrouping(next); setRegrouped(true); reset(); }} />

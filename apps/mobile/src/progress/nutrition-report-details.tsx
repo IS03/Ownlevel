@@ -8,6 +8,7 @@ import {
 } from '@/api/nutrition-report';
 import { AppIcon, AppText, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion, type AppIconName } from '@/design-system';
 import { haptics } from '@/platform/haptics';
+import { tallyNutritionDays } from './nutrition-history-model';
 import { nutritionValue, nutritionDifference } from './nutrition-values';
 import { formatDelta, formatValue } from './progress-format';
 import { ProgressRow } from './progress-row';
@@ -157,6 +158,7 @@ export function NutritionReportDetails({ report, onDate }: { report: NutritionRe
   const [daily, setDaily] = useState(false), [blocks, setBlocks] = useState(false);
   const { summary: s, coverage: c } = report;
   const byDate = new Map(report.days.map(d => [d.date, d]));
+  const { target: t, balance: b } = tallyNutritionDays(report.days);
   // Only nutrients that are missing somewhere get a word; complete coverage needs none.
   const gaps = REPORT_NUTRIENTS.filter(k => c.nutrients[k].partialDays || c.nutrients[k].unknownDays);
   return <>
@@ -177,13 +179,13 @@ export function NutritionReportDetails({ report, onDate }: { report: NutritionRe
         <View style={styles.grow}><AppText>Proteína cumplida</AppText><AppText muted variant="caption">Días con el objetivo de proteína alcanzado</AppText></View>
         <AppText numeric variant="headline">{s.proteinHitDays} de {s.proteinComparableDays}</AppText>
       </ProgressRow>
-      <ProgressRow label={`Respecto del objetivo: ${s.belowTargetDays} por debajo, ${s.exactTargetDays} iguales, ${s.aboveTargetDays} por encima`}>
+      <ProgressRow label={`Respecto del objetivo: ${t.below} por debajo, ${t.near} iguales con un margen de 5 %, ${t.above} por encima`}>
         <View style={styles.grow}><AppText>Respecto del objetivo</AppText>
-          <AppText muted numeric variant="caption">{s.belowTargetDays} por debajo · {s.exactTargetDays} iguales · {s.aboveTargetDays} por encima</AppText></View>
+          <AppText muted numeric variant="caption">{t.below} por debajo · {t.near} iguales (±5 %) · {t.above} por encima</AppText></View>
       </ProgressRow>
       <ProgressRow label={`Balance acumulado: ${signed(s.accumulatedBalance.value)}`}>
         <View style={styles.grow}><AppText>Balance acumulado</AppText>
-          <AppText muted numeric variant="caption">{s.deficitDays} con déficit · {s.neutralDays} neutros · {s.surplusDays} con superávit</AppText></View>
+          <AppText muted numeric variant="caption">{b.below} con déficit · {b.near} neutros (±5 %) · {b.above} con superávit</AppText></View>
         <AppText numeric variant="headline">{signed(s.accumulatedBalance.value)}</AppText>
       </ProgressRow>
       {s.goalStages.length ? <ProgressRow label={`Etapa: ${s.goalStages.join(', ')}`}>

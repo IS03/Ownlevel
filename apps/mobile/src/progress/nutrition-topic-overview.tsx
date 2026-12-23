@@ -5,10 +5,9 @@ import { AnimatedNumber, AppText, Heading, spacing, useOwnlevelTheme } from '@/d
 import { inputNutritionDate as date } from '@/nutrition/day-format';
 import { FittedChart, type FittedPoint } from './fitted-chart';
 import { ChartReadout, type ChartReading } from './chart-reading';
-import { buildNutritionHistoryGroups, defaultNutritionGrouping, summarizeNutritionRows } from './nutrition-history-model';
+import { buildNutritionHistoryGroups, defaultNutritionGrouping, pairsByPosition, summarizeNutritionRows, tallyNutritionDays } from './nutrition-history-model';
 import type { NutritionMacro } from './nutrition-topic-history';
 import { nutritionDifference as signed, nutritionValue as value } from './nutrition-values';
-import { daysBetween } from './progress-range';
 import { nutritionRangeLabel, nutritionSideLabel, NutritionTopicComparison } from './nutrition-topic-comparison';
 
 type Section = 'protein' | 'targets' | 'balance' | 'macros';
@@ -51,6 +50,7 @@ export function NutritionTopicOverview({ section, report, reference, macro, macr
   section: Section; report: NutritionReport; reference?: NutritionReport; macro: NutritionMacro; macroControl?: ReactNode;
 }) {
   const s = report.summary, m = s.metrics;
+  const tally = tallyNutritionDays(report.days);
   const measure = (label: string, stat: ReportStatistic, unit: 'g' | 'kcal', difference = false) => ({
     label, number: stat.value, format: (n: number) => difference ? signed(n) : value(n, unit), detail: daysUsed(stat),
   });
@@ -75,17 +75,18 @@ export function NutritionTopicOverview({ section, report, reference, macro, macr
           measure('Gasto estimado por día', m.expenditure, 'kcal'),
         ]} />
         <Distribution label="Frente al objetivo de cada fecha" denominator={m.targetDeviation.denominator} parts={[
-          { label: 'Por debajo', count: s.belowTargetDays }, { label: 'Exacto', count: s.exactTargetDays }, { label: 'Por encima', count: s.aboveTargetDays },
+          { label: 'Por debajo', count: tally.target.below }, { label: 'Iguales (±5 %)', count: tally.target.near }, { label: 'Por encima', count: tally.target.above },
         ]} />
+        <AppText muted variant="footnote">Iguales: hasta 5 % por encima o por debajo del objetivo de ese día.</AppText>
       </> : section === 'balance' ? <>
         <Figures items={[
           measure('Balance acumulado estimado', s.accumulatedBalance, 'kcal', true),
           measure('Balance estimado por día', m.balance, 'kcal', true),
         ]} />
         <Distribution label="Balance estimado" denominator={m.balance.denominator} parts={[
-          { label: 'Déficit', count: s.deficitDays }, { label: 'Balance cero', count: s.neutralDays }, { label: 'Superávit', count: s.surplusDays },
+          { label: 'Déficit', count: tally.balance.below }, { label: 'Neutros (±5 %)', count: tally.balance.near }, { label: 'Superávit', count: tally.balance.above },
         ]} />
-        <AppText muted variant="footnote">Calorías registradas menos el gasto estimado de cada fecha.</AppText>
+        <AppText muted variant="footnote">Calorías registradas menos el gasto estimado de cada fecha. Neutros: hasta 5 % de ese gasto.</AppText>
       </> : <>
         <Figures items={(Object.keys(MACROS) as NutritionMacro[]).map(key => measure(MACROS[key], m[key], 'g'))} />
         <AppText muted variant="footnote">Promedio por día con dato. Cada nutriente usa sus propios registros.</AppText>
@@ -131,14 +132,8 @@ const groupingLabel = { day: 'por día', week: 'promedio diario por semana', mon
 const hasPoints = (series: TopicSeries) => series.data.some(({ point }) => point.value !== null || point.companion?.value != null);
 
 /** Only pair calendar buckets if their relative positions and widths actually match. */
-function canPair(a: TopicSeries, b: TopicSeries) {
-  return a.range.days === b.range.days && a.grouping === b.grouping && a.data.length === b.data.length &&
-    a.data.every(({ point }, index) => {
-      const other = b.data[index]!.point;
-      return daysBetween(a.range.start, point.start) === daysBetween(b.range.start, other.start) &&
-        daysBetween(point.start, point.end) === daysBetween(other.start, other.end);
-    });
-}
+const canPair = (a: TopicSeries, b: TopicSeries) => a.grouping === b.grouping
+  && pairsByPosition(a.range, a.data.map(({ point }) => point), b.range, b.data.map(({ point }) => point));
 
 function TopicChartPanel({ series, title, chartID, unit, bounds, color }: {
   series: TopicSeries; title: string; chartID: string; unit: 'g' | 'kcal'; bounds?: { low: number; high: number }; color?: string;
@@ -172,7 +167,7 @@ function TopicEvolution({ section, report, reference, macro }: {
       point: { ...point, companion: other.point, text: `A: ${point.text}. B: ${other.point.text}` },
       reading: {
         title: `Tramo ${index + 1} de ${a.data.length}`,
-        value: `A · ${reading.value}   B · ${other.reading.value}`,
+        value: `A · ${reading.value}\nB · ${other.reading.value}`,
         detail: `A · ${reading.title}: ${reading.detail}. B · ${other.reading.title}: ${other.reading.detail}.`,
         note: [reading.note ? `A · ${reading.note}` : null, other.reading.note ? `B · ${other.reading.note}` : null].filter(Boolean).join(' · '),
       },
@@ -188,7 +183,7 @@ function TopicEvolution({ section, report, reference, macro }: {
     {b && bounds ? <>
       {values.length > 0 ? <AppText numeric muted variant="footnote">Escala común · {axisValue(bounds.low)} – {axisValue(bounds.high)}</AppText> : null}
       {paired ? <>
-        <AppText muted variant="footnote">Tramos por posición dentro de cada período · {groupingLabel[a.grouping]}</AppText>
+        <AppText muted variant="footnote">Tramos por posición: A a la izquierda, B a la derecha · {groupingLabel[a.grouping]}</AppText>
         <AppText numeric variant="footnote" style={{ color: colors.primary }}>{nutritionSideLabel.A} · {nutritionRangeLabel(a.range)}</AppText>
         <AppText numeric muted variant="footnote">{nutritionSideLabel.B} · {nutritionRangeLabel(b.range)}</AppText>
         <TopicChartPanel key={`${b.range.start}|${b.range.end}`} series={paired} unit={unit} title={`${title}, A y B por posición`}
