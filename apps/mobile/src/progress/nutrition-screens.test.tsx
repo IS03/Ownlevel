@@ -53,6 +53,15 @@ const failure = {
   meta: { durationMs: 1, httpStatus: null, outcome: 'unavailable' },
 };
 const query = { period: 'custom' as const, from: '2026-10-01', to: TODAY };
+/** Equal lengths share one plot keyed by the date of A; the A | B control picks whose date and meals it opens. */
+const pressPairedB = (view: ReturnType<typeof wrap>) => {
+  pressFittedMark(view.getByTestId('nutrition-chart-paired-2026-10-01-bar'));
+  fireEvent.press(within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }));
+};
+const pairedB = (view: ReturnType<typeof wrap>) => ({
+  day: view.getByTestId('nutrition-chart-paired-2026-10-01-bar').props.accessibilityState.selected,
+  side: within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }).props.accessibilityState.checked,
+});
 const comparing: ProgressRangeState = { unit: 'month', anchor: TODAY, custom: null, compare: { kind: 'previous' } };
 function report(q: ReportQuery = query) {
   const r = reportFixture(q),
@@ -226,11 +235,11 @@ describe('Progress Nutrition', () => {
 
     expect(view.getByTestId('nutrition-topic-comparison')).toBeTruthy();
     const side = (name: string) => view.getByRole('radio', { name });
-    expect(side('A · Período elegido').props.accessibilityState).toMatchObject({ checked: true });
-    expect(side('B · Referencia').props.accessibilityState).toMatchObject({ checked: false });
+    expect(side('A').props.accessibilityState).toMatchObject({ checked: true });
+    expect(side('B').props.accessibilityState).toMatchObject({ checked: false });
     expect(view.getByTestId('nutrition-topic-chart-paired')).toBeTruthy();
-    fireEvent.press(side('B · Referencia'));
-    expect(side('B · Referencia').props.accessibilityState).toMatchObject({ checked: true });
+    fireEvent.press(side('B'));
+    expect(side('B').props.accessibilityState).toMatchObject({ checked: true });
     expect(view.getByTestId('nutrition-topic-chart-paired')).toBeTruthy();
     expect(mockReport).toHaveBeenCalledTimes(reads);
   });
@@ -277,7 +286,7 @@ describe('Progress Nutrition', () => {
     expect(group('Semana').props.accessibilityState).toMatchObject({ checked: true });
     expect(group('Con dato').props.accessibilityState).toMatchObject({ checked: true });
 
-    fireEvent.press(view.getByRole('radio', { name: 'B · Referencia' }));
+    fireEvent.press(view.getByRole('radio', { name: 'B' }));
     expect(group('Semana').props.accessibilityState).toMatchObject({ checked: true });
     expect(group('Con dato').props.accessibilityState).toMatchObject({ checked: true });
     fireEvent.press(view.getByTestId('nutrition-history-week-2026-09-01'));
@@ -325,16 +334,60 @@ describe('Progress Nutrition', () => {
     const view = wrap(<NutritionTrendsScreen />, initial);
     await flush();
     expect(mockReport).toHaveBeenCalledWith(mockClient, { period: 'custom', from: '2026-09-01', to: '2026-09-02' });
-    expect(within(view.getByTestId('nutrition-comparison-table')).getByText('2.195 kcal · 156 g')).toBeTruthy();
-    expect(view.getByTestId('nutrition-progress-calories').props.accessibilityLabel).toMatch(/^Calorías: 2.556 kcal por día\. .*1–2 sep: 2.195 kcal, diferencia \+361 kcal$/);
-    expect(view.getByTestId('nutrition-progress-protein').props.accessibilityLabel).toMatch(/1–2 sep: 156 g, diferencia \+1 g$/);
-    expect(within(view.getByTestId('nutrition-comparison-table')).getByText('Promedio de 1 día con dato')).toBeTruthy();
+    // The difference is on screen, over the unrounded daily averages, each with its own days.
+    const table = within(view.getByTestId('nutrition-comparison-table'));
+    expect(table.getByText('B · 2.195 kcal por día · 1 día con dato')).toBeTruthy();
+    expect(table.getByText('A − B · +361 kcal por día')).toBeTruthy();
+    expect(table.getByText('A − B · +0,42 g por día')).toBeTruthy();
+    expect(table.getByText(/^A · \d de \d días? finalizados? con registro$/)).toBeTruthy();
+    expect(table.getByText(/^B · \d de \d días? finalizados? con registro$/)).toBeTruthy();
     fireEvent.press(view.getByRole('button', { name: 'Cómo leer el gráfico' }));
     expect(view.getByText(/sin emparejar posiciones/)).toBeTruthy();
 
     expect(view.queryByTestId('nutrition-chart-reference-2-gap')).toBeNull();
     expect(within(view.getByTestId('nutrition-chart-series-reference')).getAllByTestId(/^nutrition-chart-reference-.*-(bar|gap)$/)).toHaveLength(2);
     expect(view.getByTestId('nutrition-chart-reference-2026-09-01-bar')).toBeTruthy();
+  });
+  it('pairs equal lengths in one plot, reads both dates at once and opens the meals of the chosen side', async () => {
+    const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    expect(view.queryByTestId('nutrition-chart-series-reference')).toBeNull();
+    pressFittedMark(view.getByTestId('nutrition-chart-paired-2026-10-02-bar')); // A has no data that day, B does
+    const reading = within(view.getByTestId('nutrition-chart-readout'));
+    expect(reading.getByText('Día 2 de 4')).toBeTruthy();
+    expect(reading.getByText(/^A · Sin dato\s+B · [\d.]+ kcal$/)).toBeTruthy();
+    expect(reading.getByText(/02\/10\/2026.*02\/09\/2026/)).toBeTruthy();
+    fireEvent.press(within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }));
+    fireEvent.press(view.getByRole('button', { name: /^Ver comidas de ese día/ }));
+    expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/nutrition', params: { date: '2026-09-02', fromProgressNutrition: '1' } });
+  });
+  it('without a bar the reading names both averages, and clearing one keeps the chosen side', async () => {
+    const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    const both = () => within(view.getByTestId('nutrition-chart-readout')).getByText(/^A · 2\.556 kcal\s+B · 2\.195 kcal$/);
+    expect(both()).toBeTruthy();
+    pressPairedB(view);
+    fireEvent.press(view.getByRole('button', { name: 'Quitar selección del gráfico' }));
+    expect(pairedB(view)).toEqual({ day: false, side: true });
+    expect(both()).toBeTruthy();
+  });
+  it('warns on the landing when a target changed between A and B, and stays quiet when it did not', async () => {
+    const goal = (b: number) => mockReport.mockImplementation(async (_c, q) => {
+      const r = report(q); r.days = r.days.map(d => ({ ...d, targetCalories: q.from?.startsWith('2026-09') ? b : 2000, targetProteinG: 120 })); return ok(r);
+    });
+    goal(2200);
+    const changed = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    expect(changed.getByTestId('nutrition-comparison-goals-changed')).toBeTruthy();
+    changed.unmount(); clearConfirmedReads(mockClient as never); goal(2000);
+    const same = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    expect(same.getByTestId('nutrition-comparison-table')).toBeTruthy();
+    expect(same.queryByTestId('nutrition-comparison-goals-changed')).toBeNull();
+  });
+  it('«Qué datos hay» shows the coverage of B as data, without subtracting it', async () => {
+    mockParams = { section: 'coverage' };
+    const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
+    const table = within(view.getByTestId('nutrition-coverage-comparison'));
+    expect(table.getByText('B · 01/09/2026 – 04/09/2026')).toBeTruthy();
+    expect(table.getAllByText(/^B · .*con dato/)).toHaveLength(4);
+    expect(table.queryByText(/A − B/)).toBeNull();
   });
   it('keeps A visible when B fails, and never presents a failed A as empty', async () => {
     mockReport.mockImplementation(async (_c, q) => (q.from?.startsWith('2026-09') ? failure : ok(report(q))));
@@ -347,7 +400,7 @@ describe('Progress Nutrition', () => {
     expect(view.queryByRole('button', { name: /^Ver comidas de ese día/ })).toBeNull();
     mockReport.mockImplementation(async (_c, q) => ok(report(q)));
     fireEvent.press(within(view.getByTestId('nutrition-comparison-error')).getByRole('button', { name: 'Reintentar' })); await flush();
-    expect(view.getByTestId('nutrition-chart-reference-2026-09-01-bar')).toBeTruthy();
+    expect(view.getByTestId('nutrition-chart-paired-2026-10-01-bar')).toBeTruthy();
     view.unmount();
     // A new visit outside the reuse window (a retained reading would be shown, marked by its time).
     clearConfirmedReads(mockClient as never);
@@ -362,7 +415,7 @@ describe('Progress Nutrition', () => {
     const initial = { reports: mockReport.mock.calls.length, timing: mockTiming.mock.calls.length };
     expect(initial).toEqual({ reports: 2, timing: 1 });
 
-    pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-09-01-bar'));
+    pressPairedB(view);
     expect(mockPush).not.toHaveBeenCalled();
     fireEvent.press(view.getByRole('button', { name: /^Ver comidas de ese día/ }));
     expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/nutrition', params: { date: '2026-09-01', fromProgressNutrition: '1' } });
@@ -370,7 +423,7 @@ describe('Progress Nutrition', () => {
     view.rerender(tree(<><NutritionTrendsScreen /><ReturnToNutritionChart /></>, comparing)); await flush();
     fireEvent.press(view.getByRole('button', { name: 'Volver al gráfico de Nutrición' }));
     expect(mockNavigate).toHaveBeenLastCalledWith('/(tabs)/progress/trends/nutrition');
-    expect(view.getByTestId('nutrition-chart-reference-2026-09-01-bar').props.accessibilityState.selected).toBe(true);
+    expect(pairedB(view)).toEqual({ day: true, side: true });
     expect(mockReport).toHaveBeenCalledWith(mockClient, { period: 'custom', from: '2026-09-01', to: '2026-09-04' });
     expect({ reports: mockReport.mock.calls.length, timing: mockTiming.mock.calls.length }).toEqual(initial);
     console.info('[QA nutrition chart source reads]', { initial, afterInspectionAndReturn: { reports: mockReport.mock.calls.length, timing: mockTiming.mock.calls.length } });
@@ -381,11 +434,11 @@ describe('Progress Nutrition', () => {
   it('manual refresh rereads both report scopes and retains the selected reference', async () => {
     const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
 
-    pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-09-01-bar'));
+    pressPairedB(view);
     const initial = mockReport.mock.calls.length;
     act(() => view.UNSAFE_getByType(RefreshControl).props.onRefresh()); await flush();
     expect(mockReport.mock.calls.length).toBe(initial + 2);
-    expect(view.getByTestId('nutrition-chart-reference-2026-09-01-bar').props.accessibilityState.selected).toBe(true);
+    expect(pairedB(view)).toEqual({ day: true, side: true });
   });
   it('uses confirmed invalidations after a meal edit/delete, retains an honest error state, and clears another account', async () => {
     const view = wrap(<NutritionTrendsScreen />); await flush();
@@ -503,22 +556,22 @@ describe('#519 · del dato al día y de vuelta', () => {
       const view = wrap(<><NutritionTrendsScreen /><ReturnToNutritionChart /></>, comparing); await flush();
       const initial = { reports: mockReport.mock.calls.length, timing: mockTiming.mock.calls.length };
 
-      pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-09-01-bar'));
+      pressPairedB(view);
       fireEvent.press(view.getByRole('button', { name: 'Cómo leer el gráfico' }));
       fireEvent.press(view.getByRole('button', { name: /^Ver comidas de ese día/ }));
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/nutrition', params: { date: '2026-09-01', fromProgressNutrition: '1' } });
       // Selecting, opening the help and leaving for the day read nothing here.
       expect({ reports: mockReport.mock.calls.length, timing: mockTiming.mock.calls.length }).toEqual(initial);
-      const selected = () => view.getByTestId('nutrition-chart-reference-2026-09-01-bar').props.accessibilityState.selected;
+      const selected = () => pairedB(view);
       // Back within the reuse window: nothing read, same side and day.
       now += 5_000; await refocus();
       expect(mockReport.mock.calls.length).toBe(initial.reports);
-      expect(view.getByTestId('nutrition-chart-reference')).toBeTruthy(); expect(selected()).toBe(true);
+      expect(selected()).toEqual({ day: true, side: true });
       // Back after it expired: both reports are read again; the period, side and day stay.
       now += 31_000; await refocus();
       expect(mockReport.mock.calls.length).toBe(initial.reports + 2);
       expect(mockReport).toHaveBeenLastCalledWith(mockClient, expect.objectContaining({ period: 'custom' }));
-      expect(view.getByTestId('nutrition-chart-reference')).toBeTruthy(); expect(selected()).toBe(true);
+      expect(selected()).toEqual({ day: true, side: true });
       // The reference no longer has that day: the screen says so instead of selecting another.
       mockReport.mockImplementation(async (_c, q) => { const r = report(q); if (q.from?.startsWith('2026-09')) r.days = r.days.filter(d => d.date !== '2026-09-01'); return ok(r); });
       now += 31_000; await refocus();
@@ -536,18 +589,17 @@ describe('#519 · del dato al día y de vuelta', () => {
       const nutrient = (name: string) => within(view.getByLabelText('Nutriente del gráfico')).getByRole('radio', { name });
       expect(nutrient('Calorías').props.accessibilityState).toMatchObject({ checked: true });
 
-      pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-09-01-bar'));
+      pressPairedB(view);
       fireEvent.press(nutrient('Proteína')); fireEvent.press(nutrient('Calorías')); fireEvent.press(nutrient('Proteína')); await flush();
       // Switching the series reads nothing: both reports already carry protein.
       expect(reads()).toEqual(initial);
       const state = () => ({
         protein: nutrient('Proteína').props.accessibilityState.checked,
-        side: !!view.queryByTestId('nutrition-chart-reference'),
-        day: view.getByTestId('nutrition-chart-reference-2026-09-01-bar').props.accessibilityState.selected,
-        title: !!view.queryByText('Proteína registrada'),
+        ...pairedB(view),
+        title: !!view.queryByRole('header', { name: 'Proteína registrada' }),
       });
       expect(state()).toEqual({ protein: true, side: true, day: true, title: true });
-      expect(within(view.getByTestId('nutrition-chart-inspection')).getByText('100 g')).toBeTruthy();
+      expect(within(view.getByTestId('nutrition-chart-inspection')).getByText(/^A · 100 g\s+B · 100 g$/)).toBeTruthy();
       fireEvent.press(view.getByRole('button', { name: /^Ver comidas de ese día/ }));
       expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/nutrition', params: { date: '2026-09-01', fromProgressNutrition: '1' } });
       mockParams = { fromProgressNutrition: '1' };
@@ -563,7 +615,7 @@ describe('#519 · del dato al día y de vuelta', () => {
       fireEvent.press(view.getByTestId('nutrition-period-picker'));
     fireEvent.press(view.getByTestId('progress-unit-2w')); await flush();
       expect(nutrient('Proteína').props.accessibilityState).toMatchObject({ checked: true });
-      expect(view.getByText('Proteína registrada')).toBeTruthy();
+      expect(view.getByRole('header', { name: 'Proteína registrada' })).toBeTruthy();
     } finally { clock.mockRestore(); mockParams = {}; }
   });
 });
@@ -576,13 +628,14 @@ describe('#531 · Etapas en la pantalla', () => {
     const view = wrap(<NutritionTrendsScreen />, comparing); await flush();
     const initial = reads();
     expect(chip(view).props.accessibilityState).toMatchObject({ checked: false });
-    pressFittedMark(view.getByTestId('nutrition-chart-current-2026-10-01-bar'));
+    pressFittedMark(view.getByTestId('nutrition-chart-paired-2026-10-01-bar'));
     fireEvent.press(chip(view));
-    expect(view.getByTestId('nutrition-chart-current-stage-2026-10-01', H)).toBeTruthy();
+    expect(view.getByTestId('nutrition-chart-paired-stage-2026-10-01', H)).toBeTruthy();
     fireEvent.press(within(view.getByLabelText('Nutriente del gráfico')).getByRole('radio', { name: 'Proteína' }));
 
-    pressFittedMark(view.getByTestId('nutrition-chart-reference-2026-09-01-bar'));
-    expect(view.getByTestId('nutrition-chart-stage').props.children).toBe('Etapa: Etapa.');
+    fireEvent.press(within(view.getByLabelText('Período de la fecha elegida')).getByRole('radio', { name: 'B' }));
+    expect(pairedB(view)).toEqual({ day: true, side: true });
+    expect(view.getByTestId('nutrition-chart-stage').props.children).toBe('B · Etapa: Etapa.');
     fireEvent.press(chip(view)); fireEvent.press(chip(view));
     await flush();
     expect(reads()).toEqual(initial);

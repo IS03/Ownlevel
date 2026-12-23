@@ -1,5 +1,5 @@
 import type { NutritionReport, ReportDailyRow, ReportStatistic } from '../../../../src/lib/mobile-api/nutrition-report-contract';
-import { addProgressIsoDays } from '../../../../src/lib/progress/analytics/periods';
+import { addProgressIsoDays, progressRangeDays } from '../../../../src/lib/progress/analytics/periods';
 
 type ReportNutrient = keyof ReportDailyRow['nutrients'];
 export type NutritionGrouping = 'day' | 'week' | 'month';
@@ -32,6 +32,41 @@ const target = (day: ReportDailyRow) => day.targetCalories;
 const targetProtein = (day: ReportDailyRow) => day.targetProteinG;
 const deviation = (day: ReportDailyRow) => day.targetDeviationKcal;
 const balance = (day: ReportDailyRow) => day.energyBalanceKcal;
+
+/** #724 D5 · A day matches its target (or its estimated expenditure) within this share of that same day's figure, edge included. */
+export const NUTRITION_MATCH_TOLERANCE = 0.05;
+export type NutritionMatch = 'below' | 'near' | 'above';
+/** The recorded difference against that day's own base. Without either of them the day is not comparable. */
+function matchDay(difference: number | null, base: number): NutritionMatch | null {
+  if (difference === null) return null;
+  // The slack only absorbs binary rounding, so a difference of exactly 5 % is inside.
+  if (Math.abs(difference) <= Math.abs(base) * NUTRITION_MATCH_TOLERANCE + 1e-9) return 'near';
+  return difference < 0 ? 'below' : 'above';
+}
+export const targetMatch = (day: ReportDailyRow) => day.targetCalories === null ? null : matchDay(day.targetDeviationKcal, day.targetCalories);
+export const balanceMatch = (day: ReportDailyRow) => day.expenditureKcal === null ? null : matchDay(day.energyBalanceKcal, day.expenditureKcal);
+type Tally = Record<NutritionMatch, number>;
+/** Closed days with calories, by D5. The report's own counts keep the exact zero the server and the Web use. */
+export function tallyNutritionDays(rows: readonly ReportDailyRow[]): { target: Tally; balance: Tally } {
+  const target: Tally = { below: 0, near: 0, above: 0 }, balance: Tally = { below: 0, near: 0, above: 0 };
+  for (const day of rows) {
+    if (!day.hasNutrition || day.isToday || day.nutrients.calories.value === null) continue;
+    const t = targetMatch(day), b = balanceMatch(day);
+    if (t) target[t]++;
+    if (b) balance[b]++;
+  }
+  return { target, balance };
+}
+
+type Dated = { start: string; end: string };
+const span = (start: string, end: string) => progressRangeDays({ start, end });
+/** #724 D4 · Bars pair by relative position only when both periods have the same length and every cut falls in the same place. */
+export function pairsByPosition(a: Dated, aCuts: readonly Dated[], b: Dated, bCuts: readonly Dated[]): boolean {
+  return span(a.start, a.end) === span(b.start, b.end) && aCuts.length === bCuts.length && aCuts.every((cut, i) => {
+    const other = bCuts[i]!;
+    return span(a.start, cut.start) === span(b.start, other.start) && span(cut.start, cut.end) === span(other.start, other.end);
+  });
+}
 
 /** Calendar subranges of the existing DTO use the same samples as the server's period summary. */
 export function summarizeNutritionRows(rows: readonly ReportDailyRow[]): NutritionReport['summary'] {

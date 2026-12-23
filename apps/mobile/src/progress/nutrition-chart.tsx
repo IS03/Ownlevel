@@ -11,6 +11,8 @@ import { nutritionValue } from './nutrition-values';
 import { useProgressRange } from './progress-range-context';
 import { shortRange } from './progress-range';
 import { NutritionReportDays } from './nutrition-report-details';
+import { pairsByPosition } from './nutrition-history-model';
+import { nutritionSideLabel } from './nutrition-topic-comparison';
 
 export type NutritionInspection = { series: 'current' | 'reference'; start: string | null; end: string | null; daysOpen: boolean } | null;
 /** #519 · Which nutrient the same bars show. Switching it is local: the reports already carry both. */
@@ -78,7 +80,11 @@ function dayState(d: ReportDailyRow, n: NutritionChartNutrient) {
     : status === 'partial' ? `Suma parcial: solo ${copy.known}` : copy.complete;
 }
 
-/** Same report and bars, now inspected locally. Each A/B series keeps its own dates and buckets. */
+const SIDES = [{ value: 'current', label: 'A' }, { value: 'reference', label: 'B' }] as const;
+/**
+ * Same report and bars, now inspected locally. A and B share one plot, paired by relative position, only when both have the same length
+ * and the same cuts (#724 D4); otherwise each keeps its own plot, dates and buckets on a common scale.
+ */
 export function NutritionChart({ report, reference, selection, onSelect, onDate, nutrient, onNutrient, stages = false, onStages }: {
   report: NutritionReport; reference?: NutritionReport; selection: NutritionInspection;
   onSelect: (next: NutritionInspection) => void; onDate: (date: string) => void;
@@ -86,12 +92,14 @@ export function NutritionChart({ report, reference, selection, onSelect, onDate,
   /** #531 · The «Etapas» toggle; local, it reads nothing. */
   stages?: boolean; onStages?: (next: boolean) => void;
 }) {
-  const { colors } = useOwnlevelTheme(), { compareOn, compareText } = useProgressRange();
+  const { colors } = useOwnlevelTheme(), { compareOn } = useProgressRange();
   const { fontScale } = useWindowDimensions();
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
   const copy = NUTRIENTS[nutrient], fmt = (value: number) => valueText(nutrient, value), spoken = (value: number) => valueText(nutrient, value, true);
-  const series = [{ key: 'current' as const, title: 'Período elegido', report, points: points(report, nutrient) },
-    ...(compareOn && reference ? [{ key: 'reference' as const, title: `Comparación · ${compareText}`, report: reference, points: points(reference, nutrient) }] : [])];
+  const series = [{ key: 'current' as const, title: compareOn && reference ? nutritionSideLabel.A : 'Período elegido', report, points: points(report, nutrient) },
+    ...(compareOn && reference ? [{ key: 'reference' as const, title: nutritionSideLabel.B, report: reference, points: points(reference, nutrient) }] : [])];
+  const other = series.length > 1 ? series[1]! : null;
+  const paired = other !== null && pairsByPosition(report.range, series[0]!.points, other.report.range, other.points);
   const activeSeries = compareOn ? selection?.series ?? 'current' : 'current';
   // The chip exists when a loaded report of A or of the active B has a label; off at first, it keeps its state across nutrient and side.
   const hasStages = series.some(s => s.report.days.some(d => stageOf(d) !== null));
@@ -112,19 +120,38 @@ export function NutritionChart({ report, reference, selection, onSelect, onDate,
   const toReading = (p: ReturnType<typeof points>[number], side: string, sourceReport = report): ChartReading => ({
     title: range(p.start, p.end),
     value: p.value === null ? 'Sin dato' : fmt(p.value),
-    detail: `${compareOn ? `${side} · ` : ''}${p.day ? p.partial ? `Suma parcial · ${p.day.nutrients[nutrient].knownMeals} de ${p.day.mealCount} entradas con dato` : p.value === null ? dayState(p.day, nutrient) : 'Entre las entradas registradas' : `Promedio diario · ${p.denominator} días usados · ${p.partialDays} con suma parcial`}${p.today ? ' · Hoy en curso' : ''}`,
+    detail: `${compareOn && side ? `${side} · ` : ''}${p.day ? p.partial ? `Suma parcial · ${p.day.nutrients[nutrient].knownMeals} de ${p.day.mealCount} entradas con dato` : p.value === null ? dayState(p.day, nutrient) : 'Entre las entradas registradas' : `Promedio diario · ${p.denominator} días usados · ${p.partialDays} con suma parcial`}${p.today ? ' · Hoy en curso' : ''}`,
     note: !showStages ? undefined : p.day ? stageOf(p.day) ? `Etapa: ${stageOf(p.day)}.` : 'Sin etapa informada.' : blockStagesText(blockStages(sourceReport, p.start, p.end)),
   });
-  const overall = report.summary.metrics[nutrient];
-  const overview: ChartReading = { title: 'Período completo', value: overall.value === null ? 'Sin dato' : fmt(overall.value), detail: `Promedio diario · ${overall.denominator} días usados${report.days.some(d => d.isToday) ? ' · Sin contar hoy' : ''}` };
+  /** What VoiceOver says of one mark, with its own side. */
+  const markText = (p: ReturnType<typeof points>[number], s: (typeof series)[number]) => `${range(p.start,p.end)}, ${p.value===null?p.day?dayState(p.day,nutrient):'sin promedio calculable':`${p.day?'':'promedio del bloque, '}${spoken(p.value)}`}${p.partial?', suma parcial':''}${p.today?', hoy en curso':''}${p.day?`, ${p.day.nutrients[nutrient].knownMeals} de ${p.day.mealCount} entradas con ${copy.short}`:`, ${p.denominator} días usados, ${p.partialDays} con suma parcial`}${showStages?p.day?`, ${stageOf(p.day)?`Etapa: ${stageOf(p.day)}`:'Sin etapa informada'}`:`, ${blockStagesText(blockStages(s.report,p.start,p.end),true)}`:''}, ${s.title}`;
+  const at = paired && selected && source ? source.points.indexOf(selected) : -1;
+  const position = (i: number) => `${report.range.days <= 31 ? 'Día' : 'Tramo'} ${i + 1} de ${series[0]!.points.length}`;
+  const pairText = (i: number) => `${position(i)}. ${series.map(s => markText(s.points[i]!, s)).join('. ')}`;
+  const letter = activeSeries === 'reference' ? 'B' : 'A';
+  /** Both sides of one position, each with its own date and coverage. */
+  const pairReading = (i: number): ChartReading => {
+    const [a, b] = series.map(s => toReading(s.points[i]!, '', s.report)) as [ChartReading, ChartReading];
+    const note = letter === 'B' ? b.note : a.note;
+    return { title: position(i), value: `A · ${a.value}\nB · ${b.value}`,
+      detail: `A · ${a.title}: ${a.detail}. B · ${b.title}: ${b.detail}.`, note: note && `${letter} · ${note}` };
+  };
+  const overall = report.summary.metrics[nutrient], against = other?.report.summary.metrics[nutrient];
+  const average = (stat: typeof overall) => stat.value === null ? 'Sin dato' : fmt(stat.value);
+  const noToday = report.days.some(d => d.isToday) ? ' · Sin contar hoy' : '';
+  // Against B the summary names both sides: the average of A alone would read as the chosen side's.
+  const overview: ChartReading = against ? { title: 'Período completo', value: `A · ${average(overall)}\nB · ${average(against)}`, detail: `Promedio diario · A: ${daysText(overall.denominator)} · B: ${daysText(against.denominator)}${noToday}` }
+    : { title: 'Período completo', value: average(overall), detail: `Promedio diario · ${overall.denominator} días usados${noToday}` };
   const fallback = canInspect ? overview : { title: prompt, value: 'Sin lectura', detail: 'Reintentá la lectura del período de comparación.' };
+  // Clearing the mark keeps the chosen side while both share the plot.
+  const clear = () => onSelect(paired && activeSeries === 'reference' ? { series: 'reference', start: null, end: null, daysOpen: false } : null);
   const readout = <View testID="nutrition-chart-inspection">
-    <ChartReadout testID="nutrition-chart-readout" reading={selected && source ? toReading(selected, source.title, source.report) : fallback}
-      candidates={[overview, ...series.flatMap(s => s.points.map(p => toReading(p, s.title, s.report)))]}
-      accessibilityLabel={selected ? `${range(selected.start, selected.end)}, ${spokenValue}${source ? `, ${source.title}` : ''}${selectedBlockStages ? `, ${blockStagesText(selectedBlockStages, true)}` : showStages && selected.day ? `, ${selectedStage ?? 'Sin etapa informada'}` : ''}` : `${fallback.title}, ${fallback.value}, ${fallback.detail}`}
+    <ChartReadout testID="nutrition-chart-readout" reading={at >= 0 ? pairReading(at) : selected && source ? toReading(selected, source.title, source.report) : fallback}
+      candidates={[overview, ...paired ? series[0]!.points.map((_, i) => pairReading(i)) : series.flatMap(s => s.points.map(p => toReading(p, s.title, s.report)))]}
+      accessibilityLabel={at >= 0 ? pairText(at) : selected ? `${range(selected.start, selected.end)}, ${spokenValue}${source ? `, ${source.title}` : ''}${selectedBlockStages ? `, ${blockStagesText(selectedBlockStages, true)}` : showStages && selected.day ? `, ${selectedStage ?? 'Sin etapa informada'}` : ''}` : undefined}
 
       noteTestID="nutrition-chart-stage" noteHidden={!selected?.day}
-      onClear={selection?.start ? () => onSelect(null) : undefined} />
+      onClear={selection?.start ? clear : undefined} />
   </View>;
   return <View style={styles.section} testID="nutrition-progress-chart">
     <Heading level={2}>{copy.title}</Heading>
@@ -137,25 +164,49 @@ export function NutritionChart({ report, reference, selection, onSelect, onDate,
       {hasStages && onStages ? <Chip kind="toggle" label="Etapas" selected={stages} onPress={() => { haptics.selection(); onStages(!stages); }} /> : null}
     </View>
     {readout}
-    {series.map(s => {
+    {paired && other ? (() => {
+      const [a, b] = [series[0]!, other], shown = activeSeries === 'reference' ? b : a;
+      const runs = showStages && report.range.days <= 31 ? stageRuns(shown.points) : [];
+      const choose = (key: 'current' | 'reference', i: number) => {
+        const p = (key === 'reference' ? b : a).points[i];
+        onSelect({ series: key, start: p?.start ?? null, end: p?.end ?? null, daysOpen: false });
+      };
+      return <View style={styles.section} testID="nutrition-chart-series-paired">
+        <AppText variant="headline">A y B por posición · {report.range.days <= 31 ? 'por día' : 'promedio por bloque'}</AppText>
+        <AppText numeric variant="caption" style={{ color: colors.primary }} accessibilityLabel={`${a.title}, ${range(a.report.range.start, a.report.range.end)}`}>{a.title} (izquierda) · {shortRange(a.report.range, report.today)}</AppText>
+        <AppText muted numeric variant="caption" accessibilityLabel={`${b.title}, ${range(b.report.range.start, b.report.range.end)}`}>{b.title} (derecha) · {shortRange(b.report.range, report.today)}</AppText>
+        <FittedChart testID="nutrition-chart-paired" label={`${copy.label} · A y B por posición`} unit={copy.unit} range={a.report.range} mode="bars" bounds={{ low: min, high: max }} color={colors.primary}
+          bands={runs.flatMap((r, i) => r?.first ? [{ start: a.points[i]!.start, end: a.points[i + r.length - 1]!.end, label: r.label }] : [])}
+          selectedKey={at >= 0 ? a.points[at]!.start : null}
+          onSelect={key => { const i = a.points.findIndex(p => p.start === key); if (i === at) clear(); else if (i >= 0) choose(activeSeries, i); }}
+          points={a.points.map((p, i) => {
+            const q = b.points[i]!;
+            return { key: p.start, start: p.start, end: p.end, value: p.value, target: p.target, partial: p.partial, soft: p.today, kind: p.value === null && q.value === null ? 'gap' : 'bar',
+              companion: { value: q.value, target: q.target, partial: q.partial, soft: q.today }, text: pairText(i) };
+          })} />
+        <Selector accessibilityLabel="Período de la fecha elegida" value={activeSeries} options={SIDES}
+          onChange={next => { haptics.selection(); choose(next, at); }} />
+        <AppText muted variant="footnote">{showStages ? 'Fecha, comidas y etapas' : 'Fecha y comidas'} de {shown.title}</AppText>
+      </View>;
+    })() : series.map(s => {
       const runs = showStages && s.report.range.days <= 31 ? stageRuns(s.points) : null;
       const bands = runs?.flatMap((r,i) => r?.first ? [{start:s.points[i].start,end:s.points[i+r.length-1].end,label:r.label}] : []) ?? [];
       return <View key={s.key} style={styles.section} testID={`nutrition-chart-series-${s.key}`}>
         <AppText variant="headline">{s.title} · {s.report.range.days <= 31 ? 'por día' : 'promedio por bloque'}</AppText>
-        <AppText muted numeric variant="caption" accessibilityLabel={range(s.report.range.start,s.report.range.end)}>{shortRange(s.report.range,s.report.range.end)}</AppText>
+        <AppText muted numeric variant="caption" accessibilityLabel={range(s.report.range.start,s.report.range.end)}>{shortRange(s.report.range,report.today)}</AppText>
         <FittedChart testID={`nutrition-chart-${s.key}`} label={`${copy.label} · ${s.title}`} unit={copy.unit} range={s.report.range} mode="bars" bounds={{low:min,high:max}} color={s.key==='reference'?colors.textMuted:colors.primary}
           bands={bands} selectedKey={selection?.series===s.key?selection.start:null} onSelect={key=>{
             const p=s.points.find(p=>p.start===key); if(!p)return;
             onSelect(selection?.series===s.key&&selection.start===p.start?null:{series:s.key,start:p.start,end:p.end,daysOpen:false});
           }} points={s.points.map(p=>({key:p.start,start:p.start,end:p.end,value:p.value,target:p.target,partial:p.partial,soft:p.today,kind:p.value===null?'gap':'bar',
-            text:`${range(p.start,p.end)}, ${p.value===null?p.day?dayState(p.day,nutrient):'sin promedio calculable':`${p.day?'':'promedio del bloque, '}${spoken(p.value)}`}${p.partial?', suma parcial':''}${p.today?', hoy en curso':''}${p.day?`, ${p.day.nutrients[nutrient].knownMeals} de ${p.day.mealCount} entradas con ${copy.short}`:`, ${p.denominator} días usados, ${p.partialDays} con suma parcial`}${showStages?p.day?`, ${stageOf(p.day)?`Etapa: ${stageOf(p.day)}`:'Sin etapa informada'}`:`, ${blockStagesText(blockStages(s.report,p.start,p.end),true)}`:''}, ${s.title}`
+            text: markText(p, s)
           }))} />
       </View>;
     })}
     {compareOn && !reference ? <AppText muted>Comparación no disponible.</AppText> : null}
     {selection?.start && !selected ? <AppText muted>El dato seleccionado ya no está disponible en esta lectura. Elegí otra barra.</AppText> : null}
     {selected?.day ? <>
-      <ChartOpenAction testID="nutrition-chart-open-day" label="Ver comidas de ese día" accessibilityLabel={`Ver comidas de ese día, ${range(selected.start, selected.end)}`} onPress={() => onDate(selected.start)} />
+      <ChartOpenAction testID="nutrition-chart-open-day" label={at >= 0 ? `Ver comidas del ${date(selected.start)}` : 'Ver comidas de ese día'} accessibilityLabel={`Ver comidas de ese día, ${range(selected.start, selected.end)}`} onPress={() => onDate(selected.start)} />
     </> : <ChartOpenAction label={selection?.daysOpen ? 'Ocultar días del bloque' : 'Ver días del bloque'} onPress={selected && selection ? () => onSelect({ ...selection, daysOpen: !selection.daysOpen }) : undefined} />}
     {selected && selection?.daysOpen ? <NutritionReportDays rows={rows} onDate={onDate} /> : null}
     <ChartExplanation label="Detalle del dato">
@@ -171,7 +222,7 @@ export function NutritionChart({ report, reference, selection, onSelect, onDate,
         {selected.today ? <AppText variant="footnote" testID="nutrition-chart-today">Incluye hoy en curso: este promedio de bloque puede cambiar. El promedio del período excluye hoy.</AppText> : null}
       </> : <AppText muted variant="footnote">Elegí una barra para consultar sus entradas y su objetivo histórico.</AppText>}
     </ChartExplanation>
-    <ChartHelp compare={compareOn} stages={hasStages} />
+    <ChartHelp compare={compareOn} paired={paired} stages={hasStages} />
   </View>;
 }
 
@@ -179,7 +230,7 @@ export function NutritionChart({ report, reference, selection, onSelect, onDate,
  * #519 · The general explanations, out of the way but one tap from the chart. Opening it is local: nothing is read. What is
  * true of the selected datum (partial, today, unavailable) stays next to it, never in here.
  */
-function ChartHelp({ compare, stages }: { compare: boolean; stages: boolean }) {
+function ChartHelp({ compare, paired, stages }: { compare: boolean; paired: boolean; stages: boolean }) {
   const { colors } = useOwnlevelTheme();
   const [open, setOpen] = useState(false);
   return <View style={styles.section} testID="nutrition-chart-help">
@@ -193,7 +244,7 @@ function ChartHelp({ compare, stages }: { compare: boolean; stages: boolean }) {
       <AppText muted variant="footnote">Cada barra es un día (o el promedio de un bloque en períodos largos). Tocá una para ver su fecha, valor y cobertura; otro toque quita la selección.</AppText>
       <AppText muted variant="footnote">Hueco: ese día no tiene valor. Línea en la base: cero registrado. No son lo mismo.</AppText>
       <AppText muted variant="footnote">Hoy aparece más tenue: está en curso y no entra en el promedio del período.</AppText>
-      {compare ? <AppText muted variant="footnote">Champagne: período elegido; gris: comparación. Cada serie conserva sus fechas, sin emparejar posiciones.</AppText> : null}
+      {compare ? <AppText muted variant="footnote">Champagne: A, período elegido; gris: B, referencia. {paired ? 'Los dos períodos duran lo mismo: cada posición junta el mismo tramo de A (izquierda) y de B (derecha), aunque las fechas sean otras.' : 'Cada serie conserva sus fechas, sin emparejar posiciones.'}</AppText> : null}
       {stages ? <AppText muted variant="footnote">Etapas: una franja tenue reúne los días seguidos con la misma etapa informada y su nombre aparece una vez. En períodos largos, el detalle del bloque cuenta los días de cada etapa.</AppText> : null}
       <AppText muted variant="footnote">Datos completos entre las entradas registradas no acreditan toda la ingesta.</AppText>
     </View> : null}

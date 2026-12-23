@@ -30,7 +30,7 @@ export function ChartReadout({ reading, candidates, testID, accessibilityLabel, 
           const next = Math.ceil(e.nativeEvent.layout.height); setMeasured(old => old.key !== sizeKey || old.height >= next ? old : { key: sizeKey, height: next });
         }}>{fields(item, true)}</View>)}
       </View>
-      <View testID={testID} accessible accessibilityLiveRegion="polite" accessibilityLabel={accessibilityLabel ?? `${reading.title}, ${reading.value}, ${reading.detail}${reading.note ? `, ${reading.note}` : ''}`}>
+      <View testID={testID} accessible accessibilityLiveRegion="polite" accessibilityLabel={accessibilityLabel ?? `${reading.title}, ${reading.value.replace('\n', ', ')}, ${reading.detail}${reading.note ? `, ${reading.note}` : ''}`}>
         <Animated.View key={fade ? `${reading.title}|${reading.value}|${reading.detail}|${reading.note ?? ''}` : undefined}
           entering={fade ? FadeIn.duration(motionDurations.fast) : undefined}>{fields(reading)}</Animated.View>
       </View>

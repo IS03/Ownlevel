@@ -6,8 +6,10 @@ import { AnimatedNumber, AppIcon, AppText, ChipGroup, Heading, PressFeedback, sp
 import { haptics } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { nutritionDifference as signed, nutritionValue } from './nutrition-values';
+import { tallyNutritionDays } from './nutrition-history-model';
 import { NUTRITION_SECTIONS, type NutritionSection } from './nutrition-sections';
 import { NutritionTopicHistory, type NutritionMacro } from './nutrition-topic-history';
+import { NutritionCoverageComparison } from './nutrition-topic-comparison';
 import { NutritionTopicOverview } from './nutrition-topic-overview';
 import { ProgressRow } from './progress-row';
 
@@ -20,12 +22,13 @@ export function NutritionTopics({ report, timing, onCompare }: { report: Nutriti
   const s = report.summary;
   const macros = ([['protein', 'P', 'Proteína'], ['carbs', 'C', 'Carbohidratos'], ['fat', 'G', 'Grasas']] as const)
     .map(([key, letter, name]) => ({ key, letter, name, stat: s.metrics[key] }));
+  const { target: days } = tallyNutritionDays(report.days);
   const [p, c, g] = macros.map(({ stat }) => stat.denominator);
   const macroDays = p === c && c === g ? p ? `${count(p)} con dato` : null : `${p}, ${c} y ${g} días con dato`;
   const partialMacros = macros.some(({ stat }) => stat.partialDays > 0);
   const topics = [
     { key: 'protein', detail: s.proteinComparableDays ? `${s.proteinHitDays} de ${s.proteinComparableDays} días` : 'Sin días comparables', caption: 'Con el objetivo de esa fecha alcanzado' },
-    { key: 'targets', detail: `${s.belowTargetDays} ↓ · ${s.aboveTargetDays} ↑`, caption: `${s.exactTargetDays} con resultado exacto` },
+    { key: 'targets', detail: `${days.below} ↓ · ${days.above} ↑`, caption: `${days.near} ${days.near === 1 ? 'igual' : 'iguales'} al objetivo (±5 %)` },
     { key: 'macros', detail: macros.map(({ name, stat }) => `${name}: ${stat.value === null ? 'sin dato' : `${nutritionValue(stat.value, 'g', true)} por día, ${count(stat.denominator)}`}`).join('. '),
       caption: macroDays ? `Gramos por día · ${macroDays}${partialMacros ? ' · con sumas parciales' : ''}` : 'Sin días con dato' },
     { key: 'balance', detail: signed(s.accumulatedBalance.value), caption: `${count(s.accumulatedBalance.denominator)} comparables · estimado` },
@@ -38,7 +41,7 @@ export function NutritionTopics({ report, timing, onCompare }: { report: Nutriti
       <View testID="nutrition-topics-grid">
         {[topics.slice(0, 2), topics.slice(2)].map((pair, row) => <View key={pair[0]!.key} style={stacked ? undefined : styles.gridRow}>
           {pair.map((topic, column) => <PressFeedback variant="card" radius={0} key={topic.key} testID={`nutrition-topic-${topic.key}`} accessibilityRole="button"
-            accessibilityLabel={topic.key === 'targets' ? `Tus objetivos. ${s.belowTargetDays} días por debajo, ${s.exactTargetDays} iguales y ${s.aboveTargetDays} por encima.` : `${NUTRITION_SECTIONS[topic.key]}. ${topic.detail}. ${topic.caption}`} onPress={() => open(topic.key)}
+            accessibilityLabel={topic.key === 'targets' ? `Tus objetivos. ${days.below} días por debajo, ${days.near} iguales con un margen de 5 % y ${days.above} por encima.` : `${NUTRITION_SECTIONS[topic.key]}. ${topic.detail}. ${topic.caption}`} onPress={() => open(topic.key)}
             style={[styles.topic, stacked ? styles.full : styles.half, { borderColor: colors.border },
               stacked || row > 0 ? styles.rule : null, !stacked && column > 0 ? styles.columnRule : null]}>
             <View style={styles.topicHead}><AppText variant="subheadline" style={styles.grow}>{NUTRITION_SECTIONS[topic.key]}</AppText><AppIcon name="chevronRight" color={colors.textMuted} size={17} /></View>
@@ -73,7 +76,8 @@ export function NutritionTopicContent({ section, report, reference, onDate }: {
   const Selector = fontScale > 1.3 || width < 375 ? ChipGroup : ExerciseSegmented;
   const c = report.coverage;
   if (section === 'coverage') return <View style={styles.section} testID="nutrition-topic-content">
-    <Heading level={2}>Cobertura del período</Heading>
+    {reference ? <NutritionCoverageComparison report={report} reference={reference} /> : null}
+    <Heading level={2}>{reference ? 'Cobertura de A' : 'Cobertura del período'}</Heading>
     <AppText numeric>{c.completedRegisteredDays} de {c.finalizedDays} días finalizados con registro.</AppText>
     <AppText muted>{c.missingDays} días sin registro{c.todayRegistered ? ' · hoy tiene datos en curso' : ''}.</AppText>
     {(['calories', 'protein', 'carbs', 'fat'] as const).map((k, i) => <View key={k} style={styles.fact}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, summarizeNutritionRows,
+  NUTRITION_MATCH_TOLERANCE, balanceMatch, buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, pairsByPosition, tallyNutritionDays, targetMatch, summarizeNutritionRows,
 } from '../../../apps/mobile/src/progress/nutrition-history-model';
 import { buildMobileNutritionReport } from './nutrition-report';
 import {
@@ -219,6 +219,44 @@ describe('nutrition local history summaries', () => {
       const days = Math.round((Date.parse(range.end) - Date.parse(range.start)) / 86_400_000) + 1;
       expect(defaultNutritionGrouping(days)).toBe('month');
     }
+  });
+
+  it('D5: a day matches within 5 % of its own target, edge included, and never without a base', () => {
+    expect(NUTRITION_MATCH_TOLERANCE).toBe(0.05);
+    const base = serverReport().days.find(row => row.date === '2026-09-28')!;
+    const target = (targetCalories: number | null, targetDeviationKcal: number | null) => targetMatch({ ...base, targetCalories, targetDeviationKcal });
+    expect(target(2000, 0)).toBe('near');
+    for (const edge of [100, -100]) expect(target(2000, edge)).toBe('near');
+    expect(target(2000, 100.01)).toBe('above');
+    expect(target(2000, -100.01)).toBe('below');
+    expect(target(2001, 100.05)).toBe('near'); // 5 % that binary fractions miss
+    expect(target(3000, 120)).toBe('near'); // same difference, its own target
+    expect(target(2000, 120)).toBe('above');
+    expect(target(null, 0)).toBeNull();
+    expect(target(2000, null)).toBeNull();
+    const balance = (expenditureKcal: number | null, energyBalanceKcal: number | null) => balanceMatch({ ...base, expenditureKcal, energyBalanceKcal });
+    expect(balance(2400, -120)).toBe('near');
+    expect(balance(2400, -121)).toBe('below');
+    expect(balance(2400, null)).toBeNull();
+    expect(balance(null, 0)).toBeNull();
+  });
+
+  it('D5: the tally leaves today, empty days and unknown calories out', () => {
+    const base = serverReport().days.find(row => row.date === '2026-09-28')!;
+    const day = { ...base, isToday: false, hasNutrition: true, targetCalories: 2000, targetDeviationKcal: 50, expenditureKcal: 2400, energyBalanceKcal: -500 };
+    const unknown = { ...day.nutrients, calories: { ...day.nutrients.calories, value: null } };
+    expect(tallyNutritionDays([day, { ...day, targetDeviationKcal: -300 }, { ...day, isToday: true }, { ...day, hasNutrition: false }, { ...day, nutrients: unknown }]))
+      .toEqual({ target: { below: 1, near: 1, above: 0 }, balance: { below: 2, near: 0, above: 0 } });
+  });
+
+  it('D4: pairs by position only with the same length and the same cuts', () => {
+    const cuts = (...pairs: [string, string][]) => pairs.map(([start, end]) => ({ start, end }));
+    const a = { start: '2026-10-01', end: '2026-10-04' }, b = { start: '2026-09-01', end: '2026-09-04' };
+    const split = cuts(['2026-10-01', '2026-10-02'], ['2026-10-03', '2026-10-04']);
+    expect(pairsByPosition(a, split, b, cuts(['2026-09-01', '2026-09-02'], ['2026-09-03', '2026-09-04']))).toBe(true);
+    expect(pairsByPosition(a, split, b, cuts(['2026-09-01', '2026-09-01'], ['2026-09-02', '2026-09-04']))).toBe(false);
+    expect(pairsByPosition(a, split, b, cuts(['2026-09-01', '2026-09-04']))).toBe(false);
+    expect(pairsByPosition(a, split, { start: '2026-09-01', end: '2026-09-05' }, cuts(['2026-09-01', '2026-09-02'], ['2026-09-03', '2026-09-04']))).toBe(false);
   });
 
   it('splits the energy of a single day, only when its three nutrients are complete', () => {

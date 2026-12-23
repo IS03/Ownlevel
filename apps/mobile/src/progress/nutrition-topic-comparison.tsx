@@ -1,7 +1,8 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import type { NutritionReport, ReportMetric, ReportStatistic } from '@/api/nutrition-report';
+import { REPORT_NUTRIENTS, type NutritionReport, type ReportMetric, type ReportStatistic } from '@/api/nutrition-report';
 import { AppText, Heading, spacing, useOwnlevelTheme } from '@/design-system';
 import { inputNutritionDate } from '@/nutrition/day-format';
+import { tallyNutritionDays } from './nutrition-history-model';
 import type { NutritionSection } from './nutrition-sections';
 import { nutritionDifference } from './nutrition-values';
 import type { DateRange } from './progress-range';
@@ -9,13 +10,15 @@ import type { DateRange } from './progress-range';
 export type NutritionComparisonSide = 'A' | 'B';
 export const nutritionSideLabel = { A: 'A · Período elegido', B: 'B · Referencia' } as const;
 export const nutritionRangeLabel = ({ start, end }: DateRange) => `${inputNutritionDate(start)} – ${inputNutritionDate(end)}`;
-type Section = Extract<NutritionSection, 'protein' | 'targets' | 'balance' | 'macros'>;
+/** `overview` is the Nutrición landing: the same rows, for its two figures. */
+type Section = Extract<NutritionSection, 'protein' | 'targets' | 'balance' | 'macros'> | 'overview';
 type Metric = { key: ReportMetric; label: string; unit: 'g' | 'kcal'; signed?: boolean };
 type Summary = NutritionReport['summary'];
 
 const protein: Metric = { key: 'protein', label: 'Proteína registrada', unit: 'g' };
 const proteinTarget: Metric = { key: 'targetProtein', label: 'Objetivo histórico de proteína', unit: 'g' };
 const METRICS: Record<Section, readonly Metric[]> = {
+  overview: [{ key: 'calories', label: 'Calorías registradas', unit: 'kcal' }, protein],
   protein: [protein, proteinTarget],
   targets: [
     { key: 'calories', label: 'Calorías registradas', unit: 'kcal' },
@@ -51,9 +54,9 @@ function dailyAmount(value: number, unit: Metric['unit'], signed = false) {
 /** Compare the recorded daily goals, including changes within either effective range. */
 function historicalGoalsChanged(a: NutritionReport, b: NutritionReport, section: Section) {
   if (section === 'balance') return false;
-  const key = section === 'targets' ? 'targetCalories' : 'targetProteinG';
-  return new Set([...a.days, ...b.days].filter(day => !day.isToday)
-    .map(day => day[key]).filter(value => value !== null)).size > 1;
+  const keys = section === 'overview' ? ['targetCalories', 'targetProteinG'] as const : section === 'targets' ? ['targetCalories'] as const : ['targetProteinG'] as const;
+  return keys.some(key => new Set([...a.days, ...b.days].filter(day => !day.isToday)
+    .map(day => day[key]).filter(value => value !== null)).size > 1);
 }
 
 function ComparisonRow({ label, a, b, delta }: { label: string; a: string; b: string; delta?: string | null }) {
@@ -71,29 +74,55 @@ function ComparisonRow({ label, a, b, delta }: { label: string; a: string; b: st
   </View>;
 }
 
-function distribution(section: Section, a: Summary, b: Summary) {
+function distribution(section: Section, reportA: NutritionReport, reportB: NutritionReport) {
+  const a = reportA.summary, b = reportB.summary;
+  if (section === 'overview') return [];
   if (section === 'protein' || section === 'macros') {
     const rate = (s: Summary) => `${s.proteinHitDays} de ${comparableDays(s.proteinComparableDays)}${s.proteinComparableDays
       ? ` · ${percentage.format(s.proteinHitDays / s.proteinComparableDays)}` : ''}`;
     return [{ label: 'Objetivo histórico de proteína alcanzado', a: rate(a), b: rate(b) }];
   }
   if (section === 'targets') {
-    const tally = (s: Summary) => `${s.belowTargetDays} por debajo · ${s.exactTargetDays} Exacto · ${s.aboveTargetDays} por encima · ${comparableDays(s.metrics.targetDeviation.denominator)}`;
-    return [{ label: 'Frente al objetivo de cada fecha', a: tally(a), b: tally(b) }];
+    const tally = (r: NutritionReport) => {
+      const { below, near, above } = tallyNutritionDays(r.days).target;
+      return `${below} por debajo · ${near} iguales (±5 %) · ${above} por encima · ${comparableDays(below + near + above)}`;
+    };
+    return [{ label: 'Frente al objetivo de cada fecha', a: tally(reportA), b: tally(reportB) }];
   }
-  const tally = (s: Summary) => `${s.deficitDays} con déficit · ${s.neutralDays} Balance cero · ${s.surplusDays} con superávit · ${comparableDays(s.metrics.balance.denominator)}`;
+  const tally = (r: NutritionReport) => {
+    const { below, near, above } = tallyNutritionDays(r.days).balance;
+    return `${below} con déficit · ${near} neutros (±5 %) · ${above} con superávit · ${comparableDays(below + near + above)}`;
+  };
   const total = (s: Summary) => `${s.accumulatedBalance.value === null ? 'Sin dato' : nutritionDifference(s.accumulatedBalance.value)} · ${sample(s.accumulatedBalance)}`;
-  return [{ label: 'Distribución del balance', a: tally(a), b: tally(b) },
+  return [{ label: 'Distribución del balance', a: tally(reportA), b: tally(reportB) },
     { label: 'Balance acumulado estimado', a: total(a), b: total(b) }];
+}
+
+const recorded = (r: NutritionReport) => {
+  const { completedRegisteredDays: registered, finalizedDays: finalized } = r.coverage;
+  return `${registered} de ${days(finalized)} ${finalized === 1 ? 'finalizado' : 'finalizados'} con registro`;
+};
+
+/** «Qué datos hay» against B: counts side by side, never subtracted (#724 D4). */
+export function NutritionCoverageComparison({ report, reference }: { report: NutritionReport; reference: NutritionReport }) {
+  const nutrient = (r: NutritionReport, key: (typeof REPORT_NUTRIENTS)[number]) => {
+    const c = r.coverage.nutrients[key];
+    return `${days(c.knownDays)} con dato · ${c.partialDays} ${c.partialDays === 1 ? 'parcial' : 'parciales'} · ${c.unknownDays} sin informar`;
+  };
+  const missing = (r: NutritionReport) => days(r.coverage.missingDays);
+  const names = { calories: 'Calorías', protein: 'Proteína', carbs: 'Carbohidratos', fat: 'Grasas' } as const;
+  return <View testID="nutrition-coverage-comparison" style={styles.section}>
+    <Heading level={2}>Comparación A/B</Heading>
+    <ComparisonRow label="Rangos del informe" a={nutritionRangeLabel(report.range)} b={nutritionRangeLabel(reference.range)} />
+    <ComparisonRow label="Cobertura" a={recorded(report)} b={recorded(reference)} />
+    <ComparisonRow label="Sin registro" a={missing(report)} b={missing(reference)} />
+    {REPORT_NUTRIENTS.map(key => <ComparisonRow key={key} label={names[key]} a={nutrient(report, key)} b={nutrient(reference, key)} />)}
+  </View>;
 }
 
 export function NutritionTopicComparison({ section, report, reference }: { section: Section; report: NutritionReport; reference: NutritionReport }) {
   const a = report.summary, b = reference.summary;
   const metrics = METRICS[section];
-  const coverage = (r: NutritionReport) => {
-    const { completedRegisteredDays: registered, finalizedDays: finalized } = r.coverage;
-    return `${registered} de ${days(finalized)} ${finalized === 1 ? 'finalizado' : 'finalizados'} con registro`;
-  };
   const formatted = (stat: ReportStatistic, metric: Metric) => {
     const value = stat.value === null ? 'Sin dato' : dailyAmount(stat.value, metric.unit, metric.signed);
     return `${value} · ${sample(stat)}`;
@@ -102,11 +131,11 @@ export function NutritionTopicComparison({ section, report, reference }: { secti
     report.coverage.finalizedDays !== reference.coverage.finalizedDays ||
     report.coverage.completedRegisteredDays !== reference.coverage.completedRegisteredDays ||
     metrics.some(({ key }) => a.metrics[key].denominator !== b.metrics[key].denominator || a.metrics[key].partialDays !== b.metrics[key].partialDays);
-  return <View testID="nutrition-topic-comparison" style={styles.section}>
+  return <View testID={section === 'overview' ? 'nutrition-comparison-table' : 'nutrition-topic-comparison'} style={styles.section}>
     <Heading level={2}>Comparación A/B</Heading>
     <ComparisonRow label="Rangos del informe" a={nutritionRangeLabel(report.range)} b={nutritionRangeLabel(reference.range)} />
     {reference.range.notice ? <AppText muted variant="footnote">B · {reference.range.notice}</AppText> : null}
-    <ComparisonRow label="Cobertura" a={coverage(report)} b={coverage(reference)} />
+    <ComparisonRow label="Cobertura" a={recorded(report)} b={recorded(reference)} />
     {differentCoverage ? <AppText muted variant="footnote">La duración o la cobertura difieren entre A y B. Cada promedio usa los días de su indicador.</AppText> : null}
     {historicalGoalsChanged(report, reference, section) ? <AppText variant="footnote" testID="nutrition-comparison-goals-changed">
       Los objetivos históricos varían entre las fechas comparadas. El cumplimiento usa el objetivo de cada día.
@@ -116,7 +145,10 @@ export function NutritionTopicComparison({ section, report, reference }: { secti
       return <ComparisonRow key={metric.key} label={metric.label} a={formatted(x, metric)} b={formatted(y, metric)}
         delta={nutritionDailyDifference(x.value, y.value, metric.unit)} />;
     })}
-    {distribution(section, a, b).map(row => <ComparisonRow key={row.label} {...row} />)}
+    {distribution(section, report, reference).map(row => <ComparisonRow key={row.label} {...row} />)}
+    {section === 'balance' ? <AppText muted numeric variant="footnote" testID="nutrition-comparison-accumulated">
+      El acumulado suma {days(a.accumulatedBalance.denominator)} en A y {days(b.accumulatedBalance.denominator)} en B. No se resta: depende de cuántos días junta cada período.
+    </AppText> : null}
     {report.range.end === report.today || reference.range.end === reference.today ? <AppText muted variant="footnote">
       Los agregados excluyen hoy. Podés verlo en los registros del período que lo incluye.
     </AppText> : null}
