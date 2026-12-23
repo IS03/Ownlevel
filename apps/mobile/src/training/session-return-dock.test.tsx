@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
-import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { AppState, Keyboard, Platform, type AppStateStatus } from 'react-native';
 import { invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import type { MobileApiClient } from '@/api/client';
@@ -24,6 +24,9 @@ const mockNavigate = jest.fn();
 const mockRedirect = jest.fn();
 const mockTrigger = jest.fn();
 const mockTabInsets = jest.fn();
+const mockTabsProps = jest.fn();
+let mockCompactBar = false;
+let mockPlacement: 'regular' | 'inline' = 'regular';
 const mockValues = new Map<string, string>();
 const mockReadActive = async () => ok({ activeSession: { status: 'ok', data: { id: SESSION_ID, name: 'Sesión libre', logDate: '2026-09-30' } }, calendar: { status: 'ok', data: { month: '2026-09', days: [] } } });
 const mockRead = jest.fn().mockImplementation(mockReadActive);
@@ -34,6 +37,7 @@ jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: mockOwner } } }) }));
 jest.mock('@/platform/haptics', () => ({ triggerHaptic: (event: string) => mockTrigger(event), haptics: { selection: jest.fn() } }));
 jest.mock('expo-router', () => ({ usePathname: () => mockPath, useRouter: () => ({ navigate: mockNavigate }), useIsFocused: () => false, Redirect: ({ href }: { href: unknown }) => { mockRedirect(href); return null; } }));
+jest.mock('@/config/compact-bar-feature', () => ({ get COMPACT_BAR_ENABLED() { return mockCompactBar; } }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 // The tabs layout now hosts the shared SupplementsProvider (F1.2b); with no API config it stays inert, but it imports the storage.
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
@@ -54,10 +58,13 @@ jest.mock('expo-router/unstable-native-tabs', () => {
     Icon: () => null,
     Label: ({ children, hidden }: { children?: React.ReactNode; hidden?: boolean }) => hidden ? null : <Text>{children}</Text>,
   });
-  return { NativeTabs: Object.assign(({ children, unstable_nativeProps }: { children?: React.ReactNode; unstable_nativeProps?: { ios?: { bottomAccessoryHidden?: boolean } } }) =>
-    <Hidden.Provider value={!!unstable_nativeProps?.ios?.bottomAccessoryHidden}><View testID="native-tabs">{children}</View></Hidden.Provider>, {
+  return { NativeTabs: Object.assign(({ children, unstable_nativeProps, ...props }: { children?: React.ReactNode; unstable_nativeProps?: { ios?: { bottomAccessoryHidden?: boolean } } }) => {
+    mockTabsProps(props);
+    return <Hidden.Provider value={!!unstable_nativeProps?.ios?.bottomAccessoryHidden}><View testID="native-tabs">{children}</View></Hidden.Provider>;
+  }, {
     Trigger,
-    BottomAccessory: ({ children }: { children?: React.ReactNode }) => React.useContext(Hidden) ? null : <View testID="native-bottom-accessory">{children}</View>,
+    BottomAccessory: Object.assign(({ children }: { children?: React.ReactNode }) => React.useContext(Hidden) ? null : <View testID="native-bottom-accessory">{children}</View>,
+      { usePlacement: () => mockPlacement }),
   }) };
 });
 jest.mock('./active-session-native-storage', () => ({ activeSessionStorage: {
@@ -79,6 +86,43 @@ function setup(nativeTabs = false) {
   const controller = new ActiveSessionController({ detail: async () => ok(testDetail()) } as ActiveSessionApi, new SessionDraftRepository(activeSessionStorage, 'owner', SESSION_ID));
   return { ...render(screen()), screen, controller, getStore: () => store! };
 }
+describe('#814 (2 y 4) · barra compacta', () => {
+  const behavior = () => (mockTabsProps.mock.calls.at(-1)![0] as { minimizeBehavior?: string });
+  beforeEach(() => { jest.useFakeTimers(); AppState.currentState = 'active'; mockTabsProps.mockClear(); });
+  afterEach(() => { jest.useRealTimers(); AppState.currentState = initialAppState; mockCompactBar = false; mockPlacement = 'regular'; mockPath = '/home'; mockValues.clear(); mockNavigate.mockClear(); mockTrigger.mockClear(); });
+  async function resting() {
+    const view = setup(true); await act(async () => { await view.getStore().refresh(); await view.controller.refresh(); });
+    let detach!: () => void;
+    act(() => { detach = view.getStore().attach(SESSION_ID, view.controller); view.controller.startRest(EXERCISE_ID); });
+    act(() => { jest.advanceTimersByTime(0); });
+    return { ...view, end: () => { detach(); view.controller.dispose(); } };
+  }
+  it('viene apagada en el repo', () => {
+    expect(jest.requireActual<{ COMPACT_BAR_ENABLED: boolean }>('@/config/compact-bar-feature').COMPACT_BAR_ENABLED).toBe(false);
+  });
+  it('apagada no manda nada a la barra y el accesorio es el de siempre, aun en el lugar chico', async () => {
+    mockPlacement = 'inline'; const view = await resting();
+    for (const path of ['/progress', '/nutrition', '/train', `/train/session/${SESSION_ID}`]) {
+      mockPath = path; view.rerender(view.screen()); expect(behavior()).not.toHaveProperty('minimizeBehavior');
+    }
+    mockPath = '/progress'; view.rerender(view.screen());
+    expect(view.getByText('02:00')).toBeTruthy(); expect(view.getByText('· PRESS')).toBeTruthy(); view.end();
+  });
+  it('prendida se achica solo en Nutrición y Progreso, nunca en Sesión activa', async () => {
+    mockCompactBar = true; const view = await resting();
+    for (const [path, expected] of [['/home', 'never'], ['/nutrition', 'onScrollDown'], ['/progress/body', 'onScrollDown'], ['/train', 'never'], [`/train/session/${SESSION_ID}`, 'never'], ['/progression', 'never']] as const) {
+      mockPath = path; view.rerender(view.screen()); expect(behavior().minimizeBehavior).toBe(expected);
+    }
+    view.end();
+  });
+  it('prendida, el accesorio achicado muestra solo el tiempo y vuelve a la sesión; en su tamaño normal no cambia', async () => {
+    mockCompactBar = true; mockPlacement = 'inline'; mockPath = '/progress'; const view = await resting();
+    expect(view.getByText('02:00')).toBeTruthy(); expect(view.queryByText('· PRESS')).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Descanso de PRESS: 02:00. Volver a la rutina en curso' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/train/session/[id]', params: { id: SESSION_ID } });
+    mockPlacement = 'regular'; view.rerender(view.screen()); expect(view.getByText('· PRESS')).toBeTruthy(); view.end();
+  });
+});
 describe('global session return dock', () => {
   it.each(['ios', 'android'] as const)('respects manual Progress insets without changing the other native tabs (%s)', async platform => {
     jest.replaceProperty(Platform, 'OS', platform);

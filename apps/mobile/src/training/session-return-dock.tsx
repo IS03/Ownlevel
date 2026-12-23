@@ -5,16 +5,20 @@ import { AppIcon, AppText, GlassSurface, brandTokens, pressedStyle, spacing, use
 import { restCountdownLabel } from './use-rest-countdown';
 import type { SessionNavigation } from './use-session-navigation';
 
-/** UIKit supplies the accessory's Liquid Glass, safe area, height and transition. */
-export function SessionRestAccessory({ navigation }: { navigation: SessionNavigation }) {
+/**
+ * UIKit supplies the accessory's Liquid Glass, safe area, height and transition. `inline`: the small place beside a minimized tab bar
+ * (#814, 4), where only the time fits; VoiceOver still names the exercise.
+ */
+export function SessionRestAccessory({ navigation, inline = false }: { navigation: SessionNavigation; inline?: boolean }) {
   const { colors } = useOwnlevelTheme();
   if (!navigation.timer || !navigation.showRest) return null;
   return <Pressable accessibilityRole="button"
     accessibilityLabel={`Descanso de ${navigation.timer.exerciseName}: ${restCountdownLabel(navigation.seconds)}. Volver a la rutina en curso`}
-    onPress={navigation.openSession} style={styles.timer} testID="session-rest-accessory">
+    onPress={navigation.openSession} style={[styles.timer, inline && styles.inline]} testID="session-rest-accessory">
+    {inline ? <AppText numeric variant="label" numberOfLines={1} adjustsFontSizeToFit style={{ color: colors.primary }}>{restCountdownLabel(navigation.seconds)}</AppText> : <>
     <AppIcon name="clock" size={17} color={colors.primary} />
     <AppText numeric variant="label" style={{ color: colors.primary }}>{restCountdownLabel(navigation.seconds)}</AppText>
-    <AppText muted numberOfLines={1} variant="caption" style={styles.flex}>· {navigation.timer.exerciseName}</AppText>
+    <AppText muted numberOfLines={1} variant="caption" style={styles.flex}>· {navigation.timer.exerciseName}</AppText></>}
   </Pressable>;
 }
 
@@ -43,5 +47,6 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, flex: { flex: 1 },
   timerGlass: { flex: 1, borderRadius: brandTokens.radius.full, overflow: 'hidden' },
   timer: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
+  inline: { justifyContent: 'center', paddingHorizontal: spacing.sm },
   circle: { width: brandTokens.layout.buttonHeight, height: brandTokens.layout.buttonHeight, borderRadius: brandTokens.radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });
