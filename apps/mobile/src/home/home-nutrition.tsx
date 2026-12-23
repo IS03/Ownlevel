@@ -39,11 +39,10 @@ function dayNutrient(today: HomeResource<HistoryDay>, date: string, key: DayNutr
 
 const NUTRIENT_NAMES: [DayNutrient, string][] = [['calories', 'calorías'], ['proteinG', 'proteína'], ['carbsG', 'carbos'], ['fatG', 'grasas']];
 /** "Parcial · Faltan datos: calorías (1 de 3 comidas), proteína (2 de 3)": totals of the day that leave meals out. */
-export function partialNote(summary: DaySummary | null): string | null {
-  if (!summary) return null;
-  const missing = NUTRIENT_NAMES.filter(([key]) => summary[key].missingCount > 0);
+export function partialNote(count: Partial<Record<DayNutrient, number>>, meals: number): string | null {
+  const missing = NUTRIENT_NAMES.filter(([key]) => (count[key] ?? 0) > 0);
   return missing.length ? `Parcial · Faltan datos: ${missing.map(([key, name], index) =>
-    `${name} (${summary[key].missingCount} de ${summary.entryCount}${index ? '' : summary.entryCount === 1 ? ' comida' : ' comidas'})`).join(', ')}` : null;
+    `${name} (${count[key]} de ${meals}${index ? '' : meals === 1 ? ' comida' : ' comidas'})`).join(', ')}` : null;
 }
 
 /** Share of calories per macro (4/4/9 kcal per gram). null when a macro is unknown or nothing is logged. */
@@ -192,14 +191,16 @@ function NutritionBody({ band, colors, date, fresh, n, now, onConfigure, onRetry
     animation.start();
     return () => animation.stop();
   }, [progress, reduceMotion, remaining]);
-  // /home sends 0 both for a real zero and for a day without a known value. The meal count tells an empty day apart, and today's
-  // reading (already on screen) the meals without a value; without it, the total is shown as it comes.
+  // /home sends 0 both for a real zero and for an unknown total, and says how many meals miss each value. An older server does not:
+  // then today's reading (already on screen) tells them apart, as it always does for carbs and fat.
   const empty = n.mealCount === 0 && n.calories === 0 && n.proteinG === 0;
   const read = daySummary(today, date);
   const summary = !empty && read?.entryCount === n.mealCount ? read : null;
-  const noCalories = empty || (n.calories === 0 && isUnknown(summary, 'calories'));
-  const noProtein = empty || (n.proteinG === 0 && isUnknown(summary, 'proteinG'));
-  const partial = partialNote(summary);
+  const missing = empty ? {} : { calories: n.missingMeals?.calories ?? summary?.calories.missingCount, proteinG: n.missingMeals?.proteinG ?? summary?.proteinG.missingCount,
+    carbsG: summary?.carbsG.missingCount, fatG: summary?.fatG.missingCount };
+  const noCalories = empty || (n.calories === 0 && n.mealCount > 0 && missing.calories === n.mealCount);
+  const noProtein = empty || (n.proteinG === 0 && n.mealCount > 0 && missing.proteinG === n.mealCount);
+  const partial = partialNote(missing, n.mealCount);
   const emptyLabel = empty ? 'Todavía no registraste comidas' : 'Comidas sin calorías cargadas';
   // A total kept from another day has no macros in today's reading: said, not left as an unexplained "—".
   const macrosFailed = today.data?.date === date ? today.data.nutrition.status !== 'ok' : today.status === 'unavailable' || (!fresh && today.status !== 'loading');

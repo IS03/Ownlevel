@@ -26,6 +26,7 @@ function sources(
           total_protein_g: 135,
         },
         mealCount: 4,
+        missingMeals: { calories: 0, proteinG: 1 },
         context: {
           targets: { calories: 2_200, proteinG: 140, waterL: 3 },
           consumption: { waterL: 2.5 },
@@ -197,11 +198,17 @@ describe("Mobile API v1 Home", () => {
       throw new Error("Expected an available weekly fixture");
     }
 
+    if (result.nutrition.status !== "ok") {
+      throw new Error("Expected an available nutrition fixture");
+    }
+    const { missingMeals, ...legacyNutrition } = result.nutrition.data;
+    expect(missingMeals).toEqual({ calories: 0, proteinG: 1 });
+
     const summary = result.training.week.data.summary;
     const legacyProjection = {
       date: result.date,
       profile: result.profile,
-      nutrition: result.nutrition,
+      nutrition: { status: "ok" as const, data: legacyNutrition },
       training: {
         activeSession: result.training.activeSession,
         week: {
@@ -276,6 +283,7 @@ describe("Mobile API v1 Home", () => {
               total_protein_g: 0,
             },
             mealCount: 0,
+            missingMeals: { calories: 0, proteinG: 0 },
             context: {
               targets: { calories: 2_200, proteinG: 140, waterL: 3 },
               consumption: { waterL: null },

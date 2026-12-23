@@ -119,25 +119,33 @@ export async function getNutritionDaySummaryForLog(
   date: string;
   dayLog: DayLog;
   mealCount: number;
+  missingMeals: { calories: number; proteinG: number };
   context: NutritionContext;
 }> {
   assertIsoDate(date);
-  const { count, error } = await context.supabase
+  // One query: the count plus which meals carry no value. The persisted totals
+  // coalesce to 0, so only this tells a real zero from an unknown total.
+  const { data, count, error } = await context.supabase
     .from("meal_entries")
-    .select("id", { count: "exact", head: true })
+    .select("final_calories, final_protein_g", { count: "exact" })
     .eq("day_log_id", dayLog.id)
     .is("deleted_at", null);
 
   if (error) throw new Error(`Contar meal_entries: ${error.message}`);
+  const meals = data ?? [];
   return {
     date,
     dayLog,
-    mealCount: count ?? 0,
+    mealCount: count ?? meals.length,
+    missingMeals: {
+      calories: meals.filter((meal) => meal.final_calories === null).length,
+      proteinG: meals.filter((meal) => meal.final_protein_g === null).length,
+    },
     context: contextFromSnapshot(dayLog),
   };
 }
 
-/** Home sólo necesita los agregados del día y la cantidad de comidas. */
+/** Home sólo necesita los agregados del día, la cantidad de comidas y a cuántas les falta el dato. */
 export async function getNutritionDaySummary(
   date: string,
   context: AuthenticatedRequestContext,
@@ -145,6 +153,7 @@ export async function getNutritionDaySummary(
   date: string;
   dayLog: DayLog;
   mealCount: number;
+  missingMeals: { calories: number; proteinG: number };
   context: NutritionContext;
 }> {
   assertIsoDate(date);

@@ -67,6 +67,9 @@ export type MobileHomeNutritionDto = {
   waterL: number | null;
   waterTargetL: number | null;
   energyBalanceKcal: number | null;
+  // Meals of the day without that value: calories/proteinG are unknown, not 0,
+  // when none has one. Additive; installed clients ignore it.
+  missingMeals?: { calories: number; proteinG: number };
 };
 
 export type MobileHomeWeekDto = {

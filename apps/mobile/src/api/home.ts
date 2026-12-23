@@ -53,6 +53,8 @@ export type MobileHomeResponse = {
     waterL: number | null;
     waterTargetL: number | null;
     energyBalanceKcal: number | null;
+    /** Meals of the day without that value; absent from an older server. With every meal missing it, the 0 above is an unknown total. */
+    missingMeals?: { calories: number; proteinG: number };
   }>;
   training: {
     activeSession: MobileReadResult<{
@@ -165,6 +167,11 @@ function parseNutrition(value: unknown) {
   ) {
     return undefined;
   }
+  const missing = value.missingMeals;
+  if (missing !== undefined && (!isRecord(missing) || !isCount(missing.calories) || !isCount(missing.proteinG)
+    || missing.calories > value.mealCount || missing.proteinG > value.mealCount)) {
+    return undefined;
+  }
 
   return {
     calories: value.calories,
@@ -175,6 +182,7 @@ function parseNutrition(value: unknown) {
     waterL: value.waterL,
     waterTargetL: value.waterTargetL,
     energyBalanceKcal: value.energyBalanceKcal,
+    ...(missing === undefined ? {} : { missingMeals: { calories: missing.calories as number, proteinG: missing.proteinG as number } }),
   };
 }
 
