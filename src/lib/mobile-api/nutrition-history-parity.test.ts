@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  NUTRITION_MATCH_TOLERANCE, balanceMatch, buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, pairsByPosition, tallyNutritionDays, targetMatch, summarizeNutritionRows,
+  balanceMatch, buildNutritionHistoryGroups, dayMacroSplit, defaultNutritionGrouping, pairsByPosition, tallyNutritionDays, targetMatch, summarizeNutritionRows,
 } from '../../../apps/mobile/src/progress/nutrition-history-model';
+import { NUTRITION_MATCH_TOLERANCE } from '../nutrition/match';
 import { buildMobileNutritionReport } from './nutrition-report';
 import {
   resolveNutritionReportRange, type NutritionReportDayLogFact, type NutritionReportMealFact,
@@ -117,8 +118,8 @@ describe('nutrition local history summaries', () => {
     expect(report.summary.metrics.targetCalories.denominator).toBe(4);
     expect(report.summary.metrics.targetProtein.denominator).toBe(4);
     expect(report.summary.metrics.targetDeviation).toEqual({ value: 0.0625, denominator: 4, partialDays: 1 });
-    expect(report.summary.exactTargetDays).toBe(1);
-    expect(report.summary.aboveTargetDays).toBe(2);
+    expect(report.summary.exactTargetDays).toBe(2); // a zero, and 0.25 kcal over 2000
+    expect(report.summary.aboveTargetDays).toBe(1);
     expect(report.summary.metrics.balance.denominator).toBe(5);
     expect(report.summary.accumulatedBalance.value).toBe(-1300);
     expect(report.summary.neutralDays).toBe(2);
@@ -149,14 +150,23 @@ describe('nutrition local history summaries', () => {
     expect(summary.metrics.balance).toEqual({ value: null, denominator: 0, partialDays: 0 });
   });
 
-  it('uses recorded target deviations and exact equality without rounding nearby values', () => {
-    const report = serverReport();
-    const nearZeroDay = report.days.find(row => row.date === '2026-09-30')!;
-
-    expect(nearZeroDay.targetDeviationKcal).toBe(0.25);
-    expect(nearZeroDay.targetDeviationKcal).not.toBe(0);
-    expect(summarizeNutritionRows([nearZeroDay]).exactTargetDays).toBe(0);
-    expect(summarizeNutritionRows([nearZeroDay]).aboveTargetDays).toBe(1);
+  it('D5: server and app count the same days at, inside and past the 5 % edge, from the recorded differences', () => {
+    const at = (date: string, target: number | null, deviation: number | null, expenditure: number | null, balance: number | null) =>
+      log(date, { nutrition_target_kcal_snapshot: target, delta_vs_nutrition_target: deviation, estimated_expenditure_kcal_snapshot: expenditure, energy_balance_kcal: balance });
+    const dayLogs = [
+      at('2026-09-25', 2000, 100, 2400, -120), // both on the edge
+      at('2026-09-26', 2000, -100, 2400, 120),
+      at('2026-09-27', 2000, 100.01, 2400, -120.01), // just past it
+      at('2026-09-28', 2000, -100.01, 2400, 120.01),
+      at('2026-09-29', 2001, 100.05, 2001, -100.05), // 5 % that binary fractions miss
+      at('2026-09-30', 3000, 120, 2000, 120), // the same difference over each base
+      at('2026-10-01', null, null, null, null), // not comparable
+      at(today, 2000, 0, 2000, 0), // still open
+    ];
+    const report = serverReport({ period: 'custom', from: '2026-09-25', to: today }, { ...facts, dayLogs, meals: dayLogs.map(d => meal(d.log_date)) });
+    expect(report.summary).toMatchObject({ belowTargetDays: 1, exactTargetDays: 4, aboveTargetDays: 1, deficitDays: 1, neutralDays: 3, surplusDays: 2 });
+    expect(tallyNutritionDays(report.days)).toEqual({ target: { below: 1, near: 4, above: 1 }, balance: { below: 1, near: 3, above: 2 } });
+    expect(summarizeNutritionRows(report.days)).toEqual(report.summary);
   });
 
   it('keeps today visible in its group but out of the group aggregates', () => {

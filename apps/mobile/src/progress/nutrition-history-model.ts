@@ -1,4 +1,5 @@
 import type { NutritionReport, ReportDailyRow, ReportStatistic } from '../../../../src/lib/mobile-api/nutrition-report-contract';
+import { matchNutritionDay, tallyNutritionMatches, type NutritionMatch } from '../../../../src/lib/nutrition/match';
 import { addProgressIsoDays, progressRangeDays } from '../../../../src/lib/progress/analytics/periods';
 
 type ReportNutrient = keyof ReportDailyRow['nutrients'];
@@ -33,29 +34,14 @@ const targetProtein = (day: ReportDailyRow) => day.targetProteinG;
 const deviation = (day: ReportDailyRow) => day.targetDeviationKcal;
 const balance = (day: ReportDailyRow) => day.energyBalanceKcal;
 
-/** #724 D5 · A day matches its target (or its estimated expenditure) within this share of that same day's figure, edge included. */
-export const NUTRITION_MATCH_TOLERANCE = 0.05;
-export type NutritionMatch = 'below' | 'near' | 'above';
-/** The recorded difference against that day's own base. Without either of them the day is not comparable. */
-function matchDay(difference: number | null, base: number): NutritionMatch | null {
-  if (difference === null) return null;
-  // The slack only absorbs binary rounding, so a difference of exactly 5 % is inside.
-  if (Math.abs(difference) <= Math.abs(base) * NUTRITION_MATCH_TOLERANCE + 1e-9) return 'near';
-  return difference < 0 ? 'below' : 'above';
-}
-export const targetMatch = (day: ReportDailyRow) => day.targetCalories === null ? null : matchDay(day.targetDeviationKcal, day.targetCalories);
-export const balanceMatch = (day: ReportDailyRow) => day.expenditureKcal === null ? null : matchDay(day.energyBalanceKcal, day.expenditureKcal);
+/** #724 D5 · Within ±5 % of that day's own target or estimated expenditure; the rule lives with the server. */
+export const targetMatch = (day: ReportDailyRow) => matchNutritionDay(day.targetDeviationKcal, day.targetCalories);
+export const balanceMatch = (day: ReportDailyRow) => matchNutritionDay(day.energyBalanceKcal, day.expenditureKcal);
 type Tally = Record<NutritionMatch, number>;
-/** Closed days with calories, by D5. The report's own counts keep the exact zero the server and the Web use. */
+/** Closed days with calories: the same counts as the report's summary, for any subset of its days. */
 export function tallyNutritionDays(rows: readonly ReportDailyRow[]): { target: Tally; balance: Tally } {
-  const target: Tally = { below: 0, near: 0, above: 0 }, balance: Tally = { below: 0, near: 0, above: 0 };
-  for (const day of rows) {
-    if (!day.hasNutrition || day.isToday || day.nutrients.calories.value === null) continue;
-    const t = targetMatch(day), b = balanceMatch(day);
-    if (t) target[t]++;
-    if (b) balance[b]++;
-  }
-  return { target, balance };
+  const days = rows.filter(day => day.hasNutrition && !day.isToday && day.nutrients.calories.value !== null);
+  return { target: tallyNutritionMatches(days.map(targetMatch)), balance: tallyNutritionMatches(days.map(balanceMatch)) };
 }
 
 type Dated = { start: string; end: string };
@@ -90,8 +76,7 @@ export function summarizeNutritionRows(rows: readonly ReportDailyRow[]): Nutriti
     return { value: denominator ? sum ? total : total / denominator : null, denominator, partialDays };
   }
 
-  const below = (day: ReportDailyRow) => day.targetDeviationKcal! < 0;
-  const above = (day: ReportDailyRow) => day.targetDeviationKcal! > 0;
+  const tally = tallyNutritionDays(rows);
   return {
     metrics: {
       calories: stat(withCalories, calories, 'calories'),
@@ -105,12 +90,12 @@ export function summarizeNutritionRows(rows: readonly ReportDailyRow[]): Nutriti
       fat: stat(completed, nutrient('fat'), 'fat'),
     },
     accumulatedBalance: stat(balanceDays, balance, 'calories', true),
-    belowTargetDays: targetDays.filter(below).length,
-    exactTargetDays: targetDays.filter(day => deviation(day) === 0).length,
-    aboveTargetDays: targetDays.filter(above).length,
-    deficitDays: balanceDays.filter(day => day.energyBalanceKcal! < 0).length,
-    neutralDays: balanceDays.filter(day => balance(day) === 0).length,
-    surplusDays: balanceDays.filter(day => day.energyBalanceKcal! > 0).length,
+    belowTargetDays: tally.target.below,
+    exactTargetDays: tally.target.near,
+    aboveTargetDays: tally.target.above,
+    deficitDays: tally.balance.below,
+    neutralDays: tally.balance.near,
+    surplusDays: tally.balance.above,
     proteinHitDays: proteinDays.filter(day => day.nutrients.protein.value! >= day.targetProteinG!).length,
     proteinComparableDays: proteinDays.length,
     goalStages: [...new Set(completed.flatMap(day => day.goalStage === null ? [] : [day.goalStage]))],

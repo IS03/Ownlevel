@@ -8,6 +8,7 @@ import {
   resolveProgressPeriod,
   subtractProgressCalendarMonths,
 } from "../progress/analytics/periods";
+import { matchNutritionDay, tallyNutritionMatches } from "./match";
 
 export const NUTRITION_REPORT_MAX_DAYS = PROGRESS_CUSTOM_RANGE_MAX_DAYS;
 
@@ -349,6 +350,9 @@ export function aggregateNutritionReport(days: NutritionReportDay[]): NutritionR
   const calorieDays = completed.filter((day) => day.calories !== null);
   const targetDays = calorieDays.filter((day) => day.targetCalories !== null && day.targetDeviationKcal !== null);
   const balanceDays = calorieDays.filter((day) => day.energyBalanceKcal !== null);
+  // #724 D5: "exact" and "neutral" keep their contract names and count days within ±5 % of that day's base.
+  const target = tallyNutritionMatches(targetDays.map((day) => matchNutritionDay(day.targetDeviationKcal, day.targetCalories)));
+  const balance = tallyNutritionMatches(balanceDays.map((day) => matchNutritionDay(day.energyBalanceKcal, day.expenditureKcal)));
   const proteinDays = completed.filter((day) => day.proteinG !== null);
   const proteinComparable = proteinDays.filter((day) => day.targetProteinG !== null);
   const waterDays = days.filter((day) => day.isComplete && day.waterL !== null);
@@ -364,9 +368,9 @@ export function aggregateNutritionReport(days: NutritionReportDay[]): NutritionR
       averageConsumed: average(calorieDays.map((day) => day.calories)),
       averageTarget: average(targetDays.map((day) => day.targetCalories)),
       averageTargetDeviation: average(targetDays.map((day) => day.targetDeviationKcal)),
-      belowTargetDays: targetDays.filter((day) => (day.targetDeviationKcal ?? 0) < 0).length,
-      exactTargetDays: targetDays.filter((day) => day.targetDeviationKcal === 0).length,
-      aboveTargetDays: targetDays.filter((day) => (day.targetDeviationKcal ?? 0) > 0).length,
+      belowTargetDays: target.below,
+      exactTargetDays: target.near,
+      aboveTargetDays: target.above,
       comparableDays: targetDays.length,
     },
     energy: {
@@ -375,9 +379,9 @@ export function aggregateNutritionReport(days: NutritionReportDay[]): NutritionR
         ? null
         : balanceDays.reduce((sum, day) => sum + (day.energyBalanceKcal ?? 0), 0),
       averageBalance: average(balanceDays.map((day) => day.energyBalanceKcal)),
-      deficitDays: balanceDays.filter((day) => (day.energyBalanceKcal ?? 0) < 0).length,
-      neutralDays: balanceDays.filter((day) => day.energyBalanceKcal === 0).length,
-      surplusDays: balanceDays.filter((day) => (day.energyBalanceKcal ?? 0) > 0).length,
+      deficitDays: balance.below,
+      neutralDays: balance.near,
+      surplusDays: balance.above,
       comparableDays: balanceDays.length,
     },
     protein: {
