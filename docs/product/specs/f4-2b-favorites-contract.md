@@ -1,6 +1,6 @@
 # F4.2b · Contrato de favoritos (encargo de Dirección, 22/12/2026)
 
-Estado y ejecución: [ROADMAP](../../../ROADMAP.md) y [spec de la biblioteca](exercise-library.md). Este archivo es el encargo tal como se recibió; el Paso 3 es el contrato de F4.2b. La migración **no** está autorizada para producción.
+Estado y ejecución: [ROADMAP](../../../ROADMAP.md) y [spec de la biblioteca](exercise-library.md). Este archivo es el encargo tal como se recibió; el Paso 3 es el contrato de F4.2b. El encargo pedía no aplicar la migración en producción; el PO la autorizó aparte y se aplicó el 22/12/2026 (versión registrada `20261223002818`).
 
 ---
 
