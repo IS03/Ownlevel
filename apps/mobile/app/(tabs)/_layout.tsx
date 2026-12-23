@@ -1,15 +1,23 @@
+import { usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { NoticeHost, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { SupplementsProvider } from '@/supplements/provider';
+import { compactBarEnabled, tabBarMinimizeBehavior } from '@/training/compact-bar';
 import { SessionRestAccessory, SessionReturnDock } from '@/training/session-return-dock';
-import { supportsNativeSessionNavigation, useSessionNavigation } from '@/training/use-session-navigation';
+import { supportsNativeSessionNavigation, useSessionNavigation, type SessionNavigation } from '@/training/use-session-navigation';
+
+/** #814 (4): UIKit draws the accessory in two places; beside the minimized bar it is only the rest time. */
+function PlacedRestAccessory({ navigation }: { navigation: SessionNavigation }) {
+  return <SessionRestAccessory navigation={navigation} inline={NativeTabs.BottomAccessory.usePlacement() === 'inline'} />;
+}
 
 export default function TabsLayout() {
   const { colors, isDark } = useOwnlevelTheme();
   const sessionNavigation = useSessionNavigation();
+  const minimizeBehavior = tabBarMinimizeBehavior(usePathname());
 
   return (
     // Notices raised in a tab (Inicio, Nutrición) stay visible over the others until they end or are dismissed.
@@ -19,6 +27,7 @@ export default function TabsLayout() {
       blurEffect={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
       iconColor={{ default: colors.textMuted, selected: colors.primary }}
       indicatorColor={colors.surfaceRaised}
+      {...(minimizeBehavior ? { minimizeBehavior } : null)}
       labelStyle={{
         default: { color: colors.textMuted },
         selected: { color: colors.primary, fontWeight: '600' },
@@ -66,7 +75,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label hidden>En curso</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'dumbbell', selected: 'dumbbell.fill' }} md="fitness_center" />
       </NativeTabs.Trigger>
-      {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory><SessionRestAccessory navigation={sessionNavigation} /></NativeTabs.BottomAccessory> : null}
+      {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory>
+        {compactBarEnabled() ? <PlacedRestAccessory navigation={sessionNavigation} /> : <SessionRestAccessory navigation={sessionNavigation} />}
+      </NativeTabs.BottomAccessory> : null}
     </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></SupplementsProvider></View>
   );
 }

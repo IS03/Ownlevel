@@ -26,10 +26,13 @@ export function ScrollBottomBackdrop({ inset }: { inset: number }) {
   </View>;
 }
 
-/** Removing a marker leaves UIKit's automatic edge enabled. Explicitly hide only this scroll's bottom effect. */
-export function ScrollBottomBoundary({ enabled, children }: { enabled: boolean; children: ReactElement }) {
-  if (!enabled || Platform.OS !== 'ios' || Number.parseInt(String(Platform.Version), 10) < 26) return children;
-  return <ScrollViewMarker style={styles.fill} scrollEdgeEffects={{ bottom: 'hidden' }}>{children}</ScrollViewMarker>;
+/**
+ * Removing a marker leaves UIKit's automatic edge enabled. Explicitly hide only this scroll's bottom effect.
+ * `tabBar`: the marker only tells the native tab bar which scroll to follow (#814, 2); every edge effect stays automatic.
+ */
+export function ScrollBottomBoundary({ enabled, tabBar = false, children }: { enabled: boolean; tabBar?: boolean; children: ReactElement }) {
+  if (!(enabled || tabBar) || Platform.OS !== 'ios' || Number.parseInt(String(Platform.Version), 10) < 26) return children;
+  return <ScrollViewMarker style={styles.fill} scrollEdgeEffects={enabled ? { bottom: 'hidden' } : undefined}>{children}</ScrollViewMarker>;
 }
 
 const styles = StyleSheet.create({ backdrop: { position: 'absolute', left: 0, right: 0, bottom: 0 }, fill: { flex: 1 } });

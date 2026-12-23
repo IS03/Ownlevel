@@ -4,6 +4,7 @@ import Animated, { Extrapolation, interpolate, useAnimatedRef, useAnimatedStyle,
 import { Stack, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppIcon, AppText, GlassPressTarget, GlassSurface, PressFeedback, ScrollScreen, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { compactBarEnabled } from '@/training/compact-bar';
 import { CompareHeaderButton, CompareChip, PeriodCaption, PeriodBar, ProgressPeriodBlock, STRIP } from './period-controls';
 import { CompareSheet, CustomRangeSheet } from './period-sheets';
 import { daysBetween, isCurrentProgressRange, progressRange, rangeShortLabel, shortRange } from './progress-range';
@@ -78,7 +79,7 @@ export function ProgressScroll({ title, testID, refreshControl, children, compac
   const dockFloor = Math.max(bottom, brandTokens.layout.tabBarHeight + brandTokens.layout.tabBarInset) + spacing.sm;
   return <>
     <Stack.Screen options={{ title: barTitle, headerShown: false }} />
-    <ScrollScreen testID={testID} scrollRef={scroll} scrollEdge edgeExtra={barHeight + 8} edgeFade={10} topInset="manual"
+    <ScrollScreen testID={testID} minimizesTabBar={compactBarEnabled()} scrollRef={scroll} scrollEdge edgeExtra={barHeight + 8} edgeFade={10} topInset="manual"
       // The spinner shows below the fixed header, not behind it.
       refreshControl={refreshControl ? cloneElement(refreshControl, {
         progressViewOffset: header,

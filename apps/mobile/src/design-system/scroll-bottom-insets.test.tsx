@@ -141,6 +141,15 @@ describe('ordinary scroll under the floating tab bar (#348)', () => {
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(40);
     expect(view.getByText('Última comida')).toBeTruthy();
   });
+  it('#814 (2) · registers the scroll with the tab bar only when asked, leaving every edge effect automatic', () => {
+    jest.spyOn(Platform, 'Version', 'get').mockReturnValue('26.0');
+    const view = render(wrap(<ScrollScreen minimizesTabBar><Text>Progreso</Text></ScrollScreen>));
+    const marker = view.UNSAFE_getByType(ScrollViewMarker);
+    expect(marker.props.scrollEdgeEffects).toBeUndefined(); expect(marker.findByType(ScrollView)).toBeTruthy();
+    expect(view.queryByTestId('scroll-bottom-backdrop', { includeHiddenElements: true })).toBeNull();
+    view.rerender(wrap(<ScrollScreen minimizesTabBar={false}><Text>Progreso</Text></ScrollScreen>));
+    expect(view.UNSAFE_queryAllByType(ScrollViewMarker)).toHaveLength(0);
+  });
   it('keeps the fixed backdrop before iOS 26 and adds nothing on Android or screens without it', () => {
     jest.spyOn(Platform, 'Version', 'get').mockReturnValue('18.6');
     const older = screen();
