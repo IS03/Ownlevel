@@ -62,6 +62,15 @@ jest.mock('@/supplements/use-day', () => {
     useSupplementNutritionSync: (callback: () => void) => { mockSupplementSync = callback; actual.useSupplementNutritionSync(callback); },
   };
 });
+// The six seconds of «Deshacer» are real time, and under a full parallel run closing the editor can take longer. The tests that act on
+// that notice hold it open (the longer screen-reader window, stretched); its expiry is covered with a fake clock in use-meal-notice.test.
+let mockHeldNotice = false;
+jest.mock('./use-metric-entry', () => {
+  const actual = jest.requireActual<typeof import('./use-metric-entry')>('./use-metric-entry');
+  return { ...actual, useScreenReader: () => { const reader = actual.useScreenReader(); return mockHeldNotice || reader; },
+    get NOTICE_SCREEN_READER_MS() { return mockHeldNotice ? 600_000 : actual.NOTICE_SCREEN_READER_MS; } };
+});
+const holdNotice = () => { beforeEach(() => { mockHeldNotice = true; }); afterEach(() => { mockHeldNotice = false; }); };
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const ok = (date: string, data = nutritionFixture(date)): MobileApiReadResult<MobileNutritionDayResponse> => ({
   status: 'ok', data, meta: { durationMs: 10, httpStatus: 200, outcome: 'ok' },
@@ -675,6 +684,7 @@ describe('Native Nutrition day', () => {
     expect(view.queryByText('Sin comidas registradas')).toBeNull();
   });
   describe('#635: one meal confirmation, the latest', () => {
+    holdNotice();
     const idA = '41100000-0000-4000-8000-0000000000a1', idB = '41100000-0000-4000-8000-0000000000a2';
     const meta = (httpStatus = 201) => ({ durationMs: 1, httpStatus, outcome: 'ok' as const });
     const receipt = (mealId: string, version: string, status: 'saved' | 'deleted' = 'saved') => ({ status: 'ok', data: { status, mealId, sourceDate: mockToday, destinationDate: mockToday, updatedAt: `${mockToday}T${version}Z` }, meta: meta(status === 'saved' ? 201 : 200) });
@@ -764,6 +774,7 @@ describe('Native Nutrition day', () => {
     }, 40000);
   });
   describe('#499: a delete from the day that is not confirmed always shows its state and a way out', () => {
+    holdNotice();
     // The #472 test above restores the storage mock's setItem to an empty function (jest 29 mockRestore); these tests need real persistence.
     beforeEach(() => { jest.spyOn(AsyncStorage, 'setItem').mockImplementation((key, value) => AsyncStorage.multiSet([[key, value]])); });
     const idA = '41100000-0000-4000-8000-0000000000a1', idB = '41100000-0000-4000-8000-0000000000a2', storeKey = 'ownlevel.nutrition.meal.v1.owner';
