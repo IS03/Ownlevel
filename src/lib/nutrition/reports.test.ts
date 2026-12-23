@@ -272,7 +272,7 @@ describe("nutrition report aggregation", () => {
     });
     const summary = aggregateNutritionReport(days);
     expect(summary.calories.averageTargetDeviation).toBe(100);
-    expect(summary.calories.aboveTargetDays).toBe(1);
+    expect(summary.calories).toMatchObject({ belowTargetDays: 0, aboveTargetDays: 1 }); // 5,3 % por encima
     expect(summary.energy.accumulatedBalance).toBe(-300);
     expect(summary.energy.averageBalance).toBe(-300);
     expect(summary.energy).toMatchObject({ deficitDays: 1, neutralDays: 0, surplusDays: 0 });

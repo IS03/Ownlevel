@@ -12,7 +12,7 @@ Issue [#724](https://github.com/IS03/Ownlevel/issues/724). Base: main `7c868879`
 | D4 | En A/B se restan solo promedios por día, cada uno con su denominador. Conteos y acumulados van lado a lado, sin restar. Las barras se emparejan por posición relativa solo con igual largo y granularidad; si no, dos series separadas en la misma escala. Se avisa si el objetivo cambió. |
 | D5 | «Iguales» es un día dentro de ±5 % del objetivo de calorías de ese día. «Neutros» usa el mismo margen sobre el gasto estimado de ese día. |
 
-**Cambio respecto del 14/12/2026:** aquella decisión (D3 en el issue) pedía cero exacto, sin tolerancias. D5 la reemplaza en la app iOS.
+**Cambio respecto del 14/12/2026:** aquella decisión (D3 en el issue) pedía cero exacto, sin tolerancias. D5 la reemplaza en la app iOS y, desde el 23/12/2026, también en el servidor y la Web.
 
 ## Reglas de datos
 
@@ -33,11 +33,11 @@ El corte en 89 es el largo mínimo de tres meses de calendario. Los dos meses, q
 
 ### Margen de D5
 
-Constante `NUTRITION_MATCH_TOLERANCE = 0.05` en `apps/mobile/src/progress/nutrition-history-model.ts`.
+Constante `NUTRITION_MATCH_TOLERANCE = 0.05` en `src/lib/nutrition/match.ts`.
 
 - Usa la diferencia guardada de cada fecha y el objetivo (o gasto) de esa misma fecha. El borde del 5 % cuenta como igual.
 - Sin objetivo o sin gasto, el día no es comparable y no entra en ningún grupo.
-- El servidor y la Web siguen contando cero exacto (`exactTargetDays`, `neutralDays`). La app no usa esos conteos: los calcula desde los días del mismo informe. Los dos números pueden diferir para el mismo período.
+- Desde el 23/12/2026 el servidor, la Web y la app comparten la regla (`src/lib/nutrition/match.ts`): `exactTargetDays` y `neutralDays` conservan el nombre en la API y cuentan ±5 %, borde incluido. Hasta entonces contaban cero exacto.
 
 ## Estado al 23/12/2026
 
