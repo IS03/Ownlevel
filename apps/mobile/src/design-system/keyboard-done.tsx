@@ -12,17 +12,18 @@ const WITHOUT_RETURN: ReadonlySet<TextInputProps['keyboardType']> = new Set(['de
 
 /**
  * «Listo» above an iOS numeric keyboard (Diseño 2.0, #13). It only closes the keyboard: nothing is saved or changed. A field that
- * brings its own accessory keeps it, and Android keeps its keyboard's own key. `leading` puts the field's own controls on the same bar.
+ * brings its own accessory keeps it, and Android keeps its keyboard's own key. `leading` puts the field's own controls on the same bar;
+ * with `wrapLeading` it takes its own line when both do not fit (very large text), instead of breaking words.
  */
-export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode): { id: string | undefined; accessory: ReactElement | null } {
+export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode, wrapLeading = false): { id: string | undefined; accessory: ReactElement | null } {
   const generated = useId();
   const { colors } = useOwnlevelTheme();
   if (own || Platform.OS !== 'ios' || !WITHOUT_RETURN.has(keyboardType)) return { id: own, accessory: null };
   return {
     id: generated,
     accessory: <InputAccessoryView nativeID={generated}>
-      <View style={[styles.bar, { backgroundColor: colors.surface }]}>
-        {leading ? <View style={styles.leading}>{leading}</View> : null}
+      <View style={[styles.bar, wrapLeading && styles.wrap, { backgroundColor: colors.surface }]}>
+        {leading ? <View style={wrapLeading ? styles.leadingWrap : styles.leading}>{leading}</View> : null}
         <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
           <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText>
         </PressFeedback>
@@ -45,6 +46,9 @@ export const DoneTextInput = forwardRef<TextInput, TextInputProps>(function Done
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: spacing.md },
+  wrap: { flexWrap: 'wrap' },
   leading: { flex: 1 },
+  /** No `flexShrink`: with both, Yoga measures it as 0 wide and the bar never wraps. */
+  leadingWrap: { flexGrow: 1 },
   button: { minHeight: layout.minTouch, minWidth: layout.minTouch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
 });

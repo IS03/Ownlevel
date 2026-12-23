@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { Alert, Dimensions, StyleSheet } from 'react-native';
+import { Alert, Dimensions, Keyboard, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, type BodyMeasurement, type BodyMeasurementField, type BodyMeasurementReceipt } from '@/api/body';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -134,6 +134,39 @@ it('moves keyboard entry to the next zone and haptics only on a completed zone',
   fireEvent(hip, 'submitEditing');
   expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
   expect(view.getByLabelText('Brazo derecho').props.value).toBe('');
+});
+
+// iOS ties an accessory to the first input with its ID: a shared bar shows up over one field only (#814).
+describe('bar over the numeric keyboard', () => {
+  const openAll = async () => {
+    const mounted = await mount([]);
+    for (const name of ['Brazos', 'Muslos', 'Pantorrillas']) act(() => fireEvent.press(region(mounted.view, name)));
+    await flush();
+    return mounted;
+  };
+  it('every measure has its own, with «Listo»; all but the last also go on to the next one', async () => {
+    const { view } = await openAll();
+    const ids = BODY_MEASUREMENT_FIELDS.flatMap(field => view.queryByTestId(`body-field-${field}`)?.props.inputAccessoryViewID ?? []);
+    expect(ids).toHaveLength(10);
+    expect(new Set(ids).size).toBe(10);
+    for (const id of ids) expect(view.UNSAFE_root.findAll(node => node.props.nativeID === id).length).toBeGreaterThan(0);
+    expect(view.getAllByRole('button', { name: 'Cerrar teclado' })).toHaveLength(10);
+    expect(view.getAllByRole('button', { name: 'Siguiente medida' })).toHaveLength(9);
+  });
+  it('«Siguiente» follows its own field and «Listo» only closes the keyboard', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
+    const { view, controller } = await mount([]);
+    const before = controller.getSnapshot().editor;
+    // Cadera is the last one in Tronco: its bar opens Brazos.
+    expect(view.getAllByRole('button', { name: 'Siguiente medida' })[3].props.accessibilityHint).toBe('Pasa a Brazo derecho');
+    act(() => fireEvent.press(view.getAllByRole('button', { name: 'Siguiente medida' })[3]));
+    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => fireEvent.press(view.getAllByRole('button', { name: 'Cerrar teclado' })[0]));
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    expect(controller.getSnapshot().editor).toBe(before);
+    await flush();
+  });
 });
 
 describe('historical edit', () => {

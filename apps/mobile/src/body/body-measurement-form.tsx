@@ -1,8 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react';
-import { findNodeHandle, InputAccessoryView, Keyboard, Platform, StyleSheet, type ScrollView, type TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { findNodeHandle, Keyboard, StyleSheet, type ScrollView, type TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { AppIcon, AppSheet, AppText, PressFeedback, TextField, appIconSize, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, PressFeedback, TextField, appIconSize, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useKeyboardDone, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { GUIDE_COMMON, MEASURE_GUIDES } from './body-measure-guides';
@@ -31,21 +31,25 @@ type FieldsContext = {
   onChange: (field: BodyMeasurementField, value: string) => void;
   input: (field: BodyMeasurementField, node: TextInput | null) => void;
   onFocus: (field: BodyMeasurementField) => void;
+  onBlur: (field: BodyMeasurementField) => void;
   onNext: (field: BodyMeasurementField) => void;
   onGuide: (measure: PlannedMeasure['measure']['key']) => void;
-  accessory: string;
 };
 
 function Field({ field, ctx }: { field: BodyMeasurementField; ctx: FieldsContext }) {
   const reference = ctx.references[field];
   const label = BODY_MEASUREMENT_LABELS[field];
   const previous = reference?.value;
+  const following = FIELDS[FIELDS.indexOf(field) + 1];
+  // One bar per field, as in the active session (#814): iOS ties an accessory to the first input with its ID, so the fields cannot share it.
+  const bar = useKeyboardDone('decimal-pad', undefined, following ? <NextField label={BODY_MEASUREMENT_LABELS[following]} onPress={() => ctx.onNext(field)} /> : undefined, true);
   return <View style={[styles.field, !ctx.largeText && styles.fieldInRow]}>
     <TextField label={label} hideLabel inputRef={node => ctx.input(field, node)} value={ctx.draft[field]} onChangeText={v => ctx.onChange(field, v)} error={ctx.errors[field]}
       disabled={!ctx.editable} keyboardType="decimal-pad" placeholder={previous != null ? String(previous).replace('.', ',') : '—'} autoCorrect={false}
       selectTextOnFocus numeric accessibilityHint={reference ? referenceText(reference) : undefined} testID={`body-field-${field}`}
-      returnKeyType={field === FIELDS.at(-1) ? 'done' : 'next'} submitBehavior="submit" onFocus={() => ctx.onFocus(field)}
-      onSubmitEditing={() => ctx.onNext(field)} inputAccessoryViewID={ctx.accessory} />
+      returnKeyType={following ? 'next' : 'done'} submitBehavior="submit" onFocus={() => ctx.onFocus(field)} onBlur={() => ctx.onBlur(field)}
+      onSubmitEditing={() => ctx.onNext(field)} inputAccessoryViewID={bar.id} />
+    {bar.accessory}
   </View>;
 }
 
@@ -127,7 +131,6 @@ export function MeasurementFields({ editor, state, controller, editable, initial
   const [focused, setFocused] = useState<BodyMeasurementField | null>(null);
   const [requested, setRequested] = useState<BodyMeasurementField | null>(null);
   const [guide, setGuide] = useState<PlannedMeasure['measure']['key'] | null>(null);
-  const accessory = useId();
   const inputs = useRef<Partial<Record<BodyMeasurementField, TextInput>>>({});
   const entryZone = ZONES.find(zone => initialField && zone.fields.includes(initialField))?.key ?? 'trunk';
   const defaultOpen = (key: string) => mode === 'edit' ? initiallyFilled.has(key) : key === entryZone;
@@ -159,9 +162,10 @@ export function MeasurementFields({ editor, state, controller, editable, initial
     setRequested(following);
   };
   const ctx: FieldsContext = { draft, errors: state.errors, references: layout.references, editable, largeText: fontScale > 1.3 || width < 375,
-    onChange: (field, value) => controller.change(field, value), accessory,
+    onChange: (field, value) => controller.change(field, value),
     input: (field, node) => { if (node) inputs.current[field] = node; else delete inputs.current[field]; },
     onFocus: field => { setFocused(field); intoView(field); }, onNext: next,
+    onBlur: field => setFocused(current => current === field ? null : current),
     onGuide: key => { Keyboard.dismiss(); setGuide(key); } };
   return <View style={styles.root} testID="body-measure-fields">
     {ZONES.map(zone => {
@@ -173,9 +177,6 @@ export function MeasurementFields({ editor, state, controller, editable, initial
         else if (focused && zone.fields.includes(focused)) { Keyboard.dismiss(); setFocused(null); }
       }} />;
     })}
-    {Platform.OS === 'ios' ? <InputAccessoryView nativeID={accessory}>
-      <KeyboardAction label={focused === FIELDS.at(-1) ? 'Listo' : 'Siguiente'} onPress={() => { if (focused) next(focused); }} />
-    </InputAccessoryView> : null}
     {guide ? <GuideSheet measure={guide} onClose={() => setGuide(null)} /> : null}
   </View>;
 }
@@ -192,11 +193,11 @@ function GuideSheet({ measure, onClose }: { measure: PlannedMeasure['measure']['
   </AppSheet>;
 }
 
-function KeyboardAction({ label, onPress }: { label: string; onPress: () => void }) {
+/** Next to «Listo»: goes on to the following measure, opening its zone if needed. */
+function NextField({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <View style={[styles.accessory, { backgroundColor: colors.surface }]}>
-    <PressFeedback variant="text" accessibilityRole="button" onPress={onPress} style={styles.info}><AppText variant="headline" style={{ color: colors.primary }}>{label}</AppText></PressFeedback>
-  </View>;
+  return <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Siguiente medida" accessibilityHint={`Pasa a ${label}`}
+    onPress={onPress} style={styles.next}><AppText variant="headline" style={{ color: colors.primary }}>Siguiente</AppText></PressFeedback>;
 }
 
 const styles = StyleSheet.create({
@@ -216,5 +217,5 @@ const styles = StyleSheet.create({
   measureHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
   info: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
   guideBody: { gap: spacing.md, padding: spacing.lg, paddingBottom: spacing.xxl },
-  accessory: { alignItems: 'flex-end', paddingHorizontal: spacing.lg },
+  next: { alignSelf: 'flex-start', minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
 });
