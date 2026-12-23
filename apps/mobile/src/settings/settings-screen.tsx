@@ -15,6 +15,8 @@ import { stageNames } from './settings-model';
 import { useSettingsOverview } from './use-settings-overview';
 import { useNoticePreferences } from '@/notices/notice-preferences';
 import { noticesSummary } from './notices-model';
+import { useHomePreferences } from '@/home/home-preferences-storage';
+import { homeSummary } from './home-settings-screen';
 import { CATALOG_ATTRIBUTION, catalogEnabled } from '@/catalog/catalog-feature';
 
 export function appVersionLabel() {
@@ -26,6 +28,7 @@ export function SettingsScreen() {
   const router = useRouter();
   const { session } = useMobileAuth();
   const notices = useNoticePreferences(session?.user.id);
+  const homePreferences = useHomePreferences(session?.user.id).snapshot;
   const { colors, mode } = useOwnlevelTheme();
   const haptics = useHapticsPreference();
   const overview = useSettingsOverview();
@@ -162,6 +165,12 @@ export function SettingsScreen() {
             onPress={() => router.push('/settings/meal-moments')}
           >{moments.state.availability === 'unavailable' ? 'No disponibles ahora'
             : [moments.bands.breakfastFrom, moments.bands.lunchFrom, moments.bands.snackFrom, moments.bands.dinnerFrom].map(clockOf).join(' · ')}</EditorialRow>] : []),
+          <EditorialRow
+            key="home"
+            large
+            title="Inicio"
+            onPress={() => router.push('/settings/home')}
+          >{homeSummary(homePreferences)}</EditorialRow>,
           <EditorialRow
             key="app"
             large

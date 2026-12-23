@@ -2,6 +2,7 @@ import { act, fireEvent, render, renderHook, waitFor, within } from '@testing-li
 import { AppState } from 'react-native';
 import { clearConfirmedReads, confirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { MobileHomeResponse } from '@/api/home';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -9,6 +10,7 @@ import { OwnlevelThemeProvider } from '@/design-system';
 import { onFirstData, resetFirstData } from '@/entry/first-data';
 import { HOME_FOCUS_REFRESH_MS, useHomeResources } from './home-data';
 import { HomeScreen } from './home-screen';
+import { homePreferencesKey, resetHomePreferencesForTests } from './home-preferences-storage';
 import { sharedHomeRead } from './shared-home-read';
 import { homeProgressHabits, homeProgressBody, homeProgressRecords, homeProgressTraining } from './home-test-fixtures';
 
@@ -51,6 +53,7 @@ jest.mock('expo-router', () => ({
     }, [effect]);
   },
 }));
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@expo/ui', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -168,7 +171,8 @@ const allFetchers = () => [mockFetchHome, mockFetchDay, mockFetchReport, mockFet
   mockFetchHabits, mockFetchProgressBody, mockFetchProgressRecords];
 
 describe('Home screen', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await resetHomePreferencesForTests('u1');
     clearConfirmedReads(mockApiClient as never);
     clock = SATURDAY_NIGHT.getTime();
     // The retained readings (the shared /home included) age on the same clock as the screen.
@@ -205,6 +209,23 @@ describe('Home screen', () => {
     // Blocks with their own reads render while Home is still loading.
     expect(view.getByTestId('home-register')).toBeTruthy();
     expect(view.getByTestId('home-nutrition-loading')).toBeTruthy();
+  });
+
+  it('asks for nothing and draws no layout until the device says how this Inicio is', async () => {
+    await resetHomePreferencesForTests();
+    let answer: (raw: string | null) => void = () => {};
+    const read = jest.spyOn(AsyncStorage, 'getItem').mockImplementation(() => new Promise(resolve => { answer = resolve; }));
+    const view = await renderScreen();
+    expect(view.getByTestId('home-hydrating')).toBeTruthy();
+    expect(view.queryByTestId('home-modules')).toBeNull();
+    for (const fetcher of allFetchers()) expect(fetcher).not.toHaveBeenCalled();
+    expect(read).toHaveBeenCalledWith(homePreferencesKey('u1'));
+    await act(async () => { answer(JSON.stringify({ hidden: ['progress'] })); await Promise.resolve(); });
+    await settle();
+    expect(view.getByTestId('home-screen')).toBeTruthy();
+    expect(view.queryByTestId('home-progress')).toBeNull();
+    for (const fetcher of allFetchers()) expect(fetcher).toHaveBeenCalledTimes(1);
+    read.mockRestore();
   });
 
   it('releases the launch splash once the summary and today settled, without any read of its own (#536)', async () => {

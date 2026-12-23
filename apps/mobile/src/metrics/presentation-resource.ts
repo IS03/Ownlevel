@@ -44,6 +44,10 @@ export function cachedMetricPresentation(
   const entry = cache.get(client);
   return entry?.userId === userId ? entry.definitions : [];
 }
+/** An empty list only means «no metrics» once a reading said so. */
+export function hasMetricPresentation(client: MobileApiClient | null, userId: string | undefined) {
+  return !!client && !!userId && cache.get(client)?.userId === userId;
+}
 export function rememberMetricPresentation(
   client: MobileApiClient,
   userId: string,

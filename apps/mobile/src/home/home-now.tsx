@@ -7,9 +7,6 @@ import { formatInteger, plural } from './format';
 import { elapsedMinutes } from './home-day';
 import { HomeLink, HomeRow } from './home-ui';
 
-/** Inicio 2.0 (D3): the contextual row can be turned off. Its switch per account arrives with Inicio's preferences; off, the previous block returns. */
-export const HOME_NOW_ROW_ENABLED = true;
-
 type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
 /** Only a confirmed plan. No reading of Inicio carries one yet (D2), and neither a missing session nor a reminder's time is one. */
 export type HomeDayPlan = { kind: 'training'; routineName: string | null } | { kind: 'rest' };
