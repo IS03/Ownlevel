@@ -17,6 +17,7 @@ import {
 
 import { readAge } from './home-day';
 import { HEADER_SLACK, homeLayout } from './home-layout';
+import { useHomeLayout } from './home-view';
 
 /** Horizontal padding of a Home block: the gutter plus the side safe-area insets (landscape, rounded corners). */
 export function useHomeGutter() {
@@ -49,10 +50,11 @@ export function HomeSectionTitle({ action, accessibilityLabel, children, onActio
 export function HomeSection({ action, accessibilityLabel, children, onAction, testID, title }: PropsWithChildren<{
   action?: string; accessibilityLabel?: string; onAction?: () => void; testID?: string; title: string;
 }>) {
+  const { titleToContent } = useHomeLayout();
   return (
     <HomeGutter testID={testID}>
       <HomeSectionTitle accessibilityLabel={accessibilityLabel} action={action} onAction={onAction} title={title} />
-      <View style={styles.sectionContent}>{children}</View>
+      <View style={{ marginTop: titleToContent - HEADER_SLACK }}>{children}</View>
     </HomeGutter>
   );
 }
@@ -130,6 +132,7 @@ export function HomeRow({ accessibilityHint, accessibilityLabel, chevron = false
   onPress?: () => void; subtitle?: string; testID?: string; title: string; trailing?: React.ReactNode;
 }) {
   const { colors } = useOwnlevelTheme();
+  const { rowPadding } = useHomeLayout();
   const body = (
     <>
       <View style={styles.row}>
@@ -145,11 +148,11 @@ export function HomeRow({ accessibilityHint, accessibilityLabel, chevron = false
     </>
   );
   if (!onPress) {
-    return <View accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel} style={styles.rowWrap} testID={testID}>{body}</View>;
+    return <View accessible={!!accessibilityLabel} accessibilityLabel={accessibilityLabel} style={{ paddingVertical: rowPadding }} testID={testID}>{body}</View>;
   }
   return (
     <PressFeedback variant="row" radius={radius.inner} accessibilityHint={accessibilityHint} accessibilityLabel={accessibilityLabel ?? title} accessibilityRole="button" onPress={onPress}
-      style={styles.rowWrap} testID={testID}>
+      style={{ paddingVertical: rowPadding }} testID={testID}>
       {body}
     </PressFeedback>
   );
@@ -191,8 +194,6 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 44 },
   rowIcon: { alignItems: 'flex-start', width: ICON_COLUMN - spacing.sm },
   rowTitle: { ...brandTokens.typeScale.body, fontWeight: '500' },
-  rowWrap: { paddingVertical: spacing.sm },
-  sectionContent: { marginTop: homeLayout.titleToContent - HEADER_SLACK },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },
   separator: { height: StyleSheet.hairlineWidth },
   separatorInset: { marginLeft: ICON_COLUMN },

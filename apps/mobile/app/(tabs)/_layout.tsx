@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Platform, StyleSheet, View } from 'react-native';
 
 import { NoticeHost, useOwnlevelTheme } from '@/design-system';
+import { HomeNoticeCover } from '@/home/home-notice-cover';
 import { haptics } from '@/platform/haptics';
 import { SupplementsProvider } from '@/supplements/provider';
 import { compactBarEnabled, tabBarMinimizeBehavior } from '@/training/compact-bar';
@@ -21,7 +22,7 @@ export default function TabsLayout() {
 
   return (
     // Notices raised in a tab (Inicio, Nutrición) stay visible over the others until they end or are dismissed.
-    <View style={styles.root}><SupplementsProvider><NoticeHost><NativeTabs
+    <View style={styles.root}><SupplementsProvider><HomeNoticeCover><NoticeHost><NativeTabs
       backgroundColor={colors.surface}
       backBehavior="history"
       blurEffect={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}
@@ -78,7 +79,7 @@ export default function TabsLayout() {
       {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory>
         {compactBarEnabled() ? <PlacedRestAccessory navigation={sessionNavigation} /> : <SessionRestAccessory navigation={sessionNavigation} />}
       </NativeTabs.BottomAccessory> : null}
-    </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></SupplementsProvider></View>
+    </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></HomeNoticeCover></SupplementsProvider></View>
   );
 }
 const styles = StyleSheet.create({ root: { flex: 1 } });

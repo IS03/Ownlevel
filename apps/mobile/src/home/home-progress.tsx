@@ -6,12 +6,14 @@ import { AppText, InlineUnavailable, PressFeedback, SkeletonBlock, useOwnlevelTh
 
 import { selectProgressRows, type HomeProgressTarget, type ProgressRowModel } from './home-progress-selection';
 import type { HomeResource } from './home-resource';
+import { HIDDEN_LABEL, HiddenValue, useHomePrivacy } from './home-view';
 import { HomeRow, HomeRowSeparator, HomeSection, staleLabel } from './home-ui';
 
 export { recordsSummary, weightSummary, type HomeProgressTarget } from './home-progress-selection';
 
 function ProgressRow({ confirmedAt, now, onOpen, onRetry, row }: { confirmedAt: number | null; now?: number; onOpen: (target: HomeProgressTarget) => void; onRetry: () => void; row: ProgressRowModel }) {
   const { colors } = useOwnlevelTheme();
+  const { body } = useHomePrivacy();
   const testID = `home-progress-${row.id}`;
   if (row.state === 'loading' || row.state === 'unavailable') {
     return (
@@ -22,10 +24,13 @@ function ProgressRow({ confirmedAt, now, onOpen, onRetry, row }: { confirmedAt: 
       </HomeRow>
     );
   }
+  // Private mode covers the weight and the measure whole: value, date and which measure it was.
+  const covered = body && row.id !== 'records';
+  const title = covered ? row.id === 'weight' ? 'Peso' : 'Medidas' : row.title;
   return (
-    <HomeRow accessibilityHint="Abre el detalle" accessibilityLabel={`${row.title}. ${row.subtitle}${row.value ? `. ${row.value}` : ''}`} chevron
-      icon={row.icon} onPress={() => onOpen(row.target)} subtitle={row.subtitle} testID={testID} title={row.title}
-      trailing={row.value ? <AppText numeric variant="title2">{row.value}</AppText> : undefined}>
+    <HomeRow accessibilityHint="Abre el detalle" accessibilityLabel={covered ? `${title}, ${HIDDEN_LABEL}` : `${title}. ${row.subtitle}${row.value ? `. ${row.value}` : ''}`} chevron
+      icon={row.icon} onPress={() => onOpen(row.target)} subtitle={covered ? undefined : row.subtitle} testID={testID} title={title}
+      trailing={covered ? <HiddenValue variant="title2" /> : row.value ? <AppText numeric variant="title2">{row.value}</AppText> : undefined}>
       {row.state === 'stale' ? (
         <PressFeedback variant="text" accessibilityLabel="Reintentar" accessibilityRole="button" hitSlop={8} onPress={onRetry} style={styles.indent}>
           <AppText style={{ color: colors.textMuted }} variant="caption">{`${staleLabel(confirmedAt, now)} · Reintentar`}</AppText>

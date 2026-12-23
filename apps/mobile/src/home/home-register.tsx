@@ -28,6 +28,7 @@ import { homeMetrics, type HomeMetricChoice } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { homeMetricIcon } from './home-metric-icons';
 import { HomeSection, StaleNote, useHomeGutter } from './home-ui';
+import { isPrivateMetric, useHomePrivacy } from './home-view';
 
 /** Only daily metrics: weight and body measurements live in Progreso (Cuerpo). */
 export type HomeRegisterTarget = { kind: 'metric'; metric: NutritionDayMetric; date: string; quick?:QuickMetricTap } | { kind: 'more' };
@@ -89,10 +90,11 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
 
 export type MetricPresentationProps={metricDefinitions?:MetricDefinition[];metricBusyId?:string|null;metricsLocked?:boolean};
 function MetricCircle({metric,definition,confirmed,date,onRegister,pending,disabled,...circle}:{metric:NutritionDayMetric;definition?:MetricDefinition;confirmed:boolean;date:string;onRegister:(t:HomeRegisterTarget)=>void;pending:boolean;disabled:boolean;glass:boolean;width:number}){
- const shown=useTweenedNumber(confirmed?metric.value:null,300);
+ const covered=isPrivateMetric({name:metric.label,unit:metric.unit},useHomePrivacy());
+ const shown=useTweenedNumber(confirmed&&!covered?metric.value:null,300);
  const quick=confirmed&&definition?.quickValue!=null;
- return <RegisterCircle {...circle} detail={!confirmed?'—':shown===null?'Cargar':metricValue(metric,shown)} done={confirmed&&metric.value!==null} icon={homeMetricIcon(metric.systemKey,definition?.icon)} label={metric.label} testID={'home-register-metric-'+metric.id} pending={pending} disabled={disabled} quick={quick}
-  ring={<NutritionCalorieRing size={48} reading={{value:shown,target:metric.target,partial:false}} testID={'home-register-ring-'+metric.id}/>}
+ return <RegisterCircle {...circle} detail={!confirmed?'—':covered?'Oculto':shown===null?'Cargar':metricValue(metric,shown)} done={confirmed&&metric.value!==null} icon={homeMetricIcon(metric.systemKey,definition?.icon)} label={metric.label} testID={'home-register-metric-'+metric.id} pending={pending} disabled={disabled} quick={quick}
+  ring={<NutritionCalorieRing size={48} reading={{value:shown,target:covered?null:metric.target,partial:false}} testID={'home-register-ring-'+metric.id}/>}
   onPress={()=>onRegister({kind:'metric',metric,date,...(quick?{quick:{portion:definition!.quickValue!,value:metric.value,updatedAt:metric.updatedAt,definitionUpdatedAt:metric.definitionUpdatedAt,date}}:{})})}
   onLongPress={()=>onRegister({kind:'metric',metric,date})}/>;
 }

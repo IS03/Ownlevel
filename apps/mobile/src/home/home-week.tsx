@@ -13,6 +13,7 @@ import { WEEKDAY_LETTERS, weekDates } from './home-day';
 import type { HomeResource } from './home-resource';
 import { homeLayout } from './home-layout';
 import { HomeBar, HomeSection, StaleNote, staleLabel } from './home-ui';
+import { HiddenValue, useHomePrivacy } from './home-view';
 
 const WEEKDAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const CAPSULE_HEIGHT = 8;
@@ -144,10 +145,17 @@ function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week
 function NutritionSummary({ calories, now, onOpen, onRetry, today, weekStart }: {
   calories: HomeResource<NutritionReport>; now?: number; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
+  const covered = useHomePrivacy().calories;
   const data = calories.data?.range.start === weekStart && calories.data.range.end === today && calories.data.today === today ? calories.data : undefined;
   if (!data) return calories.status === 'loading'
     ? <View style={styles.nutrition} testID="home-week-nutrition-loading"><SkeletonBlock height={41} width={180} /><SkeletonBlock height={52} /><SkeletonBlock height={18} /></View>
     : <BlockError message="No pudimos cargar Nutrición de esta semana." onRetry={onRetry} testID="home-week-nutrition-error" />;
+  // Private mode: neither the average, nor the macros it can be worked out from, nor the bars.
+  if (covered) return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint="Abre el reporte de esta semana, con las cifras a la vista"
+    accessibilityLabel="Calorías y macros de esta semana, ocultas" accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories-hidden">
+    <HiddenValue unit="kcal promedio" variant="title2" />
+    <AppText muted variant="footnote">Calorías y macros ocultas por el modo privado.</AppText>
+  </PressFeedback>;
   const stat = data.summary.metrics.calories;
   const average = stat.value === null ? '—' : formatInteger(Math.round(stat.value));
   const coverage = `${stat.denominator} de 7 días`;

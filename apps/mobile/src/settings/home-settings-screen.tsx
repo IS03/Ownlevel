@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { AccessibilityInfo, Alert, Switch, View } from 'react-native';
+import { AccessibilityInfo, Alert, Switch, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import { AppText, Button, LinkRow, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme } from '@/design-system';
 import {
-  moveHomeMetric, moveHomeModule, orderHomeMetrics, showHomeMetric, showHomeModule, type HomeModule, type HomePreferences,
+  moveHomeMetric, moveHomeModule, orderHomeMetrics, showHomeMetric, showHomeModule, type HomeDensity, type HomeModule, type HomePreferences,
 } from '@/home/home-preferences';
 import { useHomePreferences, type HomePreferencesSnapshot, type HomePreferencesStore } from '@/home/home-preferences-storage';
+import { COMPACT_MAX_FONT_SCALE } from '@/home/home-view';
 import { activeDefinitions } from '@/metrics/definitions-model';
 import { useMetricPresentations } from '@/metrics/presentation-provider';
 import { hasMetricPresentation } from '@/metrics/presentation-resource';
 import { EditorialExpansion, EditorialMove, EditorialRow, EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
+import { SettingsSegmented } from './native-segmented';
 import { SettingIconButton, SettingLine, SettingSection } from './setting-rows';
 
 const { space } = brandTokens;
@@ -128,6 +130,30 @@ function Metrics({ preferences, store }: { preferences: HomePreferences; store: 
   );
 }
 
+const densities: { value: HomeDensity; label: string }[] = [{ value: 'comfortable', label: 'Cómoda' }, { value: 'compact', label: 'Compacta' }];
+
+function Look({ preferences, store }: { preferences: HomePreferences; store: HomePreferencesStore }) {
+  const { fontScale } = useWindowDimensions();
+  const { density, privateCalories, privateMode } = preferences;
+  return (
+    <View style={{ gap: space.lg }}>
+      <SettingSection title="Densidad">
+        <SettingsSegmented accessibilityLabel="Densidad de Inicio" onChange={value => void store.update(current => ({ ...current, density: value }))} options={densities} value={density} />
+        <AppText muted variant="footnote">
+          {fontScale > COMPACT_MAX_FONT_SCALE ? 'Con tu tamaño de letra, Inicio usa siempre Cómoda para que nada se corte.' : 'Compacta deja menos espacio entre los datos. La letra y los botones no cambian.'}
+        </AppText>
+      </SettingSection>
+      <SettingSection title="Modo privado">
+        <SettingToggle title="Ocultar peso y medidas" value={privateMode} onChange={value => void store.update(current => ({ ...current, privateMode: value }))}
+          detail="Se muestran con el ojo de Inicio y se vuelven a ocultar al salir." />
+        <SettingToggle title="Ocultar también calorías" value={privateCalories} disabled={!privateMode} onChange={value => void store.update(current => ({ ...current, privateCalories: value }))}
+          detail="Incluye macros y balance, que permiten calcularlas." />
+        <AppText muted variant="footnote">Solo cubre lo que se ve en Inicio. Tus métricas las reconoce por el nombre y la unidad: revisá que no quede ninguna a la vista. Las otras pantallas no cambian y no reemplaza el bloqueo del teléfono.</AppText>
+      </SettingSection>
+    </View>
+  );
+}
+
 export function HomeSettingsScreen() {
   const { session } = useMobileAuth();
   const { snapshot, store } = useHomePreferences(session?.user.id);
@@ -144,7 +170,7 @@ export function HomeSettingsScreen() {
       )}
     </EditorialScreen>
   );
-  const reset = () => Alert.alert('¿Restablecer Inicio?', 'Vuelve a como viene: todos los módulos y métricas en su orden original, «Ahora» prendido y el balance apagado. Tus datos no cambian.', [
+  const reset = () => Alert.alert('¿Restablecer Inicio?', 'Vuelve a como viene: todos los módulos y métricas en su orden original, «Ahora» prendido, densidad cómoda, y modo privado y balance apagados. Tus datos no cambian.', [
     { text: 'Cancelar', style: 'cancel' },
     { text: 'Restablecer', onPress: () => void store.reset() },
   ]);
@@ -154,6 +180,7 @@ export function HomeSettingsScreen() {
       <AppText muted>Se guarda en este dispositivo, solo para tu cuenta.</AppText>
       <Modules preferences={preferences} store={store} />
       <Metrics preferences={preferences} store={store} />
+      <EditorialMove><Look preferences={preferences} store={store} /></EditorialMove>
       <EditorialMove>
         <SettingToggle title="Balance estimado" value={preferences.balance} onChange={value => void store.update(current => ({ ...current, balance: value }))}
           detail="En Nutrición, lo que comiste menos tu gasto estimado. Es una estimación." />

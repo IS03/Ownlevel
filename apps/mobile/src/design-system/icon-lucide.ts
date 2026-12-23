@@ -1,6 +1,6 @@
 import { Banknote, Dog, Flower2, GraduationCap, HeartPulse, ListChecks, Mountain, Music, PenLine, PersonStanding, Smartphone, Stethoscope, Syringe, Thermometer, Waves, Wine,
   Ruler, Bike, Heart, Pill, Apple, Brain, Bed, Timer, Smile, Leaf, CigaretteOff, ArrowLeftRight, Briefcase, Bookmark, Star, Pin, Info, MessageCircle, Pencil, Repeat, Sparkles,
-  ArrowUpDown, GripHorizontal, Archive, BookOpen, Calendar, ChartLine, Check, ChevronDown,
+  ArrowUpDown, Eye, EyeOff, GripHorizontal, Archive, BookOpen, Calendar, ChartLine, Check, ChevronDown,
   ChevronLeft, ChevronRight, ChevronUp, Share, CircleCheck, ClipboardList, Clock, Hourglass, Coffee, Droplet, Dumbbell, Ellipsis, Flame,
   Footprints, Search, ListFilter, Sunrise, Sun, Sunset, Moon, NotebookPen, Play, Plus, Minus, RotateCw, Settings, Trash2, TriangleAlert, Trophy, User, Utensils, Weight, X, Zap, PillBottle, Tablets, Wheat, Box, LayoutGrid, type LucideIcon,
 } from 'lucide-react-native';
@@ -15,6 +15,8 @@ export const lucideIcons: Record<AppIconName, LucideIcon> = {
   checklist: ListChecks, money: Banknote,
   reorder: ArrowUpDown,
   dragHandle: GripHorizontal,
+  eye: Eye,
+  eyeOff: EyeOff,
   archive: Archive,
   playFilled: Play,
   info: Info,

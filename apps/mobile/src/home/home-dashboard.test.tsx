@@ -470,7 +470,8 @@ describe('Screen states', () => {
       expect(style).toMatchObject({ paddingLeft: 16, paddingRight: 16 });
     }
     const band = StyleSheet.flatten(view.getByTestId('home-nutrition').props.style);
-    expect(band).toMatchObject({ paddingLeft: 16, paddingRight: 16, paddingBottom: 0 });
+    expect(band).toMatchObject({ paddingLeft: 16, paddingRight: 16 });
+    expect(band.paddingBottom ?? 0).toBe(0);
     expect(band.backgroundColor).toBeUndefined();
     expect(band.borderRadius ?? 0).toBe(0);
     expect(band.borderWidth ?? 0).toBe(0);

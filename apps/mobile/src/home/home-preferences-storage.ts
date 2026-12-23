@@ -24,7 +24,8 @@ export function homePreferencesKey(userId: string) {
 
 function parse(raw: string | null): HomePreferences {
   if (raw === null) return DEFAULT_HOME_PREFERENCES;
-  try { return normalizeHomePreferences(JSON.parse(raw)); } catch { return DEFAULT_HOME_PREFERENCES; }
+  // Something was chosen and cannot be read: if it was private mode, showing everything would be the wrong guess.
+  try { return normalizeHomePreferences(JSON.parse(raw)); } catch { return { ...DEFAULT_HOME_PREFERENCES, privateMode: true, privateCalories: true }; }
 }
 
 export class HomePreferencesStore {
