@@ -15,10 +15,14 @@ export async function fetchLastExercise(client: MobileApiClient, exerciseId: str
   return { ...history, data: { latest: history.data.latest, sets: exercise.payload.sets.filter(set => set.isCompleted), weightMode: exercise.weightModeSnapshot } };
 }
 export function exerciseSetLabel(set: Pick<SessionSetDto, 'actualWeightKg' | 'actualReps'>, mode: string | null): string {
-  const number = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);
-  const reps = set.actualReps === null ? null : `${number(set.actualReps)} reps`;
-  if (mode === 'Peso corporal') return reps ?? '—';
+  return setLoadLabel(set.actualWeightKg, set.actualReps === null ? null : decimal(set.actualReps), mode) ?? '—';
+}
+const decimal = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);
+/** Load × reps in the unit of the mode; `reps` is already text, so it can be several sets or a range. Null when there is neither. */
+export function setLoadLabel(load: number | null, reps: string | null, mode: string | null): string | null {
+  const alone = reps === null ? null : `${reps} reps`;
+  if (mode === 'Peso corporal') return alone;
   const unit = mode === 'Lingotes (no kg)' ? 'placas' : mode === 'Tiempo (segundos)' ? 's' : ['Peso total', 'Por mancuerna', 'Por brazo', 'Total con barra'].includes(mode ?? '') ? 'kg' : null;
-  const weight = set.actualWeightKg === null ? null : `${number(set.actualWeightKg)}${unit ? ` ${unit}` : ''}`;
-  return weight && set.actualReps !== null ? `${weight} × ${number(set.actualReps)}` : weight ?? reps ?? '—';
+  const weight = load === null ? null : `${decimal(load)}${unit ? ` ${unit}` : ''}`;
+  return weight && reps !== null ? `${weight} × ${reps}` : weight ?? alone;
 }

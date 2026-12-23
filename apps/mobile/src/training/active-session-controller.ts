@@ -116,8 +116,6 @@ export class ActiveSessionController {
   getTimer = () => this.rest;
   getStopwatch = () => this.stopwatch;
   getExerciseRevision = (id: string) => this.entries.get(id)?.revision ?? -1;
-  readDismissedHistory = () => this.repository.readDismissedHistory();
-  dismissHistory = (exerciseId: string) => this.repository.dismissHistory(exerciseId);
   getExercise = (id: string) => this.entries.get(id)?.snapshot ?? null;
   getConfirmedExercisePayload = (id: string) => this.entries.get(id)?.base;
   getConfirmedSetRevision = () => this.confirmedSetRevision;
