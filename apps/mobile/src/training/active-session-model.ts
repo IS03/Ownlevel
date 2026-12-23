@@ -33,13 +33,29 @@ function numeric(value: string, label: string, max: number, integer: boolean): n
   if (!integer && Math.abs(number * 100 - Math.round(number * 100)) > 1e-8) throw new Error(`${label} admite hasta dos decimales.`);
   return number;
 }
+/** What a set admits; typing and the +/- buttons share it. */
+const SET_LIMITS = { reps: 1000, load: 9999.99 } as const;
+/** #814 (13), PO 22/12/2026: a fixed step per unit. A step per exercise waits for Entrenamiento 2.0. */
+export const SET_STEPS = { kg: { step: 2.5, unit: 'kg' }, reps: { step: 1, unit: 'rep' }, seconds: { step: 5, unit: 's' } } as const;
+/**
+ * The text after one tap on + or −, or null when there is nothing to change: at a limit, with a half typed value, or taking
+ * from an empty field (missing is not zero). Adding to an empty field counts from zero, never from the plan.
+ */
+export function stepSetValue(text: string, kind: keyof typeof SET_STEPS, direction: 1 | -1): string | null {
+  const integer = kind === 'reps', max = integer ? SET_LIMITS.reps : SET_LIMITS.load;
+  let current: number | null;
+  try { current = numeric(text, 'Valor', max, integer); } catch { return null; }
+  if (current === null && direction < 0) return null;
+  const next = Math.min(max, Math.max(0, Math.round(((current ?? 0) + direction * SET_STEPS[kind].step) * 100) / 100));
+  return next === current ? null : String(next).replace('.', ',');
+}
 export function exercisePayload(draft: SessionExerciseDraft): SessionExercisePayloadDto {
   if (!draft.sets.length || draft.sets.length > 50) throw new Error('El ejercicio admite de 1 a 50 series.');
   const sets = draft.sets.map((set, index) => {
-    const actualReps = numeric(set.actualReps, `Reps de serie ${index + 1}`, 1000, true);
+    const actualReps = numeric(set.actualReps, `Reps de serie ${index + 1}`, SET_LIMITS.reps, true);
     if (set.isCompleted && actualReps === null) throw new Error(`Completá las reps de la serie ${index + 1}.`);
     return { setNumber: index + 1, targetReps: set.targetReps, targetWeightKg: set.targetWeightKg, targetRir: set.targetRir,
-      isCompleted: set.isCompleted, notes: set.notes, actualReps, actualWeightKg: numeric(set.actualWeightKg, `Peso de serie ${index + 1}`, 9999.99, false),
+      isCompleted: set.isCompleted, notes: set.notes, actualReps, actualWeightKg: numeric(set.actualWeightKg, `Peso de serie ${index + 1}`, SET_LIMITS.load, false),
       ...(set.setKind ? { setKind: set.setKind } : {}) };
   });
   if (draft.decision === 'custom' && !draft.decisionNote.trim()) throw new Error('El recordatorio anterior necesita una nota.');

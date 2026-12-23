@@ -157,6 +157,56 @@ describe('native active session screen', () => {
     expect(dismiss.mock.calls.length).toBe(before + 1);
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('52,5'); controller.dispose();
   });
+  it('−/+ over the keyboard step the focused field by its unit, keep typing and never complete the set (#814, 13)', async () => {
+    const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    const kg = () => view.getByLabelText('Peso serie 1 de PRESS'), reps = () => view.getByLabelText('Reps serie 1 de PRESS');
+    fireEvent(kg(), 'focus');
+    const plus = view.getByRole('button', { name: 'Sumar 2,5 kg a peso de serie 1' });
+    expect(StyleSheet.flatten(plus.props.style)).toMatchObject({ minHeight: 44, minWidth: 44 });
+    fireEvent.press(plus); expect(kg().props.value).toBe('42,5');
+    fireEvent.changeText(kg(), '51'); fireEvent.press(view.getByRole('button', { name: 'Restar 2,5 kg a peso de serie 1' })); expect(kg().props.value).toBe('48,5');
+    expect(reps().props.value).toBe('8');
+    fireEvent(reps(), 'focus');
+    expect(view.queryByRole('button', { name: /2,5 kg/ })).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Sumar 1 rep a reps de serie 1' })); expect(reps().props.value).toBe('9');
+    fireEvent.changeText(reps(), '');
+    expect(view.getByRole('button', { name: 'Restar 1 rep a reps de serie 1' })).toBeDisabled();
+    fireEvent.press(view.getByRole('button', { name: 'Sumar 1 rep a reps de serie 1' })); expect(reps().props.value).toBe('1');
+    expect(mockTrigger.mock.calls).toEqual(Array.from({ length: 4 }, () => ['stepperChange']));
+    expect(controller.getExercise(EXERCISE_ID)!.draft.sets[0].isCompleted).toBe(false); expect(api.save).not.toHaveBeenCalled();
+    await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(jest.mocked(api.save).mock.calls.at(-1)?.[2].sets[0]).toMatchObject({ actualWeightKg: 48.5, actualReps: 1, isCompleted: false });
+    controller.dispose();
+  });
+  it.each([false, true])('a completed set beats and vibrates only once the server confirms it; the rest does not wait (reduced motion: %s) (#814, 17)', async reduced => {
+    jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
+    const beat = jest.spyOn(jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated'), 'withSequence');
+    const detail = testDetail(); detail.exercises[0].payload.sets.push({ ...detail.exercises[0].payload.sets[0], setNumber: 2 });
+    const { controller, api, Screen } = fixture(detail); await controller.refresh(); controller.setAutomaticRest(true);
+    const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    let confirm!: () => void;
+    jest.mocked(api.save).mockReturnValueOnce(new Promise(resolve => { confirm = () => resolve({ status: 'ok', data: { sessionExerciseId: EXERCISE_ID, updatedAt: NEXT_VERSION }, meta }); }));
+    fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => {});
+    expect(api.save).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('set-check-done')).toBeTruthy(); expect(controller.getTimer()?.exerciseId).toBe(EXERCISE_ID);
+    expect(mockTrigger).not.toHaveBeenCalled(); expect(beat).not.toHaveBeenCalled();
+    await act(async () => { confirm(); await controller.flush(EXERCISE_ID); });
+    expect(mockTrigger.mock.calls).toEqual([['setComplete']]); expect(beat).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    // Later saves and undoing it stay silent.
+    fireEvent.changeText(view.getByLabelText('Reps serie 2 de PRESS'), '7'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(mockTrigger).toHaveBeenCalledTimes(1); expect(beat).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    controller.dispose();
+  });
+  it('a set whose save is not confirmed neither beats nor vibrates (#814, 17)', async () => {
+    const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    const failure = { status: 'unavailable', reason: 'network', meta: { ...meta, outcome: 'unavailable' } } as const;
+    jest.mocked(api.save).mockResolvedValue(failure); jest.mocked(api.sync).mockResolvedValue(failure);
+    fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(controller.getExercise(EXERCISE_ID)?.phase).toBe('unconfirmed');
+    expect(view.getByTestId('set-check-done')).toBeTruthy(); expect(mockTrigger).not.toHaveBeenCalled();
+    controller.dispose();
+  });
   it('saves a note entered during revalidation after reconciliation, without a false save error', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     let resolve!: (value: Awaited<ReturnType<ActiveSessionApi['detail']>>) => void;
@@ -1348,10 +1398,17 @@ describe('#645 · cronómetro de una serie por tiempo', () => {
     expect(view.getByRole('button', { name: 'Iniciar cronómetro de serie 2' }).props.accessibilityState).toMatchObject({ disabled: true });
     act(() => { jest.advanceTimersByTime(45_000); });
     const stop = view.getByRole('button', { name: 'Parar cronómetro de serie 1: 0:45' });
-    fireEvent.press(stop); await act(async () => {});
+    fireEvent.press(stop); await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(controller.getExercise(EXERCISE_ID)!.draft.sets[0]).toMatchObject({ actualWeightKg: '45', isCompleted: true });
     expect(mockTrigger).toHaveBeenCalledWith('setComplete');
     expect(view.getByRole('button', { name: 'Iniciar cronómetro de serie 2' }).props.accessibilityState).toMatchObject({ disabled: false });
+  });
+  it('−/+ step a timed set by 5 seconds (#814, 13)', async () => {
+    const { controller, Screen } = fixture(timedDetail()); await controller.refresh();
+    const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    fireEvent.changeText(view.getByLabelText('Segundos serie 1 de PRESS'), '40');
+    fireEvent.press(view.getByRole('button', { name: 'Sumar 5 s a segundos de serie 1' }));
+    expect(view.getByLabelText('Segundos serie 1 de PRESS').props.value).toBe('45'); controller.dispose();
   });
   it('a weight exercise keeps the KG column and has no stopwatch or RIR', async () => {
     const { controller, Screen } = fixture(); await controller.refresh();

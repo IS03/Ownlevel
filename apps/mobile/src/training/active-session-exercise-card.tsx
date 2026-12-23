@@ -1,14 +1,14 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, PressFeedback, useKeyboardDone } from '@/design-system';
-import Animated, { FadeIn, FadeInUp, LinearTransition, ZoomIn, useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
+import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
 import { SessionNextTrigger } from './session-next-trigger';
 import type { NextSessionDecision } from './session-next-options.types';
 import { SessionGlassButton } from './session-glass-button';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { ActiveSessionController, ExercisePhase } from './active-session-controller';
-import { appendSessionSet, draftIncomplete, knowsSetKinds, nextReminder, removeSessionSet, resetSessionSet, setOrdinal, setProgress, stopwatchSeconds, TIME_MODE, toggleSetKind, type SessionExerciseDraft } from './active-session-model';
+import { appendSessionSet, draftIncomplete, knowsSetKinds, nextReminder, removeSessionSet, resetSessionSet, setOrdinal, setProgress, SET_STEPS, stepSetValue, stopwatchSeconds, TIME_MODE, toggleSetKind, type SessionExerciseDraft } from './active-session-model';
 import { SessionRestDuration } from './session-rest-duration';
 import { restSeconds } from './active-session-model';
 import { LoadPatternRow } from './load-pattern-row';
@@ -156,7 +156,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
           <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
-            ordinal={setOrdinal(draft.sets, index)} kinds={knowsSetKinds(draft)} timed={timed} />
+            ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} />
         </NativeReorderItem>)}
       </NativeReorderList>
       {state.phase !== 'closed' && state.phase !== 'removed' ? <Animated.View layout={reducedMotion ? undefined : LinearTransition.duration(300)} style={styles.row}>
@@ -203,14 +203,15 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   </View>;
 });
 /**
- * The tick pops in with a soft spring when a set is completed and the empty ring fades back when it is undone. It animates only on a
- * change: rows that mount already completed show their tick still. Reduce Motion keeps a 200 ms fade, never a scale.
+ * The tick shows still as soon as the set is marked; its short beat (`pulse`) comes only once the server confirmed it (#814, 17).
+ * The empty ring fades back when a tap undoes it.
  */
-function SetCheck({ checked, animate, reducedMotion }: { checked: boolean; animate: boolean; reducedMotion: boolean }) {
+function SetCheck({ checked, animate, pulse }: { checked: boolean; animate: boolean; pulse: SharedValue<number> }) {
   const { colors } = useOwnlevelTheme();
-  const entering = !animate ? undefined : reducedMotion ? FadeIn.duration(200) : checked ? ZoomIn.springify().damping(13).stiffness(260) : FadeIn.duration(200);
+  const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const entering = animate ? FadeIn.duration(200) : undefined;
   return checked
-    ? <Animated.View key="done" testID="set-check-done" entering={entering}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
+    ? <Animated.View key="done" testID="set-check-done" style={beat}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
     : <Animated.View key="open" testID="set-check-open" entering={entering} style={[styles.unchecked, { borderColor: colors.textMuted }]} />;
 }
 /** «Serie 2 de 3» counts working sets only (#537); a pending warm-up reads «Calentamiento». */
@@ -225,7 +226,7 @@ const clockText = (seconds: number) => `${Math.floor(seconds / 60)}:${String(sec
  * counts up from an absolute start (also on the Lock Screen and the Dynamic Island); Parar records the seconds in the set and
  * completes it like a tap. One stopwatch at a time.
  */
-function SetStopwatchCell({ controller, id, set, label, editable }: { controller: ActiveSessionController; id: string; set: SessionExerciseDraft['sets'][number]; label: string; editable: boolean }) {
+function SetStopwatchCell({ controller, id, set, label, editable, onCompleted }: { controller: ActiveSessionController; id: string; set: SessionExerciseDraft['sets'][number]; label: string; editable: boolean; onCompleted: () => void }) {
   const { colors } = useOwnlevelTheme();
   const watch = useSyncExternalStore(controller.subscribeTimer, controller.getStopwatch, controller.getStopwatch);
   const mine = watch?.exerciseId === id && watch.set.localId === set.localId;
@@ -240,7 +241,7 @@ function SetStopwatchCell({ controller, id, set, label, editable }: { controller
     const seconds = stopwatchSeconds(watch, now);
     return <Pressable testID={`set-stopwatch-${set.localId}`} accessibilityRole="button" accessibilityLabel={`Parar cronómetro de ${label.toLocaleLowerCase('es-AR')}: ${clockText(seconds)}`}
       accessibilityHint="Guarda el tiempo y completa la serie" disabled={!editable}
-      onPress={() => { if (controller.stopSetStopwatch() !== null) triggerHaptic('setComplete'); }} style={styles.controlTrack}>
+      onPress={() => { if (controller.stopSetStopwatch() !== null) onCompleted(); }} style={styles.controlTrack}>
       <AppText numeric variant="label" style={{ color: colors.primary, fontWeight: '600' }}>{clockText(seconds)}</AppText>
     </Pressable>;
   }
@@ -251,21 +252,42 @@ function SetStopwatchCell({ controller, id, set, label, editable }: { controller
     <AppIcon name="playFilled" color={set.isCompleted ? colors.textMuted : colors.primary} size={17} />
   </Pressable>;
 }
-function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, kinds, timed = false }: {
+/** #814 (13): − and + for the field being typed, next to «Listo». They write the draft like typing does; nothing completes or saves by itself. */
+function SetSteppers({ value, kind, target, editable, onStep }: { value: string; kind: keyof typeof SET_STEPS; target: string; editable: boolean; onStep: (direction: 1 | -1) => void }) {
+  const { colors } = useOwnlevelTheme();
+  const { step, unit } = SET_STEPS[kind], amount = `${String(step).replace('.', ',')} ${unit}`;
+  return <View style={styles.steppers}>{([-1, 1] as const).map(direction => {
+    const disabled = !editable || stepSetValue(value, kind, direction) === null;
+    return <PressFeedback key={direction} variant="control" radius={radius.chip} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
+      accessibilityLabel={`${direction < 0 ? 'Restar' : 'Sumar'} ${amount} a ${target}`} accessibilityValue={{ text: value.trim() || 'Sin valor' }}
+      onPress={() => onStep(direction)} style={[styles.stepper, { backgroundColor: colors.surfaceRaised }, disabled && styles.dim]}>
+      <AppText numeric variant="label" style={{ color: colors.primary }}>{direction < 0 ? '−' : '+'}{amount}</AppText>
+    </PressFeedback>;
+  })}</View>;
+}
+function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, saved, kinds, timed = false }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
+  /** The exercise as shown is what the server has. */ saved: boolean;
   /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
-  // «Listo» over the numeric keyboard (#814): one accessory per row, shared by its kg and reps.
-  const done = useKeyboardDone('decimal-pad', undefined);
-  // Only a tap here animates the tick; a row that arrives completed (reload, other device) shows it still.
   const [tapped, setTapped] = useState(false);
+  // Completed here and not confirmed yet. The beat and the brand haptic wait for the server; the rest clock and the Live Activity do not
+  // wait for them. A row that arrives completed (reload, other device) stays still, and un-completing is silent.
+  const awaiting = useRef(false);
+  const pulse = useSharedValue(1);
   const tapCompleted = useCallback(() => {
     setTapped(true);
-    // Brand event only when a set gets completed; un-completing is silent.
-    if (controller.toggleSetCompleted(id, set.localId)) triggerHaptic('setComplete');
+    awaiting.current = controller.toggleSetCompleted(id, set.localId);
   }, [controller, id, set.localId]);
+  const stopwatchCompleted = useCallback(() => { awaiting.current = true; }, []);
+  useEffect(() => {
+    if (!awaiting.current || !saved || !set.isCompleted) return;
+    awaiting.current = false;
+    triggerHaptic('setComplete');
+    if (!reducedMotion) pulse.set(withSequence(withTiming(1.2, { duration: 100 }), withTiming(1, { duration: motionDurations.fast })));
+  }, [saved, set.isCompleted, reducedMotion, pulse]);
   const mutate = (operation: (draft: SessionExerciseDraft, position: number) => SessionExerciseDraft) => controller.change(id, current => operation(current, current.sets.findIndex(row => row.localId === set.localId)), true);
   const reset = () => mutate(resetSessionSet);
   // #537: marking a warm-up only changes the kind; the values stay as they are.
@@ -293,6 +315,17 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   };
   const updateActual = (key: 'actualReps' | 'actualWeightKg', value: string) => controller.change(id, current => ({ ...current,
     sets: current.sets.map(row => row.localId === set.localId ? { ...row, [key]: value } : row) }));
+  // One bar over the numeric keyboard per row (#814), shared by its kg and reps: − and + act on the field that has the focus.
+  const [field, setField] = useState<'actualWeightKg' | 'actualReps'>('actualWeightKg');
+  const kind = field === 'actualReps' ? 'reps' : timed ? 'seconds' : 'kg';
+  const step = (direction: 1 | -1) => {
+    const current = controller.getExercise(id)?.draft.sets.find(row => row.localId === set.localId)?.[field];
+    const next = current === undefined || !controller.canEdit(id) ? null : stepSetValue(current, kind, direction);
+    if (next === null) return;
+    triggerHaptic('stepperChange'); updateActual(field, next);
+  };
+  const done = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set[field]} kind={kind} editable={editable} onStep={step}
+    target={`${{ reps: 'reps', seconds: 'segundos', kg: 'peso' }[kind]} de ${label.toLocaleLowerCase('es-AR')}`} />);
   // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
   return <View style={styles.setGap}><NativeSwipeActions backgroundColor={colors.background} label={label} disabled={!editable} actions={[
     ...(kinds ? [{ label: kindLabel, onPress: toggleKind }] : []), { label: 'Resetear', onPress: reset }, { label: 'Eliminar', destructive: true, disabled: count <= 1, onPress: remove }]}>
@@ -303,16 +336,16 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
         {/* A warm-up shows «C» in grey, never a number: the working sets keep 1, 2, 3. */}
         <AppText testID={`set-ordinal-${set.localId}`} numeric muted variant="caption">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
         kg={<TextInput accessibilityLabel={`${timed ? 'Segundos' : 'Peso'} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={done.id}
-          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
+          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)} onFocus={() => setField('actualWeightKg')}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, { borderColor: colors.border, color: colors.text }]} />}
         reps={<TextInput accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={done.id}
-          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
+          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)} onFocus={() => setField('actualReps')}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, { borderColor: colors.border, color: colors.text }]} />}
-        stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} /> : undefined}
+        stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}
         completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={`${label} completada`} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
           accessibilityActions={actions} onAccessibilityAction={accessibilityAction}
           onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
-          <SetCheck checked={set.isCompleted} animate={tapped} reducedMotion={reducedMotion} /></NativeDragHandle>} />
+          <SetCheck checked={set.isCompleted} animate={tapped} pulse={pulse} /></NativeDragHandle>} />
     </Animated.View>
   </NativeSwipeActions>{done.accessory}</View>;
 }
@@ -330,6 +363,8 @@ const styles = StyleSheet.create({
   completeTrack: { width: '100%' }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
   numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
   setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
+  steppers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.xs },
+  stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 }, recovery: { gap: spacing.sm },
   // Fixed width: the label changes with the choice and must not move the popover's anchor.
   nextAnchor: { width: 148 },
