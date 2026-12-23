@@ -1,22 +1,25 @@
 import type { PropsWithChildren } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, View, type ScrollViewProps } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View, useWindowDimensions, type ScrollViewProps } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
-import { createMobileTrainingRoutine, reorderMobileTrainingRoutines, fetchRoutineDetail, fetchMobileTrainingRoutines, setMobileTrainingRoutineStatus, useMobileApi } from '@/api';
-import type { MobileApiClient } from '@/api/client';
+import { createMobileTrainingRoutine, reorderMobileTrainingRoutines, fetchRoutineDetail, setMobileTrainingRoutineStatus, useMobileApi } from '@/api';
 import { isDeniedRead } from '@/api/resource';
 import { useCachedRead } from '@/api/use-cached-read';
+import { useMobileAuth } from '@/auth';
 import type { MobileTrainingRoutine } from '@/api/routines';
 import type { MobileApiMutationResult } from '@/api/results';
 import { PullRefreshControl, AppIcon, AppText, Button, EmptyState, GlassSurface, InlineUnavailable, PressFeedback, Separator, Surface, UnavailableState, motionDurations, radius, sizes, spacing, useOwnlevelTheme, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
 
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
+import { rotationSummary } from './rotation-screen';
+import { useRotation } from './rotation-storage';
 import { RoutineOrderList } from './routine-order-list';
 import { RoutineRow } from './routine-row';
+import { loadRoutines } from './routines-read';
 import { DragScrollView } from './session-native-interactions';
 import { useStartConfirmPointerEvents } from './start-confirm-lock';
 import { useSessionStarter } from './use-session-starter';
@@ -28,7 +31,6 @@ type PendingMutation = 'archive' | 'create' | 'duplicate-load' | 'duplicate' | '
  * archive, restore, reorder, exercise assignment, sessions) invalidates it through the API client. The loader only
  * reads: the per-visit state below never lives in the retained controller.
  */
-const loadRoutines = (client: MobileApiClient, signal: AbortSignal) => fetchMobileTrainingRoutines(client, signal);
 type OrderDraft = { routines: MobileTrainingRoutine[]; ids: string[]; version: number };
 type Notice = { message: string; undo?: MobileTrainingRoutine; error?: boolean };
 
@@ -78,6 +80,9 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
   archivedOnly?: boolean; createIdempotencyKey?: () => string;
 }) {
   const { client } = useMobileApi();
+  const { session: account } = useMobileAuth();
+  const { snapshot: rotation } = useRotation(account?.user.id);
+  const largeText = useWindowDimensions().fontScale > 1.3;
   const router = useRouter();
   const { colors } = useOwnlevelTheme();
   const insets = useSafeAreaInsets();
@@ -320,6 +325,16 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
         ? 'No aparecen al empezar un entrenamiento. Sus sesiones y su historial quedan intactos.'
         : 'Editar una rutina no cambia tus sesiones anteriores.'}</AppText>
     </View>
+    {!archivedOnly && !orderDraft && active.length > 0 ? <PressFeedback variant="row" radius={radius.card} accessibilityHint="Elegí en qué orden van tus rutinas"
+      accessibilityLabel={['Rotación', rotationSummary(rotation, active)].filter(Boolean).join(', ')} accessibilityRole="button"
+      disabled={Boolean(pending)} onPress={() => router.push('/(tabs)/train/routines/rotation')} style={[styles.archived, { backgroundColor: colors.surface }]} testID="routines-rotation">
+      <AppIcon color={colors.textMuted} name="routines" size={20} />
+      <View style={[styles.flex, !largeText && styles.pair]}>
+        <AppText style={!largeText && styles.flex} variant="body">Rotación</AppText>
+        <AppText muted numeric variant="subheadline">{rotationSummary(rotation, active)}</AppText>
+      </View>
+      <AppIcon color={colors.textMuted} name="chevronRight" size={20} />
+    </PressFeedback> : null}
     {!archivedOnly && !orderDraft && resource?.status === 'ok' ? <PressFeedback variant="row" radius={radius.card} accessibilityLabel={`Archivadas, ${archived.length}`} accessibilityRole="button"
       disabled={Boolean(pending)} onPress={() => router.push('/(tabs)/train/routines/archived')}
       style={[styles.archived, { backgroundColor: colors.surface }]}>
@@ -349,6 +364,7 @@ export function RoutinesScreen({ archivedOnly = false, createIdempotencyKey = de
 }
 
 const styles = StyleSheet.create({
+  pair: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   archived: { alignItems: 'center', borderRadius: radius.card, flexDirection: 'row', gap: spacing.md, minHeight: 64, padding: spacing.lg },
   done: { alignItems: 'center', borderRadius: radius.full, height: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
   flex: { flex: 1 },

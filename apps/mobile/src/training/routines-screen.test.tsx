@@ -29,6 +29,8 @@ const mockStart = jest.fn();
 const mockHeaderOptions = jest.fn();
 let mockSwipeDistance = 0;
 
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('./routine-context-menu', () => jest.requireActual('./routine-context-menu.tsx'));
@@ -121,6 +123,13 @@ function statusResult(isActive: boolean) {
 
 describe('routine library', () => {
 
+
+  it('opens the rotation, off until it is set up; archived routines have none', () => {
+    const view = renderScreen();
+    fireEvent.press(view.getByRole('button', { name: /^Rotación/ }));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/train/routines/rotation'); view.unmount();
+    expect(renderScreen({ archivedOnly: true }).queryByTestId('routines-rotation')).toBeNull();
+  });
 
   it('preserves loading, unavailable and stale states', () => {
     mockUseApiResource.mockReturnValue({ refresh: mockRefresh, state: { status: 'loading' } });

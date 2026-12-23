@@ -9,6 +9,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { useMobileApi } from '@/api';
+import { useMobileAuth } from '@/auth';
 import type { ResourceRefreshTrigger } from '@/api/resource';
 import { ScrollScreen, spacing, useOwnlevelTheme } from '@/design-system';
 import { homeDay, weekDates, mondayOf } from '@/home/home-day';
@@ -23,6 +24,8 @@ import { TrainingHubSkeleton, TrainingHubDashboard, knownTrainedDays } from './t
 import { monthCells, pickerYears, weekMarks } from './training-hub-model';
 import { useStartConfirmPointerEvents } from './start-confirm-lock';
 import { TrainingWeekCalendar } from './training-week-calendar';
+import { nextInRotation } from './rotation';
+import { useRotation } from './rotation-storage';
 import { useNewSession } from './use-new-session';
 import { useSessionStarter } from './use-session-starter';
 
@@ -113,6 +116,11 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
   // Starts with no chooser in between: ▶ (after its confirmation) and every "Nueva sesión" option.
   const starter = useSessionStarter({ onSession: id => toSession(id, true) });
   const confirmPointerEvents = useStartConfirmPointerEvents();
+  const { session: account } = useMobileAuth();
+  const { snapshot: { preferences: rotation } } = useRotation(account?.user.id);
+  // Only from the week reading the hub already has, and only while it is confirmed: after a failed refresh the last session is unknown.
+  const routines = home.data?.training.workoutStartRoutines;
+  const nextRoutine = week.status === 'ready' && week.data && routines?.status === 'ok' ? nextInRotation(rotation, routines.data, week.data.recent) : null;
   const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), onRetryRoutines: () => { void sharedHome.reload(); }, start: starter.start, today });
   // `train.start` from outside (F2.1): the same sheet; the person picks and starts.
   useIntegrationRequest(['train.start'], () => {
@@ -142,7 +150,7 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
       {home.status === 'loading' && currentCalendar.status === 'loading' ? <TrainingHubSkeleton /> : <TrainingHubDashboard calendar={currentCalendar} home={home} now={clock.getTime()} observedSessions={cache.observedSessions(today)}
         onContinue={id => toSession(id)} onLibrary={onLibrary} onCompare={params => router.push({ pathname: '/(tabs)/train/insights', params })} onOpenDay={openDay} onPlay={id => starter.start({ routineId: id })} onRefresh={refresh}
         onRoutine={id => router.push(`/(tabs)/train/routines/${id}`)} onSession={id => router.push(`/(tabs)/train/history/${id}`)}
-        onStart={newSession.open} today={today} week={week} />}
+        nextRoutine={nextRoutine} onStart={newSession.open} today={today} week={week} />}
     </ScrollScreen>
     {calendar.open ? (
       <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(200)} style={StyleSheet.absoluteFill}>

@@ -13,7 +13,8 @@ import { addIsoDays } from '@/home/format';
 import { mondayOf } from '@/home/home-day';
 import { nutritionToday } from '@/nutrition/day-format';
 
-export type HubWeek = { start: string; end: string; sessions: TrainingHistorySession[] };
+/** `recent`: every session read on the way, newest first, also those of other weeks (as HomeTrainingWeek). */
+export type HubWeek = { start: string; end: string; sessions: TrainingHistorySession[]; recent: TrainingHistorySession[] };
 export const HUB_CACHE_TTL = 30_000;
 // Only requested weeks are scanned. Never expose a partial total if this budget is exceeded.
 export const HUB_WEEK_PAGE_BUDGET = 40;
@@ -29,18 +30,20 @@ export function shiftHubMonth(month: string, delta: number): string {
 export async function loadHubWeek(client: MobileApiClient, start: string, signal?: AbortSignal): Promise<MobileApiReadResult<HubWeek>> {
   const end = addIsoDays(start, 6);
   const sessions = new Map<string, TrainingHistorySession>();
+  const recent: TrainingHistorySession[] = [];
   const cursors = new Set<string>();
   let cursor: string | null = null;
   for (let page = 0; page < HUB_WEEK_PAGE_BUDGET; page++) {
     const result = await fetchTrainingHistory(client, cursor, signal);
     if (result.status !== 'ok') return result;
+    recent.push(...result.data.sessions);
     for (const session of result.data.sessions) {
       if (session.logDate >= start && session.logDate <= end) sessions.set(session.id, session);
     }
     const last = result.data.sessions.at(-1);
     const next = result.data.nextCursor;
     if (!next || (last && nutritionToday(new Date(last.endedAt)) < start)) {
-      return { status: 'ok', data: { start, end, sessions: [...sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) }, meta: result.meta };
+      return { status: 'ok', data: { start, end, recent, sessions: [...sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) }, meta: result.meta };
     }
     if (cursors.has(next) || signal?.aborted) return unavailable;
     cursors.add(next);

@@ -280,32 +280,35 @@ function CompareRow({ description, icon, onPress, testID, title }: { description
   );
 }
 
-function RoutineRow({ onOpen, onPlay, routine, sessions, today }: {
-  onOpen: (id: string) => void; onPlay: (id: string) => void; routine: MobileHomeWorkoutStartRoutine; sessions: TrainingHistorySession[]; today: string;
+/** `next`: «Te toca», the same row said as what follows in the person's rotation. */
+function RoutineRow({ next = false, onOpen, onPlay, routine, sessions, today }: {
+  next?: boolean; onOpen: (id: string) => void; onPlay: (id: string) => void; routine: MobileHomeWorkoutStartRoutine; sessions: TrainingHistorySession[]; today: string;
 }) {
   const { colors, isDark } = useOwnlevelTheme();
   const [confirming, setConfirming] = useState(false);
-  const last = routineLastDone(routine.id, sessions, today);
-  const exercises = `${routine.exerciseCount} ${routine.exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`;
+  const last = next ? null : routineLastDone(routine.id, sessions, today);
+  const title = next ? `Te toca: ${routine.name}` : routine.name;
+  const detail = next ? 'Sigue en tu rotación' : `${routine.exerciseCount} ${routine.exerciseCount === 1 ? 'ejercicio' : 'ejercicios'}`;
+  const testID = next ? 'next' : routine.id;
   return (
     <View style={styles.routineRow}>
-      <PressFeedback variant="row" radius={radius.inner} accessibilityHint="Abre la rutina" accessibilityLabel={`${routine.name}, ${exercises}${last ? `, ${last}` : ''}`} accessibilityRole="button"
-        onPress={() => onOpen(routine.id)} style={styles.routineLead} testID={`training-routine-${routine.id}`}>
+      <PressFeedback variant="row" radius={radius.inner} accessibilityHint="Abre la rutina" accessibilityLabel={`${title}, ${detail}${last ? `, ${last}` : ''}`} accessibilityRole="button"
+        onPress={() => onOpen(routine.id)} style={styles.routineLead} testID={`training-routine-${testID}`}>
         <AppIcon color={colors.primary} name="dumbbell" size={20} />
         <View style={styles.flex}>
           <View style={styles.routineName}>
-            <AppText numberOfLines={1} style={[styles.shrink, styles.medium]} variant="body">{routine.name}</AppText>
+            <AppText numberOfLines={next ? undefined : 1} style={[styles.shrink, styles.medium]} variant="body">{title}</AppText>
             {routine.color ? <View accessibilityElementsHidden style={[styles.routineDot, { backgroundColor: trainingRoutineColor(routine.color, isDark) }]} /> : null}
           </View>
-          <AppText muted numeric variant="subheadline">{exercises}</AppText>
+          <AppText muted numeric variant="subheadline">{detail}</AppText>
         </View>
         {last ? <AppText muted variant="subheadline">{last}</AppText> : null}
       </PressFeedback>
       {/* ▶ asks first (anchored native confirmation), so a stray tap never starts a session. */}
       <View style={styles.play}>
         <StartConfirm onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onPlay(routine.id); }} open={confirming} routineName={routine.name} />
-        <PressFeedback variant="control" radius={radius.full} accessibilityHint="Pide confirmación antes de empezar" accessibilityLabel={`Iniciar ${routine.name}`} accessibilityRole="button" hitSlop={4}
-          onPress={() => setConfirming(true)} style={styles.play} testID={`training-play-${routine.id}`}>
+        <PressFeedback variant="control" radius={radius.full} accessibilityHint="Pide confirmación antes de empezar" accessibilityLabel={next ? `Iniciar ${routine.name}, la que te toca` : `Iniciar ${routine.name}`} accessibilityRole="button" hitSlop={4}
+          onPress={() => setConfirming(true)} style={styles.play} testID={`training-play-${testID}`}>
           <AppIcon color={colors.primary} name="play" size={17} />
         </PressFeedback>
       </View>
@@ -313,9 +316,11 @@ function RoutineRow({ onOpen, onPlay, routine, sessions, today }: {
   );
 }
 
-export function TrainingHubDashboard({ calendar, home, now, observedSessions, onCompare, onLibrary, onOpenDay, onPlay, onContinue,
+export function TrainingHubDashboard({ calendar, home, nextRoutine, now, observedSessions, onCompare, onLibrary, onOpenDay, onPlay, onContinue,
   onRefresh, onRoutine, onSession, onStart, today, week }: {
   calendar: HomeResource<MobileTrainingResponse>; home: HomeResource<MobileHomeResponse>;
+  /** The one that follows in the rotation; null: off or unknown, so nothing is said. */
+  nextRoutine: MobileHomeWorkoutStartRoutine | null;
   now: number; observedSessions: TrainingHistorySession[]; today: string; week: HomeResource<HubWeek>;
   onContinue: (id: string) => void; onLibrary: (target: 'routines' | 'exercises' | 'history' | 'insights') => void; onCompare: (target: CompareTarget) => void;
   onOpenDay: (date: string) => void; onPlay: (id: string) => void; onRefresh: () => void; onRoutine: (id: string) => void; onSession: (id: string) => void;
@@ -337,6 +342,7 @@ export function TrainingHubDashboard({ calendar, home, now, observedSessions, on
       <ComparisonsEntry entry={comparisonEntry(observedSessions, today)} onCompare={onCompare} />
       <View>
         <HomeSectionTitle action="Ver todas" onAction={() => onLibrary('routines')} title="Rutinas" />
+        {nextRoutine && active?.status === 'ok' && !active.data ? <><RoutineRow next onOpen={onRoutine} onPlay={onPlay} routine={nextRoutine} sessions={observedSessions} today={today} /><Line /></> : null}
         {routines?.status === 'ok' ? routines.data.slice(0, 3).map((routine, index) => (
           <View key={routine.id}>
             {index > 0 ? <Line /> : null}

@@ -55,6 +55,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/training/start-confirm', () => jest.requireActual('../training/start-confirm.tsx'));
 jest.mock('@expo/ui', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Host: View, RNHostView: View, BottomSheet: ({ isPresented, children }: { isPresented: boolean; children: React.ReactNode }) => isPresented ? <View testID="mock-sheet">{children}</View> : null };

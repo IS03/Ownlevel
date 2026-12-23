@@ -1,9 +1,15 @@
+import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
 
 import { useStackScreenOptions } from '@/navigation/use-stack-screen-options';
 
 export default function TrainLayout() {
   const screenOptions = useStackScreenOptions();
+  // As in Ajustes: iOS draws the native large title; Android leaves the bar empty and the screen draws it (ScreenTitle).
+  const titled = Platform.OS === 'ios'
+    ? { headerLargeTitleEnabled: true, headerLargeTitleStyle: screenOptions.headerTitleStyle, headerStyle: { backgroundColor: 'transparent' },
+      headerLargeStyle: { backgroundColor: 'transparent' }, headerBackButtonMenuEnabled: false }
+    : { headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, headerTitle: '' };
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="index" options={({ route }) => ({
@@ -12,6 +18,7 @@ export default function TrainLayout() {
       })} />
       <Stack.Screen name="routines" options={{ title: 'Rutinas' }} />
       <Stack.Screen name="routines/archived" options={{ title: 'Archivadas' }} />
+      <Stack.Screen name="routines/rotation" options={{ ...titled, title: 'Rotación' }} />
       <Stack.Screen
         name="routines/[id]"
         options={{ headerBackButtonMenuEnabled: false, title: 'Rutinas' }}

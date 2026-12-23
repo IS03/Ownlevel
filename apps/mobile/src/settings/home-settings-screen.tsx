@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { AccessibilityInfo, Alert, Switch, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, View, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, Button, LinkRow, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { AppText, Button, LinkRow, Skeleton, SkeletonRows, brandTokens } from '@/design-system';
 import {
   moveHomeMetric, moveHomeModule, orderHomeMetrics, showHomeMetric, showHomeModule, type HomeDensity, type HomeModule, type HomePreferences,
 } from '@/home/home-preferences';
@@ -13,9 +13,9 @@ import { COMPACT_MAX_FONT_SCALE } from '@/home/home-view';
 import { activeDefinitions } from '@/metrics/definitions-model';
 import { useMetricPresentations } from '@/metrics/presentation-provider';
 import { hasMetricPresentation } from '@/metrics/presentation-resource';
-import { EditorialExpansion, EditorialMove, EditorialRow, EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
+import { EditorialExpansion, EditorialMove, EditorialRow, EditorialScreen, ScreenTitle } from './editorial';
 import { SettingsSegmented } from './native-segmented';
-import { SettingIconButton, SettingLine, SettingSection } from './setting-rows';
+import { OrderedLine, SettingSection, SettingToggle } from './setting-rows';
 
 const { space } = brandTokens;
 
@@ -36,46 +36,6 @@ export function homeSummary({ status, preferences }: HomePreferencesSnapshot): s
   return visible === total ? `${total} módulos` : `${visible} de ${total} módulos`;
 }
 
-function SettingToggle({ detail, disabled = false, onChange, title, value }: {
-  detail: string; disabled?: boolean; onChange: (value: boolean) => void; title: string; value: boolean;
-}) {
-  const { colors } = useOwnlevelTheme();
-  const { largeText } = useEditorialLayout();
-  return (
-    <SettingLine stacked={largeText}>
-      <View style={[{ gap: space.xxs }, largeText ? null : { flex: 1 }]}>
-        <AppText muted={disabled} variant="headline">{title}</AppText>
-        <AppText muted variant="footnote">{detail}</AppText>
-      </View>
-      <View style={{ alignItems: 'flex-start' }}>
-        <Switch accessibilityHint={detail} accessibilityLabel={title} disabled={disabled} onValueChange={onChange} trackColor={{ true: colors.primary }} value={value} />
-      </View>
-    </SettingLine>
-  );
-}
-
-/** One line the user orders and shows or hides. The arrows are always visible: nothing here depends on dragging. */
-function OrderedLine({ detail, first, last, onMove, onShow, testID, title, visible }: {
-  detail?: string; first: boolean; last: boolean; onMove: (offset: -1 | 1) => void; onShow: (visible: boolean) => void; testID: string; title: string; visible: boolean;
-}) {
-  const { colors } = useOwnlevelTheme();
-  // With large text the three controls would squeeze the name until words break: they go below it.
-  const { largeText } = useEditorialLayout();
-  return (
-    <SettingLine stacked={largeText} testID={testID}>
-      <View style={[{ gap: space.xxs }, largeText ? null : { flex: 1 }]}>
-        <AppText muted={!visible} variant="headline">{title}</AppText>
-        {detail ? <AppText muted variant="footnote">{detail}</AppText> : null}
-      </View>
-      <View style={{ alignItems: 'center', flexDirection: 'row', gap: space.xs }}>
-        <SettingIconButton icon="chevronUp" label={`Subir ${title}`} disabled={first} onPress={() => onMove(-1)} />
-        <SettingIconButton icon="chevronDown" label={`Bajar ${title}`} disabled={last} onPress={() => onMove(1)} />
-        <Switch accessibilityLabel={`Mostrar ${title} en Inicio`} onValueChange={onShow} trackColor={{ true: colors.primary }} value={visible} />
-      </View>
-    </SettingLine>
-  );
-}
-
 const announce = (title: string, position: number, total: number) => AccessibilityInfo.announceForAccessibility(`${title}, ${position} de ${total}`);
 
 function Modules({ preferences, store }: { preferences: HomePreferences; store: HomePreferencesStore }) {
@@ -88,7 +48,7 @@ function Modules({ preferences, store }: { preferences: HomePreferences; store: 
         {order.map((module, index) => {
           const { detail, title } = MODULE_COPY[module];
           return (
-            <OrderedLine key={module} detail={detail} first={index === 0} last={index === order.length - 1} testID={`home-module-${module}`} title={title} visible={!hidden.includes(module)}
+            <OrderedLine key={module} detail={detail} first={index === 0} last={index === order.length - 1} testID={`home-module-${module}`} title={title} showLabel={`Mostrar ${title} en Inicio`} visible={!hidden.includes(module)}
               onMove={offset => { void store.update(current => moveHomeModule(current, module, offset)); announce(title, index + 1 + offset, order.length); }}
               onShow={visible => void store.update(current => showHomeModule(current, module, visible))} />
           );
@@ -118,7 +78,7 @@ function Metrics({ preferences, store }: { preferences: HomePreferences; store: 
       {open ? (
         <EditorialExpansion testID="home-settings-metrics">
           {metrics.map((metric, index) => (
-            <OrderedLine key={metric.id} first={index === 0} last={index === metrics.length - 1} testID={`home-metric-${metric.id}`} title={metric.name} visible={isVisible(metric.id)}
+            <OrderedLine key={metric.id} first={index === 0} last={index === metrics.length - 1} testID={`home-metric-${metric.id}`} title={metric.name} showLabel={`Mostrar ${metric.name} en Inicio`} visible={isVisible(metric.id)}
               onMove={offset => { void store.update(current => moveHomeMetric(current, active, metric.id, offset)); announce(metric.name, index + 1 + offset, metrics.length); }}
               onShow={value => void store.update(current => showHomeMetric(current, active, metric.id, value))} />
           ))}
