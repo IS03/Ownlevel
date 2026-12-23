@@ -8,7 +8,7 @@ import { elapsedMinutes } from './home-day';
 import { HomeLink, HomeRow } from './home-ui';
 
 type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
-/** Only a confirmed plan. No reading of Inicio carries one yet (D2), and neither a missing session nor a reminder's time is one. */
+/** Only a confirmed plan: neither a missing session nor a reminder's time is one. */
 export type HomeDayPlan = { kind: 'training'; routineName: string | null } | { kind: 'rest' };
 export type HomeNow =
   | { kind: 'active'; session: ActiveSession }
@@ -16,6 +16,16 @@ export type HomeNow =
   | { kind: 'planned'; routineName: string | null }
   | { kind: 'rest' }
   | { kind: 'start' };
+
+/**
+ * The plan of today, only from what /home declares (D2). The server has no source for `planned` nor `rest` yet and never sends them,
+ * so both levels stay dark until it does. With the day's sessions unread there is no plan either: it could already be done.
+ */
+export function homeDayPlan(home: MobileHomeResponse, today: string): HomeDayPlan | null {
+  if (home.date !== today || home.training.week.status !== 'ok') return null;
+  const state = home.dayType?.training.state;
+  return state === 'planned' ? { kind: 'training', routineName: null } : state === 'rest' ? { kind: 'rest' } : null;
+}
 
 /** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > a generic start. */
 export function homeNow({ active, plan, sessions }: { active: ActiveSession | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {

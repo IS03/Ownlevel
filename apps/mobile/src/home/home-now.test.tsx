@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
 
 import type { HistoryDay } from '@/api/history';
-import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
+import type { MobileHomeDayType, MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
 import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
-import { doneDetail, homeNow, HomeNowRow, type HomeNow } from './home-now';
+import { doneDetail, homeDayPlan, homeNow, HomeNowRow, type HomeNow } from './home-now';
 import { DEFAULT_HOME_PREFERENCES, HOME_MODULES, type HomePreferences } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { trainingPageHeight } from './home-week';
@@ -132,6 +132,66 @@ describe('Ahora on Inicio', () => {
     const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
     fireEvent.press(view.getByRole('button', { name }));
     expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Ahora with the type of day of /home', () => {
+  type State = MobileHomeDayType['training']['state'];
+  const states: (State | 'old server')[] = ['planned', 'rest', 'done', 'unknown', 'old server'];
+  const typed = (state: State | 'old server', options: Parameters<typeof home>[0] = {}): MobileHomeResponse => ({ ...home(options),
+    ...(state === 'old server' ? {} : { dayType: { training: { state, source: state === 'unknown' ? null : 'override' }, work: { state: 'off', source: 'schedule' } } as MobileHomeDayType }) });
+  const push = done('a', 'Push', '12', 55, 18);
+
+  it.each(states.flatMap(state => [
+    [state, 'in progress, one done', { activeSession: active, sessions: [push] }, 'active'],
+    [state, 'in progress', { activeSession: active }, 'active'],
+    [state, 'done', { sessions: [push] }, 'done'],
+    [state, 'nothing yet', {}, state === 'planned' ? 'planned' : state === 'rest' ? 'rest' : 'start'],
+  ] as [State | 'old server', string, Parameters<typeof home>[0], string][]))('%s · %s', (state, _name, options, kind) => {
+    const view = show({ home: ready(typed(state, options)) });
+    expect(view.getByTestId(`home-now-${kind}`)).toBeTruthy();
+    expect(now(view).getAllByRole('button')).toHaveLength(kind === 'done' ? 2 : 1); // done adds the quiet «+ Nueva sesión»
+    expect(now(view).getByRole('header', { name: kind === 'done' ? 'Hasta ahora' : 'Ahora' })).toBeTruthy();
+    if (kind !== 'planned') expect(now(view).queryByText(/Hoy entrenás/)).toBeNull();
+    if (kind !== 'rest') expect(now(view).queryByText(/descans/i)).toBeNull();
+  });
+  it('off work is not rest', () => {
+    expect(homeDayPlan(typed('unknown'), TODAY)).toBeNull();
+    expect(show({ home: ready(typed('unknown')) }).getByText('Arrancar rutina')).toBeTruthy();
+  });
+  it('a plan without a routine opens the chooser, naming none', () => {
+    const view = show({ home: ready(typed('planned')) });
+    fireEvent.press(view.getByRole('button', { name: 'Hoy entrenás. Elegí la rutina y arrancá' }));
+    expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
+  });
+  it('rest is neutral, with one optional action', () => {
+    const view = show({ home: ready(typed('rest')) });
+    fireEvent.press(view.getByRole('button', { name: 'Hoy descansás. Si igual querés entrenar, elegí una rutina' }));
+    expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
+  });
+  it("yesterday's plan, or one whose sessions could not be read, claims nothing", () => {
+    for (const state of ['planned', 'rest'] as const) {
+      const unread = typed(state); unread.training.week = { status: 'unavailable' };
+      for (const reading of [stale(typed(state, { date: '2026-10-09' })), ready(unread)]) {
+        const view = show({ home: reading });
+        expect(view.getByTestId('home-now-start')).toBeTruthy(); view.unmount();
+      }
+    }
+  });
+  it('a session in progress stays at hand with Entrenamiento hidden; a plan alone does not come back', () => {
+    const preferences: HomePreferences = { ...DEFAULT_HOME_PREFERENCES, hidden: ['training'] };
+    const resumed = show({ home: ready(typed('rest', { activeSession: active })), preferences });
+    fireEvent.press(resumed.getByRole('button', { name: /^Volver a la sesión/ }));
+    expect(resumed.onOpenSession).toHaveBeenCalledWith('act'); resumed.unmount();
+    expect(show({ home: ready(typed('planned')), preferences }).queryByTestId('home-now')).toBeNull();
+  });
+  it.each(['light', 'dark'] as const)('%s: private mode and Compacta keep the row readable, and «Ahora» off keeps the previous block', theme => {
+    const compact: HomePreferences = { ...DEFAULT_HOME_PREFERENCES, density: 'compact', privateMode: true, privateCalories: true };
+    const view = show({ home: ready(typed('rest')), preferences: compact }, theme);
+    expect(view.getByText('Hoy descansás')).toBeTruthy(); view.unmount();
+    const off = show({ home: ready(typed('rest')), preferences: { ...compact, nowRow: false } }, theme);
+    expect(off.queryByTestId('home-now')).toBeNull();
+    expect(off.getByText('Arrancar rutina')).toBeTruthy();
   });
 });
 
