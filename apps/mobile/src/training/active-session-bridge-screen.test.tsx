@@ -145,29 +145,26 @@ describe('native active session screen', () => {
     await act(async () => { resolve({ status: 'ok', data: testDetail(), meta }); await resumed; });
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('52,5'); controller.dispose();
   });
-  it('puts «Listo» over the numeric keyboard of a set, shared by its kg and reps (#814)', async () => {
+  it('puts «Listo» over the numeric keyboard of a set, one for kg and one for reps: iOS ties it to a single input (#814)', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     const kg = view.getByLabelText('Peso serie 1 de PRESS'), reps = view.getByLabelText('Reps serie 1 de PRESS');
     expect(kg.props.inputAccessoryViewID).toBeTruthy();
-    expect(reps.props.inputAccessoryViewID).toBe(kg.props.inputAccessoryViewID);
+    expect(reps.props.inputAccessoryViewID).toBeTruthy(); expect(reps.props.inputAccessoryViewID).not.toBe(kg.props.inputAccessoryViewID);
     fireEvent.changeText(kg, '52,5');
     const before = dismiss.mock.calls.length;
     fireEvent.press(view.getAllByRole('button', { name: 'Cerrar teclado' })[0]);
     expect(dismiss.mock.calls.length).toBe(before + 1);
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('52,5'); controller.dispose();
   });
-  it('−/+ over the keyboard step the focused field by its unit, keep typing and never complete the set (#814, 13)', async () => {
+  it('−/+ over the keyboard step their field by its unit, keep typing and never complete the set (#814, 13)', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     const kg = () => view.getByLabelText('Peso serie 1 de PRESS'), reps = () => view.getByLabelText('Reps serie 1 de PRESS');
-    fireEvent(kg(), 'focus');
     const plus = view.getByRole('button', { name: 'Sumar 2,5 kg a peso de serie 1' });
     expect(StyleSheet.flatten(plus.props.style)).toMatchObject({ minHeight: 44, minWidth: 44 });
     fireEvent.press(plus); expect(kg().props.value).toBe('42,5');
     fireEvent.changeText(kg(), '51'); fireEvent.press(view.getByRole('button', { name: 'Restar 2,5 kg a peso de serie 1' })); expect(kg().props.value).toBe('48,5');
     expect(reps().props.value).toBe('8');
-    fireEvent(reps(), 'focus');
-    expect(view.queryByRole('button', { name: /2,5 kg/ })).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Sumar 1 rep a reps de serie 1' })); expect(reps().props.value).toBe('9');
     fireEvent.changeText(reps(), '');
     expect(view.getByRole('button', { name: 'Restar 1 rep a reps de serie 1' })).toBeDisabled();

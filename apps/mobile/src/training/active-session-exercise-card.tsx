@@ -261,7 +261,7 @@ function SetSteppers({ value, kind, target, editable, onStep }: { value: string;
     return <PressFeedback key={direction} variant="control" radius={radius.chip} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
       accessibilityLabel={`${direction < 0 ? 'Restar' : 'Sumar'} ${amount} a ${target}`} accessibilityValue={{ text: value.trim() || 'Sin valor' }}
       onPress={() => onStep(direction)} style={[styles.stepper, { backgroundColor: colors.surfaceRaised }, disabled && styles.dim]}>
-      <AppText numeric variant="label" style={{ color: colors.primary }}>{direction < 0 ? '−' : '+'}{amount}</AppText>
+      <AppText numeric variant="label">{direction < 0 ? '−' : '+'}{amount}</AppText>
     </PressFeedback>;
   })}</View>;
 }
@@ -283,10 +283,11 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   }, [controller, id, set.localId]);
   const stopwatchCompleted = useCallback(() => { awaiting.current = true; }, []);
   useEffect(() => {
-    if (!awaiting.current || !saved || !set.isCompleted) return;
+    if (!set.isCompleted) awaiting.current = false; // Reset or undone before the server answered: nothing left to confirm.
+    if (!awaiting.current || !saved) return;
     awaiting.current = false;
     triggerHaptic('setComplete');
-    if (!reducedMotion) pulse.set(withSequence(withTiming(1.2, { duration: 100 }), withTiming(1, { duration: motionDurations.fast })));
+    if (!reducedMotion) pulse.set(withSequence(withTiming(1.2, { duration: motionDurations.fast / 2 }), withTiming(1, { duration: motionDurations.fast })));
   }, [saved, set.isCompleted, reducedMotion, pulse]);
   const mutate = (operation: (draft: SessionExerciseDraft, position: number) => SessionExerciseDraft) => controller.change(id, current => operation(current, current.sets.findIndex(row => row.localId === set.localId)), true);
   const reset = () => mutate(resetSessionSet);
@@ -315,17 +316,18 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   };
   const updateActual = (key: 'actualReps' | 'actualWeightKg', value: string) => controller.change(id, current => ({ ...current,
     sets: current.sets.map(row => row.localId === set.localId ? { ...row, [key]: value } : row) }));
-  // One bar over the numeric keyboard per row (#814), shared by its kg and reps: − and + act on the field that has the focus.
-  const [field, setField] = useState<'actualWeightKg' | 'actualReps'>('actualWeightKg');
-  const kind = field === 'actualReps' ? 'reps' : timed ? 'seconds' : 'kg';
-  const step = (direction: 1 | -1) => {
+  // One bar over the numeric keyboard per field (#814): iOS ties an accessory to the first input with its ID, so two fields cannot share it.
+  const step = (field: 'actualWeightKg' | 'actualReps', kind: keyof typeof SET_STEPS, direction: 1 | -1) => {
     const current = controller.getExercise(id)?.draft.sets.find(row => row.localId === set.localId)?.[field];
     const next = current === undefined || !controller.canEdit(id) ? null : stepSetValue(current, kind, direction);
     if (next === null) return;
     triggerHaptic('stepperChange'); updateActual(field, next);
   };
-  const done = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set[field]} kind={kind} editable={editable} onStep={step}
-    target={`${{ reps: 'reps', seconds: 'segundos', kg: 'peso' }[kind]} de ${label.toLocaleLowerCase('es-AR')}`} />);
+  const loadKind = timed ? 'seconds' : 'kg';
+  const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} editable={editable}
+    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction)} />);
+  const repsBar = useKeyboardDone('number-pad', undefined, <SetSteppers value={set.actualReps} kind="reps" editable={editable}
+    target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />);
   // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
   return <View style={styles.setGap}><NativeSwipeActions backgroundColor={colors.background} label={label} disabled={!editable} actions={[
     ...(kinds ? [{ label: kindLabel, onPress: toggleKind }] : []), { label: 'Resetear', onPress: reset }, { label: 'Eliminar', destructive: true, disabled: count <= 1, onPress: remove }]}>
@@ -335,11 +337,11 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
         accessibilityHint={`Mantené presionado para arrastrar. Deslizá a la izquierda para ${kinds ? 'marcar calentamiento, ' : ''}resetear o eliminar.`} accessibilityActions={actions} onAccessibilityAction={accessibilityAction} style={styles.controlTrack}>
         {/* A warm-up shows «C» in grey, never a number: the working sets keep 1, 2, 3. */}
         <AppText testID={`set-ordinal-${set.localId}`} numeric muted variant="caption">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
-        kg={<TextInput accessibilityLabel={`${timed ? 'Segundos' : 'Peso'} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={done.id}
-          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)} onFocus={() => setField('actualWeightKg')}
+        kg={<TextInput accessibilityLabel={`${timed ? 'Segundos' : 'Peso'} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={loadBar.id}
+          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, { borderColor: colors.border, color: colors.text }]} />}
-        reps={<TextInput accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={done.id}
-          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)} onFocus={() => setField('actualReps')}
+        reps={<TextInput accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={repsBar.id}
+          placeholder="—" placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, { borderColor: colors.border, color: colors.text }]} />}
         stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}
         completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={`${label} completada`} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
@@ -347,7 +349,7 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
           onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
           <SetCheck checked={set.isCompleted} animate={tapped} pulse={pulse} /></NativeDragHandle>} />
     </Animated.View>
-  </NativeSwipeActions>{done.accessory}</View>;
+  </NativeSwipeActions>{loadBar.accessory}{repsBar.accessory}</View>;
 }
 const styles = StyleSheet.create({
   card: { paddingVertical: spacing.md, gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth }, flex: { flex: 1 },
