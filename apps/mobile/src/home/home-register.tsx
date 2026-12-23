@@ -24,6 +24,7 @@ import {
 
 import { metricValue } from '@/nutrition/day-content';
 
+import { homeMetrics, type HomeMetricChoice } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { homeMetricIcon } from './home-metric-icons';
 import { HomeSection, StaleNote, useHomeGutter } from './home-ui';
@@ -31,10 +32,10 @@ import { HomeSection, StaleNote, useHomeGutter } from './home-ui';
 /** Only daily metrics: weight and body measurements live in Progreso (Cuerpo). */
 export type HomeRegisterTarget = { kind: 'metric'; metric: NutritionDayMetric; date: string; quick?:QuickMetricTap } | { kind: 'more' };
 
-/** All active metrics, in the user's own order. The viewport, not the data, is limited. */
-export function registerMetrics(day: HistoryDay | undefined): NutritionDayMetric[] {
+/** The active metrics Inicio shows, in its own order (all of them, in Nutrición's, until the user chooses). The viewport, not the data, is limited. */
+export function registerMetrics(day: HistoryDay | undefined, choice: HomeMetricChoice | null = null): NutritionDayMetric[] {
   if (!day || day.metrics.status !== 'ok') return [];
-  return day.metrics.data.metrics.filter(metric => metric.isActive);
+  return homeMetrics(day.metrics.data.metrics.filter(metric => metric.isActive), choice);
 }
 
 /** One shortcut: a 48 pt circle, its name and today's state; a check badge when it is logged today. */
@@ -108,7 +109,7 @@ export function useRegisterGlass() {
   }, [supported]);
   return supported && !reduceTransparency;
 }
-export function HomeRegister({ date, now, onRegister, onRetry, today,metricDefinitions=[],metricBusyId,metricsLocked=false }: { date: string; now?: number; onRegister: (target: HomeRegisterTarget) => void; onRetry?: () => void; today: HomeResource<HistoryDay> }&MetricPresentationProps) {
+export function HomeRegister({ choice = null, date, now, onRegister, onRetry, today,metricDefinitions=[],metricBusyId,metricsLocked=false }: { choice?: HomeMetricChoice | null; date: string; now?: number; onRegister: (target: HomeRegisterTarget) => void; onRetry?: () => void; today: HomeResource<HistoryDay> }&MetricPresentationProps) {
   const glass = useRegisterGlass();
   const window = useWindowDimensions();
   const gutter = useHomeGutter();
@@ -118,7 +119,7 @@ export function HomeRegister({ date, now, onRegister, onRetry, today,metricDefin
   const day = today.data?.date === date ? today.data : undefined;
   const confirmed = today.status === 'ready' && !!day;
   const loading = !day && today.status === 'loading';
-  const metrics = registerMetrics(day);
+  const metrics = registerMetrics(day, choice);
   // No circles because the read failed is not the same as having no active metrics.
   const failed = day ? day.metrics.status !== 'ok' : today.status === 'unavailable';
   const itemWidth = Math.max(width / 3, brandTokens.space.xxxl * 2 * Math.max(1, window.fontScale));

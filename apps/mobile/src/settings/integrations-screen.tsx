@@ -1,16 +1,8 @@
-import { useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Platform, Share, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { AccessibilityInfo, Platform, Share, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
 import { iosVariant } from '@/config/ios-variant';
-import {
-  AppIcon,
-  AppText,
-  Button,
-  PressFeedback,
-  brandTokens,
-  useOwnlevelTheme,
-  type AppIconName,
-} from '@/design-system';
+import { AppText, Button, brandTokens } from '@/design-system';
 import { integrationActionCopy, integrationActionUrl, integrationActionsByDomain } from '@/integrations/action-copy';
 import type { IntegrationActionId } from '@/integrations/catalog';
 import {
@@ -24,61 +16,12 @@ import {
 } from '@/integrations/quick-actions';
 import { useQuickActions } from '@/integrations/quick-actions-storage';
 import { EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
+import { SettingIconButton, SettingLine, SettingSection } from './setting-rows';
 
 /** The section is built and tested, and stays hidden until F2.2b publishes the icon menu: no action that does not exist yet. */
 const SHOW_QUICK_ACTIONS = false;
 
-const { space, layout } = brandTokens;
-
-function Section({ title, children }: PropsWithChildren<{ title: string }>) {
-  return (
-    <View style={{ gap: space.sm }}>
-      <AppText accessibilityRole="header" variant="title2">{title}</AppText>
-      {children}
-    </View>
-  );
-}
-
-function IconButton({ icon, label, disabled = false, onPress }: { icon: AppIconName; label: string; disabled?: boolean; onPress: () => void }) {
-  const { colors } = useOwnlevelTheme();
-  return (
-    <PressFeedback
-      variant="control"
-      radius={brandTokens.radius.full}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        { width: layout.minTouch, minHeight: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
-        disabled && { opacity: 0.3 },
-      ]}
-    >
-      <AppIcon name={icon} size={20} color={colors.textMuted} />
-    </PressFeedback>
-  );
-}
-
-function Line({ children, stacked = false, testID }: PropsWithChildren<{ stacked?: boolean; testID?: string }>) {
-  const { colors } = useOwnlevelTheme();
-  return (
-    <View
-      testID={testID}
-      style={{
-        flexDirection: stacked ? 'column' : 'row',
-        alignItems: stacked ? 'stretch' : 'center',
-        gap: space.xs,
-        minHeight: layout.minTouch,
-        paddingVertical: space.sm,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.border,
-      }}
-    >
-      {children}
-    </View>
-  );
-}
+const { space } = brandTokens;
 
 function ShortcutLinks({ scheme }: { scheme: string }) {
   const [failed, setFailed] = useState<IntegrationActionId | null>(null);
@@ -93,7 +36,7 @@ function ShortcutLinks({ scheme }: { scheme: string }) {
     }
   };
   return (
-    <Section title="Atajos y enlaces">
+    <SettingSection title="Atajos y enlaces">
       <AppText muted>Cada acción tiene un enlace que abre OWNLEVEL en ese lugar.</AppText>
       <View style={{ gap: space.xs, paddingTop: space.xs }}>
         <AppText accessibilityRole="header" variant="headline">Cómo usarlos en Atajos</AppText>
@@ -111,13 +54,13 @@ function ShortcutLinks({ scheme }: { scheme: string }) {
             const { title, opens, saving } = integrationActionCopy(id);
             return (
               <View key={id} testID={`integration-action-${id}`}>
-                <Line>
+                <SettingLine>
                   <View accessible accessibilityLabel={`${title}. ${opens} ${saving}`} style={{ flex: 1, gap: space.xxs }}>
                     <AppText variant="headline">{title}</AppText>
                     <AppText muted variant="footnote">{`${opens} ${saving}`}</AppText>
                   </View>
-                  <IconButton icon="share" label={`Compartir enlace de ${title}`} onPress={() => void share(id)} />
-                </Line>
+                  <SettingIconButton icon="share" label={`Compartir enlace de ${title}`} onPress={() => void share(id)} />
+                </SettingLine>
                 {failed === id ? (
                   <AppText accessibilityLiveRegion="polite" muted variant="footnote" style={{ paddingTop: space.xs }}>
                     No pudimos abrir Compartir. Probá de nuevo.
@@ -128,7 +71,7 @@ function ShortcutLinks({ scheme }: { scheme: string }) {
           })}
         </View>
       ))}
-    </Section>
+    </SettingSection>
   );
 }
 
@@ -141,16 +84,16 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
   const { largeText } = useEditorialLayout();
   if (!store) return null;
   if (snapshot.status === 'loading') {
-    return <Section title="Acciones rápidas"><AppText muted>Cargando tus acciones</AppText></Section>;
+    return <SettingSection title="Acciones rápidas"><AppText muted>Cargando tus acciones</AppText></SettingSection>;
   }
   if (snapshot.status === 'unreadable') {
     return (
-      <Section title="Acciones rápidas">
+      <SettingSection title="Acciones rápidas">
         <AppText muted>No pudimos leer tus acciones rápidas en este iPhone.</AppText>
         <View style={{ alignItems: 'flex-start' }}>
           <Button label="Reintentar" variant="quiet" onPress={() => void store.load()} />
         </View>
-      </Section>
+      </SettingSection>
     );
   }
   const { favorites } = snapshot;
@@ -163,20 +106,20 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
   const rest = ELIGIBLE_QUICK_ACTIONS.filter(id => !favorites.includes(id));
   const preview = quickActionItems(favorites, 'none', scheme);
   return (
-    <Section title="Acciones rápidas">
+    <SettingSection title="Acciones rápidas">
       <AppText muted>Elegí hasta {QUICK_ACTION_LIMIT} para el menú del ícono, en el orden que quieras.</AppText>
       <View style={{ paddingTop: space.xs }}>
         <AppText accessibilityRole="header" muted numeric variant="footnote">{`Elegidas · ${favorites.length} de ${QUICK_ACTION_LIMIT}`}</AppText>
         {favorites.map((id, index) => (
           <View key={id} testID={`quick-action-${id}`}>
-            <Line stacked={largeText} testID={`quick-action-line-${id}`}>
+            <SettingLine stacked={largeText} testID={`quick-action-line-${id}`}>
               <AppText variant="headline" style={largeText ? undefined : { flex: 1 }}>{pickerTitle(id)}</AppText>
               <View style={{ flexDirection: 'row', gap: space.xs }}>
-                <IconButton icon="chevronUp" label={`Subir ${pickerTitle(id)}`} disabled={index === 0} onPress={() => move(id, -1)} />
-                <IconButton icon="chevronDown" label={`Bajar ${pickerTitle(id)}`} disabled={index === favorites.length - 1} onPress={() => move(id, 1)} />
-                <IconButton icon="close" label={`Quitar ${pickerTitle(id)}`} onPress={() => void store.update(current => removeQuickAction(current, id))} />
+                <SettingIconButton icon="chevronUp" label={`Subir ${pickerTitle(id)}`} disabled={index === 0} onPress={() => move(id, -1)} />
+                <SettingIconButton icon="chevronDown" label={`Bajar ${pickerTitle(id)}`} disabled={index === favorites.length - 1} onPress={() => move(id, 1)} />
+                <SettingIconButton icon="close" label={`Quitar ${pickerTitle(id)}`} onPress={() => void store.update(current => removeQuickAction(current, id))} />
               </View>
-            </Line>
+            </SettingLine>
           </View>
         ))}
       </View>
@@ -185,16 +128,16 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
           <AppText accessibilityRole="header" muted variant="footnote">Para agregar</AppText>
           {full ? <AppText muted variant="footnote" style={{ paddingTop: space.xs }}>Ya elegiste {QUICK_ACTION_LIMIT}. Quitá una para agregar otra.</AppText> : null}
           {rest.map(id => (
-            <Line key={id}>
+            <SettingLine key={id}>
               <AppText variant="headline" muted={full} style={{ flex: 1 }}>{pickerTitle(id)}</AppText>
-              <IconButton icon="plus" label={`Agregar ${pickerTitle(id)}`} disabled={full} onPress={() => void store.update(current => addQuickAction(current, id))} />
-            </Line>
+              <SettingIconButton icon="plus" label={`Agregar ${pickerTitle(id)}`} disabled={full} onPress={() => void store.update(current => addQuickAction(current, id))} />
+            </SettingLine>
           ))}
         </View>
       ) : null}
       <View testID="quick-actions-preview" style={{ paddingTop: space.md }}>
         <AppText accessibilityRole="header" muted variant="footnote">Así va a quedar el menú</AppText>
-        {preview.length ? preview.map(item => <Line key={item.id}><AppText style={{ flex: 1 }}>{item.title}</AppText></Line>)
+        {preview.length ? preview.map(item => <SettingLine key={item.id}><AppText style={{ flex: 1 }}>{item.title}</AppText></SettingLine>)
           : <AppText muted style={{ paddingTop: space.xs }}>Sin acciones elegidas, el menú no muestra ninguna de OWNLEVEL.</AppText>}
         <AppText muted variant="footnote" style={{ paddingTop: space.sm }}>
           {favorites.includes('train.start') ? 'Con un entrenamiento en curso, «Continuar entrenamiento» pasa al primer lugar. ' : ''}
@@ -204,7 +147,7 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
       {snapshot.persistenceFailed ? (
         <AppText accessibilityLiveRegion="polite" muted variant="footnote">El cambio se ve, pero no pudimos guardarlo en este iPhone.</AppText>
       ) : null}
-    </Section>
+    </SettingSection>
   );
 }
 
@@ -216,11 +159,11 @@ export function IntegrationsSettingsScreen({ showQuickActions = SHOW_QUICK_ACTIO
       <ScreenTitle>Integraciones</ScreenTitle>
       {showQuickActions ? <QuickActions owner={session?.user.id} scheme={scheme} /> : null}
       <ShortcutLinks scheme={scheme} />
-      <Section title="Seguridad">
+      <SettingSection title="Seguridad">
         <AppText>Para usar un enlace tenés que tener la sesión iniciada.</AppText>
         <AppText>Un enlace nunca guarda datos: abre la app y confirmás vos.</AppText>
         <AppText>Otra cuenta no hereda tus acciones.</AppText>
-      </Section>
+      </SettingSection>
     </EditorialScreen>
   );
 }

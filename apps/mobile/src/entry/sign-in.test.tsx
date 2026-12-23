@@ -22,6 +22,7 @@ let observedMotion: ReturnType<typeof useEntryMotion>;
 function ObserveMotion() { const motion = useEntryMotion(); useEffect(() => { observedMotion = motion; }, [motion]); return null; }
 const mockGoogle = jest.fn<() => Promise<void>>();
 const mockRetry = jest.fn<() => Promise<void>>();
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-splash-screen', () => ({ hideAsync: jest.fn(async () => undefined) }));
 jest.mock('@/home/shared-home-read', () => ({ prepareHome: jest.fn() }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ state: mockState, signInWithGoogle: mockGoogle, retry: mockRetry }) }));

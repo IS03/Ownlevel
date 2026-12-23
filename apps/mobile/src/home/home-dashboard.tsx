@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
@@ -9,6 +9,7 @@ import {
   AppIcon,
   AppText,
   Button,
+  LinkRow,
   PressFeedback,
   SkeletonBlock,
   brandTokens,
@@ -19,18 +20,19 @@ import {
 import { formatInteger, profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
 import { elapsedMinutes, headerDate, readAge } from './home-day';
-import { HOME_NOW_ROW_ENABLED, HomeNowRow, durationLabel, homeNow } from './home-now';
+import { HomeNowRow, durationLabel, homeNow } from './home-now';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
-import { HomeSupplements } from './home-supplements';
+import { HomeSupplements, drawsSupplements } from './home-supplements';
 import type { SupplementSurface } from '@/supplements/use-day';
 import { HomeProgress, type HomeProgressTarget } from './home-progress';
 import { HomeRegister, type HomeRegisterTarget, type MetricPresentationProps } from './home-register';
 import type { HomeResource } from './home-resource';
 import { HEADER_SLACK, homeLayout } from './home-layout';
+import { DEFAULT_HOME_PREFERENCES, type HomeModule, type HomePreferences } from './home-preferences';
 import { HomeButton, HomeGutter, HomeRow, HomeRowSeparator } from './home-ui';
 import { HomeWeek } from './home-week';
 
-export type HomeNavigationTarget = 'nutrition' | 'progress' | 'settings';
+export type HomeNavigationTarget = 'nutrition' | 'progress' | 'settings' | 'home-settings';
 
 export type HomeDashboardProps = MetricPresentationProps & {
   avatarUrl: string | null;
@@ -42,8 +44,8 @@ export type HomeDashboardProps = MetricPresentationProps & {
   supplements?: SupplementSurface;
   home: HomeResource<MobileHomeResponse>;
   now?: () => number;
-  /** The contextual «Ahora» row (Inicio 2.0); without it, the previous training block. */
-  nowRow?: boolean;
+  /** The account's own Inicio: modules, order, «Ahora», metrics and balance. */
+  preferences?: HomePreferences;
   onConfigureNutrition: () => void;
   /** Opens an existing Nutrition loading flow: manual meal, food search or the quick list. */
   onMealEntry: (entry: HomeMealEntry) => void;
@@ -245,39 +247,57 @@ function OfflineNotice({ confirmedAt, now, onRetry }: { confirmedAt: number; now
 }
 
 export function HomeDashboard(props: HomeDashboardProps) {
-  const { avatarUrl, calories, day, home, nowRow = HOME_NOW_ROW_ENABLED, onNavigate, onRefresh, today, training } = props;
+  const { avatarUrl, calories, day, home, onNavigate, onRefresh, preferences = DEFAULT_HOME_PREFERENCES, today, training } = props;
   const now = props.now ?? Date.now;
   const data = home.data;
   const stale = home.status === 'unavailable' && !!data;
   const failed = home.status === 'unavailable' && !data;
   const date = data?.date ?? day.today;
   const weekStart = data?.training.week.status === 'ok' ? data.training.week.data.summary.weekStart : day.weekStart;
+  const visible = (module: HomeModule) => !preferences.hidden.includes(module);
+  const shown = preferences.order.filter(module => visible(module) && (module !== 'supplements' || drawsSupplements(props.supplements)));
+  // Hiding Entrenamiento never hides a session in progress, nor that it could not be checked: it takes the top of Inicio.
+  const activeSession = data?.training.activeSession;
+  const resume = !visible('training') && (failed || activeSession?.status === 'unavailable' || (activeSession?.status === 'ok' && activeSession.data !== null));
+  const trainingBlock = (
+    <TodayTraining failed={failed} home={data} now={now} nowRow={preferences.nowRow} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
+      onOpenSession={props.onOpenSession} onRefresh={onRefresh} onStartWorkout={props.onStartWorkout} />
+  );
+  const blocks: Record<HomeModule, (first: boolean) => ReactNode> = {
+    training: first => <HomeGutter style={first ? undefined : styles.plainBlock}>{trainingBlock}</HomeGutter>,
+    nutrition: first => (
+      <View style={first ? undefined : styles.plainBlock}>
+        <HomeNutrition balance={preferences.balance} home={home} now={now()} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} onRetry={onRefresh} today={today} />
+      </View>
+    ),
+    supplements: () => <HomeSupplements surface={props.supplements} />,
+    week: () => (
+      <HomeWeek calories={calories} now={now()} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} onRetry={onRefresh} today={date}
+        training={training} week={failed ? { status: 'unavailable' } : data?.training.week} weekStart={weekStart} />
+    ),
+    metrics: () => <HomeRegister choice={preferences.metrics} date={day.today} now={now()} onRetry={onRefresh} onRegister={props.onRegister} today={today} metricDefinitions={props.metricDefinitions} metricBusyId={props.metricBusyId} metricsLocked={props.metricsLocked} />,
+    progress: () => (
+      <HomeProgress body={props.progressBody} now={now()} date={day.today} onAll={() => onNavigate('progress')}
+        onOpen={props.onOpenProgress} onRetry={onRefresh} records={props.progressRecords} />
+    ),
+  };
   return (
     <View style={styles.dashboard} testID="real-home-dashboard">
       <HomeGutter style={styles.top}>
         <HomeHeader avatarUrl={avatarUrl} date={date} onSettings={() => onNavigate('settings')} profile={data?.profile} />
         {stale && home.confirmedAt !== null ? <OfflineNotice confirmedAt={home.confirmedAt} now={now} onRetry={onRefresh} /> : null}
       </HomeGutter>
-      {/* sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off. */}
       {/* Kept readings stay at full contrast: the notice and each block's age say they are not current. */}
-      <View>
-        <HomeGutter>
-          <TodayTraining failed={failed} home={data} now={now} nowRow={nowRow} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
-            onOpenSession={props.onOpenSession} onRefresh={onRefresh} onStartWorkout={props.onStartWorkout} />
-        </HomeGutter>
-        <View style={styles.beforeBand}>
-          <HomeNutrition home={home} now={now()} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} onRetry={onRefresh} today={today} />
-        </View>
-        <HomeSupplements surface={props.supplements} />
-        <View style={styles.afterBand}>
-          <HomeWeek calories={calories} now={now()} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} onRetry={onRefresh} today={date}
-            training={training} week={failed ? { status: 'unavailable' } : data?.training.week} weekStart={weekStart} />
-        </View>
-        <View style={styles.headedBlock}><HomeRegister date={day.today} now={now()} onRetry={onRefresh} onRegister={props.onRegister} today={today} metricDefinitions={props.metricDefinitions} metricBusyId={props.metricBusyId} metricsLocked={props.metricsLocked}/></View>
-        <View style={styles.headedBlock}>
-          <HomeProgress body={props.progressBody} now={now()} date={day.today} onAll={() => onNavigate('progress')}
-            onOpen={props.onOpenProgress} onRetry={onRefresh} records={props.progressRecords} />
-        </View>
+      <View style={styles.modules} testID="home-modules">
+        {resume ? <HomeGutter testID="home-resume">{trainingBlock}</HomeGutter> : null}
+        {shown.map((module, index) => <Fragment key={module}>{blocks[module](index === 0 && !resume)}</Fragment>)}
+        {shown.length || resume ? null : (
+          <HomeGutter style={styles.today} testID="home-empty">
+            <AppText variant="headline">Tu Inicio está vacío</AppText>
+            <AppText muted variant="subheadline">No hay módulos para mostrar. Podés elegir cuáles querés ver.</AppText>
+            <LinkRow label="Elegir módulos" onPress={() => onNavigate('home-settings')} />
+          </HomeGutter>
+        )}
       </View>
     </View>
   );
@@ -290,20 +310,21 @@ const styles = StyleSheet.create({
   avatarButton: { marginBottom: 2 },
   avatarInitial: { ...brandTokens.typeScale.headline },
   avatarPhoto: { height: AVATAR, width: AVATAR },
-  afterBand: { marginTop: homeLayout.band.gapAfter - HEADER_SLACK },
-  beforeBand: { marginTop: homeLayout.band.gapBefore },
   capsule: { alignItems: 'center', borderRadius: radius.full, justifyContent: 'center', minHeight: 34, paddingHorizontal: 14 },
   capsuleLabel: { ...brandTokens.typeScale.subheadline, fontWeight: '600' },
   dashboard: { gap: homeLayout.headerToToday },
   flex: { flex: 1, minWidth: 0 },
-  headedBlock: { marginTop: homeLayout.sectionGap - HEADER_SLACK },
   header: { alignItems: 'flex-end', flexDirection: 'row', gap: spacing.md, justifyContent: 'space-between' },
   hero: { alignItems: 'center', borderRadius: radius.card, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, overflow: 'hidden', paddingHorizontal: spacing.lg, paddingVertical: 14 },
   heroActions: { flexDirection: 'row', gap: spacing.sm },
   heroLabel: { ...brandTokens.typeScale.footnote, fontWeight: '600', opacity: 0.7 },
   heroSubtitle: { ...brandTokens.typeScale.footnote, opacity: 0.75 },
   heroTitle: { ...brandTokens.typeScale.title2, marginTop: 1 },
+  /** sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off; a block that draws nothing adds none. */
+  modules: { gap: homeLayout.sectionGap - HEADER_SLACK },
   notice: { alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  /** Entrenamiento and Nutrición keep the whole gap above them. */
+  plainBlock: { marginTop: HEADER_SLACK },
   skeleton: { borderRadius: radius.button },
   top: { gap: spacing.md },
   title: { ...brandTokens.typeScale.largeTitle },

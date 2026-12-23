@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import type { MobileApiClient } from '@/api/client';
 import { homeDay } from '@/home/home-day';
+import { homePreferencesStore } from '@/home/home-preferences-storage';
 import { prepareHome } from '@/home/shared-home-read';
 import { useMobileAuth } from '@/auth';
 import { brandTokens, useReduceMotion } from '@/design-system';
@@ -20,10 +21,11 @@ const { base } = brandTokens.motion.duration;
 
 /** Keeps only presentation alive across Stack.Protected unmounting the signed-out route. */
 export function EntryTransitionProvider({ children, client }: PropsWithChildren<{ client?: MobileApiClient | null }>) {
-  const { state } = useMobileAuth();
+  const { session, state } = useMobileAuth();
   const reduced = useReduceMotion();
   const level = useSharedValue(0), arrival = useSharedValue(0), spread = useSharedValue(0), opacity = useSharedValue(1);
   const status = state.status;
+  const owner = session?.user?.id;
   const [presentation, setPresentation] = useState({ status, attempted: status === 'SIGNING_IN' });
   const [entryMounted, registerEntry] = useState(false);
   if (presentation.status !== status) {
@@ -45,12 +47,13 @@ export function EntryTransitionProvider({ children, client }: PropsWithChildren<
     let active = true;
     // The same short exit runs on a fast read and at the deadline.
     const timer = setTimeout(() => { active = false; setStartup('ready'); }, FIRST_DATA_HOLD_MS - ENTRY_SUCCESS_MS);
-    void prepareHome(client, homeDay().today).finally(() => {
+    // How this account's Inicio is, read behind the splash too: it never opens with another layout.
+    void Promise.all([prepareHome(client, homeDay().today), owner ? homePreferencesStore(owner).load() : null]).finally(() => {
       if (!active) return;
       setStartup('ready');
     });
     return () => { active = false; clearTimeout(timer); };
-  }, [client, startup, status]);
+  }, [client, owner, startup, status]);
 
   const startupWaiting = startup === 'pending' && status === 'SIGNED_IN';
   const startupComplete = status === 'SIGNED_IN' && startup === 'ready';

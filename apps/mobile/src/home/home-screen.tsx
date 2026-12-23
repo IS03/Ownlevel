@@ -13,6 +13,8 @@ import {
   Button,
   Heading,
   ScrollScreen,
+  Skeleton,
+  SkeletonRows,
   UnavailableState,
   useOwnlevelTheme,
   usePullRefresh,
@@ -27,6 +29,8 @@ import { HomeDashboard, type HomeNavigationTarget } from './home-dashboard';
 import { useHomeResources } from './home-data';
 import { homeDay } from './home-day';
 import { homeLayout } from './home-layout';
+import type { HomePreferences } from './home-preferences';
+import { useHomePreferences } from './home-preferences-storage';
 import type { HomeMealEntry } from './home-nutrition';
 import type { HomeProgressTarget } from './home-progress';
 import type { HomeRegisterTarget } from './home-register';
@@ -36,6 +40,7 @@ const HOME_ROUTES = {
   nutrition: '/(tabs)/nutrition',
   progress: '/(tabs)/progress',
   settings: '/settings',
+  'home-settings': '/settings/home',
 } as const;
 
 function HomeUnavailable({ onRetry }: { onRetry: () => void }) {
@@ -62,7 +67,20 @@ function sessionAvatarUrl(metadata: Record<string, unknown> | undefined): string
   return typeof url === 'string' && /^https:\/\//u.test(url) ? url : null;
 }
 
-export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
+/** The device is still saying how this account's Inicio is (milliseconds, and already read behind the splash): nothing is drawn or asked for yet. */
+export function HomeScreen({ now }: { now?: () => Date }) {
+  const { session } = useMobileAuth();
+  const { snapshot } = useHomePreferences(session?.user.id);
+  if (snapshot.status === 'loading') return (
+    <ScrollScreen safeAreaEdges={['top', 'left', 'right', 'bottom']} testID="home-hydrating">
+      <Skeleton label="Cargando Inicio"><SkeletonRows count={4} /></Skeleton>
+    </ScrollScreen>
+  );
+  return <HydratedHome now={now} preferences={snapshot.preferences} />;
+}
+
+const currentTime = () => new Date();
+function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; preferences: HomePreferences }) {
   const { client } = useMobileApi();
   const { session } = useMobileAuth();
   const { colors } = useOwnlevelTheme();
@@ -88,7 +106,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
 
   const navigate = useCallback((target: HomeNavigationTarget) => {
     haptics.selection();
-    if (target === 'settings') router.push(HOME_ROUTES.settings);
+    if (target === 'settings' || target === 'home-settings') router.push(HOME_ROUTES[target]);
     else router.navigate(HOME_ROUTES[target]);
   }, [router]);
 
@@ -173,6 +191,7 @@ export function HomeScreen({ now = () => new Date() }: { now?: () => Date }) {
           onNavigate={navigate}
           onRefresh={refresh}
           onStartWorkout={newSession.open}
+          preferences={preferences}
           progressBody={homeResource(resources.progressBody.state)}
           progressRecords={homeResource(resources.progressRecords.state)}
           today={homeResource(resources.today.state)}

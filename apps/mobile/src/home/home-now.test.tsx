@@ -8,6 +8,7 @@ import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
 import { doneDetail, homeNow, HomeNowRow, type HomeNow } from './home-now';
+import { DEFAULT_HOME_PREFERENCES, HOME_MODULES, type HomePreferences } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { trainingPageHeight } from './home-week';
 
@@ -119,7 +120,7 @@ describe('Ahora on Inicio', () => {
     expect(first.queryByTestId('home-now')).toBeNull();
   });
   it('off: the previous block', () => {
-    const view = show({ nowRow: false });
+    const view = show({ preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } });
     expect(view.queryByTestId('home-now')).toBeNull();
     expect(view.getByTestId('home-start-routine-glass')).toBeTruthy();
   });
@@ -237,5 +238,73 @@ describe('large text and both themes', () => {
       expect(block.findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
     }
     expect(StyleSheet.flatten(view.getByText('Volver a la sesión').props.style).color).toBe(theme === 'dark' ? '#F4F4F5' : '#18181B');
+  });
+});
+
+describe('Inicio as the account chose it', () => {
+  const choose = (preferences: Partial<HomePreferences>, overrides: Partial<HomeDashboardProps> = {}, theme?: ThemeMode) =>
+    show({ ...overrides, preferences: { ...DEFAULT_HOME_PREFERENCES, ...preferences } }, theme);
+  const BLOCKS = ['home-now', 'home-nutrition', 'home-week', 'home-register', 'home-progress'];
+  const drawn = (view: ReturnType<typeof show>) => {
+    const found: string[] = [];
+    const walk = (node: unknown): void => {
+      if (Array.isArray(node)) { node.forEach(walk); return; }
+      const { children, props } = (node ?? {}) as { children?: unknown; props?: { testID?: string } };
+      if (props?.testID && BLOCKS.includes(props.testID)) found.push(props.testID);
+      if (children) walk(children);
+    };
+    walk(view.toJSON());
+    return found;
+  };
+  it('without a choice it is Inicio as it was; the chosen order and what is hidden are followed', () => {
+    expect(drawn(show())).toEqual(BLOCKS);
+    expect(drawn(choose({ order: ['progress', 'metrics', 'training', 'week', 'nutrition', 'supplements'], hidden: ['week'] }))).toEqual(['home-progress', 'home-register', 'home-now', 'home-nutrition']);
+  });
+  it('hiding Entrenamiento keeps a session in progress at the top, with or without «Ahora»', () => {
+    const data = ready(home({ activeSession: active }));
+    const view = choose({ hidden: ['training'] }, { home: data });
+    expect(drawn(view)[0]).toBe('home-now');
+    fireEvent.press(within(view.getByTestId('home-resume')).getByRole('button', { name: /^Volver a la sesión/u }));
+    expect(view.onOpenSession).toHaveBeenCalledWith('act'); view.unmount();
+    fireEvent.press(choose({ hidden: ['training'], nowRow: false }, { home: data }).getByTestId('home-active-resume'));
+  });
+  it('hidden and without a session it offers nothing; a session that could not be checked is said', () => {
+    const view = choose({ hidden: ['training'] }, { home: ready(home({ sessions: [done('a', 'Push', '12', 55, 18)] })) });
+    expect(view.queryByTestId('home-resume')).toBeNull();
+    expect(view.queryByText(/Arrancar rutina|Entrenaste hoy/)).toBeNull(); view.unmount();
+    const data = home(); data.training.activeSession = { status: 'unavailable' };
+    const unknown = choose({ hidden: ['training'] }, { home: ready(data) });
+    expect(within(unknown.getByTestId('home-resume')).getByText('Estado no disponible')).toBeTruthy(); unknown.unmount();
+    expect(choose({ hidden: ['training'] }, { home: loading }).queryByTestId('home-resume')).toBeNull();
+  });
+  it('with everything hidden it says so and leads to its settings', () => {
+    const view = choose({ hidden: HOME_MODULES });
+    expect(drawn(view)).toEqual([]);
+    fireEvent.press(within(view.getByTestId('home-empty')).getByRole('button', { name: 'Elegir módulos' }));
+    expect(view.onNavigate).toHaveBeenCalledWith('home-settings'); view.unmount();
+    // Suplementos alone, without any: nothing would be drawn, so it is said too.
+    expect(choose({ hidden: HOME_MODULES.filter(module => module !== 'supplements') }).getByTestId('home-empty')).toBeTruthy();
+  });
+  it('its own metrics: order and hidden, never an archived one', () => {
+    const today = day();
+    (today.metrics as { data: { metrics: unknown[] } }).data.metrics = ['a', 'b', 'c', 'old'].map(id => ({ id, systemKey: null, label: id, unit: 'u', valueType: 'number', target: null, value: null, isActive: id !== 'old', updatedAt: null }));
+    const view = choose({ metrics: { order: ['old', 'c', 'a', 'b'], hidden: ['a'] } }, { today: ready(today) });
+    expect(view.getAllByTestId(/^home-register-metric-[a-z]+$/u).map(circle => circle.props.testID)).toEqual(['home-register-metric-c', 'home-register-metric-b']);
+    expect(view.getByTestId('home-register-more')).toBeTruthy();
+  });
+  it('the estimated balance is off until chosen', () => {
+    expect(show({ home: ready(home({ nutrition: { energyBalanceKcal: -300 } })) }).queryByTestId('home-balance')).toBeNull();
+  });
+  it.each([
+    [{ energyBalanceKcal: -300 }, '↘ 300 kcal', 'Balance estimado: 300 kcal menos que tu gasto estimado del día'],
+    [{ energyBalanceKcal: 250, missingMeals: { calories: 1, proteinG: 0 } }, '↗ 250 kcal · parcial', 'Balance estimado: 250 kcal más que tu gasto estimado del día, parcial'],
+    [{ energyBalanceKcal: 0 }, '0 kcal', 'Balance estimado: 0 kcal, igual a tu gasto estimado del día'],
+    [{ energyBalanceKcal: null }, '—', 'Balance estimado: sin datos suficientes'],
+    [{ energyBalanceKcal: -2300, calories: 0, proteinG: 0, mealCount: 0, missingMeals: { calories: 0, proteinG: 0 } }, '—', 'Balance estimado: sin datos suficientes'],
+    [{ energyBalanceKcal: -2300, calories: 0, mealCount: 2, missingMeals: { calories: 2, proteinG: 0 } }, '—', 'Balance estimado: sin datos suficientes'],
+  ] as [Partial<Nutrition>, string, string][])('balance %j', (nutrition, text, label) => {
+    const view = choose({ balance: true }, { home: ready(home({ nutrition })) }, 'dark');
+    expect(view.getByLabelText(label)).toBeTruthy();
+    expect(view.getByTestId('home-balance-value', { includeHiddenElements: true })).toHaveTextContent(text);
   });
 });

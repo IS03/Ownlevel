@@ -41,8 +41,8 @@ export function DefinitionsView({
       <EditorialScreen scrollEnabled={!dragging}>
         <ScreenTitle>Métricas</ScreenTitle>
         <AppText muted>
-          Lo que querés registrar cada día. Aparecen en Inicio y en Nutrición,
-          en este orden.
+          Lo que querés registrar cada día. Nutrición sigue este orden. Para
+          Inicio podés elegir otro en Ajustes → Inicio.
         </AppText>
         {!read.definitions ? (
           read.status === 'loading' ? (

@@ -89,8 +89,10 @@ function useBandColors(): BandColors {
 }
 
 export function HomeNutrition({
-  home, now, onConfigure, onMealEntry, onRetry, today,
+  balance = false, home, now, onConfigure, onMealEntry, onRetry, today,
 }: {
+  /** The optional estimated balance (D7). */
+  balance?: boolean;
   home: HomeResource<MobileHomeResponse>;
   now?: number;
   onConfigure: () => void;
@@ -123,7 +125,7 @@ export function HomeNutrition({
           {nutrition?.status !== 'ok' ? (
             <BlockError message="No pudimos cargar Nutrición." onRetry={onRetry} testID="home-nutrition-error" />
           ) : (
-            <NutritionBody key={home.data!.date} band={band} colors={{ primary: colors.primary }} date={home.data!.date} fresh={home.status === 'ready'} n={nutrition.data} now={now}
+            <NutritionBody key={home.data!.date} balance={balance} band={band} colors={{ primary: colors.primary }} date={home.data!.date} fresh={home.status === 'ready'} n={nutrition.data} now={now}
               onConfigure={onConfigure} onRetry={onRetry} today={today} />
           )}
         </LoadedFade>
@@ -143,6 +145,25 @@ function CountingSwitch({ alternate, format, value, ...text }: Omit<ComponentPro
   const shown = useTweenedNumber(value, brandTokens.motion.duration.base) ?? value;
   const other = useTweenedNumber(alternate, brandTokens.motion.duration.base);
   return <NutritionSwitchText {...text} numeric value={format(shown)} alternate={format(other === null ? shown : Math.abs(other))} />;
+}
+
+/**
+ * Estimated balance (D7), only when the user turned it on: what was eaten minus the day's estimated expenditure, as the server
+ * computed it. An arrow and a magnitude, no color and no opinion; without calories or without an estimate there is no number.
+ */
+function Balance({ partial, value }: { partial: boolean; value: number | null }) {
+  const size = value === null ? null : `${formatInteger(Math.abs(value))} kcal`;
+  const note = partial ? ' · parcial' : '';
+  return (
+    <View accessible accessibilityLabel={size === null ? 'Balance estimado: sin datos suficientes'
+      : `Balance estimado: ${size}${value! < 0 ? ' menos que' : value! > 0 ? ' más que' : ', igual a'} tu gasto estimado del día${partial ? ', parcial' : ''}`} style={styles.total} testID="home-balance">
+      <View style={styles.proteinRow}>
+        <AppText variant="subheadline">Balance estimado</AppText>
+        <AppText numeric testID="home-balance-value" variant="headline">{size === null ? '—' : `${value! < 0 ? '↘ ' : value! > 0 ? '↗ ' : ''}${size}${note}`}</AppText>
+      </View>
+      <AppText muted variant="footnote">{size === null ? 'Faltan datos para estimarlo.' : 'Lo que comiste hasta ahora menos tu gasto estimado del día.'}</AppText>
+    </View>
+  );
 }
 
 type NutritionData = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
@@ -171,8 +192,8 @@ function Water({ band, gradient, target, tone, value }: { band: BandColors; grad
   );
 }
 
-function NutritionBody({ band, colors, date, fresh, n, now, onConfigure, onRetry, today }: {
-  band: BandColors; colors: { primary: string }; date: string; fresh: boolean; n: NutritionData; now?: number; onConfigure: () => void; onRetry: () => void; today: HomeResource<HistoryDay>;
+function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure, onRetry, today }: {
+  balance: boolean; band: BandColors; colors: { primary: string }; date: string; fresh: boolean; n: NutritionData; now?: number; onConfigure: () => void; onRetry: () => void; today: HomeResource<HistoryDay>;
 }) {
   const { isDark } = useOwnlevelTheme();
   const tones = nutritionIndicatorStops(isDark);
@@ -269,6 +290,7 @@ function NutritionBody({ band, colors, date, fresh, n, now, onConfigure, onRetry
         ) : null}
       </View>
       <Water band={band} gradient={gradient('protein')} target={n.waterTargetL} tone={tones.protein[1]} value={n.waterL} />
+      {balance ? <Balance partial={(missing.calories ?? 0) > 0} value={noCalories ? null : n.energyBalanceKcal} /> : null}
       <Legend band={band} carbsG={empty ? null : dayNutrient(today, date, 'carbsG')} complete={summary !== null && partial === null} fatG={empty ? null : dayNutrient(today, date, 'fatG')} proteinG={noProtein ? null : n.proteinG} />
       {partial ? <AppText muted numeric style={styles.note} testID="home-nutrition-partial" variant="footnote">{partial}</AppText> : null}
       {empty ? null : macrosFailed ? <BlockError message="No pudimos cargar carbos y grasas." onRetry={onRetry} style={styles.note} testID="home-macros-error" />

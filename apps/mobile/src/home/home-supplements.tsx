@@ -5,8 +5,13 @@ import { AppText, Button } from '@/design-system';
 import { homeBlock } from '@/supplements/day-model';
 import { DayRegisterSheet, PendingWrite, SupplementSummary, SupplementsPlace } from '@/supplements/day-section';
 import type { SupplementSurface } from '@/supplements/use-day';
-import { HEADER_SLACK, homeLayout } from './home-layout';
 import { HomeGutter, HomeSection } from './home-ui';
+
+/** Whether the block has anything to say: a dated notice stays until «Entendido», even when the re-read left the day empty. */
+const speaks = ({ entry, state }: SupplementSurface) => homeBlock(entry).kind !== 'hidden' || state.write !== 'idle' || !!state.notice?.date;
+const waits = ({ entry }: SupplementSurface) => !entry || entry.load === 'loading';
+/** Without supplements the block takes no place at all: Inicio does not count it as its first (or only) one. */
+export const drawsSupplements = (surface: SupplementSurface | undefined) => !!surface?.controller && (speaks(surface) || waits(surface));
 
 /**
  * Inicio's compact supplements block (F1.2b). It belongs to the same shared reading as Nutrición (one GET per day) and appears only
@@ -17,14 +22,12 @@ export function HomeSupplements({ surface }: { surface: SupplementSurface | unde
   if (!surface || !surface.controller) return null;
   const { controller, state, entry, date } = surface;
   const block = homeBlock(entry);
-  const pending = state.write !== 'idle';
-  // A dated notice stays until «Entendido», even when the re-read left the day empty.
-  if (block.kind === 'hidden' && !pending && !state.notice?.date) {
+  if (!speaks(surface)) {
     // The first reading of the day: its place is held, so what is below does not move when it lands.
-    return !entry || entry.load === 'loading' ? <HomeGutter style={styles.block}><SupplementsPlace compact /></HomeGutter> : null;
+    return waits(surface) ? <HomeGutter><SupplementsPlace compact /></HomeGutter> : null;
   }
   return (
-    <View style={styles.block} testID="home-supplements">
+    <View testID="home-supplements">
       <HomeSection action={block.kind === 'summary' ? 'Registrar' : undefined} accessibilityLabel="Registrar suplementos" onAction={() => setOpen(true)} title="Suplementos">
         <PendingWrite controller={controller} state={state} />
         {block.kind === 'summary' ? <SupplementSummary onPress={() => setOpen(true)} stale={block.stale} testID="home-supplements-summary" title="Suplementos de hoy" view={block.view} /> : null}
@@ -41,6 +44,5 @@ export function HomeSupplements({ surface }: { surface: SupplementSurface | unde
 }
 
 const styles = StyleSheet.create({
-  block: { marginTop: homeLayout.sectionGap - HEADER_SLACK },
   unavailable: { gap: 8 },
 });
