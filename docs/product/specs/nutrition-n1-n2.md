@@ -39,7 +39,13 @@ Constante `NUTRITION_MATCH_TOLERANCE = 0.05` en `apps/mobile/src/progress/nutrit
 - Sin objetivo o sin gasto, el día no es comparable y no entra en ningún grupo.
 - El servidor y la Web siguen contando cero exacto (`exactTargetDays`, `neutralDays`). La app no usa esos conteos: los calcula desde los días del mismo informe. Los dos números pueden diferir para el mismo período.
 
-## Punto de partida
+## Estado al 23/12/2026
+
+N1 ([#858](https://github.com/IS03/Ownlevel/pull/858)) y N2 ([#859](https://github.com/IS03/Ownlevel/pull/859)) están integradas en main. Falta la prueba en el iPhone.
+
+En el gráfico de la portada, A y B comparten las barras si duran lo mismo y tienen los mismos cortes. El selector «A | B» de abajo elige de qué período son la fecha, las comidas y las etapas que se abren.
+
+## Punto de partida (antes de N1 y N2)
 
 [#753](https://github.com/IS03/Ownlevel/pull/753) y [#755](https://github.com/IS03/Ownlevel/pull/755) ya integraron la grilla sin relleno, el historial agrupado y la comparación en Proteína, Objetivos, Macros y Balance. La agregación de la app tiene test de paridad con el servidor. N1 y N2 completan lo que sigue.
 
