@@ -41,8 +41,16 @@ export type MobileHomeTodaySession = {
   status: 'completed';
 };
 
+/** What is declared of the day. `unknown` is never rest; `planned` and `rest` have no source in the server yet. */
+export type MobileHomeDayType = {
+  training: { state: 'planned' | 'done' | 'rest' | 'unknown'; source: 'workout' | 'override' | null };
+  work: { state: 'work' | 'off' | 'unknown'; source: 'schedule' | 'override' | null };
+};
+
 export type MobileHomeResponse = {
   date: string;
+  /** Absent from an older server: unknown. */
+  dayType?: MobileHomeDayType;
   profile: MobileReadResult<{ displayName: string | null }>;
   nutrition: MobileReadResult<{
     calories: number;
@@ -311,6 +319,24 @@ function parseTodaySession(value: unknown) {
   };
 }
 
+const TRAINING_SOURCES = { planned: ['override'], done: ['workout', 'override'], rest: ['override'] } as const;
+const WORK_SOURCES = { work: ['schedule', 'override'], off: ['schedule', 'override'] } as const;
+
+/** A state this client does not know, or one without a source that can declare it, is unknown; it never costs the rest of Home. */
+function parseDeclared<S extends string, T extends string>(value: unknown, sources: Record<S, readonly T[]>): { state: S; source: T } | { state: 'unknown'; source: null } {
+  if (isRecord(value) && typeof value.state === 'string' && Object.hasOwn(sources, value.state)) {
+    const state = value.state as S;
+    const source = sources[state].find(candidate => candidate === value.source);
+    if (source) return { state, source };
+  }
+  return { state: 'unknown', source: null };
+}
+
+function parseDayType(value: unknown): MobileHomeDayType {
+  const day = isRecord(value) ? value : {};
+  return { training: parseDeclared(day.training, TRAINING_SOURCES), work: parseDeclared(day.work, WORK_SOURCES) };
+}
+
 function parseWeek(value: unknown) {
   if (!isRecord(value) || !Array.isArray(value.todaySessions)) {
     return undefined;
@@ -355,6 +381,7 @@ export function parseMobileHomeResponse(value: unknown): MobileHomeResponse | nu
 
   return {
     date: value.date,
+    ...(value.dayType === undefined ? {} : { dayType: parseDayType(value.dayType) }),
     profile,
     nutrition,
     training: { activeSession, workoutStartRoutines, week },

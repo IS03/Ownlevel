@@ -118,8 +118,20 @@ export type MobileHomeTodaySessionDto = {
   status: "completed";
 };
 
+/**
+ * What is known of the day, only from a declared source. "unknown" is never rest: neither a missing session nor
+ * the resolver's gym source "none" says so. No source /home reads declares "planned" or "rest" today, so the
+ * server does not send them; the states are reserved for when one does.
+ */
+export type MobileHomeDayTypeDto = {
+  training: { state: "planned" | "done" | "rest" | "unknown"; source: "workout" | "override" | null };
+  work: { state: "work" | "off" | "unknown"; source: "schedule" | "override" | null };
+};
+
 export type MobileHomeResponse = {
   date: string;
+  // Emitted by the current server; optional for additive v1 compatibility.
+  dayType?: MobileHomeDayTypeDto;
   profile: MobileReadResult<MobileHomeProfileDto>;
   nutrition: MobileReadResult<MobileHomeNutritionDto>;
   training: {

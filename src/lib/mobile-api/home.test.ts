@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Profile } from "@/lib/phase1/profile";
 import { MobileApiUnauthorizedError } from "./auth";
 import {
+  buildMobileHomeDayType,
   buildMobileHomeResponse,
   handleMobileHomeRequest,
   type MobileHomeSources,
@@ -24,10 +25,13 @@ function sources(
         dayLog: {
           total_calories_consumed: 2_000,
           total_protein_g: 135,
+          gym_override: null,
         },
         mealCount: 4,
         missingMeals: { calories: 0, proteinG: 1 },
         context: {
+          work: { effective: true, source: "schedule" },
+          gym: { effective: false, source: "none" },
           targets: { calories: 2_200, proteinG: 140, waterL: 3 },
           consumption: { waterL: 2.5 },
           metrics: { energyBalanceKcal: -180 },
@@ -281,10 +285,13 @@ describe("Mobile API v1 Home", () => {
             dayLog: {
               total_calories_consumed: 0,
               total_protein_g: 0,
+              gym_override: null,
             },
             mealCount: 0,
             missingMeals: { calories: 0, proteinG: 0 },
             context: {
+              work: { effective: null, source: null },
+              gym: { effective: false, source: "none" },
               targets: { calories: 2_200, proteinG: 140, waterL: 3 },
               consumption: { waterL: null },
               metrics: { energyBalanceKcal: 0 },
@@ -415,5 +422,63 @@ describe("Mobile API v1 Home", () => {
       status: 503,
       body: { error: "DATA_UNAVAILABLE" },
     });
+  });
+});
+
+describe("Mobile Home day type", () => {
+  const session = { id: "s" } as never;
+  function of(
+    gym: { effective: boolean; source: "workout" | "override" | "none" },
+    { override = null as true | null, sessions = 0 as number | "unavailable",
+      work = { effective: null, source: null } as { effective: boolean | null; source: "schedule" | "override" | null } } = {},
+  ) {
+    const base = sources();
+    if (base.nutrition.status !== "ok" || base.training.status !== "ok") throw new Error("Expected available fixtures");
+    const { data } = base.nutrition;
+    return buildMobileHomeDayType(
+      { status: "ok", data: { ...data, dayLog: { ...data.dayLog, gym_override: override }, context: { ...data.context, gym, work } } },
+      sessions === "unavailable"
+        ? { status: "unavailable" }
+        : { status: "ok", data: { ...base.training.data, todaySessions: Array(sessions).fill(session) } },
+    );
+  }
+
+  it("without a session nor an override the training is unknown, never rest", () => {
+    expect(of({ effective: false, source: "none" }).training).toEqual({ state: "unknown", source: null });
+    expect(buildMobileHomeResponse(date, sources()).dayType?.training).toEqual({ state: "unknown", source: null });
+  });
+
+  it("a completed session is done", () => {
+    expect(of({ effective: true, source: "workout" }, { sessions: 1 }).training).toEqual({ state: "done", source: "workout" });
+    expect(of({ effective: true, source: "workout" }, { sessions: "unavailable" }).training).toEqual({ state: "done", source: "workout" });
+  });
+
+  it("a declared training without a session is done by override, whatever label the resolver gave it", () => {
+    for (const source of ["workout", "override"] as const) {
+      expect(of({ effective: true, source }, { override: true }).training).toEqual({ state: "done", source: "override" });
+      expect(of({ effective: true, source }, { override: true, sessions: "unavailable" }).training).toEqual({ state: "done", source: "override" });
+    }
+    expect(of({ effective: true, source: "workout" }, { override: true, sessions: 1 }).training).toEqual({ state: "done", source: "workout" });
+  });
+
+  it("an override the resolver leaves out of the day stays unknown, and nothing ever yields a plan nor rest", () => {
+    const states = [true, false].flatMap((effective) => (["workout", "override", "none"] as const).flatMap((source) =>
+      ([null, true] as const).flatMap((override) => ([0, 1, "unavailable"] as const).map((sessions) => of({ effective, source }, { override, sessions }).training.state))));
+    expect(of({ effective: false, source: "none" }, { override: true }).training).toEqual({ state: "unknown", source: null });
+    expect(new Set(states)).toEqual(new Set(["done", "unknown"]));
+  });
+
+  it("work says its source, and without a schedule nor an override it is unknown, not off", () => {
+    const none = { effective: false, source: "none" } as const;
+    expect(of(none, { work: { effective: true, source: "schedule" } }).work).toEqual({ state: "work", source: "schedule" });
+    expect(of(none, { work: { effective: false, source: "schedule" } }).work).toEqual({ state: "off", source: "schedule" });
+    expect(of(none, { work: { effective: false, source: "override" } }).work).toEqual({ state: "off", source: "override" });
+    expect(of(none).work).toEqual({ state: "unknown", source: null });
+  });
+
+  it("an unavailable nutrition read leaves both unknown and the rest of Home intact", () => {
+    const result = buildMobileHomeResponse(date, sources({ nutrition: { status: "unavailable" } }));
+    expect(result.dayType).toEqual({ training: { state: "unknown", source: null }, work: { state: "unknown", source: null } });
+    expect(result.training.week.status).toBe("ok");
   });
 });
