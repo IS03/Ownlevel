@@ -1,13 +1,17 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
-import { AppIcon, AppText, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, brandTokens, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { StartConfirm } from '@/training/start-confirm';
 
 import { formatInteger, plural } from './format';
 import { elapsedMinutes } from './home-day';
 import { HomeLink, HomeRow } from './home-ui';
 
 type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
+/** What follows in the person's own rotation (nextInRotation): a suggestion, never a plan nor a rest. */
+type NextRoutine = { id: string; name: string };
 /** Only a confirmed plan: neither a missing session nor a reminder's time is one. */
 export type HomeDayPlan = { kind: 'training'; routineName: string | null } | { kind: 'rest' };
 export type HomeNow =
@@ -15,6 +19,7 @@ export type HomeNow =
   | { kind: 'done'; sessions: MobileHomeTodaySession[] }
   | { kind: 'planned'; routineName: string | null }
   | { kind: 'rest' }
+  | { kind: 'rotation'; routine: NextRoutine }
   | { kind: 'start' };
 
 /**
@@ -27,12 +32,13 @@ export function homeDayPlan(home: MobileHomeResponse, today: string): HomeDayPla
   return state === 'planned' ? { kind: 'training', routineName: null } : state === 'rest' ? { kind: 'rest' } : null;
 }
 
-/** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > a generic start. */
-export function homeNow({ active, plan, sessions }: { active: ActiveSession | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {
+/** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > what follows in the rotation > a generic start. */
+export function homeNow({ active, next = null, plan, sessions }: { active: ActiveSession | null; next?: NextRoutine | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {
   if (active) return { kind: 'active', session: active };
   if (sessions.length) return { kind: 'done', sessions };
   if (plan?.kind === 'training') return { kind: 'planned', routineName: plan.routineName };
-  return { kind: plan ? 'rest' : 'start' };
+  if (plan) return { kind: 'rest' };
+  return next ? { kind: 'rotation', routine: next } : { kind: 'start' };
 }
 
 export function durationLabel(ms: number | null): string | null {
@@ -51,12 +57,16 @@ type Row = { accent: boolean; detail: string; hint: string; icon: AppIconName; o
 
 /**
  * «Ahora»: one row, one action. The day stays open until midnight, so what is done reads «Hasta ahora» and never as a closed day;
- * another session is then a quiet link in the header, not something left to do.
+ * another session is then a quiet link in the header, not something left to do. The rotation asks before starting (as ▶ in Entrenar)
+ * and always leaves the chooser one tap away.
  */
-export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSession, onStartWorkout, state }: {
-  now: number; onOpenCompletedSession: (id: string) => void; onOpenDay: () => void; onOpenSession: (id: string) => void; onStartWorkout: () => void; state: HomeNow;
+export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSession, onStartRoutine, onStartWorkout, state }: {
+  now: number; onOpenCompletedSession: (id: string) => void; onOpenDay: () => void; onOpenSession: (id: string) => void; onStartRoutine: (id: string) => void;
+  onStartWorkout: () => void; state: HomeNow;
 }) {
   const { colors } = useOwnlevelTheme();
+  // The routine asked about, not a flag: if another one takes its place meanwhile, the question closes.
+  const [asking, setAsking] = useState<string | null>(null);
   const row = ((): Row => {
     switch (state.kind) {
       case 'active': {
@@ -74,23 +84,33 @@ export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSessi
           title: state.routineName ? `Hoy entrenás ${state.routineName}` : 'Hoy entrenás' };
       case 'rest':
         return { accent: false, detail: 'Si igual querés entrenar, elegí una rutina', hint: 'Abre el selector de rutinas', icon: 'moon', onPress: onStartWorkout, title: 'Hoy descansás' };
+      case 'rotation':
+        return { accent: true, detail: 'Sigue en tu rotación', hint: 'Pide confirmación antes de empezar', icon: 'dumbbell', onPress: () => setAsking(state.routine.id),
+          title: `Te toca: ${state.routine.name}` };
       case 'start':
         return { accent: true, detail: 'Elegí qué entrenar', hint: 'Abre el selector de rutinas', icon: 'dumbbell', onPress: onStartWorkout, title: 'Arrancar rutina' };
     }
   })();
   return (
     <View testID="home-now">
-      <View style={styles.header}>
+      <View style={[styles.header, (state.kind === 'done' || state.kind === 'rotation') && styles.withLink]}>
         <AppText accessibilityRole="header" variant="headline">{state.kind === 'done' ? 'Hasta ahora' : 'Ahora'}</AppText>
         {state.kind === 'done' ? <HomeLink label="+ Nueva sesión" onPress={onStartWorkout} testID="home-new-session" /> : null}
+        {state.kind === 'rotation' ? <HomeLink label="Elegir otra" onPress={onStartWorkout} testID="home-choose-routine" /> : null}
       </View>
-      <HomeRow accessibilityHint={row.hint} accessibilityLabel={`${row.title}. ${row.detail}`} chevron
-        leading={<AppIcon color={row.accent ? colors.primary : colors.textMuted} name={row.icon} size={20} />}
-        onPress={row.onPress} subtitle={row.detail} testID={`home-now-${state.kind}`} title={row.title} />
+      <View>
+        {state.kind === 'rotation' ? <StartConfirm onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); onStartRoutine(state.routine.id); }}
+          open={asking === state.routine.id} routineName={state.routine.name} /> : null}
+        <HomeRow accessibilityHint={row.hint} accessibilityLabel={`${row.title}. ${row.detail}`} chevron
+          leading={<AppIcon color={row.accent ? colors.primary : colors.textMuted} name={row.icon} size={20} />}
+          onPress={row.onPress} subtitle={row.detail} testID={`home-now-${state.kind}`} title={row.title} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   header: { alignItems: 'center', columnGap: spacing.md, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  // The row below would take the lower part of the link's touch area: the header itself is as tall as a touch.
+  withLink: { minHeight: brandTokens.layout.minTouch },
 });

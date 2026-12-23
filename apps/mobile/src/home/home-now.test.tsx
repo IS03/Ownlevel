@@ -1,6 +1,6 @@
-import { fireEvent, render, within } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 
 import type { HistoryDay } from '@/api/history';
 import type { MobileHomeDayType, MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
@@ -9,6 +9,7 @@ import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
 import { doneDetail, homeDayPlan, homeNow, HomeNowRow, type HomeNow } from './home-now';
 import { DEFAULT_HOME_PREFERENCES, HOME_MODULES, type HomePreferences } from './home-preferences';
+import type { HomeTrainingWeek } from './home-data';
 import type { HomeResource } from './home-resource';
 import { trainingPageHeight } from './home-week';
 
@@ -17,6 +18,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFontScale }),
 }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/training/start-confirm', () => jest.requireActual('../training/start-confirm.tsx'));
 jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => true }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('./home-add-menu', () => ({ HomeAddMenu: () => null }));
@@ -51,7 +53,7 @@ const loading: HomeResource<never> = { confirmedAt: null, data: undefined, statu
 
 function show(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const on = { onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(), onOpenDay: jest.fn(),
-    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartWorkout: jest.fn() };
+    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn() };
   const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeDashboard {...on} avatarUrl={null} calories={loading} day={{ today: TODAY, weekStart: WEEK }} habits={loading}
     home={ready(home())} now={() => NOW} progressBody={loading} progressRecords={loading} today={ready(day())} training={loading} {...overrides} /></OwnlevelThemeProvider>);
   return { ...view, ...on };
@@ -105,6 +107,47 @@ describe('Ahora on Inicio', () => {
     expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
     expect(now(view).queryByText(/descans|libre|Hasta ahora/i)).toBeNull();
   });
+  describe('rotation', () => {
+    const rotation = { enabled: true, order: ['push', 'pull'], skipped: [] };
+    const routine = (id: string, name: string) => ({ id, name, color: null, exerciseCount: 6, setCount: 18 });
+    const history = (routineId: string | null = 'push') => ready({ everTrained: true, historyComplete: true, recent: [{ endedAt: '2026-10-08T12:00:00.000Z', routineId }], sessions: [], weekStart: WEEK } as unknown as HomeTrainingWeek);
+    const withRoutines = (options: Parameters<typeof home>[0] = {}) => {
+      const data = home(options); data.training.workoutStartRoutines = { status: 'ok', data: [routine('push', 'Push'), routine('pull', 'Pull')] }; return data;
+    };
+    const kind = (props: Partial<HomeDashboardProps>) => {
+      const view = show({ home: ready(withRoutines()), rotation, training: history(), ...props });
+      const found = String(view.getByTestId(/^home-now-/).props.testID); view.unmount(); return found;
+    };
+    it.each<ThemeMode>(['light', 'dark'])('says what follows as a suggestion, asks before starting and keeps the chooser at hand (%s)', theme => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+      const view = show({ home: ready(withRoutines()), rotation, training: history() }, theme);
+      expect(now(view).queryByText(/Hoy entrenás|descans/i)).toBeNull();
+      fireEvent.press(view.getByRole('button', { name: 'Te toca: Pull. Sigue en tu rotación' }));
+      expect(view.onStartRoutine).not.toHaveBeenCalled();
+      expect(alert).toHaveBeenLastCalledWith('¿Empezar Pull?', undefined, expect.anything(), expect.anything());
+      act(() => alert.mock.calls.at(-1)![2]!.find(button => button.text === 'Empezar')!.onPress!());
+      expect(view.onStartRoutine).toHaveBeenCalledWith('pull');
+      fireEvent.press(view.getByRole('button', { name: 'Elegir otra' }));
+      expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
+      alert.mockRestore();
+    });
+    it('gives way to a session in progress, to what was done today and to a confirmed plan or rest', () => {
+      expect(kind({})).toBe('home-now-rotation');
+      expect(kind({ home: ready(withRoutines({ activeSession: active })) })).toBe('home-now-active');
+      expect(kind({ home: ready(withRoutines({ sessions: [done('a', 'Push', '12', 55, 18)] })) })).toBe('home-now-done');
+      const next = { id: 'pull', name: 'Pull' };
+      expect(homeNow({ active: null, next, plan: { kind: 'rest' }, sessions: [] }).kind).toBe('rest');
+      expect(homeNow({ active: null, next, plan: { kind: 'training', routineName: null }, sessions: [] }).kind).toBe('planned');
+    });
+    it('off, without history, or with the history unread, failed or from another day, it is the plain start', () => {
+      expect(kind({ rotation: { ...rotation, enabled: false } })).toBe('home-now-start');
+      expect(kind({ rotation: undefined })).toBe('home-now-start');
+      expect(kind({ training: history(null) })).toBe('home-now-start');
+      expect(kind({ training: loading })).toBe('home-now-start');
+      expect(kind({ training: { ...history(), status: 'unavailable' } })).toBe('home-now-start');
+      expect(kind({ home: stale(withRoutines({ date: '2026-10-09' })) })).toBe('home-now-start');
+    });
+  });
   it("yesterday's cached reading is not «Entrenaste hoy»", () => {
     const view = show({ home: stale(home({ date: '2026-10-09', sessions: [done('a', 'Push', '12', 55, 18)] })) });
     expect(view.queryByText('Entrenaste hoy')).toBeNull();
@@ -129,7 +172,7 @@ describe('Ahora on Inicio', () => {
     [{ kind: 'rest' }, 'Hoy descansás. Si igual querés entrenar, elegí una rutina'],
   ] as [HomeNow, string][])('a confirmed plan (%j) opens the chooser', (state, name) => {
     const start = jest.fn();
-    const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
+    const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onStartRoutine={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
     fireEvent.press(view.getByRole('button', { name }));
     expect(start).toHaveBeenCalledTimes(1);
   });

@@ -20,6 +20,7 @@ let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFontScale }) }));
 jest.mock('./home-page-control', () => jest.requireActual('./home-page-control.tsx'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/training/start-confirm', () => jest.requireActual('../training/start-confirm.tsx'));
 jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => true }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('react-native-safe-area-context', () => ({ ...jest.requireActual<object>('react-native-safe-area-context'), useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
@@ -89,7 +90,7 @@ const found = (text: string, figures: string[]) => figures.filter(figure => has(
 
 function show(preferences: Partial<HomePreferences>, overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const on = { onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(), onOpenDay: jest.fn(),
-    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onReveal: jest.fn(), onStartWorkout: jest.fn() };
+    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onReveal: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn() };
   const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeDashboard {...on} avatarUrl={null} calories={ready(report)} day={{ today: TODAY, weekStart: WEEK }} habits={ready(habits)}
     home={ready(home)} now={() => NOW} progressBody={ready(body)} progressRecords={ready(homeProgressRecords())} today={ready(today)}
     training={ready({ weekStart: WEEK, sessions: [], everTrained: true, recent: [], historyComplete: true })} {...overrides}

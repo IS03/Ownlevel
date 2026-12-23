@@ -16,6 +16,7 @@ import type { HomeResource } from './home-resource';
 import { homeProgressHabits, homeProgressBody, homeProgressRecords } from './home-test-fixtures';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/training/start-confirm', () => jest.requireActual('../training/start-confirm.tsx'));
 jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => true }));
 // Real glass availability/preferences are covered separately, including accessibility fallback.
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
@@ -101,7 +102,7 @@ const trainingWeek: HomeTrainingWeek = { weekStart: WEEK, everTrained: true, ses
 function renderHome(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const handlers = {
     onOpenHabit: jest.fn(), onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(),
-    onOpenDay: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartWorkout: jest.fn(),
+    onOpenDay: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn(),
   };
   const props: HomeDashboardProps = {
     ...handlers,
