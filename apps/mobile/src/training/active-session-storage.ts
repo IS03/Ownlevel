@@ -58,19 +58,6 @@ export class SessionDraftRepository {
       await this.port.removeItem(key);
     });
   }
-  async readDismissedHistory(): Promise<string[]> {
-    const value = await this.read(`${this.prefix}ui.history-dismissals`);
-    return Array.isArray(value) && value.every(id => typeof id === 'string') ? value : [];
-  }
-  dismissHistory(exerciseId: string) {
-    const key = `${this.prefix}ui.history-dismissals`;
-    return this.serialize(key, async () => {
-      const raw = await this.port.getItem(key);
-      const value: unknown = raw ? JSON.parse(raw) : [];
-      const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-      await writeAccountRecord(this.port, key, JSON.stringify([...new Set([...ids, exerciseId])]));
-    });
-  }
   readAutomaticRest() { return this.read(`${this.prefix}ui.automatic-rest`).then(value => value === true); }
   writeAutomaticRest(enabled: boolean) { return this.write(`${this.prefix}ui.automatic-rest`, enabled); }
   readTimer() { return this.read(`${this.prefix}timer`); }

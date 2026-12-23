@@ -17,9 +17,9 @@ import { ActiveExerciseCard } from './active-session-exercise-card';
 import { SessionVerification, isLocalSessionRead } from './session-verification';
 import { SessionExerciseActions } from './session-exercise-actions';
 import { SessionScrollHeader, advanceSessionHeader, INITIAL_SESSION_HEADER } from './session-scroll-header';
-import { SessionLastHistory } from './session-last-history';
+import { useLastComparable } from './use-last-comparable';
 import { ExerciseNotice } from './exercise-notice';
-import { draftUsingHistory, durationLabel, quickSessions } from './active-session-model';
+import { draftUsingHistory, durationLabel } from './active-session-model';
 import { SessionRestClock } from './session-rest-clock';
 import { SessionExercisePicker, SessionQuickHistory } from './active-session-sheets';
 import { LoadPatternSheet, type LoadPatternChoice } from './load-pattern-sheet';
@@ -89,7 +89,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   const headerValue = useSharedValue(INITIAL_SESSION_HEADER), titleBottom = useSharedValue(100);
   const [reader, setReader] = useState(true), [keyboard, setKeyboard] = useState(false), [dialog, setDialog] = useState(false);
   const [cardSheets, setCardSheets] = useState<Record<string, boolean>>({});
-  const [dismissed, setDismissed] = useState<string[] | null>(null), [createName, setCreateName] = useState('');
+  const [createName, setCreateName] = useState('');
   const reveal = useRef<string | null>(null);
   const cardSheet = useCallback((id: string, open: boolean) => setCardSheets(old => old[id] === open ? old : { ...old, [id]: open }), []);
   useFocusEffect(useCallback(() => () => actions.cancelWindow(), [actions]));
@@ -104,9 +104,8 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     const voice = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
     const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
     const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
-    void controller.readDismissedHistory().then(value => { if (mounted) setDismissed(value); }).catch(() => undefined);
     return () => { mounted = false; voice.remove(); show.remove(); hide.remove(); };
-  }, [controller]);
+  }, []);
   const [expanded, setExpanded] = useState<string | null>(null);
   const expandedRef = useRef<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -143,6 +142,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   // An added or removed exercise needs its own row in the variant read.
   const sessionExerciseIds = detail?.exercises.map(exercise => exercise.id).join(',') ?? '';
   useEffect(() => { if (sessionExerciseIds) void configurations?.refresh(); }, [configurations, sessionExerciseIds]);
+  const lastTimes = useLastComparable(client, detail, configurations);
   const returnToTraining = useCallback(() => { actions.cancelWindow(); router.replace('/(tabs)/train'); }, [actions, router]);
   // Keep the receipt above an opaque cover. Replace as soon as the cover has a layout, without animating it into view.
   const replaceAfterReceiptCoverLayout = useCallback(() => {
@@ -187,7 +187,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     const frame = requestAnimationFrame(() => { expandedRef.current = actionState.addedId; setExpanded(actionState.addedId); reveal.current = actionState.addedId; });
     return () => cancelAnimationFrame(frame);
   }, [actionState.addedId]);
-  const applyHistory = (id: string, history: QuickSessionHistoryDto, cardExerciseId?: string) => {
+  const applyHistory = (id: string, history: QuickSessionHistoryDto) => {
     const current = controller.getExercise(id);
     if (!current || !controller.canEdit(id)) return;
     const apply = () => {
@@ -200,8 +200,6 @@ export function ActiveSessionView({ controller, state, client, configurations, u
         controller.change(id, () => next, true);
         setRevealed(previous => ({ id, n: (previous?.n ?? 0) + 1 }));
         setHistoryId(null);
-        // Using the "La última vez" card resolves it: no manual dismiss afterwards.
-        if (cardExerciseId) dismissHistory(cardExerciseId);
       } catch {
         setDialog(true);
         Alert.alert('No pudimos usar estas series', 'Podés cargar los valores a mano.', [{ text: 'Entendido', onPress: () => setDialog(false) }]);
@@ -217,7 +215,6 @@ export function ActiveSessionView({ controller, state, client, configurations, u
     if (!actionState.working) open();
     else void actions.settleRemoval().then(ok => { if (ok) open(); });
   };
-  const dismissHistory = (exerciseId: string) => { setDismissed(old => [...new Set([...(old ?? []), exerciseId])]); void controller.dismissHistory(exerciseId).catch(() => undefined); };
 
   usePreventRemove(state.intent?.phase === 'running', ({ data }) => {
     setDialog(true);
@@ -313,8 +310,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
             onReveal={top => { if (reveal.current === exercise.id) { reveal.current = null; scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.get() + top - headerHeight - spacing.md), animated: !reduceMotion }); } }}
             loadPattern={visiblePattern(exercise.id)} onLoadPattern={showPattern}
             variant={configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={exercise.id} name={exercise.nameSnapshot} editable={active && !locked} /> : null}
-            historyCard={exercise.routineExerciseId === null && dismissed !== null && !dismissed.includes(exercise.exerciseId) && detail.quickHistory.status === 'ok' && quickSessions(detail.quickHistory.data[exercise.exerciseId] ?? []).some(item => item.sets.some(set => set.isCompleted)) ?
-              <SessionLastHistory history={quickSessions(detail.quickHistory.data[exercise.exerciseId] ?? []).find(item => item.sets.some(set => set.isCompleted))!} disabled={locked} onUse={() => { if (detail.quickHistory.status === 'ok') applyHistory(exercise.id, quickSessions(detail.quickHistory.data[exercise.exerciseId] ?? []).find(item => item.sets.some(set => set.isCompleted))!, exercise.exerciseId); }} onDismiss={() => dismissHistory(exercise.exerciseId)} /> : null} />
+            last={lastTimes.get(exercise.id)} onUseLast={applyHistory} />
         </NativeReorderItem>)}
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}

@@ -3,7 +3,6 @@ import type { SessionDetailDto } from '@/api/active-session';
 import type { ActiveSessionApi } from './active-session-controller';
 import { ActiveSessionController } from './active-session-controller';
 import { SessionDraftRepository, type SessionStoragePort } from './active-session-storage';
-import { exerciseDraft } from './active-session-model';
 import { SessionExerciseActions, SESSION_UNDO_MS } from './session-exercise-actions';
 import { EXERCISE_ID, NEXT_VERSION, SECOND_ID, SESSION_ID, VERSION, testDetail, testExercise, testPayload } from './active-session-test-fixtures';
 const meta = { durationMs: 0, httpStatus: 200, outcome: 'ok' as const };
@@ -242,17 +241,6 @@ it('retains the durable intent if unmounted during the request, then checks a co
   expect(reopened.getSnapshot().detail?.exercises.map(row => row.id)).toEqual([SECOND_ID]);
   expect(api.add).not.toHaveBeenCalled(); reopened.dispose();
 });
-it('persists history dismissal separately from drafts and isolates user/session keys', async () => {
-  const { repository, controller, port } = fixture(); await repository.writeDraft({ version: 1, sessionId: SESSION_ID, sessionExerciseId: EXERCISE_ID, serverUpdatedAt: VERSION, basePayload: testPayload(), draft: exerciseDraft(testPayload()), writeId: 'untouched' });
-  await Promise.all([repository.dismissHistory(EXERCISE_ID), repository.dismissHistory(SECOND_ID)]);
-  expect(await repository.readDismissedHistory()).toEqual([EXERCISE_ID, SECOND_ID]); expect((await repository.readDraft(EXERCISE_ID))?.writeId).toBe('untouched'); expect((await repository.readIntent())).toBeNull();
-  const anotherUser = new SessionDraftRepository(port, 'another-owner', SESSION_ID), anotherSession = new SessionDraftRepository(port, 'owner', 'another-session');
-  expect(await anotherUser.readDismissedHistory()).toEqual([]); expect(await anotherSession.readDismissedHistory()).toEqual([]);
-  await anotherUser.dismissHistory(SECOND_ID); await repository.clearSession();
-  expect(await repository.readDismissedHistory()).toEqual([]); expect(await anotherUser.readDismissedHistory()).toEqual([SECOND_ID]);
-  controller.dispose();
-});
-
 it('does not remove after disposal or attach a late add notice after leaving the screen', async () => {
   const first = fixture(); await first.controller.refresh(); first.actions.activate();
   first.actions.dispose(); const pendingRemoval = first.actions.remove(EXERCISE_ID);
