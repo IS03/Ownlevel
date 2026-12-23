@@ -1,6 +1,23 @@
 # Inicio 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**.
+14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**. **Actualización 23/12/2026: tramo 1 integrado ([#862](https://github.com/IS03/Ownlevel/pull/862)); tramos 2 y 3 sin iniciar.**
+
+## Estado de ejecución — 23/12/2026
+
+| Tramo | Alcance | Estado |
+|---|---|---|
+|1|Oportunidades 1, 2, 3 y 4, con P8 y P9|Integrado en main ([#862](https://github.com/IS03/Ownlevel/pull/862)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
+|2|Preferencias por cuenta (7–13 y 16 según corresponda), lecturas solo de lo visible, densidad, privacidad, métricas propias|No iniciado.|
+|3|Tipo de día en `/home` (14, D2)|No iniciado.|
+
+Cómo quedó el tramo 1:
+
+- **Ahora** (`apps/mobile/src/home/home-now.tsx`): sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica. Los dos niveles de plan están escritos y probados, pero ninguna lectura de Inicio trae todavía un plan confirmado: no se muestran hasta el tramo 3. Con el día abierto dice «Hasta ahora».
+- **Desactivar Ahora:** no existe un ajuste de Inicio por cuenta. La fila depende de `HOME_NOW_ROW_ENABLED`; apagada, vuelve el bloque anterior. El interruptor del usuario (D3) va en el tramo 2.
+- **Agua:** solo lectura. Sin registro, cero, sin objetivo y sobre el objetivo se distinguen.
+- **Grupos musculares:** series completas de trabajo por grupo, sin juicio de volumen ni recuperación.
+- **Vacío:** `/home` manda `0` en calorías y proteína tanto para un cero real como para un total desconocido. Inicio lo resuelve con la cantidad de comidas y con la lectura del día que ya tenía. Si esa lectura falla, un día con comidas sin calorías cargadas todavía se ve como 0: corregirlo pide ampliar el contrato (total nulo o cantidad de comidas sin dato) en un PR propio.
+- **Tira semanal (D8):** sin cambios; queda para después, con paridad comprobada.
 
 ## Fuente y alcance
 
