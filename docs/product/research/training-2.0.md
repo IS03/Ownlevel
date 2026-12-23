@@ -8,7 +8,9 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 |---|---|
 | P1.1, D1: «Para hoy» unificado | Integrado en main, [#872](https://github.com/IS03/Ownlevel/pull/872) |
 | P1.1, D2: completar con un toque | Integrado en main, [#873](https://github.com/IS03/Ownlevel/pull/873) |
-| P1.2 (ideas 3–6), con la rotación D5 | Siguiente candidato, sin autorizar |
+| P1.2a, idea 3 (D5): rotación configurable | Integrado en main, [#876](https://github.com/IS03/Ownlevel/pull/876) |
+| P1.2a, idea 4: días desde último estímulo | Frenado, [#877](https://github.com/IS03/Ownlevel/pull/877): falta que el PO decida un campo nuevo en `/home` ([preflight](../specs/training-days-since-preflight.md)). Progreso › Músculos ya lo muestra (#639) |
+| P1.2, ideas 5 (Preparar sesión) y 6 (calculadora de discos) | Sin autorizar |
 | P2 y P3 | Sin autorizar |
 
 Sin backend, migraciones, build ni QA física; qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
@@ -18,6 +20,8 @@ Lo que conviene saber para los próximos tramos:
 - **El objetivo puede faltar.** Al arrancar desde una rutina se copia en el objetivo y también en los valores reales, que nacen precargados. Un ejercicio agregado nace sin ninguno de los dos.
 - **«Última vez» exige la misma variante, implemento y modalidad.** El historial rápido no trae implemento ni modalidad, así que la app lee el detalle de cada sesión anterior distinta. Sumarlos a ese contrato evitaría esas lecturas; necesita su propio EXPAND.
 - **El check y la Live Activity comparten el fallback** (`completionValues`). Queda una diferencia: con peso y sin reps, el check abre el campo y la Live Activity marca la serie, que queda pendiente de validación.
+- **La rotación vive en el dispositivo**, por cuenta y sin sincronizar. Sigue desde la última rutina realmente terminada. En Inicio usa la lectura de «Esta semana»: si ese módulo está oculto, «Ahora» no la propone.
+- **La recomendación de «Nueva sesión» no cambió**: sale de lo más repetido ese día de la semana.
 - **El texto de reps ya admite un rango** (D3); el contrato sigue con un número único.
 
 ## Prioridad futura ratificada — R2, 14/12/2026
@@ -85,7 +89,7 @@ El PO aprueba las siete decisiones D1–D7 y las correcciones de Dirección de �
 
 ## 5. Secuencia candidata, no aprobada
 
-P1.1 se autorizó e integró el 23/12/2026; el resto sigue sin aprobar.
+P1.1 y P1.2a se autorizaron el 23/12/2026 (estado arriba); el resto sigue sin aprobar.
 
 Primero P1.1 (1+2, presentación preparada para rangos sin ampliar contrato todavía), luego evaluar P1.2 (3–6, separables); P2 rangos/paso (7+12), volumen/semana/meta (8+9+11), récord provisional (10), P3 aparte. El número 7 se ejecutaría únicamente en P2, después del preflight de contrato; preparar espacio visual no autoriza cambiar persistencia. Decidir secuencia al terminar F0 y conciliar F1–F5; no desplazar fases aprobadas por este informe.
 
