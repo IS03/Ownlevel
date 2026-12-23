@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { MobileApiRequestResult } from '@/api/results';
 import { ActiveSessionController, type ActiveSessionApi } from './active-session-controller';
 import { SessionDraftRepository, type SessionStoragePort } from './active-session-storage';
-import { appendSessionSet, draftUsingHistory, exerciseDraft, moveSessionSet, removeSessionSet, resetSessionSet } from './active-session-model';
+import { completionValues, appendSessionSet, draftUsingHistory, exerciseDraft, moveSessionSet, removeSessionSet, resetSessionSet } from './active-session-model';
 import { EXERCISE_ID, NEXT_VERSION, SECOND_ID, SESSION_ID, VERSION, testDetail, testFinished, testPayload } from './active-session-test-fixtures';
 const meta = { durationMs: 0, httpStatus: 200, outcome: 'ok' as const };
 const ok = <T,>(data: T): MobileApiRequestResult<T> => ({ status: 'ok', data, meta });
@@ -770,6 +770,12 @@ describe('«Completar serie» from the Live Activity (#645)', () => {
     expect(controller.completeShownSet(EXERCISE_ID, 'missing')).toBe(false);
     expect(controller.completeShownSet(EXERCISE_ID, 'row-3')).toBe(false);
     expect(controller.getExercise(EXERCISE_ID)!.draft.sets[2].isCompleted).toBe(false);
+    // The row shows the same values this records (D2).
+    const base2 = { actualReps: '', actualWeightKg: '', targetReps: 10, targetWeightKg: 42.5 };
+    expect(completionValues(base2)).toEqual({ reps: '10', weight: '42,5' });
+    expect(completionValues({ ...base2, actualReps: '8' })).toEqual({ reps: '8', weight: '42,5' });
+    expect(completionValues({ ...base2, targetWeightKg: null })).toEqual({ reps: '10', weight: '' });
+    expect(completionValues({ ...base2, targetReps: null, targetWeightKg: 0 })).toEqual({ reps: '', weight: '0' });
     // What was typed is kept as typed.
     controller.change(EXERCISE_ID, draft => ({ ...draft, sets: draft.sets.map(set => set.localId === 'row-3' ? { ...set, actualReps: '12' } : set) }), true);
     expect(controller.completeShownSet(EXERCISE_ID, 'row-3')).toBe(true);

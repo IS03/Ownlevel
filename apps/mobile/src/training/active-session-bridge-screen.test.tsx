@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { type ReactElement, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, ActionSheetIOS, Alert, AppState, DeviceEventEmitter, Keyboard, KeyboardAvoidingView, Modal, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, ActionSheetIOS, Alert, AppState, DeviceEventEmitter, Keyboard, KeyboardAvoidingView, Modal, RefreshControl, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { State, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -1422,6 +1422,75 @@ function timedDetail() {
   detail.exercises[0] = { ...detail.exercises[0]!, weightModeSnapshot: 'Tiempo (segundos)', payload: { ...detail.exercises[0]!.payload, sets } };
   return detail;
 }
+/** One pending set of PRESS with nothing typed; `target` is its plan. */
+function emptyDetail(target: { targetReps: number | null; targetWeightKg: number | null }, mode = 'Peso total') {
+  const detail = testDetail();
+  detail.exercises[0] = { ...detail.exercises[0]!, weightModeSnapshot: mode, payload: { ...detail.exercises[0]!.payload,
+    sets: [{ setNumber: 1, ...target, targetRir: null, actualReps: null, actualWeightKg: null, isCompleted: false, notes: null }] } };
+  return detail;
+}
+describe('Entrenamiento 2.0 D2 · completar con un toque', () => {
+  beforeEach(() => { mockHeaderOptions = {}; mockSelection.mockReset(); mockTrigger.mockReset(); });
+  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+  const check = (view: ReturnType<typeof render>) => view.getByRole('checkbox', { name: 'Serie 1 completada' });
+  const open = async (detail: SessionDetailDto) => {
+    const setup = fixture(detail); await setup.controller.refresh(); const view = renderWithPressOpen(<setup.Screen />); await act(async () => {});
+    return { ...setup, view, set: () => setup.controller.getExercise(EXERCISE_ID)!.draft.sets[0]!, load: () => view.getByLabelText(/^(Peso|Segundos) serie 1 de PRESS$/), reps: () => view.getByLabelText('Reps serie 1 de PRESS') };
+  };
+  it.each<[string, ReturnType<typeof emptyDetail>, { load?: string; reps?: string }, { load: string; reps: string }, string]>([
+    ['nothing typed: the plan', emptyDetail({ targetReps: 8, targetWeightKg: 62.5 }), {}, { load: '62,5', reps: '8' }, 'Guarda 62,5 kg por 8 reps'],
+    ['reps typed, load empty', emptyDetail({ targetReps: 8, targetWeightKg: 60 }), { reps: '6' }, { load: '60', reps: '6' }, 'Guarda 60 kg por 6 reps'],
+    ['all typed: the plan is ignored', emptyDetail({ targetReps: 8, targetWeightKg: 60 }), { load: '55', reps: '9' }, { load: '55', reps: '9' }, 'Guarda 55 kg por 9 reps'],
+    ['reps with no load at all', emptyDetail({ targetReps: 8, targetWeightKg: null }), {}, { load: '', reps: '8' }, 'Guarda 8 reps'],
+    ['bodyweight', emptyDetail({ targetReps: 12, targetWeightKg: null }, 'Peso corporal'), {}, { load: '', reps: '12' }, 'Guarda 12 reps'],
+    ['time', emptyDetail({ targetReps: 1, targetWeightKg: 45 }, 'Tiempo (segundos)'), {}, { load: '45', reps: '1' }, 'Guarda 45 segundos por 1 rep'],
+  ])('%s: saves exactly what the row shows', async (_name, detail, typed, expected, hint) => {
+    const { controller, api, view, set, load, reps } = await open(detail);
+    if (typed.load) fireEvent.changeText(load(), typed.load);
+    if (typed.reps) fireEvent.changeText(reps(), typed.reps);
+    const shown = (input: ReturnType<typeof load>) => input.props.value || (input.props.placeholder === '—' ? '' : input.props.placeholder);
+    expect({ load: shown(load()), reps: shown(reps()) }).toEqual(expected);
+    expect(check(view).props.accessibilityHint).toBe(hint);
+    // A planned value never looks like a typed one, not even without the tone.
+    expect(StyleSheet.flatten(reps().props.style).fontWeight).toBe(typed.reps ? '600' : '400');
+    expect(set()).toMatchObject({ actualWeightKg: typed.load ?? '', actualReps: typed.reps ?? '', isCompleted: false });
+    fireEvent(check(view), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(set()).toMatchObject({ actualWeightKg: expected.load, actualReps: expected.reps, isCompleted: true });
+    expect(jest.mocked(api.save).mock.calls.at(-1)![2].sets[0]).toMatchObject({ isCompleted: true, actualReps: Number(expected.reps),
+      actualWeightKg: expected.load ? Number(expected.load.replace(',', '.')) : null });
+    controller.dispose();
+  });
+  it.each([['no plan and nothing typed', null], ['a planned load without reps', 60]])('%s: the tap saves nothing and opens the reps', async (_name, targetWeightKg) => {
+    const { controller, api, view, set } = await open(emptyDetail({ targetReps: null, targetWeightKg }));
+    const focus = jest.spyOn(TextInput.State, 'focusTextInput').mockImplementation(() => undefined);
+    expect(check(view).props.accessibilityHint).toBe('Faltan las reps. Abre el campo');
+    const input = view.UNSAFE_getAllByType(TextInput).find(node => node.props.accessibilityLabel === 'Reps serie 1 de PRESS')!;
+    const focused = jest.spyOn(input.instance ?? {}, 'focus' as never);
+    fireEvent(check(view), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(focus.mock.calls.length + focused.mock.calls.length).toBeGreaterThan(0);
+    expect(set()).toMatchObject({ actualReps: '', actualWeightKg: '', isCompleted: false }); expect(api.save).not.toHaveBeenCalled(); controller.dispose();
+  });
+  it('confirms before it celebrates, also with planned values, and undoing keeps what was saved', async () => {
+    const { controller, api, view, set } = await open(emptyDetail({ targetReps: 8, targetWeightKg: 60 }));
+    let confirm!: () => void;
+    jest.mocked(api.save).mockReturnValueOnce(new Promise(resolve => { confirm = () => resolve({ status: 'ok', data: { sessionExerciseId: EXERCISE_ID, updatedAt: NEXT_VERSION }, meta }); }));
+    fireEvent(check(view), 'accessibilityTap'); await act(async () => {});
+    expect(mockTrigger).not.toHaveBeenCalled();
+    await act(async () => { confirm(); await controller.flush(EXERCISE_ID); });
+    expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
+    fireEvent(check(view), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(set()).toMatchObject({ actualReps: '8', actualWeightKg: '60', isCompleted: false }); expect(mockTrigger).toHaveBeenCalledTimes(1); controller.dispose();
+  });
+  it('with its stopwatch running, the tap records the time run and never the planned one', async () => {
+    jest.useFakeTimers({ now: 1_000_000 });
+    const { controller, view, set, load } = await open(emptyDetail({ targetReps: 1, targetWeightKg: 60 }, 'Tiempo (segundos)'));
+    fireEvent.press(view.getByRole('button', { name: 'Iniciar cronómetro de serie 1' })); await act(async () => {});
+    expect(load().props.placeholder).toBe('—'); expect(check(view).props.accessibilityHint).toBe('Guarda el tiempo del cronómetro por 1 rep');
+    act(() => { jest.advanceTimersByTime(20_000); });
+    fireEvent(check(view), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(set()).toMatchObject({ actualWeightKg: '20', actualReps: '1', isCompleted: true }); expect(controller.getStopwatch()).toBeNull(); controller.dispose();
+  });
+});
 describe('#645 · cronómetro de una serie por tiempo', () => {
   beforeEach(() => { mockHeaderOptions = {}; mockSelection.mockReset(); mockTrigger.mockReset(); });
   afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
