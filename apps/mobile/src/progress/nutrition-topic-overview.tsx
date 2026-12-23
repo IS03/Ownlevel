@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NutritionReport, ReportMetric, ReportStatistic } from '@/api/nutrition-report';
-import { AppText, Heading, spacing, useOwnlevelTheme } from '@/design-system';
+import { AnimatedNumber, AppText, Heading, spacing, useOwnlevelTheme } from '@/design-system';
 import { inputNutritionDate as date } from '@/nutrition/day-format';
 import { FittedChart, type FittedPoint } from './fitted-chart';
 import { ChartReadout, type ChartReading } from './chart-reading';
@@ -17,15 +17,15 @@ const MACROS = { protein: 'Proteína', carbs: 'Carbohidratos', fat: 'Grasas' } a
 const daysUsed = (stat: ReportStatistic) => `${count(stat.denominator)} con dato${stat.partialDays ? ` · ${stat.partialDays} ${stat.partialDays === 1 ? 'parcial' : 'parciales'}` : ''}`;
 const distributionOpacity = [0.64, 0.32, 0.85];
 
-function Figures({ items }: { items: { label: string; amount: string; detail: string }[] }) {
+function Figures({ items }: { items: { label: string; number: number | null; format: (n: number) => string; detail: string }[] }) {
   const { width, fontScale } = useWindowDimensions();
   const stacked = width < 375 || fontScale > 1.3;
   const { colors } = useOwnlevelTheme();
   return <View style={[styles.figures, stacked && styles.stacked]}>
-    {items.map(item => <View key={item.label} accessible accessibilityLabel={`${item.label}. ${item.amount === '—' ? 'Sin dato' : item.amount}. ${item.detail}`}
+    {items.map(item => <View key={item.label} accessible accessibilityLabel={`${item.label}. ${item.number === null ? 'Sin dato' : item.format(item.number)}. ${item.detail}`}
       style={[styles.figure, !stacked && styles.column, { borderColor: colors.border }]}>
       <AppText variant="subheadline">{item.label}</AppText>
-      <AppText numeric variant="title2">{item.amount}</AppText>
+      <AnimatedNumber value={item.number} format={item.format} variant="title2" />
       <AppText muted numeric variant="footnote">{item.detail}</AppText>
     </View>)}
   </View>;
@@ -52,7 +52,7 @@ export function NutritionTopicOverview({ section, report, reference, macro, macr
 }) {
   const s = report.summary, m = s.metrics;
   const measure = (label: string, stat: ReportStatistic, unit: 'g' | 'kcal', difference = false) => ({
-    label, amount: difference ? signed(stat.value) : value(stat.value, unit), detail: daysUsed(stat),
+    label, number: stat.value, format: (n: number) => difference ? signed(n) : value(n, unit), detail: daysUsed(stat),
   });
   return <>
     {reference ? <NutritionTopicComparison section={section} report={report} reference={reference} /> : <View style={styles.section} testID={`nutrition-${section}-summary`}>
@@ -93,7 +93,7 @@ export function NutritionTopicOverview({ section, report, reference, macro, macr
       {report.range.end === report.today ? <AppText muted variant="footnote">El resumen y la evolución no cuentan el día de hoy.</AppText> : null}
     </View>}
     {macroControl}
-    <TopicEvolution key={section === 'macros' ? macro : section} section={section} report={report} reference={reference} macro={macro} />
+    <TopicEvolution key={`${section === 'macros' ? macro : section}|${report.range.start}|${report.range.end}`} section={section} report={report} reference={reference} macro={macro} />
   </>;
 }
 

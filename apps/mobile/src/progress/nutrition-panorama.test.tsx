@@ -86,6 +86,39 @@ describe('Nutrition panorama and topic histories', () => {
     expect(mockPush).toHaveBeenLastCalledWith('/(tabs)/progress/stages');
   });
 
+  it('shows the daily average of each macro in its tile, with absence apart from zero', () => {
+    const report = reportFixture();
+    const stat = (value: number | null, denominator: number) => ({ value, denominator, partialDays: 0 });
+    report.summary.metrics = { ...report.summary.metrics, protein: stat(120.4, 6), carbs: stat(null, 0), fat: stat(0, 6) };
+    const view = wrap(<NutritionTopics report={report} timing={null} onCompare={jest.fn()} />);
+    const tile = within(view.getByTestId('nutrition-topic-macros'));
+    expect(view.queryByText('P · C · G')).toBeNull();
+    for (const text of ['120', '—', '0', 'Gramos por día · 6, 0 y 6 días con dato']) expect(tile.getByText(text)).toBeTruthy();
+    expect(view.getByTestId('nutrition-topic-macros').props.accessibilityLabel)
+      .toBe('Tus macros. Proteína: 120 g por día, 6 días. Carbohidratos: sin dato. Grasas: 0 g por día, 6 días. Gramos por día · 6, 0 y 6 días con dato');
+  });
+
+  it('shows the macro split on days only, never over a partial sum or in the summary', () => {
+    const report = reportFixture({ period: 'custom', from: '2026-10-01', to: '2026-10-02' });
+    report.days[1] = { ...report.days[1]!, nutrients: { ...report.days[1]!.nutrients, fat: { value: 5, knownMeals: 1, missingMeals: 1, status: 'partial' } } };
+    const view = wrap(<NutritionTopicContent section="macros" report={report} onDate={jest.fn()} />);
+    expect(within(row(view, '2026-10-02')).getByText(/^Reparto: P 50 % · C 50 % · G 0 %$/)).toBeTruthy();
+    expect(within(row(view, '2026-10-01')).queryByText(/Reparto/)).toBeNull();
+    expect(view.getAllByText(/Reparto/)).toHaveLength(1);
+  });
+
+  it('a new period takes its own grouping and side, and keeps the filter and the macro', () => {
+    const tree = (from: string) => <OwnlevelThemeProvider initialMode="light">
+      <NutritionTopicContent section="macros" report={customReport(from, '2026-10-04')} onDate={jest.fn()} /></OwnlevelThemeProvider>;
+    const view = render(tree('2026-09-20'));
+    const checked = (name: string) => view.getByRole('radio', { name }).props.accessibilityState.checked;
+    expect(checked('Día')).toBe(true);
+    fireEvent.press(view.getByRole('radio', { name: 'Con dato' }));
+    fireEvent.press(view.getByRole('radio', { name: 'Grasas' }));
+    view.rerender(tree('2026-07-01'));
+    expect(checked('Mes')).toBe(true); expect(checked('Con dato')).toBe(true); expect(checked('Grasas')).toBe(true);
+  });
+
   it('stacks the topic grid for large text and narrow screens', () => {
     for (const dimensions of [{ width: 320, fontScale: 1 }, { width: 390, fontScale: 1.5 }]) {
       Dimensions.set({ window: { ...initialWindow, ...dimensions }, screen: Dimensions.get('screen') });
