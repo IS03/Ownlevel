@@ -1,6 +1,6 @@
 # Inicio 2.0 — investigación de producto Duet
 
-14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**. **Actualización 23/12/2026: tramos 1 ([#862](https://github.com/IS03/Ownlevel/pull/862)) y 2 ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)) integrados; tramo 3 sin iniciar.**
+14/12/2026. Informe base ae9c9bf, revisión focalizada de Dirección en 24e3c3ec22024d50634ce82ec3d19c5f17fb99bc. Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase ni ejecución asignadas**. **Actualización 23/12/2026: tramos 1 ([#862](https://github.com/IS03/Ownlevel/pull/862)) y 2 ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)) integrados; tramo 3 ([#869](https://github.com/IS03/Ownlevel/pull/869), [#870](https://github.com/IS03/Ownlevel/pull/870)) integrado, con plan y descanso de «Ahora» apagados por falta de fuente.**
 
 ## Estado de ejecución — 23/12/2026
 
@@ -8,11 +8,11 @@
 |---|---|---|
 |1|Oportunidades 1, 2, 3 y 4, con P8 y P9|Integrado en main ([#862](https://github.com/IS03/Ownlevel/pull/862)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
 |2|Cero real en `/home`, preferencias por cuenta (P7), densidad (D6), modo privado (D5, P10), métricas propias (D9), balance opcional (D7) y lecturas solo de lo visible|Integrado en main ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
-|3|Tipo de día en `/home` (14, D2); habilita plan y descanso en «Ahora»|Siguiente. No iniciado ni autorizado.|
+|3|Tipo de día en `/home` (14, D2) y su uso en «Ahora»|Integrado en main ([#869](https://github.com/IS03/Ownlevel/pull/869), [#870](https://github.com/IS03/Ownlevel/pull/870)). Plan y descanso siguen apagados: no tienen fuente en `/home`. Sin build ni prueba en el iPhone.|
 
 Cómo quedó el tramo 1:
 
-- **Ahora** (`apps/mobile/src/home/home-now.tsx`): sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica. Los dos niveles de plan están escritos y probados, pero ninguna lectura de Inicio trae todavía un plan confirmado: no se muestran hasta el tramo 3. Con el día abierto dice «Hasta ahora».
+- **Ahora** (`apps/mobile/src/home/home-now.tsx`): sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica. Los dos niveles de plan salen de `dayType` (tramo 3), pero el servidor todavía no tiene una fuente que los declare: no se muestran. Con el día abierto dice «Hasta ahora».
 - **Desactivar Ahora:** en el tramo 1 dependía de `HOME_NOW_ROW_ENABLED`; el tramo 2 lo reemplazó por el interruptor del usuario (D3). Apagada, vuelve el bloque anterior.
 - **Agua:** solo lectura. Sin registro, cero, sin objetivo y sobre el objetivo se distinguen.
 - **Grupos musculares:** series completas de trabajo por grupo, sin juicio de volumen ni recuperación.
@@ -39,6 +39,25 @@ Cómo quedó el tramo 2:
 |Los dos|2|0|2|2|2|2|
 
 - **Corrección al contraste de abajo:** `recent` e `historyComplete` ya no alimentan la hoja «Última vez», que carga sus propios datos. Hoy `training` solo lo usa «Esta semana».
+
+Cómo quedó el tramo 3:
+
+- **Contrato** (`buildMobileHomeDayType`, `src/lib/mobile-api/home.ts`): `dayType.training` y `dayType.work`, cada uno con estado y fuente. Sale de la fila de `day_logs` que `/home` ya leía: ninguna consulta, columna ni join de más.
+- **Trabajo:** `work` u `off` según el cronograma o la corrección del día; sin ninguno, `unknown`.
+- **Entrenamiento:** el servidor manda `done` o `unknown`. `gym_override = true` significa «entrené y no pude registrarlo»: es un hecho, no un plan. Con plan o energía actuales el resolver no lo tiene en cuenta y queda `unknown`.
+- **Sin planificación:** ninguna tabla asigna una rutina a una fecha ni a un día de la semana.
+- **Sin descanso en `/home`:** la base impide `gym_override = false`, y la fuente `none` es ausencia, no descanso. La única declaración de descanso está en Suplementos (`supplement_day_contexts`), sin una relación que permita sumarla a la consulta actual.
+- **Cliente:** «Ahora» lee `dayType` y mostraría los dos niveles si llegaran. Un servidor viejo, un estado nuevo o una fuente que no puede declararlo quedan como `unknown`.
+
+Alternativas para encender esos niveles. Ninguna está autorizada:
+
+| Alternativa | Qué habilita | Costo |
+|---|---|---|
+|A. `/home` lee `supplement_day_contexts` de hoy|Descanso y «hoy entreno» declarados|Una consulta más por `/home`, por clave primaria. Sin migración. Solo sirve a quien marca el día en Suplementos.|
+|B. Una función que devuelva la fila del día y ese contexto juntos|Lo mismo que A|Una migración EXPAND. Ninguna consulta más.|
+|C. Plan semanal propio de Entrenar (rutina o descanso por día)|Los dos niveles, con el nombre de la rutina|Migración, API y pantalla para cargarlo. Corresponde a Entrenamiento 2.0.|
+
+Recomendación: A si se quiere el descanso pronto; C para la planificación. Con A, el contrato necesita una fuente nueva para distinguir esa declaración.
 
 ## Fuente y alcance
 
