@@ -1,17 +1,18 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
 import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
 
-import { formatInteger, formatTrainingMinutes, plural } from './format';
+import { entriesByCount, formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
 import { HomeCarousel } from './home-carousel';
 import type { HomeTrainingWeek } from './home-data';
 import { WEEKDAY_LETTERS, weekDates } from './home-day';
 import type { HomeResource } from './home-resource';
-import { HomeBar, HomeSection } from './home-ui';
+import { homeLayout } from './home-layout';
+import { HomeBar, HomeSection, StaleNote, staleLabel } from './home-ui';
 
 const WEEKDAY_NAMES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const CAPSULE_HEIGHT = 8;
@@ -83,8 +84,36 @@ export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; un
   );
 }
 
-function TrainingSummary({ dates, onOpenDay, onRetry, today, training, week }: {
-  dates: string[]; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<HomeTrainingWeek>;
+/** Completed work sets per muscle group, as /home counts them: a count, never a verdict on volume or recovery. */
+const muscleEntries = (groups: Record<string, number>) => entriesByCount(groups).filter(([, sets]) => sets > 0);
+// The name and its count never split across lines.
+const muscleText = (entries: [string, number][]) => `Series por grupo: ${entries.map(([name, sets]) => `${name}\u00a0${formatInteger(sets)}`).join(' · ')}`;
+
+function MuscleGroups({ groups }: { groups: Record<string, number> }) {
+  const entries = muscleEntries(groups);
+  if (!entries.length) return null;
+  return (
+    <AppText accessibilityLabel={`Series por grupo muscular esta semana: ${entries.map(([name, sets]) => `${name} ${formatInteger(sets)}`).join(', ')}`}
+      muted numeric testID="home-week-muscles" variant="footnote">
+      {muscleText(entries)}
+    </AppText>
+  );
+}
+
+/**
+ * The carousel's pages have a fixed height, known before drawing: room for the groups' lines (three at the usual size) and for the
+ * note of a failed reading, so neither is ever cut.
+ */
+export function trainingPageHeight({ failed, fontScale, groups, width }: { failed: boolean; fontScale: number; groups: Record<string, number>; width: number }): number {
+  const line = brandTokens.typeScale.footnote.lineHeight;
+  const entries = muscleEntries(groups);
+  // Just over half the font size per character, wrapping included.
+  const lines = entries.length ? Math.ceil(muscleText(entries).length * brandTokens.typeScale.footnote.fontSize * 0.6 * fontScale / width) : 0;
+  return 138 + Math.max(3, lines) * line + (failed ? spacing.md + line : 0);
+}
+
+function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week }: {
+  dates: string[]; now?: number; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<HomeTrainingWeek>;
   week: MobileHomeResponse['training']['week'] | undefined;
 }) {
   if (!week) {
@@ -105,13 +134,15 @@ function TrainingSummary({ dates, onOpenDay, onRetry, today, training, week }: {
         <AppText muted numeric variant="subheadline">{detail}</AppText>
       </View>
       <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={trained} />
-      {!history && training.status === 'unavailable' ? <AppText muted variant="footnote">No pudimos cargar el detalle por día.</AppText> : null}
+      <MuscleGroups groups={s.muscleGroups} />
+      {training.status !== 'unavailable' ? null : history ? <StaleNote confirmedAt={training.confirmedAt} now={now} subject="Días" />
+        : <AppText muted variant="footnote">No pudimos cargar el detalle por día.</AppText>}
     </View>
   );
 }
 
-function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
-  calories: HomeResource<NutritionReport>; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
+function NutritionSummary({ calories, now, onOpen, onRetry, today, weekStart }: {
+  calories: HomeResource<NutritionReport>; now?: number; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
   const data = calories.data?.range.start === weekStart && calories.data.range.end === today && calories.data.today === today ? calories.data : undefined;
   if (!data) return calories.status === 'loading'
@@ -128,7 +159,7 @@ function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
     return `${name}: ${metric.value === null ? '—' : `${formatInteger(Math.round(metric.value))} g`}. Promedio de ${metric.denominator} de 7 días con datos${metric.partialDays ? `, ${plural(metric.partialDays, 'día parcial', 'días parciales')}` : ''}`;
   });
   return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint="Promedios de días terminados con datos. Abre el reporte de esta semana."
-    accessibilityLabel={`${average} kcal promedio, ${coverage}${stat.partialDays ? `, ${plural(stat.partialDays, 'día parcial', 'días parciales')}` : ''}. ${macroLabel.join('. ')}. ${days.map((day, index) => calorieDayLabel(day, index, today)).join('. ')}${calories.status === 'unavailable' ? '. Sin actualizar, última lectura disponible' : ''}`}
+    accessibilityLabel={`${average} kcal promedio, ${coverage}${stat.partialDays ? `, ${plural(stat.partialDays, 'día parcial', 'días parciales')}` : ''}. ${macroLabel.join('. ')}. ${days.map((day, index) => calorieDayLabel(day, index, today)).join('. ')}${calories.status === 'unavailable' ? `. ${staleLabel(calories.confirmedAt, now)}` : ''}`}
     accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories">
     <View style={styles.nutritionHeader}>
       <BigNumber unit="kcal promedio" value={stat.value === null ? null : Math.round(stat.value)} />
@@ -148,7 +179,7 @@ function NutritionSummary({ calories, onOpen, onRetry, today, weekStart }: {
         </AppText>;
       })}
     </View>
-    {calories.status === 'unavailable' ? <AppText muted variant="footnote">Sin actualizar · Última lectura disponible</AppText> : null}
+    {calories.status === 'unavailable' ? <StaleNote confirmedAt={calories.confirmedAt} now={now} /> : null}
   </PressFeedback>;
 }
 
@@ -205,8 +236,9 @@ function ExampleWeek({ dates, today }: { dates: string[]; today: string }) {
 }
 
 export function HomeWeek({
-  calories, habits, onOpenHabit, onMetrics, onOpenCalories, onOpenDay, onProgress, onRetry, today, training, week, weekStart,
+  calories, habits, now, onOpenHabit, onMetrics, onOpenCalories, onOpenDay, onProgress, onRetry, today, training, week, weekStart,
 }: {
+  now?: number;
   onRetry: () => void;
   calories: HomeResource<NutritionReport>;
   habits: HomeResource<ProgressHabitWeek>;
@@ -221,18 +253,21 @@ export function HomeWeek({
   weekStart: string;
 }) {
   const dates = weekDates(weekStart);
+  const window = useWindowDimensions();
   const firstTime = training.data !== undefined && !training.data.everTrained;
+  const height = trainingPageHeight({ failed: training.status === 'unavailable', fontScale: window.fontScale, groups: week?.status === 'ok' ? week.data.summary.muscleGroups : {},
+    width: window.width - 2 * homeLayout.gutter });
   return (
     <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title="Esta semana">
-      <HomeCarousel minimumHeight={firstTime ? 208 : 176} pages={[
+      <HomeCarousel minimumHeight={firstTime ? 208 : height} pages={[
         { label: 'Entrenos', content: firstTime ? (
           <>
             <ExampleWeek dates={dates} today={today} />
             <AppText muted variant="footnote">Con tu primer entrenamiento, esto pasa a ser tuyo.</AppText>
           </>
-        ) : <TrainingSummary dates={dates} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} week={week} /> },
-        { label: 'Nutrición', content: <NutritionSummary calories={calories} onOpen={onOpenCalories} onRetry={onRetry} today={today} weekStart={weekStart} /> },
-        { label: 'Hábitos', content: <HomeHabits habits={habits} onOpen={onOpenHabit} onMetrics={onMetrics} onRetry={onRetry} today={today} weekStart={weekStart} /> },
+        ) : <TrainingSummary dates={dates} now={now} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} week={week} /> },
+        { label: 'Nutrición', content: <NutritionSummary calories={calories} now={now} onOpen={onOpenCalories} onRetry={onRetry} today={today} weekStart={weekStart} /> },
+        { label: 'Hábitos', content: <HomeHabits habits={habits} now={now} onOpen={onOpenHabit} onMetrics={onMetrics} onRetry={onRetry} today={today} weekStart={weekStart} /> },
       ]} />
     </HomeSection>
   );

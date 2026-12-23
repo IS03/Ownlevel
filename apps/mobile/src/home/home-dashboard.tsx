@@ -19,6 +19,7 @@ import {
 import { formatInteger, profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
 import { elapsedMinutes, headerDate, readAge } from './home-day';
+import { HOME_NOW_ROW_ENABLED, HomeNowRow, durationLabel, homeNow } from './home-now';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
 import { HomeSupplements } from './home-supplements';
 import type { SupplementSurface } from '@/supplements/use-day';
@@ -41,6 +42,8 @@ export type HomeDashboardProps = MetricPresentationProps & {
   supplements?: SupplementSurface;
   home: HomeResource<MobileHomeResponse>;
   now?: () => number;
+  /** The contextual «Ahora» row (Inicio 2.0); without it, the previous training block. */
+  nowRow?: boolean;
   onConfigureNutrition: () => void;
   /** Opens an existing Nutrition loading flow: manual meal, food search or the quick list. */
   onMealEntry: (entry: HomeMealEntry) => void;
@@ -142,10 +145,6 @@ export function Hero({ actions, label, subtitle, testID, title }: {
   );
 }
 
-function durationLabel(ms: number | null): string | null {
-  return ms === null ? null : `${formatInteger(Math.max(1, Math.round(ms / 60_000)))} min`;
-}
-
 function TodayHeading({ children }: { children: string }) {
   return <AppText accessibilityRole="header" variant="headline">{children}</AppText>;
 }
@@ -179,12 +178,15 @@ function TrainedToday({ onOpenCompletedSession, onStartWorkout, sessions }: {
  * Today's training, by priority: active session → trained today → "Arrancar rutina"
  * (opens the start sheet; with no routines the sheet offers creating one or training free).
  */
-function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenSession, onRefresh, onStartWorkout }: {
+function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOpenDay, onOpenSession, onRefresh, onStartWorkout, today }: {
   /** The summary could not be read and there is no earlier reading of it. */
-  failed: boolean; home: MobileHomeResponse | undefined; now: () => number; onOpenCompletedSession: (id: string) => void;
+  failed: boolean; home: MobileHomeResponse | undefined; now: () => number; nowRow: boolean; today: string;
+  onOpenCompletedSession: (id: string) => void; onOpenDay: (date: string) => void;
   onOpenSession: (id: string) => void; onRefresh: () => void; onStartWorkout: () => void;
 }) {
-  if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy"><SkeletonBlock height={50} style={styles.skeleton} /></Skeleton>;
+  if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy" style={styles.today}>
+    {nowRow ? <SkeletonBlock height={22} width={72} /> : null}<SkeletonBlock height={nowRow ? 52 : 50} style={styles.skeleton} />
+  </Skeleton>;
 
   // Without a reading of the active session there is no «Arrancar rutina»: it could start a second one.
   if (!home || home.training.activeSession.status === 'unavailable') {
@@ -202,6 +204,12 @@ function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenSessio
   const { activeSession, week } = home.training;
   if (activeSession.status !== 'ok') return null;
   const active = activeSession.data;
+  // A reading kept from yesterday says nothing about today: its sessions are not «Entrenaste hoy».
+  const doneToday = home.date === today && week.status === 'ok' ? [...week.data.todaySessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
+  if (nowRow) {
+    return <HomeNowRow now={now()} onOpenCompletedSession={onOpenCompletedSession} onOpenDay={() => onOpenDay(today)} onOpenSession={onOpenSession}
+      onStartWorkout={onStartWorkout} state={homeNow({ active, plan: null, sessions: doneToday })} />;
+  }
   if (active) {
     const detail = `${elapsedMinutes(active.startedAt, now())} min · ${active.exercisesCompleted} de ${active.totalExercises} ejercicios`;
     return (
@@ -214,7 +222,6 @@ function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenSessio
     );
   }
 
-  const doneToday = week.status === 'ok' ? [...week.data.todaySessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
   if (doneToday.length) {
     return <TrainedToday onOpenCompletedSession={onOpenCompletedSession} onStartWorkout={onStartWorkout} sessions={doneToday} />;
   }
@@ -238,7 +245,7 @@ function OfflineNotice({ confirmedAt, now, onRetry }: { confirmedAt: number; now
 }
 
 export function HomeDashboard(props: HomeDashboardProps) {
-  const { avatarUrl, calories, day, home, onNavigate, onRefresh, today, training } = props;
+  const { avatarUrl, calories, day, home, nowRow = HOME_NOW_ROW_ENABLED, onNavigate, onRefresh, today, training } = props;
   const now = props.now ?? Date.now;
   const data = home.data;
   const stale = home.status === 'unavailable' && !!data;
@@ -252,22 +259,23 @@ export function HomeDashboard(props: HomeDashboardProps) {
         {stale && home.confirmedAt !== null ? <OfflineNotice confirmedAt={home.confirmedAt} now={now} onRetry={onRefresh} /> : null}
       </HomeGutter>
       {/* sectionGap is the visible gap: blocks that open with a 44 pt section header take its slack off. */}
-      <View style={stale && styles.stale}>
+      {/* Kept readings stay at full contrast: the notice and each block's age say they are not current. */}
+      <View>
         <HomeGutter>
-          <TodayTraining failed={failed} home={data} now={now} onOpenCompletedSession={props.onOpenCompletedSession}
+          <TodayTraining failed={failed} home={data} now={now} nowRow={nowRow} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
             onOpenSession={props.onOpenSession} onRefresh={onRefresh} onStartWorkout={props.onStartWorkout} />
         </HomeGutter>
         <View style={styles.beforeBand}>
-          <HomeNutrition home={home} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} onRetry={onRefresh} today={today} />
+          <HomeNutrition home={home} now={now()} onConfigure={props.onConfigureNutrition} onMealEntry={props.onMealEntry} onRetry={onRefresh} today={today} />
         </View>
         <HomeSupplements surface={props.supplements} />
         <View style={styles.afterBand}>
-          <HomeWeek calories={calories} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} onRetry={onRefresh} today={date}
+          <HomeWeek calories={calories} now={now()} habits={props.habits} onOpenHabit={props.onOpenHabit} onMetrics={() => props.onRegister({ kind: 'more' })} onOpenCalories={props.onOpenCalories} onOpenDay={props.onOpenDay} onProgress={() => onNavigate('progress')} onRetry={onRefresh} today={date}
             training={training} week={failed ? { status: 'unavailable' } : data?.training.week} weekStart={weekStart} />
         </View>
-        <View style={styles.headedBlock}><HomeRegister date={day.today} onRegister={props.onRegister} today={today} metricDefinitions={props.metricDefinitions} metricBusyId={props.metricBusyId} metricsLocked={props.metricsLocked}/></View>
+        <View style={styles.headedBlock}><HomeRegister date={day.today} now={now()} onRetry={onRefresh} onRegister={props.onRegister} today={today} metricDefinitions={props.metricDefinitions} metricBusyId={props.metricBusyId} metricsLocked={props.metricsLocked}/></View>
         <View style={styles.headedBlock}>
-          <HomeProgress body={props.progressBody} date={day.today} onAll={() => onNavigate('progress')}
+          <HomeProgress body={props.progressBody} now={now()} date={day.today} onAll={() => onNavigate('progress')}
             onOpen={props.onOpenProgress} onRetry={onRefresh} records={props.progressRecords} />
         </View>
       </View>
@@ -297,7 +305,6 @@ const styles = StyleSheet.create({
   heroTitle: { ...brandTokens.typeScale.title2, marginTop: 1 },
   notice: { alignItems: 'flex-start', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   skeleton: { borderRadius: radius.button },
-  stale: { opacity: 0.6 },
   top: { gap: spacing.md },
   title: { ...brandTokens.typeScale.largeTitle },
   today: { gap: spacing.sm },

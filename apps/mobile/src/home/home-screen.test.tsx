@@ -520,7 +520,7 @@ describe('Home screen', () => {
     mockFetchHistory.mockImplementation(() => ok({ sessions: [{ id: 's', routineId: null, routineName: 'Push', routineColor: null, logDate: '2026-10-06',
       startedAt: '2026-10-06T12:00:00.000Z', endedAt: '2026-10-06T13:00:00.000Z', durationMilliseconds: 3_600_000, exercisesCompleted: 6, completedSets: 18, volumeKg: null }], nextCursor: null }));
     const view = await renderScreen();
-    fireEvent.press(view.getByRole('button', { name: 'Push. 55 min · 18 series' }));
+    fireEvent.press(view.getByRole('button', { name: 'Entrenaste hoy. Push · 55 min · 18 series' }));
     fireEvent.press(view.getByTestId('home-week-day-2026-10-06'));
     fireEvent.press(view.getByTestId('home-week-page-1'));
     fireEvent.press(view.getByTestId('home-week-calories'));
@@ -556,7 +556,7 @@ describe('Home screen', () => {
       summary: { sessionCount: 0, exercisesCompleted: 0, completedSets: 0, durationMilliseconds: null, volumeKg: null } }));
     const view = await renderScreen();
     expect(view.queryByTestId('new-session-start')).toBeNull();
-    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina' }));
+    fireEvent.press(view.getByRole('button', { name: /^Arrancar rutina/ }));
     expect(view.getByTestId('new-session-start')).toBeTruthy();
     await waitFor(() => expect(view.getByTestId('new-session-recommended')).toBeTruthy());
     fireEvent.press(view.getByTestId('new-session-recommended'));
@@ -569,13 +569,13 @@ describe('Home screen', () => {
     await settle();
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/train/session/started-1');
 
-    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina' }));
+    fireEvent.press(view.getByRole('button', { name: /^Arrancar rutina/ }));
     fireEvent.press(view.getByTestId('new-session-free'));
     await afterSheet();
     expect(mockStartSession).toHaveBeenLastCalledWith({ free: true });
 
     // "Elegir rutina" lists every routine with when it was last done; closing never starts anything.
-    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina' }));
+    fireEvent.press(view.getByRole('button', { name: /^Arrancar rutina/ }));
     fireEvent.press(view.getByTestId('new-session-choose'));
     expect(view.getByRole('button', { name: 'Push, 6 ejercicios · 18 series, hace 7 días' })).toBeTruthy();
     fireEvent.press(view.getByTestId('new-session-close'));

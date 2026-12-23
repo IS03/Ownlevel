@@ -6,11 +6,11 @@ import { AppText, InlineUnavailable, PressFeedback, SkeletonBlock, useOwnlevelTh
 
 import { selectProgressRows, type HomeProgressTarget, type ProgressRowModel } from './home-progress-selection';
 import type { HomeResource } from './home-resource';
-import { HomeRow, HomeRowSeparator, HomeSection } from './home-ui';
+import { HomeRow, HomeRowSeparator, HomeSection, staleLabel } from './home-ui';
 
 export { recordsSummary, weightSummary, type HomeProgressTarget } from './home-progress-selection';
 
-function ProgressRow({ onOpen, onRetry, row }: { onOpen: (target: HomeProgressTarget) => void; onRetry: () => void; row: ProgressRowModel }) {
+function ProgressRow({ confirmedAt, now, onOpen, onRetry, row }: { confirmedAt: number | null; now?: number; onOpen: (target: HomeProgressTarget) => void; onRetry: () => void; row: ProgressRowModel }) {
   const { colors } = useOwnlevelTheme();
   const testID = `home-progress-${row.id}`;
   if (row.state === 'loading' || row.state === 'unavailable') {
@@ -28,15 +28,15 @@ function ProgressRow({ onOpen, onRetry, row }: { onOpen: (target: HomeProgressTa
       trailing={row.value ? <AppText numeric variant="title2">{row.value}</AppText> : undefined}>
       {row.state === 'stale' ? (
         <PressFeedback variant="text" accessibilityLabel="Reintentar" accessibilityRole="button" hitSlop={8} onPress={onRetry} style={styles.indent}>
-          <AppText style={{ color: colors.textMuted }} variant="caption">Sin actualizar · Reintentar</AppText>
+          <AppText style={{ color: colors.textMuted }} variant="caption">{`${staleLabel(confirmedAt, now)} · Reintentar`}</AppText>
         </PressFeedback>
       ) : null}
     </HomeRow>
   );
 }
 
-export function HomeProgress({ body, date, onAll, onOpen, onRetry, records }: {
-  body: HomeResource<ProgressBody>; date: string; onAll: () => void; onOpen: (target: HomeProgressTarget) => void;
+export function HomeProgress({ body, date, now, onAll, onOpen, onRetry, records }: {
+  body: HomeResource<ProgressBody>; date: string; now?: number; onAll: () => void; onOpen: (target: HomeProgressTarget) => void;
   onRetry: () => void; records: HomeResource<ProgressTrainingRecords>;
 }) {
   return (
@@ -45,7 +45,7 @@ export function HomeProgress({ body, date, onAll, onOpen, onRetry, records }: {
         {selectProgressRows({ body, date, records }).map((row, index) => (
           <Fragment key={row.id}>
             {index > 0 ? <HomeRowSeparator inset /> : null}
-            <ProgressRow onOpen={onOpen} onRetry={onRetry} row={row} />
+            <ProgressRow confirmedAt={(row.id === 'records' ? records : body).confirmedAt} now={now} onOpen={onOpen} onRetry={onRetry} row={row} />
           </Fragment>
         ))}
       </View>

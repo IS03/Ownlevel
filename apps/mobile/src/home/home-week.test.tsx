@@ -90,7 +90,7 @@ describe('weekly nutrition', () => {
     expect(failed.getByText('No pudimos cargar Nutrición de esta semana.')).toBeTruthy();
     failed.unmount();
     const stale = week({ data: report, status: 'unavailable', confirmedAt: 1 });
-    expect(stale.getByText('Sin actualizar · Última lectura disponible')).toBeTruthy();
+    expect(stale.getByText(/^Sin actualizar · última lectura hace \d+ días$/)).toBeTruthy();
     stale.unmount();
     const wrongRange = week(ready({ ...report, range: { ...report.range, end: '2026-10-06' } }));
     expect(wrongRange.getByText('No pudimos cargar Nutrición de esta semana.')).toBeTruthy();

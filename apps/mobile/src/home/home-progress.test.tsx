@@ -90,7 +90,7 @@ describe('Home progress (grouped list)', () => {
   it('initial reads show placeholders; a failed refresh marks the retained snapshot as not updated', () => {
     const view = show({ body: unavailable(homeProgressBody()), records: loading<ProgressTrainingRecords>() });
     expect(view.queryByText('Press banca')).toBeNull();
-    expect(within(view.getByTestId('home-progress-weight')).getByText('Sin actualizar · Reintentar')).toBeTruthy();
+    expect(within(view.getByTestId('home-progress-weight')).getByText(/^Sin actualizar · última lectura hace .+ · Reintentar$/)).toBeTruthy();
   });
 
   it('never shows yesterday\'s rolling-period values as today\'s', () => {
@@ -179,7 +179,7 @@ describe('Home progress (contextual third note)', () => {
     expect(view.getByTestId('home-progress-measure')).toBeTruthy();
     expect(view.getByText('Ver todo')).toBeTruthy();
     const failed = show({ body: unavailable(homeProgressBody()) }, theme);
-    expect(within(failed.getByTestId('home-progress-weight')).getByText('Sin actualizar · Reintentar')).toBeTruthy();
+    expect(within(failed.getByTestId('home-progress-weight')).getByText(/^Sin actualizar · última lectura hace .+ · Reintentar$/)).toBeTruthy();
   });
 
   it('large text keeps every note whole: nothing is truncated and the label and value stay on screen', () => {

@@ -82,7 +82,7 @@ describe('Home weekly habits', () => {
     const unavailable = habits({ status: 'unavailable', data: undefined, confirmedAt: null });
     expect(unavailable.getByText('No pudimos cargar Hábitos de esta semana.')).toBeTruthy(); unavailable.unmount();
     const stale = habits({ status: 'unavailable', data: { ...base, items }, confirmedAt: 1 });
-    expect(stale.getByText('Sin actualizar · Última lectura disponible')).toBeTruthy();
+    expect(stale.getByText(/^Sin actualizar · última lectura hace \d+ días$/)).toBeTruthy();
     expect(stale.getByTestId('home-habits-scroll')).toBeTruthy(); stale.unmount();
     const wrong = habits(ready({ ...base, ...habitWeekRange('2026-09-28'), today: '2026-09-28' }));
     expect(wrong.getByText('No pudimos cargar Hábitos de esta semana.')).toBeTruthy();

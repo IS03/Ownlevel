@@ -24,7 +24,7 @@ export function HomeCarousel({ minimumHeight = 176, pages }: { minimumHeight?: n
   // for the unchanged training example and wrapped nutrition labels.
   const baseHeight = Math.max(minimumHeight, window.width < 375 ? 208 : 176);
   const height = window.fontScale > 1
-    ? Math.min(720, baseHeight * window.fontScale + 64 * Math.max(1, window.fontScale - 1))
+    ? Math.min(Math.max(720, minimumHeight * window.fontScale), baseHeight * window.fontScale + 64 * Math.max(1, window.fontScale - 1))
     : baseHeight;
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
