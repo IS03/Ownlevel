@@ -53,7 +53,7 @@ El PO aceptó las recomendaciones de Dirección («hagamos lo que vos recomendá
 - **Ficha (F4.3):** una sola, sin selector. La división General · Técnica llega con F4.4.
 - **Ejercicio propio vinculado:** su ficha muestra adentro el material del catálogo.
 - **Técnica propia:** en voseo, como piloto de 20 ejercicios revisados por el PO. Más adelante; no entra en F4.2b.
-- **Favoritos:** se hacen ahora, como F4.2b, con el contrato A: una tabla propia con dos espacios separados, personal y catálogo ([contrato](f4-2b-favorites-contract.md)). La migración a producción se autoriza aparte.
+- **Favoritos:** se hacen ahora, como F4.2b, con el contrato A: una tabla propia con dos espacios separados, personal y catálogo ([contrato](f4-2b-favorites-contract.md)). La migración está aplicada en producción desde el 22/12/2026, con autorización del PO.
 - **Selectores compactos:** menú nativo, carrusel de una línea o segmentado; nunca listas largas ni hojas con scroll para elegir ([regla](../research/design-2.0.md)). Los filtros de Explorar pasan a un menú por faceta.
 
 ## 1. Propósito, decisiones y alcance
