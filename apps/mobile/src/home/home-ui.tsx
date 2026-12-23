@@ -15,6 +15,7 @@ import {
   type AppIconName,
 } from '@/design-system';
 
+import { readAge } from './home-day';
 import { HEADER_SLACK, homeLayout } from './home-layout';
 
 /** Horizontal padding of a Home block: the gutter plus the side safe-area insets (landscape, rounded corners). */
@@ -54,6 +55,16 @@ export function HomeSection({ action, accessibilityLabel, children, onAction, te
       <View style={styles.sectionContent}>{children}</View>
     </HomeGutter>
   );
+}
+
+/** A reading a refresh could not renew stays on screen with its age, never as the current one. */
+export function staleLabel(confirmedAt: number | null, now?: number): string {
+  return confirmedAt === null ? 'Sin actualizar' : `Sin actualizar · última lectura ${readAge(confirmedAt, now)}`;
+}
+
+export function StaleNote({ confirmedAt, now, subject }: { confirmedAt: number | null; now?: number; subject?: string }) {
+  const label = staleLabel(confirmedAt, now);
+  return <AppText muted numeric variant="footnote">{subject ? `${subject}: ${label.replace(/^S/u, 's')}` : label}</AppText>;
 }
 
 /** Plain accent link ("+ Comida", "Progreso →", "Ver todo"), 44 pt touch area. */

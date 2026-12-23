@@ -1,0 +1,230 @@
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { StyleSheet } from 'react-native';
+
+import type { HistoryDay } from '@/api/history';
+import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
+import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
+
+import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
+import { doneDetail, homeNow, HomeNowRow, type HomeNow } from './home-now';
+import type { HomeResource } from './home-resource';
+import { trainingPageHeight } from './home-week';
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true,
+  default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFontScale }),
+}));
+jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => true }));
+jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
+jest.mock('./home-add-menu', () => ({ HomeAddMenu: () => null }));
+
+const TODAY = '2026-10-10', WEEK = '2026-10-05', NOW = Date.parse('2026-10-10T21:23:00.000Z');
+const done = (id: string, name: string, hour: string, minutes: number | null, completedSets: number): MobileHomeTodaySession => ({
+  id, name, startedAt: `${TODAY}T${hour}:00:00.000Z`, endedAt: `${TODAY}T${hour}:59:00.000Z`, durationMilliseconds: minutes === null ? null : minutes * 60_000,
+  exercisesCompleted: 4, completedSets, status: 'completed' });
+const active = { id: 'act', name: 'Push', logDate: TODAY, startedAt: `${TODAY}T21:00:00.000Z`, exercisesCompleted: 3, totalExercises: 6, completedSets: 9, totalSets: 18, progressPercent: 50 };
+type Nutrition = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
+
+function home({ activeSession = null as typeof active | null, date = TODAY, groups = {} as Record<string, number>, nutrition = {} as Partial<Nutrition>, sessions = [] as MobileHomeTodaySession[] } = {}): MobileHomeResponse {
+  return {
+    date, profile: { status: 'ok', data: { displayName: 'Nacho' } },
+    nutrition: { status: 'ok', data: { calories: 1840, calorieTarget: 2600, proteinG: 128, proteinTargetG: 160, mealCount: 3, waterL: 2.25, waterTargetL: 3, energyBalanceKcal: null, ...nutrition } },
+    training: { activeSession: { status: 'ok', data: activeSession }, workoutStartRoutines: { status: 'ok', data: [] },
+      week: { status: 'ok', data: { todaySessions: sessions, summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, muscleGroups: groups, trainingDays: [WEEK] } } } },
+  };
+}
+type Missing = Partial<Record<'calories' | 'proteinG' | 'carbsG' | 'fatG', number>>;
+function day({ date = TODAY, entries = 3, missing = {} as Missing, totals = {} as Missing } = {}): HistoryDay {
+  const of = (key: keyof Missing, total: number) => ({ knownTotal: totals[key] ?? total, missingCount: missing[key] ?? 0 });
+  return { date, today: date, discovery: null, training: { status: 'ok', data: { sessions: [] } }, activeSession: { status: 'ok', data: null },
+    nutrition: { status: 'ok', data: { dayState: 'recorded', context: {}, summary: { calories: of('calories', 1840), proteinG: of('proteinG', 128), carbsG: of('carbsG', 210), fatG: of('fatG', 52), entryCount: entries, mealCount: entries } } },
+    body: { date, today: date, weight: { status: 'ok', data: null }, measurement: { status: 'ok', data: null } },
+    metrics: { status: 'ok', data: { metrics: [] } } } as unknown as HistoryDay;
+}
+const ready = <T,>(data: T): HomeResource<T> => ({ confirmedAt: NOW, data, status: 'ready' });
+const stale = <T,>(data: T): HomeResource<T> => ({ confirmedAt: NOW - 2 * 3_600_000, data, status: 'unavailable' });
+const failed: HomeResource<never> = { confirmedAt: null, data: undefined, status: 'unavailable' };
+const loading: HomeResource<never> = { confirmedAt: null, data: undefined, status: 'loading' };
+
+function show(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
+  const on = { onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(), onOpenDay: jest.fn(),
+    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartWorkout: jest.fn() };
+  const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeDashboard {...on} avatarUrl={null} calories={loading} day={{ today: TODAY, weekStart: WEEK }} habits={loading}
+    home={ready(home())} now={() => NOW} progressBody={loading} progressRecords={loading} today={ready(day())} training={loading} {...overrides} /></OwnlevelThemeProvider>);
+  return { ...view, ...on };
+}
+const now = (view: ReturnType<typeof show>) => within(view.getByTestId('home-now'));
+beforeEach(() => { mockFontScale = 1; });
+
+describe('Ahora: one state by priority', () => {
+  const plan = { kind: 'training', routineName: 'Pull' } as const, rest = { kind: 'rest' } as const, sessions = [done('a', 'Push', '12', 55, 18)];
+  it('session in progress > trained today > confirmed plan > confirmed rest > a generic start', () => {
+    expect(homeNow({ active, plan, sessions }).kind).toBe('active');
+    expect(homeNow({ active: null, plan, sessions }).kind).toBe('done');
+    expect(homeNow({ active: null, plan: rest, sessions }).kind).toBe('done');
+    expect(homeNow({ active: null, plan, sessions: [] })).toEqual({ kind: 'planned', routineName: 'Pull' });
+    expect(homeNow({ active: null, plan: rest, sessions: [] })).toEqual({ kind: 'rest' });
+    expect(homeNow({ active: null, plan: null, sessions: [] })).toEqual({ kind: 'start' });
+  });
+  it('the total of the day never adds up an unknown duration', () => {
+    expect(doneDetail(sessions)).toBe('Push · 55 min · 18 series');
+    expect(doneDetail([...sessions, done('b', 'Movilidad', '10', 20, 6)])).toBe('2 sesiones · 75 min · 24 series');
+    expect(doneDetail([...sessions, done('b', 'Movilidad', '10', null, 6)])).toBe('2 sesiones · 24 series');
+  });
+});
+
+describe('Ahora on Inicio', () => {
+  it('a session in progress wins over one finished today and goes back to it', () => {
+    const view = show({ home: ready(home({ activeSession: active, sessions: [done('a', 'Pull', '11', 60, 12)] })) });
+    expect(now(view).getAllByRole('button')).toHaveLength(1);
+    fireEvent.press(view.getByRole('button', { name: 'Volver a la sesión. Push · 23 min · 3 de 6 ejercicios' }));
+    expect(view.onOpenSession).toHaveBeenCalledWith('act');
+    expect(view.queryByText(/Hasta ahora|Entrenaste hoy/)).toBeNull();
+  });
+  it('trained today reads «Hasta ahora», opens that session and never offers the routine as pending', () => {
+    const view = show({ home: ready(home({ sessions: [done('a', 'Push', '12', 55, 18)] })) });
+    expect(now(view).getByRole('header', { name: 'Hasta ahora' })).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Entrenaste hoy. Push · 55 min · 18 series' }));
+    expect(view.onOpenCompletedSession).toHaveBeenCalledWith('a');
+    expect(view.queryByText(/Arrancar rutina|Hoy entrenás|cerró/)).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: '+ Nueva sesión' }));
+    expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
+  });
+  it('several sessions open the day', () => {
+    const view = show({ home: ready(home({ sessions: [done('a', 'Push', '12', 55, 18), done('b', 'Movilidad', '10', 20, 6)] })) });
+    fireEvent.press(view.getByRole('button', { name: 'Entrenaste hoy. 2 sesiones · 75 min · 24 series' }));
+    expect(view.onOpenDay).toHaveBeenCalledWith(TODAY);
+    expect(view.onOpenCompletedSession).not.toHaveBeenCalled();
+  });
+  it('without a session nor a plan it opens the chooser and never claims rest', () => {
+    const view = show();
+    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina. Elegí qué entrenar' }));
+    expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
+    expect(now(view).queryByText(/descans|libre|Hasta ahora/i)).toBeNull();
+  });
+  it("yesterday's cached reading is not «Entrenaste hoy»", () => {
+    const view = show({ home: stale(home({ date: '2026-10-09', sessions: [done('a', 'Push', '12', 55, 18)] })) });
+    expect(view.queryByText('Entrenaste hoy')).toBeNull();
+    expect(view.getByTestId('home-now-start')).toBeTruthy();
+  });
+  it('an unverifiable session offers a retry, not a start; loading claims nothing', () => {
+    const data = home(); data.training.activeSession = { status: 'unavailable' };
+    const view = show({ home: ready(data) });
+    expect(view.getByText('Estado no disponible')).toBeTruthy();
+    expect(view.queryByTestId('home-now')).toBeNull(); view.unmount();
+    const first = show({ home: loading });
+    expect(first.getByLabelText('Cargando tu entrenamiento de hoy')).toBeTruthy();
+    expect(first.queryByTestId('home-now')).toBeNull();
+  });
+  it('off: the previous block', () => {
+    const view = show({ nowRow: false });
+    expect(view.queryByTestId('home-now')).toBeNull();
+    expect(view.getByTestId('home-start-routine-glass')).toBeTruthy();
+  });
+  it.each([
+    [{ kind: 'planned', routineName: 'Pull' }, 'Hoy entrenás Pull. Elegí la rutina y arrancá'],
+    [{ kind: 'rest' }, 'Hoy descansás. Si igual querés entrenar, elegí una rutina'],
+  ] as [HomeNow, string][])('a confirmed plan (%j) opens the chooser', (state, name) => {
+    const start = jest.fn();
+    const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
+    fireEvent.press(view.getByRole('button', { name }));
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Agua under protein', () => {
+  const water = (waterL: number | null, waterTargetL: number | null) => show({ home: ready(home({ nutrition: { waterL, waterTargetL } })) });
+  it.each([
+    [2.25, 3, 'Agua: 2,25 L, objetivo 3 L', '2,25 / 3 L', '75%'],
+    [3.5, 3, 'Agua: 3,5 L, objetivo 3 L, 0,5 L por encima del objetivo', '3,5 / 3 L', '100%'],
+    [0, 3, 'Agua: 0 L, objetivo 3 L', '0 / 3 L', null],
+    [null, 3, 'Agua: sin registro, objetivo 3 L', '— / 3 L', null],
+    [2, null, 'Agua: 2 L', '2 L', undefined],
+  ])('%s of %s', (value, target, label, text, width) => {
+    const view = water(value, target);
+    expect(view.getByLabelText(label)).toBeTruthy();
+    expect(view.getByText(text, { includeHiddenElements: true })).toBeTruthy();
+    expect(view.getByTestId('home-water').props.accessibilityRole).toBeUndefined(); // it reads; Métricas loads
+    if (width === undefined) expect(view.queryByTestId('home-water-bar')).toBeNull();
+    else if (width === null) expect(view.queryByTestId('home-water-bar-fill')).toBeNull();
+    else expect(StyleSheet.flatten(view.getByTestId('home-water-bar-fill').props.style).width).toBe(width);
+  });
+  it('without a record nor a goal it says nothing', () => { expect(water(null, null).queryByTestId('home-water')).toBeNull(); });
+});
+
+describe('Nutrition: no record, real zero, partial, failed and cached differ', () => {
+  const nutrition = (values: Partial<Nutrition>, today: HomeResource<HistoryDay>) => show({ home: ready(home({ nutrition: values })), today });
+  it('a meal of 0 kcal is a zero with the whole goal left', () => {
+    const view = nutrition({ calories: 0, proteinG: 0, mealCount: 1 }, ready(day({ entries: 1, totals: { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 } })));
+    expect(view.getByLabelText('Calorías consumidas: 0 de 2.600 kcal, 2.600 restantes')).toBeTruthy();
+    expect(view.queryByTestId('home-nutrition-partial')).toBeNull();
+  });
+  it('meals without any known value are not a zero', () => {
+    const view = nutrition({ calories: 0, proteinG: 0, mealCount: 2 }, ready(day({ entries: 2, missing: { calories: 2, proteinG: 2 }, totals: { calories: 0, proteinG: 0 } })));
+    expect(view.getByText('Comidas sin calorías cargadas')).toBeTruthy();
+    expect(view.getByLabelText('Proteína: sin registro, objetivo 160 g')).toBeTruthy();
+    expect(view.getByText('Parcial · Faltan datos: calorías (2 de 2 comidas), proteína (2 de 2)')).toBeTruthy();
+  });
+  it('a partial day keeps its known total, says what is missing and gives no macro share', () => {
+    const view = nutrition({}, ready(day({ missing: { proteinG: 1, carbsG: 2 } })));
+    expect(view.getByLabelText('Calorías consumidas: 1.840 de 2.600 kcal, 760 restantes')).toBeTruthy();
+    expect(view.getByText('Parcial · Faltan datos: proteína (1 de 3 comidas), carbos (2 de 3)')).toBeTruthy();
+    expect(within(view.getByTestId('home-calorie-split')).queryByText(/%/)).toBeNull();
+  });
+  it("a reading of another day, or of another number of meals, never explains today's total", () => {
+    const other = nutrition({}, stale(day({ date: '2026-10-09', missing: { calories: 1 } })));
+    expect(other.queryByTestId('home-nutrition-partial')).toBeNull();
+    expect(within(other.getByTestId('home-calorie-split')).getAllByText('—')).toHaveLength(2); other.unmount();
+    const count = nutrition({}, ready(day({ entries: 2, missing: { calories: 1 } })));
+    expect(count.queryByTestId('home-nutrition-partial')).toBeNull();
+    expect(within(count.getByTestId('home-calorie-split')).queryByText(/%/)).toBeNull(); // no share across two different days so far
+  });
+  it("yesterday's cached total says its macros are missing; kept readings are never dimmed", () => {
+    const view = show({ home: stale(home({ date: '2026-10-09' })) });
+    expect(view.getByTestId('home-macros-error')).toBeTruthy();
+    expect(view.root.findAll(node => StyleSheet.flatten(node.props.style)?.opacity === 0.6)).toHaveLength(0);
+  });
+  it('cached macros say how old they are', () => {
+    expect(nutrition({}, stale(day())).getByText('Carbos y grasas: sin actualizar · última lectura hace 2 h')).toBeTruthy();
+  });
+});
+
+describe('Métricas and the week', () => {
+  it('failed metrics offer a retry instead of looking empty; cached ones say their age; an empty list stays quiet', () => {
+    const error = show({ today: failed });
+    fireEvent.press(within(error.getByTestId('home-register-error')).getByRole('button', { name: 'Reintentar' }));
+    expect(error.onRefresh).toHaveBeenCalledTimes(1); error.unmount();
+    const cached = show({ today: stale(day()) });
+    expect(cached.getByText('Sin actualizar · última lectura hace 2 h')).toBeTruthy(); cached.unmount();
+    const empty = show();
+    expect(empty.queryByTestId('home-register-error')).toBeNull();
+    expect(empty.queryByText(/Sin actualizar/)).toBeNull();
+  });
+  it('every muscle group with its sets, most first; nothing without groups', () => {
+    const view = show({ home: ready(home({ groups: { Espalda: 6, Pecho: 8, 'Sin grupo': 1, Bíceps: 0 } })) });
+    expect(view.getByLabelText('Series por grupo muscular esta semana: Pecho 8, Espalda 6, Sin grupo 1')).toBeTruthy(); view.unmount();
+    expect(show().queryByTestId('home-week-muscles')).toBeNull();
+  });
+});
+
+describe('large text and both themes', () => {
+  it('the week reserves the lines the groups need, and the note of a failed reading', () => {
+    const many = Object.fromEntries(['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Gemelos', 'Abdominales'].map((name, index) => [name, 20 - index]));
+    const height = (groups: Record<string, number>, fontScale = 1, failed = false) => trainingPageHeight({ failed, fontScale, groups, width: 353 });
+    expect(height({})).toBe(192);
+    expect(height(many)).toBeGreaterThanOrEqual(192);
+    expect(height(many, 3)).toBeGreaterThan(height(many));
+    expect(height({}, 1, true)).toBe(192 + 12 + 18);
+  });
+  it.each(['light', 'dark'] as const)('nothing new is cut to a line in %s', theme => {
+    mockFontScale = 3;
+    const view = show({ home: ready(home({ activeSession: active, groups: { Pecho: 8, Espalda: 6 } })), today: ready(day({ missing: { calories: 1 } })) }, theme);
+    for (const id of ['home-now', 'home-water', 'home-week-muscles', 'home-nutrition-partial']) {
+      const block = view.getByTestId(id);
+      expect(block.findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
+    }
+    expect(StyleSheet.flatten(view.getByText('Volver a la sesión').props.style).color).toBe(theme === 'dark' ? '#F4F4F5' : '#18181B');
+  });
+});

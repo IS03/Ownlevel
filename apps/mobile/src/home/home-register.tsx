@@ -10,6 +10,7 @@ import type { NutritionDayMetric } from '@/api/nutrition-day';
 import {
   AppIcon,
   AppText,
+  BlockError,
   brandTokens,
   PressFeedback,
   SkeletonBlock,
@@ -25,7 +26,7 @@ import { metricValue } from '@/nutrition/day-content';
 
 import type { HomeResource } from './home-resource';
 import { homeMetricIcon } from './home-metric-icons';
-import { HomeSection, useHomeGutter } from './home-ui';
+import { HomeSection, StaleNote, useHomeGutter } from './home-ui';
 
 /** Only daily metrics: weight and body measurements live in Progreso (Cuerpo). */
 export type HomeRegisterTarget = { kind: 'metric'; metric: NutritionDayMetric; date: string; quick?:QuickMetricTap } | { kind: 'more' };
@@ -107,7 +108,7 @@ export function useRegisterGlass() {
   }, [supported]);
   return supported && !reduceTransparency;
 }
-export function HomeRegister({ date, onRegister, today,metricDefinitions=[],metricBusyId,metricsLocked=false }: { date: string; onRegister: (target: HomeRegisterTarget) => void; today: HomeResource<HistoryDay> }&MetricPresentationProps) {
+export function HomeRegister({ date, now, onRegister, onRetry, today,metricDefinitions=[],metricBusyId,metricsLocked=false }: { date: string; now?: number; onRegister: (target: HomeRegisterTarget) => void; onRetry?: () => void; today: HomeResource<HistoryDay> }&MetricPresentationProps) {
   const glass = useRegisterGlass();
   const window = useWindowDimensions();
   const gutter = useHomeGutter();
@@ -118,6 +119,8 @@ export function HomeRegister({ date, onRegister, today,metricDefinitions=[],metr
   const confirmed = today.status === 'ready' && !!day;
   const loading = !day && today.status === 'loading';
   const metrics = registerMetrics(day);
+  // No circles because the read failed is not the same as having no active metrics.
+  const failed = day ? day.metrics.status !== 'ok' : today.status === 'unavailable';
   const itemWidth = Math.max(width / 3, brandTokens.space.xxxl * 2 * Math.max(1, window.fontScale));
   return (
     <HomeSection testID="home-register" title="Métricas">
@@ -133,6 +136,8 @@ export function HomeRegister({ date, onRegister, today,metricDefinitions=[],metr
           <RegisterCircle detail="Métricas" done={false} glass={glass} icon="more" label="Más" onPress={() => onRegister({ kind: 'more' })} testID="home-register-more" width={itemWidth} />
         </ScrollView>
       </View>
+      {failed && onRetry ? <BlockError message="No pudimos cargar tus métricas de hoy." onRetry={onRetry} testID="home-register-error" />
+        : day && today.status === 'unavailable' ? <StaleNote confirmedAt={today.confirmedAt} now={now} /> : null}
     </HomeSection>
   );
 }

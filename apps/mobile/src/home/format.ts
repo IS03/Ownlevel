@@ -10,6 +10,12 @@ export function formatDecimal(value: number): string {
   return decimal.format(value);
 }
 
+const liters = new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 });
+/** Liters keep the quarter of a 250 ml glass ("2,25"). */
+export function formatLiters(value: number): string {
+  return liters.format(value);
+}
+
 export function firstName(displayName: string | null): string {
   return displayName?.trim().split(/\s+/u)[0] || 'Perfil';
 }

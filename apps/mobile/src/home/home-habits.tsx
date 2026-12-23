@@ -11,6 +11,7 @@ import { formatValue } from '@/progress/progress-format';
 import { homeMetricIcon } from './home-metric-icons';
 import {useMetricPresentations} from '@/metrics/presentation-provider';
 import type { HomeResource } from './home-resource';
+import { StaleNote } from './home-ui';
 
 /** Only a server-comparable change carries a neutral direction arrow. */
 export function habitDirection(item: ProgressMetricHabit): string | null {
@@ -18,8 +19,8 @@ export function habitDirection(item: ProgressMetricHabit): string | null {
   return item.comparison.change === 'increased' ? '↗' : item.comparison.change === 'decreased' ? '↘' : null;
 }
 
-export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStart }: {
-  habits: HomeResource<ProgressHabitWeek>; onOpen: (metricId: string) => void; onMetrics: () => void; onRetry: () => void; today: string; weekStart: string;
+export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, weekStart }: {
+  habits: HomeResource<ProgressHabitWeek>; now?: number; onOpen: (metricId: string) => void; onMetrics: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
   const { colors } = useOwnlevelTheme();
   const definitions=useMetricPresentations();
@@ -41,7 +42,7 @@ export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStar
     <AppText variant="headline">Tus hábitos, semana a semana</AppText>
     <AppText muted variant="subheadline">Activá una métrica para ver acá tus promedios.</AppText>
     <LinkRow label="Ir a Métricas" onPress={onMetrics} />
-    {stale ? <Stale /> : null}
+    {stale ? <StaleNote confirmedAt={habits.confirmedAt} now={now} /> : null}
   </View>;
   const visibleLimit = stale && data.items.length > limit ? Math.min(2, limit) : limit;
   const overflow = data.items.length > visibleLimit;
@@ -73,7 +74,7 @@ export function HomeHabits({ habits, onOpen, onMetrics, onRetry, today, weekStar
       </PressFeedback>;
     })}
     </ScrollingRows>
-    {stale ? <Stale /> : null}
+    {stale ? <StaleNote confirmedAt={habits.confirmedAt} now={now} /> : null}
   </View>;
 }
 
@@ -107,10 +108,6 @@ function MaskedRows({ children, height, fadeHeight }: { children: ReactNode; hei
         setAtBottom(contentSize.height - layoutMeasurement.height - contentOffset.y <= 1)}
       style={{ height, flexGrow: 0 }} testID="home-habits-scroll">{children}</ScrollView>
   </MaskedView>;
-}
-
-function Stale() {
-  return <AppText muted variant="caption">Sin actualizar · Última lectura disponible</AppText>;
 }
 
 const styles = StyleSheet.create({

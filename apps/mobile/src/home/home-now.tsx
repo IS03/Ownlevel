@@ -1,0 +1,89 @@
+import { StyleSheet, View } from 'react-native';
+
+import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
+import { AppIcon, AppText, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+
+import { formatInteger, plural } from './format';
+import { elapsedMinutes } from './home-day';
+import { HomeLink, HomeRow } from './home-ui';
+
+/** Inicio 2.0 (D3): the contextual row can be turned off. Its switch per account arrives with Inicio's preferences; off, the previous block returns. */
+export const HOME_NOW_ROW_ENABLED = true;
+
+type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
+/** Only a confirmed plan. No reading of Inicio carries one yet (D2), and neither a missing session nor a reminder's time is one. */
+export type HomeDayPlan = { kind: 'training'; routineName: string | null } | { kind: 'rest' };
+export type HomeNow =
+  | { kind: 'active'; session: ActiveSession }
+  | { kind: 'done'; sessions: MobileHomeTodaySession[] }
+  | { kind: 'planned'; routineName: string | null }
+  | { kind: 'rest' }
+  | { kind: 'start' };
+
+/** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > a generic start. */
+export function homeNow({ active, plan, sessions }: { active: ActiveSession | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {
+  if (active) return { kind: 'active', session: active };
+  if (sessions.length) return { kind: 'done', sessions };
+  if (plan?.kind === 'training') return { kind: 'planned', routineName: plan.routineName };
+  return { kind: plan ? 'rest' : 'start' };
+}
+
+export function durationLabel(ms: number | null): string | null {
+  return ms === null ? null : `${formatInteger(Math.max(1, Math.round(ms / 60_000)))} min`;
+}
+
+/** "Push · 55 min · 18 series", or the day's total. A total never adds up a session whose duration is unknown. */
+export function doneDetail(sessions: MobileHomeTodaySession[]): string {
+  const known = sessions.every(session => session.durationMilliseconds !== null);
+  const time = known ? durationLabel(sessions.reduce((sum, session) => sum + session.durationMilliseconds!, 0)) : null;
+  return [sessions.length === 1 ? sessions[0]!.name : plural(sessions.length, 'sesión', 'sesiones'), time,
+    plural(sessions.reduce((sum, session) => sum + session.completedSets, 0), 'serie')].filter(Boolean).join(' · ');
+}
+
+type Row = { accent: boolean; detail: string; hint: string; icon: AppIconName; onPress: () => void; title: string };
+
+/**
+ * «Ahora»: one row, one action. The day stays open until midnight, so what is done reads «Hasta ahora» and never as a closed day;
+ * another session is then a quiet link in the header, not something left to do.
+ */
+export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSession, onStartWorkout, state }: {
+  now: number; onOpenCompletedSession: (id: string) => void; onOpenDay: () => void; onOpenSession: (id: string) => void; onStartWorkout: () => void; state: HomeNow;
+}) {
+  const { colors } = useOwnlevelTheme();
+  const row = ((): Row => {
+    switch (state.kind) {
+      case 'active': {
+        const { exercisesCompleted, id, name, startedAt, totalExercises } = state.session;
+        return { accent: true, detail: `${name} · ${elapsedMinutes(startedAt, now)} min · ${exercisesCompleted} de ${totalExercises} ejercicios`, hint: 'Vuelve a la sesión en curso',
+          icon: 'playFilled', onPress: () => onOpenSession(id), title: 'Volver a la sesión' };
+      }
+      case 'done': {
+        const only = state.sessions.length === 1 ? state.sessions[0] : undefined;
+        return { accent: false, detail: doneDetail(state.sessions), hint: only ? 'Abre el detalle de la sesión' : 'Abre el día en el historial',
+          icon: 'check', onPress: only ? () => onOpenCompletedSession(only.id) : onOpenDay, title: 'Entrenaste hoy' };
+      }
+      case 'planned':
+        return { accent: true, detail: 'Elegí la rutina y arrancá', hint: 'Abre el selector de rutinas', icon: 'dumbbell', onPress: onStartWorkout,
+          title: state.routineName ? `Hoy entrenás ${state.routineName}` : 'Hoy entrenás' };
+      case 'rest':
+        return { accent: false, detail: 'Si igual querés entrenar, elegí una rutina', hint: 'Abre el selector de rutinas', icon: 'moon', onPress: onStartWorkout, title: 'Hoy descansás' };
+      case 'start':
+        return { accent: true, detail: 'Elegí qué entrenar', hint: 'Abre el selector de rutinas', icon: 'dumbbell', onPress: onStartWorkout, title: 'Arrancar rutina' };
+    }
+  })();
+  return (
+    <View testID="home-now">
+      <View style={styles.header}>
+        <AppText accessibilityRole="header" variant="headline">{state.kind === 'done' ? 'Hasta ahora' : 'Ahora'}</AppText>
+        {state.kind === 'done' ? <HomeLink label="+ Nueva sesión" onPress={onStartWorkout} testID="home-new-session" /> : null}
+      </View>
+      <HomeRow accessibilityHint={row.hint} accessibilityLabel={`${row.title}. ${row.detail}`} chevron
+        leading={<AppIcon color={row.accent ? colors.primary : colors.textMuted} name={row.icon} size={20} />}
+        onPress={row.onPress} subtitle={row.detail} testID={`home-now-${state.kind}`} title={row.title} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { alignItems: 'center', columnGap: spacing.md, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+});
