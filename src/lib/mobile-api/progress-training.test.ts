@@ -354,8 +354,8 @@ describe("GET /progress/training/records — Home's records card", () => {
     // Marks of the exercise detail: only the sessions done like the latest one (barbell, «no aplica»).
     const bench = await read(await exercise(ex.bench), parseProgressTrainingExercise);
     expect(bench.marks.map(mark => [mark.kind, mark.value, mark.context])).toEqual([["best_load", 60, "10 reps"]]);
-    // The latest curl has no stored variant: no session is known to be done the same way, so no marks.
-    expect((await read(await exercise(ex.curl), parseProgressTrainingExercise)).marks).toEqual([]);
+    // The curl never had its variant recorded: the marks read it as the record does (1b), against the other unrecorded ones.
+    expect((await read(await exercise(ex.curl), parseProgressTrainingExercise)).marks.map(mark => [mark.kind, mark.value, mark.context])).toEqual([["best_load", 14, "12 reps"]]);
   });
   it("finds the records the full read finds", async () => {
     serve(source(scenarios[1][1]));

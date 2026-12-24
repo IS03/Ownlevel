@@ -17,7 +17,7 @@ Precisiones al implementar:
 - **Implemento sin registrar:** sigue sin comparar. 1b habla solo de la variante.
 - **Récord sin comparación con el período:** viaja solo en la lista de récords. Las apps instaladas rechazan una fila «sin comparación» marcada como récord.
 - **Resumen en apps anteriores:** un récord de reps se ve como mejora. Solo quien lo pide (`repRecords=1`) lo recibe como récord.
-- **Mejores marcas** en el detalle de un ejercicio de Progreso: siguen exigiendo variante registrada. No son un récord y quedaron fuera.
+- **Mejores marcas** en el detalle de un ejercicio de Progreso: usan la misma regla desde el 24/12/2026, por decisión del PO. Al integrar el récord habían quedado fuera.
 - **Marcas ya leídas:** si un refresco no las trae, se conservan las que estaban.
 - **Tiempo límite:** la referencia tiene 2 segundos; si no llega, la sesión abre sin trofeo.
 - **Texto grande:** el trofeo va debajo de la fila.
