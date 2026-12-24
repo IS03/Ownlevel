@@ -9,11 +9,12 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 | P1.1, D1: «Para hoy» unificado | Integrado en main, [#872](https://github.com/IS03/Ownlevel/pull/872) |
 | P1.1, D2: completar con un toque | Integrado en main, [#873](https://github.com/IS03/Ownlevel/pull/873) |
 | P1.2a, idea 3 (D5): rotación configurable | Integrado en main, [#876](https://github.com/IS03/Ownlevel/pull/876) |
-| P1.2a, idea 4: días desde último estímulo | Frenado, [#877](https://github.com/IS03/Ownlevel/pull/877): falta que el PO decida un campo nuevo en `/home` ([preflight](../specs/training-days-since-preflight.md)). Progreso › Músculos ya lo muestra (#639) |
-| P1.2, ideas 5 (Preparar sesión) y 6 (calculadora de discos) | Sin autorizar |
+| P1.2a, idea 4: días desde último estímulo | Integrado en main, [#879](https://github.com/IS03/Ownlevel/pull/879), con el campo opcional de `/home` autorizado por el PO el 23/12 ([preflight](../specs/training-days-since-preflight.md)) |
+| P1.2b, idea 5: Preparar sesión | Integrado en main, [#880](https://github.com/IS03/Ownlevel/pull/880) |
+| P1.2b, idea 6: calculadora de discos y calentamiento | Integrado en main, [#881](https://github.com/IS03/Ownlevel/pull/881) |
 | P2 y P3 | Sin autorizar |
 
-Sin backend, migraciones, build ni QA física; qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
+P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
 
 Lo que conviene saber para los próximos tramos:
 
@@ -22,6 +23,10 @@ Lo que conviene saber para los próximos tramos:
 - **El check y la Live Activity comparten el fallback** (`completionValues`). Queda una diferencia: con peso y sin reps, el check abre el campo y la Live Activity marca la serie, que queda pendiente de validación.
 - **La rotación vive en el dispositivo**, por cuenta y sin sincronizar. Sigue desde la última rutina realmente terminada. En Inicio usa la lectura de «Esta semana»: si ese módulo está oculto, «Ahora» no la propone.
 - **La recomendación de «Nueva sesión» no cambió**: sale de lo más repetido ese día de la semana.
+- **La duración de Preparar sesión es una mediana** de las últimas cinco sesiones elegibles, con un mínimo de tres. Elegible: terminada, no descartada, de esa misma rutina y con duración conocida. Usa el historial ya leído por la app (la página más reciente, 20 sesiones), así que una rutina poco frecuente puede quedar sin estimación.
+- **La calculadora de discos vive en el dispositivo**, por cuenta, con una sola barra para todos los ejercicios y pares suficientes de cada disco. Barras distintas por ejercicio serían otra decisión.
+- **Solo aparece con barra libre y carga total en kg:** implemento Barra con «Total con barra» o «Peso total», o «Total con barra» sin implemento. Smith y polea con barra quedan afuera.
+- **El calentamiento sugerido es texto:** barra sola × 10, mitad × 5 y tres cuartos × 3, redondeado hacia abajo a lo que se puede armar. Es una convención de producto, no una recomendación con respaldo científico.
 - **El texto de reps ya admite un rango** (D3); el contrato sigue con un número único.
 
 ## Prioridad futura ratificada — R2, 14/12/2026
@@ -89,7 +94,7 @@ El PO aprueba las siete decisiones D1–D7 y las correcciones de Dirección de �
 
 ## 5. Secuencia candidata, no aprobada
 
-P1.1 y P1.2a se autorizaron el 23/12/2026 (estado arriba); el resto sigue sin aprobar.
+P1.1, P1.2a y P1.2b se autorizaron el 23/12/2026 (estado arriba); el resto sigue sin aprobar.
 
 Primero P1.1 (1+2, presentación preparada para rangos sin ampliar contrato todavía), luego evaluar P1.2 (3–6, separables); P2 rangos/paso (7+12), volumen/semana/meta (8+9+11), récord provisional (10), P3 aparte. El número 7 se ejecutaría únicamente en P2, después del preflight de contrato; preparar espacio visual no autoriza cambiar persistencia. Decidir secuencia al terminar F0 y conciliar F1–F5; no desplazar fases aprobadas por este informe.
 
