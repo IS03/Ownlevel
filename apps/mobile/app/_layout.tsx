@@ -17,6 +17,7 @@ import { NutritionConfigurationProvider } from '@/nutrition/config-provider';
 import { MealMomentBandsProvider } from '@/nutrition/moment-bands-provider';
 import { initHapticsPreference } from '@/platform/haptics';
 import { createHapticsPreferenceStorage } from '@/platform/haptics-preference';
+import { removeRetiredLocalData } from '@/platform/retired-local-data';
 import { useStackScreenOptions } from '@/navigation/use-stack-screen-options';
 import { SessionPresenceProvider } from '@/training/session-presence-provider';
 import { NoticesLifetime } from '@/notices/notices-lifetime';
@@ -25,6 +26,7 @@ import { IntegrationIntentHost } from '@/integrations/intent-host';
 
 const themePreference = createThemePreferenceStorage(AsyncStorage);
 initHapticsPreference(createHapticsPreferenceStorage(AsyncStorage));
+void removeRetiredLocalData(AsyncStorage);
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
   // Fast refresh can call this after the native splash has already been handled.

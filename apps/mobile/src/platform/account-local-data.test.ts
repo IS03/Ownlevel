@@ -47,14 +47,10 @@ it('covers the account-key inventory; new prefixes require a cleanup decision', 
     'ownlevel.nutrition.quick-pins.v1.', 'ownlevel.nutrition.quick.v1.', 'ownlevel.nutrition.saved.v1.', 'ownlevel.nutrition.stages.v2.', 'ownlevel.nutrition.unfinished.v1.', 'ownlevel.notices.v1.', 'ownlevel.profile.display-name.v1.',
     // F1.2a/F1.2b: the single durable Suplementos intent (catalogue and day); removed with the account like the rest.
     'ownlevel.supplements.catalog.v1.',
-    // #537: silenced load patterns, removed with the account like the rest.
-    'ownlevel.training.load-pattern-silence.v1.',
     // #803: the quick actions picked for the app icon's menu, removed with the account like the rest.
     'ownlevel.integrations.quick-actions.v1.',
     // Inicio 2.0: modules, metrics and look of Inicio, removed with the account like the rest.
     'ownlevel.home.preferences.v1.',
-    // Entrenamiento 2.0 (D5): the rotation of routines, removed with the account like the rest.
-    'ownlevel.training.rotation.v1.',
     // Entrenamiento 2.0 (idea 6): the bar and the plates, removed with the account like the rest.
     'ownlevel.training.plates.v1.',
   ].sort());

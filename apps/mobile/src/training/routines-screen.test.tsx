@@ -122,15 +122,6 @@ function statusResult(isActive: boolean) {
   });
 
 describe('routine library', () => {
-
-
-  it('opens the rotation, off until it is set up; archived routines have none', () => {
-    const view = renderScreen();
-    fireEvent.press(view.getByRole('button', { name: /^Rotación/ }));
-    expect(mockPush).toHaveBeenCalledWith('/(tabs)/train/routines/rotation'); view.unmount();
-    expect(renderScreen({ archivedOnly: true }).queryByTestId('routines-rotation')).toBeNull();
-  });
-
   it('preserves loading, unavailable and stale states', () => {
     mockUseApiResource.mockReturnValue({ refresh: mockRefresh, state: { status: 'loading' } });
     const loading = renderScreen(); expect(loading.getByTestId('routines-loading')).toBeTruthy(); loading.unmount();

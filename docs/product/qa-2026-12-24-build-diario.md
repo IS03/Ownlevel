@@ -4,7 +4,7 @@ Build OWNLEVEL Diario (Release) instalada en el iPhone del PO con main `58be1af`
 
 | # | Issue | Tipo | Pantalla | Qué se ve | Decisión del PO |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [#883](https://github.com/IS03/Ownlevel/issues/883) | Gusto, decidido | Sesión activa | «Para hoy» (Objetivo + Última vez) repite los valores precargados y lo que ya está en Historial. | Opción 3: quitar el bloque completo. La sugerencia de progresión ([#537](https://github.com/IS03/Ownlevel/issues/537)) vuelve como antes de P1.1, solo cuando existe. **Revierte D1 de P1.1 ([#872](https://github.com/IS03/Ownlevel/pull/872)).** |
+| 1 | [#883](https://github.com/IS03/Ownlevel/issues/883) | Gusto, decidido | Sesión activa | «Para hoy» (Objetivo + Última vez) repite los valores precargados y lo que ya está en Historial. | Opción 3: quitar el bloque completo. La sugerencia de progresión ([#537](https://github.com/IS03/Ownlevel/issues/537)) tampoco vuelve: el PO la retiró el mismo día ([#907](https://github.com/IS03/Ownlevel/issues/907)). **Revierte D1 de P1.1 ([#872](https://github.com/IS03/Ownlevel/pull/872)).** |
 | 2 | [#884](https://github.com/IS03/Ownlevel/issues/884) | Bug visual | Sesión activa | «Ejercicios» queda cortado bajo el encabezado fijo. | Corregir. |
 | 3 | [#885](https://github.com/IS03/Ownlevel/issues/885) | Bug visual | Sesión activa | La píldora «Descanso» tapa el nombre del ejercicio de abajo. | Corregir. |
 | 4 | [#886](https://github.com/IS03/Ownlevel/issues/886) | Gusto | Inicio › Ahora | «Arrancar rutina · Elegí qué entrenar» se ve pobre frente a la tarjeta previa a [#862](https://github.com/IS03/Ownlevel/pull/862). | Recuperar esa tarjeta para la acción de entrenar. |

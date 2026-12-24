@@ -405,9 +405,6 @@ describe('native active session screen', () => {
     const detail = testDetail(), done = detail.exercises[0].payload.sets.map(set => ({ ...set, isCompleted: true }));
     detail.exercises[0]!.nextAdjustmentSnapshot = 'maintain';
     detail.quickHistory = { status: 'ok', data: { [EXERCISE_ID]: [{ sessionId: SECOND_ID, logDate: '2026-10-05', completedAt: null, routineId: EXERCISE_ID, routineName: 'PULL', decision: 'maintain', sets: done }] } };
-    // An older server can still send a pattern (#537): it is not shown.
-    detail.loadPatterns = { status: 'ok', data: { [SECOND_ID]: null, [EXERCISE_ID]: { key: 'k', signal: 'repeated', count: 2, scheme: [{ reps: 8, weightKg: 40 }],
-      sessions: [SECOND_ID, EXERCISE_ID].map(sessionId => ({ sessionId, logDate: '2026-10-05', routineName: 'PULL', sets: done })) } } };
     const { controller, api, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     for (const text of [/Para hoy/, /^Objetivo/, /^Última vez/, /Sugerencia/, /Repetiste este esquema/]) { expect(view.queryByText(text)).toBeNull(); expect(view.queryByLabelText(text)).toBeNull(); }
     expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('40');

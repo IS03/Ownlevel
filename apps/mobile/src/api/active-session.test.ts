@@ -29,7 +29,6 @@ const detail: SessionDetailDto = {
     restMinSecondsSnapshot: 90, restMaxSecondsSnapshot: 120, nextAdjustmentSnapshot: 'increase_reps',
     nextAdjustmentNoteSnapshot: null, updatedAt: timestamp, payload }],
   quickHistory: { status: 'ok', data: { [exerciseId]: [] } },
-  loadPatterns: { status: 'ok', data: { [relationId]: null } },
 };
 function response(status: number, body: unknown): Response {
   return { status, ok: status >= 200 && status < 300, text: async () => JSON.stringify(body) } as Response;
@@ -62,11 +61,8 @@ describe('M3.3B native session contracts (no UI)', () => {
   it('separates empty/unavailable history and tolerates a broken auxiliary resource', () => {
     expect(parseSessionDetail(detail)?.quickHistory).toEqual({ status: 'ok', data: { [exerciseId]: [] } });
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'unavailable' } })?.quickHistory).toEqual({ status: 'unavailable' });
-    // #537: an older server sends no loadPatterns, a malformed one is unavailable; neither blocks the session.
-    const { loadPatterns: _omit, ...older } = detail;
-    expect(parseSessionDetail(older)?.loadPatterns).toEqual({ status: 'unavailable' });
-    expect(parseSessionDetail({ ...detail, loadPatterns: { status: 'ok', data: { [relationId]: { signal: 'repeated' } } } })?.loadPatterns).toEqual({ status: 'unavailable' });
-    expect(parseSessionDetail(detail)?.loadPatterns).toEqual({ status: 'ok', data: { [relationId]: null } });
+    // The automatic progression (#537) is gone: an answer that still carries it is valid and loses it.
+    expect(parseSessionDetail({ ...detail, loadPatterns: { status: 'ok', data: { [relationId]: { signal: 'repeated' } } } })).toEqual(detail);
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'ok', data: { [exerciseId]: [{}] } } })?.quickHistory).toEqual({ status: 'unavailable' });
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'ok', data: { [exerciseId]: Array(7).fill({}) } } })?.quickHistory).toEqual({ status: 'unavailable' });
   });
@@ -217,9 +213,9 @@ describe('routine additions adoption', () => {
     const fetch = jest.fn<typeof globalThis.fetch>().mockResolvedValue(response(200, detail));
     await fetchSessionDetail(client(fetch), sessionId); await fetchSessionExerciseSync(client(fetch), sessionId, relationId);
     await saveSessionExercise(client(fetch), sessionId, relationId, { expectedUpdatedAt: timestamp, payload });
-    // #537: only the detail asks for load patterns; detail and read-back ask for set kinds; the save answers no sets.
+    // Detail and read-back ask for set kinds; the save answers no sets. Nobody asks for load patterns.
     const urls = fetch.mock.calls.map(([url]) => String(url));
-    expect(urls[0]!.endsWith('?routineAdditions=1&loadPatterns=1&setKinds=1')).toBe(true);
+    expect(urls[0]!.endsWith('?routineAdditions=1&setKinds=1')).toBe(true);
     expect(urls[1]!.endsWith('?routineAdditions=1&setKinds=1')).toBe(true);
     expect(urls[2]!.endsWith('?routineAdditions=1')).toBe(true);
   });

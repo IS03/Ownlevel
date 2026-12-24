@@ -101,7 +101,7 @@ const trainingWeek: HomeTrainingWeek = { weekStart: WEEK, everTrained: true, ses
 function renderHome(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const handlers = {
     onOpenHabit: jest.fn(), onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(),
-    onOpenDay: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onPrepareRoutine: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn(),
+    onOpenDay: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartWorkout: jest.fn(),
   };
   const props: HomeDashboardProps = {
     ...handlers,
