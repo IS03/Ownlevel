@@ -19,6 +19,7 @@ export default function TrainLayout() {
       <Stack.Screen name="routines" options={{ title: 'Rutinas' }} />
       <Stack.Screen name="routines/archived" options={{ title: 'Archivadas' }} />
       <Stack.Screen name="routines/rotation" options={{ ...titled, title: 'Rotación' }} />
+      <Stack.Screen name="routines/prepare/[id]" options={{ ...titled, title: 'Preparar sesión' }} />
       <Stack.Screen
         name="routines/[id]"
         options={{ headerBackButtonMenuEnabled: false, title: 'Rutinas' }}

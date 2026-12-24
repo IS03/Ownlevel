@@ -53,7 +53,7 @@ const loading: HomeResource<never> = { confirmedAt: null, data: undefined, statu
 
 function show(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const on = { onConfigureNutrition: jest.fn(), onMealEntry: jest.fn(), onNavigate: jest.fn(), onOpenCalories: jest.fn(), onOpenCompletedSession: jest.fn(), onOpenDay: jest.fn(),
-    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn() };
+    onOpenHabit: jest.fn(), onOpenProgress: jest.fn(), onOpenSession: jest.fn(), onRefresh: jest.fn(), onRegister: jest.fn(), onPrepareRoutine: jest.fn(), onStartRoutine: jest.fn(), onStartWorkout: jest.fn() };
   const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeDashboard {...on} avatarUrl={null} calories={loading} day={{ today: TODAY, weekStart: WEEK }} habits={loading}
     home={ready(home())} now={() => NOW} progressBody={loading} progressRecords={loading} today={ready(day())} training={loading} {...overrides} /></OwnlevelThemeProvider>);
   return { ...view, ...on };
@@ -127,6 +127,9 @@ describe('Ahora on Inicio', () => {
       expect(alert).toHaveBeenLastCalledWith('¿Empezar Pull?', undefined, expect.anything(), expect.anything());
       act(() => alert.mock.calls.at(-1)![2]!.find(button => button.text === 'Empezar')!.onPress!());
       expect(view.onStartRoutine).toHaveBeenCalledWith('pull');
+      fireEvent.press(view.getByRole('button', { name: 'Preparar Pull' }));
+      expect(view.onPrepareRoutine).toHaveBeenCalledWith(expect.objectContaining({ id: 'pull', name: 'Pull' }));
+      expect(view.onStartRoutine).toHaveBeenCalledTimes(1);
       fireEvent.press(view.getByRole('button', { name: 'Elegir otra' }));
       expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
       alert.mockRestore();
@@ -172,7 +175,7 @@ describe('Ahora on Inicio', () => {
     [{ kind: 'rest' }, 'Hoy descansás. Si igual querés entrenar, elegí una rutina'],
   ] as [HomeNow, string][])('a confirmed plan (%j) opens the chooser', (state, name) => {
     const start = jest.fn();
-    const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onStartRoutine={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
+    const view = render(<OwnlevelThemeProvider initialMode="light"><HomeNowRow now={NOW} onOpenCompletedSession={jest.fn()} onOpenDay={jest.fn()} onOpenSession={jest.fn()} onPrepareRoutine={jest.fn()} onStartRoutine={jest.fn()} onStartWorkout={start} state={state} /></OwnlevelThemeProvider>);
     fireEvent.press(view.getByRole('button', { name }));
     expect(start).toHaveBeenCalledTimes(1);
   });

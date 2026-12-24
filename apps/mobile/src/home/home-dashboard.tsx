@@ -67,6 +67,8 @@ export type HomeDashboardProps = MetricPresentationProps & {
   onRegister: (target: HomeRegisterTarget) => void;
   /** Opens the start sheet ("¿Qué entrenás hoy?"); the session starts through the shared start flow. */
   onStartWorkout: () => void;
+  /** The optional look at «Te toca» before starting it. */
+  onPrepareRoutine: (routine: { id: string; name: string }) => void;
   /** Starts this routine, already confirmed by the person. */
   onStartRoutine: (routineId: string) => void;
   /** The rotation of Entrenar on this device; without one, nothing is proposed. */
@@ -196,11 +198,11 @@ function TrainedToday({ onOpenCompletedSession, onStartWorkout, sessions }: {
  * Today's training, by priority: active session → trained today → "Arrancar rutina"
  * (opens the start sheet; with no routines the sheet offers creating one or training free).
  */
-function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOpenDay, onOpenSession, onRefresh, onStartRoutine, onStartWorkout, rotation, today, training }: {
+function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOpenDay, onOpenSession, onPrepareRoutine, onRefresh, onStartRoutine, onStartWorkout, rotation, today, training }: {
   /** The summary could not be read and there is no earlier reading of it. */
   failed: boolean; home: MobileHomeResponse | undefined; now: () => number; nowRow: boolean; today: string;
   onOpenCompletedSession: (id: string) => void; onOpenDay: (date: string) => void;
-  onOpenSession: (id: string) => void; onRefresh: () => void; onStartRoutine: (id: string) => void; onStartWorkout: () => void;
+  onOpenSession: (id: string) => void; onPrepareRoutine: HomeDashboardProps['onPrepareRoutine']; onRefresh: () => void; onStartRoutine: (id: string) => void; onStartWorkout: () => void;
   rotation: Rotation; training: HomeResource<HomeTrainingWeek>;
 }) {
   if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy" style={styles.today}>
@@ -231,7 +233,7 @@ function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOp
     const next = home.date === today && week.status === 'ok' && routines.status === 'ok' && training.status === 'ready' && training.data
       ? nextInRotation(rotation, routines.data, training.data.recent) : null;
     return <HomeNowRow now={now()} onOpenCompletedSession={onOpenCompletedSession} onOpenDay={() => onOpenDay(today)} onOpenSession={onOpenSession}
-      onStartRoutine={onStartRoutine} onStartWorkout={onStartWorkout} state={homeNow({ active, next, plan: homeDayPlan(home, today), sessions: doneToday })} />;
+      onPrepareRoutine={onPrepareRoutine} onStartRoutine={onStartRoutine} onStartWorkout={onStartWorkout} state={homeNow({ active, next, plan: homeDayPlan(home, today), sessions: doneToday })} />;
   }
   if (active) {
     const detail = `${elapsedMinutes(active.startedAt, now())} min · ${active.exercisesCompleted} de ${active.totalExercises} ejercicios`;
@@ -286,7 +288,7 @@ export function HomeDashboard(props: HomeDashboardProps) {
   const resume = !visible('training') && (failed || activeSession?.status === 'unavailable' || (activeSession?.status === 'ok' && activeSession.data !== null));
   const trainingBlock = (
     <TodayTraining failed={failed} home={data} now={now} nowRow={preferences.nowRow} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
-      onOpenSession={props.onOpenSession} onRefresh={onRefresh} onStartRoutine={props.onStartRoutine} onStartWorkout={props.onStartWorkout}
+      onOpenSession={props.onOpenSession} onPrepareRoutine={props.onPrepareRoutine} onRefresh={onRefresh} onStartRoutine={props.onStartRoutine} onStartWorkout={props.onStartWorkout}
       rotation={props.rotation ?? DEFAULT_ROTATION} training={props.training} />
   );
   const blocks: Record<HomeModule, (first: boolean) => ReactNode> = {

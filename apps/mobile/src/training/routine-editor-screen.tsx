@@ -10,7 +10,7 @@ import type { RoutineDetail, RoutineTemplatePayload } from '@/api/routine-editor
 import type { MobileApiMutationResult } from '@/api/results';
 import type { MobileTrainingExercise } from '@/api/exercises';
 import { isDeniedRead } from '@/api/resource';
-import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, PressFeedback, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable } from '@/design-system';
+import { PullRefreshControl, AppText, Button, EmptyState, GlassSurface, PressFeedback, UnavailableState, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonButton, SkeletonRows, SkeletonSection, SkeletonText, InlineUnavailable, LinkRow } from '@/design-system';
 import { CreateRoutineSheet, type DuplicateRoutineSource, type RoutineCreateInput } from './create-routine-sheet';
 import { duplicateRoutine, routineDuplicateSource } from './routine-duplicate';
 import { appendExercises, draftFromTargets, isTargetsDirty, targetsFromDraft, templatePayload, validateTargetsDraft, type TargetsDraft } from './routine-editor-model';
@@ -21,6 +21,7 @@ import { RoutineExercisePicker } from './routine-exercise-picker';
 import { RoutineTargetsSheet } from './routine-targets-sheet';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { RoutineRemoveConfirm } from './routine-remove-confirm';
+import { handRoutine } from './prepare-session';
 import { StartConfirm } from './start-confirm';
 import { useStartConfirmPointerEvents } from './start-confirm-lock';
 import { useSessionStarter } from './use-session-starter';
@@ -178,6 +179,9 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
     if (ids.length !== payload.items.length || new Set(ids).size !== ids.length || ids.some(itemId => !byId.has(itemId))) return;
     payload.items = ids.map(itemId => byId.get(itemId)!); void runTemplate(payload, 'Orden guardado');
   };
+  // A reading that is on screen but could not be renewed is not handed over: that screen reads it again.
+  const prepare = () => { if (!detail || !client || busy.current) return; if (state.status === 'ready') handRoutine(client, detail);
+    router.push({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id, name: detail.routine.name, from: state.status === 'ready' ? 'routine' : 'stale' } }); };
   const presentedEdit = edit ?? closingEdit;
   const removedItem = detail?.items.find(item => item.routineExerciseId === removeId);
   const rowDisabled = Boolean(pending || form || edit || closingEdit || startOpen || removeId) || confirmPointerEvents === 'none';
@@ -222,6 +226,7 @@ export function RoutineEditorScreen({ createIdempotencyKey = defaultKey }: { cre
       <StartConfirm open={startOpen} routineName={detail.routine.name} onCancel={() => { if (!startReadLock.current) return; startReadLock.current = false; blockedRead.current = false; setStartOpen(false); void readLatest(); }}
         onConfirm={() => { if (!startReadLock.current) return; startReadLock.current = false; blockedRead.current = false; setStartOpen(false); if (detail.routine.isActive && !busy.current) starter.start({ routineId: id }); }} />
       <Button icon="play" label="Iniciar entrenamiento" disabled={rowDisabled} onPress={() => { startReadLock.current = true; blockedRead.current = true; setStartOpen(true); }} />
+      <LinkRow label="Preparar sesión" accessibilityHint="Muestra objetivos y duración antes de empezar" disabled={rowDisabled} onPress={prepare} />
     </View>
       : <View style={styles.group}><AppText variant="footnote">Rutina archivada</AppText><AppText muted variant="footnote">Restaurala desde Opciones de rutina para volver a empezar un entrenamiento.</AppText></View>}
     <View style={styles.sectionHeader} testID="routine-exercises-header" onLayout={event => { headerBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; setFloating(scrollMetrics.current.y >= headerBottom.current + scrollMetrics.current.min); }}>

@@ -292,7 +292,7 @@ function RoutineRow({ next = false, onOpen, onPlay, routine, sessions, today }: 
   const testID = next ? 'next' : routine.id;
   return (
     <View style={styles.routineRow}>
-      <PressFeedback variant="row" radius={radius.inner} accessibilityHint="Abre la rutina" accessibilityLabel={`${title}, ${detail}${last ? `, ${last}` : ''}`} accessibilityRole="button"
+      <PressFeedback variant="row" radius={radius.inner} accessibilityHint={next ? 'Muestra los ejercicios antes de empezar' : 'Abre la rutina'} accessibilityLabel={`${title}, ${detail}${last ? `, ${last}` : ''}`} accessibilityRole="button"
         onPress={() => onOpen(routine.id)} style={styles.routineLead} testID={`training-routine-${testID}`}>
         <AppIcon color={colors.primary} name="dumbbell" size={20} />
         <View style={styles.flex}>
@@ -317,13 +317,13 @@ function RoutineRow({ next = false, onOpen, onPlay, routine, sessions, today }: 
 }
 
 export function TrainingHubDashboard({ calendar, home, nextRoutine, now, observedSessions, onCompare, onLibrary, onOpenDay, onPlay, onContinue,
-  onRefresh, onRoutine, onSession, onStart, today, week }: {
+  onPrepare, onRefresh, onRoutine, onSession, onStart, today, week }: {
   calendar: HomeResource<MobileTrainingResponse>; home: HomeResource<MobileHomeResponse>;
   /** The one that follows in the rotation; null: off or unknown, so nothing is said. */
   nextRoutine: MobileHomeWorkoutStartRoutine | null;
   now: number; observedSessions: TrainingHistorySession[]; today: string; week: HomeResource<HubWeek>;
   onContinue: (id: string) => void; onLibrary: (target: 'routines' | 'exercises' | 'history' | 'insights') => void; onCompare: (target: CompareTarget) => void;
-  onOpenDay: (date: string) => void; onPlay: (id: string) => void; onRefresh: () => void; onRoutine: (id: string) => void; onSession: (id: string) => void;
+  onOpenDay: (date: string) => void; onPlay: (id: string) => void; /** «Te toca» opens the look before starting; ▶ still starts it. */ onPrepare: (routine: MobileHomeWorkoutStartRoutine) => void; onRefresh: () => void; onRoutine: (id: string) => void; onSession: (id: string) => void;
   onStart: () => void;
 }) {
   const active = home.data?.training.activeSession;
@@ -342,7 +342,7 @@ export function TrainingHubDashboard({ calendar, home, nextRoutine, now, observe
       <ComparisonsEntry entry={comparisonEntry(observedSessions, today)} onCompare={onCompare} />
       <View>
         <HomeSectionTitle action="Ver todas" onAction={() => onLibrary('routines')} title="Rutinas" />
-        {nextRoutine && active?.status === 'ok' && !active.data ? <><RoutineRow next onOpen={onRoutine} onPlay={onPlay} routine={nextRoutine} sessions={observedSessions} today={today} /><Line /></> : null}
+        {nextRoutine && active?.status === 'ok' && !active.data ? <><RoutineRow next onOpen={() => onPrepare(nextRoutine)} onPlay={onPlay} routine={nextRoutine} sessions={observedSessions} today={today} /><Line /></> : null}
         {routines?.status === 'ok' ? routines.data.slice(0, 3).map((routine, index) => (
           <View key={routine.id}>
             {index > 0 ? <Line /> : null}

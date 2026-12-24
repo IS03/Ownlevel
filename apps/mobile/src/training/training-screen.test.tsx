@@ -139,6 +139,8 @@ describe('Training native hub', () => {
       fireEvent.press(view.getByRole('button', { name: 'Iniciar LEGS, la que te toca' }));
       expect(mockStart).not.toHaveBeenCalled();
       expect(view.getByRole('button', { name: 'Empezar LEGS' })).toBeTruthy();
+      fireEvent.press(view.getByRole('button', { name: 'Te toca: LEGS, Sigue en tu rotación' }));
+      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id: 'r3', name: 'LEGS' } });
       // Any other routine is still one tap away.
       expect(view.getByRole('button', { name: 'Iniciar PUSH' })).toBeTruthy();
     });
