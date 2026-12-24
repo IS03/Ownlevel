@@ -81,7 +81,7 @@ try {
   await expectError(reorder(setup,after,[after.ids[0]]),'22023');
   await expectError(reorder(setup,after,[after.ids[0],foreignExercise]),'22023');
   await role(setup,other); await expectError(reorder(setup,baseline,reversed,requestKey),'P0002','TRAINING_SESSION_NOT_FOUND'); await role(setup);
-  await setup.query("update public.workout_sessions set status='completed' where id=$1",[sid]);
+  await setup.query("update public.workout_sessions set status='completed', ended_at=now() where id=$1",[sid]);
   await expectError(reorder(setup,await state(setup)),'P0001','SESSION_CLOSED');
   const replayAfterClosed=(await reorder(setup,baseline,reversed,requestKey)).rows[0]; assert.deepEqual(replayAfterClosed.response_body,applied.response_body);
   console.log('PASS reorder, exact read-back/replay, closed/ownership, duplicate/missing/foreign IDs, stale CAS, full payload/snapshot/version preservation');

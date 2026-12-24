@@ -57,12 +57,12 @@ begin
   begin
     perform public.mobile_start_training_session('empty-start',r); raise exception 'POLICY_CHANGE_ACCEPTED';
   exception when raise_exception then if sqlerrm <> 'IDEMPOTENCY_KEY_REUSED' then raise; end if; end;
-  update public.workout_sessions set status='completed' where id=v_session;
+  update public.workout_sessions set status='completed', ended_at=now() where id=v_session;
   select response_body into result from public.mobile_start_training_session('legacy-start',r);
   v_legacy := (result->'session'->>'id')::uuid;
   select ws.* into row from public.workout_sets ws join public.workout_session_exercises se on se.id=ws.workout_session_exercise_id where se.workout_session_id=v_legacy and ws.set_number=1;
   if row.target_reps <> 12 or row.target_weight_kg <> 55 then raise exception 'LEGACY_CHANGED'; end if;
-  update public.workout_sessions set status='completed' where id=v_legacy;
+  update public.workout_sessions set status='completed', ended_at=now() where id=v_legacy;
   select id into v_day from public.day_logs limit 1;
   v_legacy := public.start_workout_session(v_day,r);
   select ws.* into row from public.workout_sets ws join public.workout_session_exercises se on se.id=ws.workout_session_exercise_id where se.workout_session_id=v_legacy and ws.set_number=1;

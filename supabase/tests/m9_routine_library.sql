@@ -32,8 +32,8 @@ insert into public.routine_exercise_sets(user_id,routine_exercise_id,set_number,
  ('93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000311',1,null,null,null,null),
  ('93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000311',2,0,0,0,'Zero note');
 select set_config('ownlevel.skip_routine_default_sets','',true);
-insert into public.workout_sessions(id,user_id,routine_id,routine_name_snapshot,status,session_name,notes)
- values('93000000-0000-4000-8000-000000000411','93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000111','OLD SNAPSHOT','completed','Past','History');
+insert into public.workout_sessions(id,user_id,routine_id,routine_name_snapshot,status,ended_at,session_name,notes)
+ values('93000000-0000-4000-8000-000000000411','93000000-0000-4000-8000-000000000011','93000000-0000-4000-8000-000000000111','OLD SNAPSHOT','completed',now(),'Past','History');
 
 select pg_temp.assert_true(not has_function_privilege('anon','public.mobile_duplicate_training_routine(uuid,text,text,text,timestamptz,bigint)','execute'),'anonymous duplicate denied');
 select pg_temp.assert_true(not has_function_privilege('anon','public.mobile_reorder_training_routines(uuid[],bigint,text)','execute'),'anonymous order denied');
