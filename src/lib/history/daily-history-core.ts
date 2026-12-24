@@ -1,3 +1,4 @@
+import { measuredSets } from "../phase2/training-time-sets";
 import { completedWorkSet } from "../phase2/training-set-kind";
 import type { WorkoutSession, WorkoutSessionExercise, WorkoutSet } from "@/lib/phase2/types";
 
@@ -39,7 +40,7 @@ export function summarizeDailyHistorySessions(input: {
     exercisesBySession.set(exercise.workout_session_id, items);
   }
   const setsByExercise = new Map<string, WorkoutSet[]>();
-  for (const set of input.sets) {
+  for (const set of measuredSets(input.exercises, input.sets)) {
     if (!completedWorkSet(set)) continue;
     const items = setsByExercise.get(set.workout_session_exercise_id) ?? [];
     items.push(set);

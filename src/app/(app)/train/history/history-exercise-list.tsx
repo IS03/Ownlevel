@@ -184,8 +184,8 @@ function ExerciseHistoryRows({ items, returnHref }: { items: TrainingHistoryExer
               <span className="block truncate text-sm font-semibold leading-5">{item.name}</span>
               <span className="block truncate text-xs leading-4 text-muted-foreground">{exerciseIdentityLabel({ grupo_muscular: item.muscleGroup, muscle_group_label: item.muscleLabel, implement: item.implement, weight_mode: item.weightMode })}</span>
               <span className="mt-1.5 grid grid-cols-2 divide-x text-xs leading-4">
-                <span className="min-w-0 pr-3"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Último</span><span className="metric-number block truncate font-medium">{formatTrainingHistoryMark(item.lastMark)}</span></span>
-                <span className="min-w-0 pl-3"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Mejor</span><span className="metric-number block truncate font-medium">{formatTrainingHistoryMark(item.bestMark)}</span></span>
+                <span className="min-w-0 pr-3"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Último</span><span className="metric-number block truncate font-medium">{formatTrainingHistoryMark(item.lastMark, item.weightMode)}</span></span>
+                <span className="min-w-0 pl-3"><span className="block text-[10px] uppercase tracking-wide text-muted-foreground">Mejor</span><span className="metric-number block truncate font-medium">{formatTrainingHistoryMark(item.bestMark, item.weightMode)}</span></span>
               </span>
             </span>
             <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />

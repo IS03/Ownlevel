@@ -10,6 +10,7 @@ import { InsightsSnapshotCache } from "./performance-insights-cache";
 import { parsePerformanceInsights, validPeriodAnchor } from "./performance-insights-contract";
 import { progressReadResponse } from "./progress-server";
 import type { MobileSupabaseAuthenticatedContext } from "./supabase";
+import { isTimeMode, timeSetSeconds } from "./weight-modes";
 import { configurationIdentity } from "./training-exercise-configuration-contract";
 import { periodFeelingDetail, periodNutritionDetail, type PeriodFeelingSource, type PeriodMeal } from "../progress/insights-engine/period-details";
 import { instantMs } from "../progress/insights-engine/source-adapter";
@@ -31,6 +32,13 @@ const strictNumber = (value: unknown) => {
   if (number === null && value !== null && value !== undefined) throw new Error("Invalid insights numeric source");
   return number;
 };
+
+/** A timed set enters as its seconds with no load, whichever field holds them; the raw row is still validated first. */
+const measured = (timed: boolean, row: { actual_reps: unknown; actual_weight_kg: unknown }) => {
+  const actualReps = strictNumber(row.actual_reps), actualLoad = strictNumber(row.actual_weight_kg);
+  return timed ? { actualReps: timeSetSeconds(actualReps, actualLoad), actualLoad: null } : { actualReps, actualLoad };
+};
+const timedIds = (rows: readonly { id: string; weight_mode_snapshot: string | null }[]) => new Set(rows.filter(row => isTimeMode(row.weight_mode_snapshot)).map(row => row.id));
 
 type SessionRow = { id: string; routine_id: string | null; routine_name_snapshot: string | null; session_name: string | null; status: "completed"; started_at: string | null; ended_at: string | null;
   energy_level: number | null; performance_level: number | null; pain_level: number | null; day: { log_date: string; weight_kg?: number | string | null } };
@@ -109,6 +117,7 @@ export async function readInsightsSource(context: Context): Promise<InsightsSour
     for (const row of exercises) row.sets = byExercise.get(row.id) ?? [];
   }
   // The same rows, in the same order, as the stream they replace: every set of a completed session's exercise, by id.
+  const timed = timedIds(completedExercises);
   const sets = completedExercises.flatMap(row => row.sets.map(set => ({ ...set, workout_session_exercise_id: row.id }))).sort(byId);
   return {
     sessions: sessions.map(row => ({ id: row.id, date: row.day.log_date, dayWeightKg: strictNumber(row.day.weight_kg), routineId: row.routine_id, routineName: row.routine_name_snapshot, name: row.session_name, status: row.status,
@@ -116,7 +125,7 @@ export async function readInsightsSource(context: Context): Promise<InsightsSour
     exercises: completedExercises.map(row => ({ id: row.id, sessionId: row.workout_session_id, exerciseId: row.exercise_id, name: row.nombre_snapshot, implement: row.implement_snapshot, weightMode: row.weight_mode_snapshot, isCompleted: row.is_completed,
       // Recorded by the person for this session, or unknown. The catalog is not history and nothing is invented.
       configuration: configurationIdentity(oneConfiguration(row.configuration)) })),
-    sets: sets.map(row => ({ id: row.id, sessionExerciseId: row.workout_session_exercise_id, actualReps: strictNumber(row.actual_reps), actualLoad: strictNumber(row.actual_weight_kg), isCompleted: row.is_completed, completedAt: row.completed_at, ...(row.set_kind ? { setKind: row.set_kind } : {}) })),
+    sets: sets.map(row => ({ id: row.id, sessionExerciseId: row.workout_session_exercise_id, ...measured(timed.has(row.workout_session_exercise_id), row), isCompleted: row.is_completed, completedAt: row.completed_at, ...(row.set_kind ? { setKind: row.set_kind } : {}) })),
     feelings: feelings.map(row => ({ sessionId: row.session_id, revision: row.revision, facts: row.facts })),
     metricDefinitions: definitions.map(row => ({ id: row.id, name: row.name, unit: row.unit, valueType: row.value_type, archived: !row.is_active || row.archived_at !== null, systemKey: row.system_key ?? null, order: row.sort_order ?? null })),
     metricValues: values.map(row => ({ metricId: row.metric_id, date: row.metric_date, value: row.value, sleepNight: sleepNightOf(row) })),
@@ -175,12 +184,13 @@ export async function readExerciseSource(context: Context, exerciseId: string): 
   }
   const sessions = new Map(rows.map(row => [row.session.id, row.session]));
   const sets = rows.flatMap(row => row.sets.map(set => ({ ...set, workout_session_exercise_id: row.id }))).sort(byId);
+  const timed = timedIds(rows);
   return {
     sessions: [...sessions.values()].sort(byId).map(row => ({ id: row.id, date: row.day.log_date, routineId: row.routine_id, routineName: null, name: null, status: row.status,
       startedAt: row.started_at, endedAt: row.ended_at, performanceLevel: null, painLevel: null, legacyEnergyLevel: null })),
     exercises: rows.map(row => ({ id: row.id, sessionId: row.workout_session_id, exerciseId: row.exercise_id, name: row.nombre_snapshot, implement: row.implement_snapshot, weightMode: row.weight_mode_snapshot, isCompleted: row.is_completed,
       configuration: configurationIdentity(oneConfiguration(row.configuration)), order: row.exercise_order })),
-    sets: sets.map(row => ({ id: row.id, sessionExerciseId: row.workout_session_exercise_id, actualReps: strictNumber(row.actual_reps), actualLoad: strictNumber(row.actual_weight_kg), isCompleted: row.is_completed, completedAt: row.completed_at, ...(row.set_kind ? { setKind: row.set_kind } : {}),
+    sets: sets.map(row => ({ id: row.id, sessionExerciseId: row.workout_session_exercise_id, ...measured(timed.has(row.workout_session_exercise_id), row), isCompleted: row.is_completed, completedAt: row.completed_at, ...(row.set_kind ? { setKind: row.set_kind } : {}),
       setNumber: row.set_number })),
     feelings: [], metricDefinitions: [], metricValues: [], meals: [],
   };

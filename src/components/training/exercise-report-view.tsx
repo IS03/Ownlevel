@@ -1,5 +1,6 @@
 "use client";
 
+import { timeSetSeconds } from "@/lib/mobile-api/weight-modes";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp } from "lucide-react";
@@ -106,7 +107,7 @@ function EvolutionChart({ points, metric, weightMode }: { points: ExerciseReport
 }
 
 function setDisplay(reps: number | null, load: number | null, weightMode: string | null) {
-  if (isMode(weightMode, "tiempo (segundos)")) return `${reps ?? "—"} s`;
+  if (isMode(weightMode, "tiempo (segundos)")) return `${timeSetSeconds(reps, load) ?? "—"} s`;
   if (isMode(weightMode, "peso corporal")) return `${reps ?? "—"} reps · peso corporal`;
   const unit = isMode(weightMode, "lingotes (no kg)") ? "lingotes" : "kg";
   return `${load ?? "—"} ${unit} × ${reps ?? "—"}`;

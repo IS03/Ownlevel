@@ -48,6 +48,12 @@ describe('per-exercise comparison against the last time', () => {
     expect(compare(exercise('Peso corporal', [set(null, 12)]), [previous([set(null, 10)], 'Peso corporal', '2026-10-12T17:00:00Z', previousSessionId), previous([set(null, 15)], 'Peso corporal', '2026-10-01T17:00:00Z', '66666666-6666-4666-8666-666666666666')]))
       .toMatchObject({ status: 'improved', change: { kind: 'reps', amount: 2 }, previous: { sessionId: previousSessionId } });
   });
+  it('a timed exercise compares its seconds, from the timer (weight) or from older sets (reps)', () => {
+    const time = 'Tiempo (segundos)';
+    expect(compare(exercise(time, [set(45, 1)]), [previous([set(30, 1)], time)])).toMatchObject({ status: 'improved', change: { kind: 'reps', amount: 15 } });
+    expect(compare(exercise(time, [set(40, 3)]), [previous([set(null, 60)], time)])).toMatchObject({ status: 'declined', change: { kind: 'reps', amount: -20 } });
+    expect(compare(exercise(time, [set(45, 1)]), [previous([set(null, 45)], time)])).toMatchObject({ status: 'same', change: null });
+  });
   it('first time, another load mode, or nothing completed are never shown as a change', () => {
     expect(compare(exercise(), [])).toEqual({ sessionExerciseId, exerciseId, status: 'first', change: null, previous: null });
     expect(compare(exercise('Peso total'), [previous([set(20)], 'Por mancuerna')])).toMatchObject({ status: 'not_comparable', change: null, previous: null });

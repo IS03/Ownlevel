@@ -334,7 +334,7 @@ Modos soportados y semántica:
 | `Total con barra` | carga + repeticiones |
 | `Peso corporal` | repeticiones; carga ausente/cero |
 | `Lingotes (no kg)` | unidades/lingotes + repeticiones; no kg |
-| `Tiempo (segundos)` | duración almacenada en el campo de reps |
+| `Tiempo (segundos)` | segundos: del peso si es mayor que cero (cronómetro); si no, de las reps (forma anterior). `timeSetSeconds` |
 
 Un modo desconocido, sets incompletos, mezcla de modos dentro de un período o cambio entre A y B produce `insufficient_data`. No hay conversión implícita.
 

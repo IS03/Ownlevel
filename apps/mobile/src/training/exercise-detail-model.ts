@@ -2,6 +2,7 @@ import { fetchSessionDetail, type SessionSetDto } from '@/api/active-session';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession } from '@/api/training-history';
 import type { MobileApiClient } from '@/api/client';
 import type { MobileApiReadResult } from '@/api/results';
+import { isTimeMode, timeSetSeconds } from '@/api/weight-modes';
 import { exerciseUnavailable } from './use-exercise-library';
 export type LastExerciseRead = { latest: TrainingExerciseHistorySession | null; sets: SessionSetDto[]; weightMode: string | null };
 export async function fetchLastExercise(client: MobileApiClient, exerciseId: string, signal?: AbortSignal): Promise<MobileApiReadResult<LastExerciseRead>> {
@@ -14,7 +15,12 @@ export async function fetchLastExercise(client: MobileApiClient, exerciseId: str
   if (!exercise || session.data.session.status !== 'completed') return { ...exerciseUnavailable, meta: session.meta };
   return { ...history, data: { latest: history.data.latest, sets: exercise.payload.sets.filter(set => set.isCompleted), weightMode: exercise.weightModeSnapshot } };
 }
+/** What a set did, in its mode. A recorded timed set always reads in seconds: the ones from before the timer hold them in the reps. */
 export function exerciseSetLabel(set: Pick<SessionSetDto, 'actualWeightKg' | 'actualReps'>, mode: string | null): string {
+  if (isTimeMode(mode) && !(set.actualWeightKg !== null && set.actualWeightKg > 0)) {
+    const seconds = timeSetSeconds(set.actualReps, set.actualWeightKg);
+    return seconds === null ? '—' : `${decimal(seconds)} s`;
+  }
   return setLoadLabel(set.actualWeightKg, set.actualReps === null ? null : decimal(set.actualReps), mode) ?? '—';
 }
 const decimal = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);

@@ -1,3 +1,4 @@
+import { isTimeMode, timeSetSeconds } from "../mobile-api/weight-modes";
 import { completedWorkSet } from "./training-set-kind";
 import { buildExercisePerformance, type ExerciseReportSession } from "./exercise-insights";
 import { normalizeExerciseSearch } from "./exercise-library";
@@ -85,15 +86,25 @@ function finite(value: number | null | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function latestSetMark(sets: ReadonlyArray<Pick<WorkoutSet, "is_completed" | "actual_weight_kg" | "actual_reps">>): TrainingHistoryMark | null {
+function latestSetMark(sets: ReadonlyArray<Pick<WorkoutSet, "is_completed" | "actual_weight_kg" | "actual_reps">>, mode?: string | null): TrainingHistoryMark | null {
   const completed = sets
     .filter(completedWorkSet)
     .map((set) => ({ weightKg: finite(set.actual_weight_kg), reps: finite(set.actual_reps) }));
   if (completed.length === 0) return null;
+  if (isTimeMode(mode)) return completed.reduce((best, mark) => (markSeconds(mark) ?? -1) > (markSeconds(best) ?? -1) ? mark : best);
   return [...completed].sort((left, right) =>
     (right.weightKg ?? -1) - (left.weightKg ?? -1) ||
     (right.reps ?? -1) - (left.reps ?? -1),
   )[0] ?? null;
+}
+
+const markSeconds = (mark: TrainingHistoryMark) => timeSetSeconds(mark.reps, mark.weightKg);
+/** A timed exercise's best: the session with the longest set, the newest when tied. The mark is the set as recorded. */
+function longestSession<T extends { mark: TrainingHistoryMark | null; weightMode?: string | null }>(newestFirst: readonly T[]): T | null {
+  return newestFirst.reduce<T | null>((best, item) => {
+    const seconds = item.mark && isTimeMode(item.weightMode) ? markSeconds(item.mark) : null;
+    return seconds !== null && seconds > 0 && (!best?.mark || seconds > markSeconds(best.mark)!) ? item : best;
+  }, null);
 }
 
 function reportSession(
@@ -172,8 +183,10 @@ export function buildTrainingHistoryDirectory(source: TrainingHistorySource): Tr
       lastDate: latest?.logDate ?? null,
       sessions: new Set(history.map((item) => item.session.id)).size,
       appearances: history.length,
-      lastMark: latest ? latestSetMark(latest.sets) : null,
-      bestMark: performance.bestWeight
+      lastMark: latest ? latestSetMark(latest.sets, latest.exercise.weight_mode_snapshot) : null,
+      bestMark: isTimeMode(latest?.exercise.weight_mode_snapshot)
+        ? longestSession(history.map((item) => ({ mark: latestSetMark(item.sets, item.exercise.weight_mode_snapshot), weightMode: item.exercise.weight_mode_snapshot })))?.mark ?? null
+        : performance.bestWeight
         ? { weightKg: performance.bestWeight.weightKg, reps: performance.bestWeight.reps }
         : null,
       routineIds: [...new Set(history.flatMap((item) => item.session.routine_id ? [item.session.routine_id] : []))],
@@ -294,9 +307,10 @@ export function trainingHistoryListPath(filters: TrainingHistoryFilters): string
   return `/train/history?${params.toString()}`;
 }
 
-export function formatTrainingHistoryMark(mark: TrainingHistoryMark | null): string {
+export function formatTrainingHistoryMark(mark: TrainingHistoryMark | null, mode?: string | null): string {
   if (!mark) return "—";
   const number = (value: number) => new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 }).format(value);
+  if (isTimeMode(mode)) { const seconds = markSeconds(mark); return seconds === null ? "—" : `${number(seconds)} s`; }
   if (mark.weightKg !== null && mark.reps !== null) return `${number(mark.weightKg)} kg × ${number(mark.reps)}`;
   if (mark.weightKg !== null) return `${number(mark.weightKg)} kg`;
   if (mark.reps !== null) return `${number(mark.reps)} reps`;
@@ -317,11 +331,15 @@ export function buildTrainingHistoryExerciseDetail(
       sessionId: session.sessionId,
       logDate: session.logDate,
       routineName: session.routineName,
-      mark: latestSetMark(completed),
+      mark: latestSetMark(completed, session.weightMode),
       completedSets: completed.length,
       rirValues: completed.flatMap((set) => typeof set.target_rir === "number" && Number.isFinite(set.target_rir) ? [set.target_rir] : []),
     };
   });
+  if (isTimeMode(ordered[0]?.weightMode)) {
+    const longest = longestSession(summaries.map((summary, index) => ({ mark: summary.mark, weightMode: ordered[index]!.weightMode, summary })));
+    return { latest: summaries[0] ?? null, best: longest?.summary ?? null, sessions: summaries };
+  }
   const performance = buildExercisePerformance(sessions);
   const bestMark = performance.bestWeight ?? performance.bestReps;
   const bestSession = bestMark ? summaries.find((session) => session.sessionId === bestMark.sessionId) ?? null : null;

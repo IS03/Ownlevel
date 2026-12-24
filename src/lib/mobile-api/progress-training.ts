@@ -253,7 +253,7 @@ export function exerciseCharts(selected: TrainingExerciseDetailAnalytics, compar
       if (!sets.length) return [];
       let value: number, best: ProgressExercisePoint["best"] = null;
       if (key === "volume") value = sets.reduce((sum, s) => sum + s.actual_reps! * s.actual_weight_kg!, 0);
-      else if (key === "total_reps" || key === "total_time") value = sets.reduce((sum, s) => sum + s.actual_reps!, 0); // Time is stored in actual_reps, in seconds.
+      else if (key === "total_reps" || key === "total_time") value = sets.reduce((sum, s) => sum + s.actual_reps!, 0); // A timed set arrives with its seconds here (`measuredSets`).
       else {
         const candidates = key === "estimated_1rm" ? sets.filter(s => s.actual_reps! <= 12) : sets;
         const score = (s: typeof sets[number]) => key === "estimated_1rm" ? s.actual_weight_kg! * (1 + s.actual_reps! / 30)
