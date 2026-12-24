@@ -46,7 +46,7 @@ Orden: 02 → 01 → 03 → 04a → 04b → 05 → 06 → 07. 02 es el arreglo m
 
 ## Después
 
-- pulido-07 (D5): bento en Progreso › Mis vistas y en el resumen al terminar un entreno; degradado hero de marca en récord y entreno terminado; imagen de la ficha de catálogo que se estira al tirar (parallax). Pulso en precargas descartado por D3.
+- pulido-07 (D5), implementado el 24/12/2026 sin build ni QA física: bento en Progreso › Mis vistas y en el resumen al terminar un entreno; degradado hero de marca en récord y entreno terminado; imagen de la ficha de catálogo que se estira al tirar (parallax). Pulso en precargas descartado por D3.
 - Residuales de #814 que no son de este frente (FieldRow en editores, «Listo» en kg/reps, decisiones #2/#4/#5/#13/#17/#19/#21/#22) siguen ahí.
 - #829 (Guardar y selectores de energía/fatiga) y #729 (historial rápido) pueden ir en la misma tanda de pulido.
 

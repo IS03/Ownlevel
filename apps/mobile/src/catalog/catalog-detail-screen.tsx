@@ -7,7 +7,7 @@
  * la lectura de tus ejercicios y vínculos, con sus propios estados (cargando, sin leer, sesión vencida).
  */
 import { useMemo, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { MobileTrainingExercise } from '@/api/exercises';
@@ -27,6 +27,7 @@ import { FAVORITE_SLOT, FavoriteStar } from './favorite-star';
 import { isFavorite } from './favorites-state';
 import { useCatalogLinks } from './use-catalog-links';
 import { useExerciseFavorites } from './use-exercise-favorites';
+import { usePoseParallax } from './use-pose-parallax';
 
 export function CatalogDetailScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
@@ -105,15 +106,16 @@ function CatalogDetail({ entry }: { entry: CatalogEntry }) {
   const poses = entry.images.single ? [{ images: entry.images.single, label: 'Posición' }]
     : [{ images: entry.images.start, label: 'Inicial' }, { images: entry.images.end, label: 'Final' }].filter((pose): pose is { images: CatalogPoseImages; label: string } => Boolean(pose.images));
   const wide = width >= 360;
+  const parallax = usePoseParallax(wide || poses.length === 1 ? width : width * poses.length, useReduceMotion());
 
   return <>
     <Stack.Screen options={{ title: '', headerLargeTitleEnabled: false, headerStyle: { backgroundColor: colors.background } }} />
-    <ScrollView contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content} testID="catalog-detail">
+    <Animated.ScrollView onScroll={parallax.onScroll} scrollEventThrottle={16} contentInsetAdjustmentBehavior="automatic" style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.content} testID="catalog-detail">
       <Heading testID="catalog-detail-name" style={styles.title}>{entry.nameEs}</Heading>
       <FavoriteStar name={entry.nameEs} favorite={isFavorite(favorites.state, { kind: 'catalog', id: entry.ref })} onToggle={() => void favorites.toggle({ kind: 'catalog', id: entry.ref })} style={styles.star} />
       <AppText muted variant="subheadline">{catalogSummary(entry)}</AppText>
       {entry.status === 'retired' ? <AppText muted variant="footnote">Ya no está en el catálogo. Lo que ya tenías vinculado se conserva.</AppText> : null}
-      {poses.length ? <View style={[styles.poses, !wide && styles.posesStacked]}>{poses.map((pose) => <Pose key={pose.label} images={pose.images} label={pose.label} name={entry.nameEs} />)}</View>
+      {poses.length ? <Animated.View style={[styles.poses, !wide && styles.posesStacked, parallax.style]} testID="catalog-poses">{poses.map((pose) => <Pose key={pose.label} images={pose.images} label={pose.label} name={entry.nameEs} />)}</Animated.View>
         : <AppText muted variant="footnote">Sin imágenes para este ejercicio.</AppText>}
       <View style={styles.section}>
         <Heading level={2}>Músculos</Heading>
@@ -142,7 +144,7 @@ function CatalogDetail({ entry }: { entry: CatalogEntry }) {
                 </> : linked.length ? <FormGroup><ListRow title="Desvincular" disabled={busy} onPress={() => setSheet({ kind: 'unlink', personals: linked })} testID="catalog-unlink-open" /></FormGroup> : null}
               </>}
       </View>
-    </ScrollView>
+    </Animated.ScrollView>
     {sheet && !library.denied ? <CatalogLinkSheet entry={entry} mode={sheet} personals={candidates} pending={links.pending}
       currentRefName={(item) => { const current = linkFor(links.state, item.id)?.catalogRef; return current && current !== entry.ref ? byRef.get(current)?.nameEs ?? 'otra referencia' : null; }}
       onLink={(item) => void confirmLink(item)} onUnlink={(item) => void confirmUnlink(item)} onCreate={() => void createAnyway()} onClose={() => setSheet(null)} /> : null}

@@ -24,6 +24,7 @@ export {
 } from './primitives';
 export type { AppTextVariant, ButtonVariant } from './primitives';
 export { LoadedFade, PREVIOUS_OPACITY, PreviousReading } from './loaded-fade';
+export { heroGradient, useHeroSurface } from './hero-surface';
 export { AnimatedNumber, useTweenedNumber } from './animated-number';
 export { TextField } from './form';
 export { DoneTextInput, SheetWithConfirm, useKeyboardDone } from './keyboard-done';

@@ -7,7 +7,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, radius, spacing, useOwnlevelTheme, PreviousReading, Skeleton } from '@/design-system';
+import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, brandTokens, radius, spacing, useOwnlevelTheme, PreviousReading, Skeleton } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
@@ -23,10 +23,13 @@ export function exploreParams(d: ExploreViewDefinition): Record<string, string> 
   return { measure: d.measure, ...(d.breakdown ? { breakdown: d.breakdown } : {}), ...(d.days ? { days: d.days } : {}), ...(d.series ? { series: '1' } : {}) };
 }
 
-function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onPress: () => void }) {
+/** One piece of the bento: a solid card (never glass), the whole of it pressable. `wide`, the first view, has the chart beside its figure. */
+function Tile({ view, onPress, wide }: { view: ProgressViewsRead['views'][number]; onPress: () => void; wide: boolean }) {
+  const { colors } = useOwnlevelTheme();
+  const tile = [styles.tile, { backgroundColor: colors.surface }];
   const r = view.result;
-  if (r.status === 'unavailable') return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}. No disponible`} onPress={onPress}
-    testID={`my-view-${view.id}`} style={styles.tile}>
+  if (r.status === 'unavailable') return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityLabel={`${view.name}. No disponible`} onPress={onPress}
+    testID={`my-view-${view.id}`} style={tile}>
     <AppText muted variant="footnote">{view.name}</AppText>
     <AppText variant="headline">No disponible</AppText>
     <AppText muted variant="footnote">{r.reason === 'invalid_definition' ? 'Esta medida ya no existe. Podés sacarla en Editar.' : 'No pudimos cargarla.'}</AppText>
@@ -35,8 +38,8 @@ function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onP
     const data = r.data;
     const difference = groupDifference(data);
     const summary = shortAnswer(data);
-    return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}. ${difference ? `${difference}. ` : ''}${summary}`} accessibilityHint="Abre la respuesta en Qué influye" onPress={onPress}
-      testID={`my-view-${view.id}`} style={styles.tile}>
+    return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityLabel={`${view.name}. ${difference ? `${difference}. ` : ''}${summary}`} accessibilityHint="Abre la respuesta en Qué influye" onPress={onPress}
+      testID={`my-view-${view.id}`} style={tile}>
       <AppText muted variant="footnote">{view.name}</AppText>
       {difference ? <AppText numeric variant="title2">{difference}</AppText> : null}
       <AppText muted numeric variant="footnote">{summary}</AppText>
@@ -47,11 +50,12 @@ function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onP
   const top = e.breakdown ? [...c.groups].filter(g => g.value !== null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0] : undefined;
   const value = c.value === null ? '—' : valueText(e, c.value);
   const topText = top ? `${top.label} · ${valueText(e, top.value, e.breakdown === 'weekday' && e.measure.aggregation === 'sum')}` : null;
-  return <PressFeedback variant="card" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
-    testID={`my-view-${view.id}`} style={styles.tile}>
+  const chart = c.series && !e.breakdown ? <MiniChart current={c.series} reference={e.reference?.series ?? null} mode={dots ? 'level' : 'bars'} /> : null;
+  return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
+    testID={`my-view-${view.id}`} style={tile}>
     <AppText muted variant="footnote">{view.name}</AppText>
-    <AppText numeric variant="title2">{value}</AppText>
-    {c.series && !e.breakdown ? <MiniChart current={c.series} reference={e.reference?.series ?? null} mode={dots ? 'level' : 'bars'} />
+    {wide ? <View style={styles.lead}><AppText numeric variant="title1" style={styles.figure}>{value}</AppText>{chart}</View> : <AppText numeric variant="title2">{value}</AppText>}
+    {chart ? wide ? null : chart
       : top ? <View style={styles.breakdown}>
         <BreakdownBars groups={c.groups} top={top.key} ordered={ORDERED.has(e.breakdown!)} />
         <AppText muted variant="footnote" style={styles.grow}>{top.label}</AppText>
@@ -62,6 +66,8 @@ function Tile({ view, onPress }: { view: ProgressViewsRead['views'][number]; onP
 
 /** Breakdowns with their own order (days, meal moments, time bands) keep it; the rest go from most to least. */
 const ORDERED = new Set(['weekday', 'meal_moment', 'time_band']);
+/** A name, its figure and one line, with the padding: what the skeleton keeps too. */
+const TILE_H = 110;
 const BAR_W = 56, BAR_H = 22;
 /** Decorative: one bar per group from zero, the highest in champagne (like Explorar); the label beside it names it. */
 function BreakdownBars({ groups, top, ordered }: { groups: { key: string; value: number | null }[]; top: string; ordered: boolean }) {
@@ -113,7 +119,9 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
   const views = data?.views ?? [];
   const { width, fontScale, onLayout } = useMeasuredWidth();
   // Two per row only while every figure fits whole; with large text or long figures, one per row. Never a smaller number.
-  const single = !figuresFitInRow({ texts: views.map(tileFigure), width, fontScale, variant: 'title2', columns: 2 });
+  // The first view is always full width, so only the rest have to fit, inside their own padding.
+  const single = !figuresFitInRow({ texts: views.slice(1).map(tileFigure), width: width - 4 * brandTokens.layout.cardPadding, fontScale, variant: 'title2', gap: spacing.md, columns: 2 });
+  const large = fontScale > 1.3;
   return <View style={styles.section} testID="my-views" onLayout={onLayout}>
     <View style={[styles.header, standalone && {justifyContent: 'flex-end'}]}>
       {!standalone ? <Heading level={2}>Mis vistas</Heading> : null}
@@ -124,15 +132,12 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
     {state.status !== 'ready' && data && !isPrevious ? <BlockError
       message="Mostramos tus últimas vistas confirmadas." onRetry={() => void refresh()} /> : null}
     {state.status === 'loading' && !data ? <Skeleton label="Cargando tus vistas" style={styles.grid} testID="my-views-skeleton">
-      {Array.from({ length: fontScale > 1.3 ? 1 : 2 }, (_, index) => <View key={index} style={fontScale > 1.3 ? styles.single : styles.cell}>
-        <SkeletonBlock height={spacing.xl} width="68%" />
-        <SkeletonBlock height={spacing.xxl} width="85%" style={{ marginTop: spacing.xs }} />
-      </View>)}
+      {Array.from({ length: large ? 1 : 3 }, (_, index) => <SkeletonBlock key={index} height={TILE_H} style={{ ...(index === 0 ? styles.single : styles.cell), borderRadius: radius.card }} />)}
     </Skeleton>
       : !data ? isDeniedRead(state) ? <InlineUnavailable actionLabel="Reintentar" message="No pudimos cargar tus vistas." onAction={() => void refresh()} />
         : <BlockError message="No pudimos cargar tus vistas." onRetry={() => void refresh()} />
-      : views.length ? <PreviousReading active={isPrevious} style={styles.grid} testID="my-views-grid">{views.map(v => <View key={v.id} style={single ? styles.single : styles.cell} testID={`my-view-cell-${v.id}`}>
-        <Tile view={v} onPress={() => {
+      : views.length ? <PreviousReading active={isPrevious} style={styles.grid} testID="my-views-grid">{views.map((v, index) => <View key={v.id} style={single || index === 0 ? styles.single : styles.cell} testID={`my-view-cell-${v.id}`}>
+        <Tile view={v} wide={index === 0 && !large} onPress={() => {
           if (isInfluenceView(v.definition)) {
             haptics.selection(); inheritPortadaRange(); const definition = influenceDefinitionOf(v.definition);
             router.push({ pathname: '/(tabs)/progress/influence/answer', params: { ...definition, lag: String(definition.lag) } });
@@ -149,11 +154,14 @@ export function MyViewsContent({ standalone = false, portadaQuery, resource }: {
 const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.lg, columnGap: spacing.lg },
-  cell: { width: '47%' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  // Two per row; a last one on its own takes the whole row instead of leaving a hole.
+  cell: { flexBasis: '45%', flexGrow: 1 },
   single: { width: '100%' },
   edit: { minHeight: 44, minWidth: 44, justifyContent: 'flex-end', alignItems: 'flex-end' },
-  tile: { gap: 4, minHeight: 74 },
+  tile: { gap: 4, minHeight: TILE_H, flexGrow: 1, padding: brandTokens.layout.cardPadding, borderRadius: radius.card },
+  lead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
+  figure: { flexShrink: 1 },
   breakdown: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   bars: { width: BAR_W, height: BAR_H, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   grow: { flex: 1 },

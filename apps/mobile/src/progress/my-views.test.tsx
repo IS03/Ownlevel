@@ -189,7 +189,11 @@ describe('Mis vistas', () => {
     const name = view.getByText(long); expect(name.props.numberOfLines).toBeUndefined();
     const figure = view.getByText('230 series'); expect(figure.props.numberOfLines).toBeUndefined(); expect(figure.props.adjustsFontSizeToFit).not.toBe(true);
     fireEvent(view.getByTestId('my-views'), 'layout', { nativeEvent: { layout: { width: 358, height: 300, x: 0, y: 0 } } });
-    expect(rn.StyleSheet.flatten(view.getByTestId(`my-view-cell-${A}`).props.style).width).toBe('47%');
+    // pulido-07: the first view leads at full width; the rest go two per row, as solid cards.
+    const style = (id: string) => rn.StyleSheet.flatten(view.getByTestId(id).props.style);
+    expect(style(`my-view-cell-${A}`).width).toBe('100%');
+    expect(style(`my-view-cell-${B}`)).toMatchObject({ flexBasis: '45%', flexGrow: 1 }); expect(style(`my-view-cell-${B}`).width).toBeUndefined();
+    expect(style(`my-view-${B}`)).toMatchObject({ borderRadius: 20, padding: 18 }); expect(style('my-views-grid').gap).toBe(12);
     fireEvent(view.getByTestId('my-views'), 'layout', { nativeEvent: { layout: { width: 180, height: 300, x: 0, y: 0 } } });
     expect(rn.StyleSheet.flatten(view.getByTestId(`my-view-cell-${A}`).props.style).width).toBe('100%');
     expect(rn.StyleSheet.flatten(view.getByTestId('my-views-edit').props.style).minHeight).toBeGreaterThanOrEqual(44);
