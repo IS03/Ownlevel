@@ -1,6 +1,8 @@
 # Días desde el último estímulo por grupo: preflight y freno (P1.2a, idea 4)
 
-Fecha: 23/12/2026. Estado: **frenado, sin código**. Falta una decisión del PO.
+Fecha: 23/12/2026. Estado: **resuelto**. El PO autorizó la opción B el 23/12/2026 («Autorizo el campo») y quedó integrada en [#879](https://github.com/IS03/Ownlevel/pull/879), main `54966d6c`, con la API desplegada en producción. Falta la QA física ([#805](https://github.com/IS03/Ownlevel/issues/805)).
+
+Lo que sigue es el análisis original, previo a la decisión. Dos precisiones de lo implementado: un grupo sin registro en las ocho semanas se muestra como sin registro reciente, nunca 0; y un test compara el resultado con el de Progreso › Músculos.
 
 ## Qué se pidió
 
@@ -48,6 +50,6 @@ Contrato propuesto: `training.week.data.muscleLastDates`, una lista de `{ group,
 
 Mientras tanto, A se puede sumar en cualquier momento; no la hice porque cambia el alcance pedido.
 
-## Decisión que falta
+## Decisión (tomada el 23/12/2026: sí)
 
 ¿Se autoriza el campo aditivo en `/home` (opción B), con su despliegue al integrarlo?
