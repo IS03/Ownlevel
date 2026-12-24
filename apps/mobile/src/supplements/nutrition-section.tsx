@@ -1,18 +1,26 @@
 import { useIntegrationRequest } from '@/integrations/use-integration-request';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppText, Button, spacing } from '@/design-system';
-import { nutritionBlock } from './day-model';
-import { DayRegisterSheet, PendingWrite, SupplementSummary, SupplementsPlace } from './day-section';
+import { AppIcon, AppText, Button, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { triggerHaptic } from '@/platform/haptics';
+import { cardStatus, consumeItem, hasLink, nutritionBlock, openTakes, type DayRow } from './day-model';
+import { DayRegisterSheet, PendingWrite } from './day-section';
+import { doseText, supplementIcon } from './model';
 import type { SupplementSurface } from './use-day';
 
+/** Takes that can be marked without opening the day's sheet; the rest are one tap away in it. */
+const SHOWN = 4;
+type Opened = { supplementId?: string; consume?: { supplementId: string; slotKey: string; quantity: number; revision: string } };
+
 /**
- * Nutrición's supplements section for the selected day (F1.2b): summary and quick registration, over the same shared reading as
- * Inicio. The administration `LinkRow` below it stays; with no supplement at all this section is simply absent.
+ * Nutrición's Suplementos card for the selected day (#893), on the surface of «Tu día» and over the same shared reading as Inicio. Its
+ * header opens the day's sheet, each open take is marked in place with the existing write (one queue, same idempotency; Deshacer lives
+ * in the sheet), and the gear opens the administration. With no supplement the card is only the way in.
  */
-export function NutritionSupplements({ surface }: { surface: SupplementSurface }) {
-  const [open, setOpen] = useState<false | { supplementId?: string }>(false);
+export function NutritionSupplements({ surface, onManage }: { surface: SupplementSurface; onManage: () => void }) {
+  const [open, setOpen] = useState<false | Opened>(false);
+  const origin = useId();
   const { controller, state, entry, date } = surface;
   // `supplement.log` from outside (F2.1): this day's sheet, scoped to the supplement only if the day's own reading has it.
   useIntegrationRequest(['supplement.log'], request => {
@@ -25,19 +33,44 @@ export function NutritionSupplements({ surface }: { surface: SupplementSurface }
     setOpen(id && entry.day.supplements.some(s => s.id === id) ? { supplementId: id } : {});
     return 'done';
   });
-  if (!controller) return null;
+  // A take marked from the card confirms like in the sheet: the haptic comes with the server's answer.
+  const { completed } = state;
+  const seen = useRef(completed?.seq ?? 0);
+  useEffect(() => {
+    if (!completed || completed.seq <= seen.current) return;
+    seen.current = completed.seq;
+    if (completed.origin === origin) triggerHaptic('setComplete');
+  }, [completed, origin]);
+
   const block = nutritionBlock(entry);
   // A dated notice stays until «Entendido», even when the re-read left the day empty.
-  if (block.kind === 'hidden' && state.write === 'idle' && !state.notice?.date) return !entry || entry.load === 'loading' ? <SupplementsPlace register /> : null;
+  const silent = block.kind === 'hidden' && state.write === 'idle' && !state.notice?.date;
+  if (controller && silent && (!entry || entry.load === 'loading')) return <Card><CardPlace /></Card>;
+  if (!controller || silent) return (
+    <Card testID="nutrition-supplements-link">
+      <Header hint="Abre tus suplementos" onPress={onManage} status="Agregá los que tomás" />
+    </Card>
+  );
+  const summary = block.kind === 'summary' ? block : null;
+  // The same gate as the sheet: only a fresh reading of a day that already arrived can be written.
+  const usable = !!summary && !summary.stale && date <= summary.day.today;
+  const takes = summary && date <= summary.day.today ? openTakes(summary.day) : [];
+  const mark = (row: DayRow) => {
+    const { supplement, occurrence } = row;
+    const quantity = occurrence.state === 'partial' ? occurrence.remaining : occurrence.dose;
+    if (hasLink(row)) setOpen({ consume: { supplementId: supplement.id, slotKey: occurrence.slotKey, quantity, revision: occurrence.revision } });
+    else void controller.submit({ operation: 'register', date, items: [consumeItem(row, quantity, null)] }, origin);
+  };
+  const status = summary ? `${cardStatus(summary.day)}${summary.stale ? ' · sin actualizar' : ''}` : null;
   return (
-    <View style={styles.section} testID="nutrition-supplements-section">
-      <AppText accessibilityRole="header" variant="title2">Suplementos</AppText>
+    <Card testID="nutrition-supplements-section">
+      <Header hint="Abre el registro de tomas" onManage={onManage} onPress={summary ? () => setOpen({}) : undefined} status={status} />
       <PendingWrite controller={controller} state={state} />
-      {block.kind === 'summary' ? (
-        <>
-          <SupplementSummary onPress={() => setOpen({})} stale={block.stale} testID="nutrition-supplements-summary" title="Suplementos del día" view={block.view} />
-          <Button label="Registrar tomas" onPress={() => setOpen({})} testID="nutrition-supplements-register" variant="secondary" />
-        </>
+      {takes.length > 0 ? (
+        <Takes>
+          {takes.slice(0, SHOWN).map(row => <TakeRow disabled={!usable || state.write !== 'idle'} key={`${row.supplement.id}:${row.occurrence.slotKey}`} onMark={() => mark(row)} row={row} />)}
+          {takes.length > SHOWN ? <Button label={`Ver ${takes.length - SHOWN} más`} numeric onPress={() => setOpen({})} testID="nutrition-supplements-more" variant="quiet" /> : null}
+        </Takes>
       ) : null}
       {block.kind === 'unavailable' ? (
         <>
@@ -45,9 +78,77 @@ export function NutritionSupplements({ surface }: { surface: SupplementSurface }
           <Button label="Reintentar" onPress={() => void controller.loadDay(date)} testID="nutrition-supplements-retry" variant="quiet" />
         </>
       ) : null}
-      {open ? <DayRegisterSheet controller={controller} date={date} entry={entry} onClose={() => setOpen(false)} state={state} supplementId={open.supplementId} /> : null}
+      {open ? <DayRegisterSheet consume={open.consume} controller={controller} date={date} entry={entry} onClose={() => setOpen(false)} state={state} supplementId={open.supplementId} /> : null}
+    </Card>
+  );
+}
+
+function Card({ children, testID }: { children: React.ReactNode; testID?: string }) {
+  return <GlassSurface style={styles.card} testID={testID}>{children}</GlassSurface>;
+}
+function CardPlace() {
+  return <Skeleton label="Cargando tus suplementos" style={styles.head} testID="supplements-loading">
+    <View style={styles.icon} />
+    <View style={styles.text}><SkeletonText variant="headline" width="44%" /><SkeletonText variant="footnote" width="60%" /></View>
+  </Skeleton>;
+}
+function Takes({ children }: { children: React.ReactNode }) {
+  const { colors } = useOwnlevelTheme();
+  return <View style={[styles.takes, { borderTopColor: colors.border }]}>{children}</View>;
+}
+
+/** Icon, «Suplementos» and where the day stands. The gear is only there when the rest opens the day's register. */
+function Header({ status, hint, onPress, onManage }: { status: string | null; hint: string; onPress?: () => void; onManage?: () => void }) {
+  const { colors } = useOwnlevelTheme();
+  const content = <>
+    <View style={styles.icon}><AppIcon color={colors.textMuted} name="pill" size={20} /></View>
+    <View style={styles.text}>
+      <AppText accessibilityRole={onPress ? undefined : 'header'} variant="headline">Suplementos</AppText>
+      {status ? <AppText muted numeric variant="footnote">{status}</AppText> : null}
+    </View>
+    {onPress ? <AppIcon color={colors.textMuted} name="chevronRight" size={17} /> : null}
+  </>;
+  return (
+    <View style={styles.head}>
+      {onPress ? <PressFeedback accessibilityHint={hint} accessibilityLabel={`Suplementos. ${status}`} accessibilityRole="button" onPress={onPress} style={[styles.head, styles.text]}
+        testID={onManage ? 'nutrition-supplements-register' : 'nutrition-supplements-manage'} variant="row">{content}</PressFeedback>
+        : <View style={[styles.head, styles.text]}>{content}</View>}
+      {onManage ? <PressFeedback accessibilityLabel="Administrar suplementos" accessibilityRole="button" onPress={onManage} radius={radius.full} style={styles.touch} testID="nutrition-supplements-manage" variant="control">
+        <AppIcon color={colors.textMuted} name="settings" size={17} />
+      </PressFeedback> : null}
     </View>
   );
 }
 
-const styles = StyleSheet.create({ section: { gap: spacing.md } });
+/** One open take: its name and dose, and the circle that marks it. Only the circle writes, so reading or scrolling never does. */
+function TakeRow({ row, disabled, onMark }: { row: DayRow; disabled: boolean; onMark: () => void }) {
+  const { colors } = useOwnlevelTheme();
+  const { occurrence: o, supplement } = row;
+  const partial = o.state === 'partial';
+  const dose = partial ? `Faltan ${doseText(o.remaining, o.unit, o.customUnitLabel)}` : doseText(o.dose, o.unit, o.customUnitLabel);
+  return (
+    <View style={styles.head}>
+      <View style={styles.icon}><AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={17} /></View>
+      <View style={styles.text}>
+        <AppText variant="body">{supplement.name}</AppText>
+        <AppText muted numeric variant="footnote">{dose}</AppText>
+      </View>
+      <PressFeedback accessibilityHint={hasLink(row) ? 'Elegís qué pasa con Nutrición' : undefined} accessibilityLabel={`${partial ? 'Completar' : 'Marcar'} ${supplement.name}, ${dose}`} accessibilityRole="button"
+        accessibilityState={{ disabled }} disabled={disabled} onPress={onMark} radius={radius.full} style={[styles.touch, disabled && styles.off]} testID={`nutrition-supplement-mark-${supplement.id}-${o.slotKey}`} variant="control">
+        <View style={[styles.circle, { borderColor: colors.primary }]} />
+      </PressFeedback>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // The surface, padding and radius of «Tu día» (`day-panel.tsx`).
+  card: { borderRadius: brandTokens.radius.card, gap: spacing.md, padding: brandTokens.layout.cardPadding },
+  head: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },
+  text: { flex: 1, minWidth: 0 },
+  icon: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
+  takes: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingTop: spacing.md },
+  touch: { alignItems: 'center', height: brandTokens.layout.minTouch, justifyContent: 'center', width: brandTokens.layout.minTouch },
+  off: { opacity: 0.4 },
+  circle: { borderRadius: radius.full, borderWidth: 1.5, height: 24, width: 24 },
+});

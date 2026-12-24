@@ -5,6 +5,7 @@ import type { SupplementFoodSnapshot, SupplementVersion } from '@/api/supplement
 import { OwnlevelThemeProvider } from '@/design-system';
 import { HomeSupplements } from '@/home/home-supplements';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
+import { cardStatus } from './day-model';
 import { DayRegisterSheet } from './day-section';
 import { NutritionSupplements } from './nutrition-section';
 import type { SupplementSurface } from './use-day';
@@ -15,6 +16,7 @@ const controller = mockController as unknown as SupplementController;
 let mockMeals: { id: string; title: string | null; description: string | null; calories: number | null; entryKind: 'meal' | 'legacy_daily_summary' }[] = [];
 let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' | 'stale' = 'ready';
 const mockRetry = jest.fn();
+const mockManage = jest.fn();
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
 jest.mock('expo-router', () => ({ ...jest.requireActual<object>('expo-router'), useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]) }));
 jest.mock('@/nutrition/day-resource', () => ({
@@ -112,20 +114,74 @@ describe('Inicio block', () => {
 });
 
 describe('Nutrición section', () => {
-  it('shows the day summary with its register entry, and nothing when there is no supplement', () => {
-    const view = show(<NutritionSupplements surface={surface(entryOf(twoDay()))} />);
-    expect(view.getByText('0 de 2 tomas registradas')).toBeTruthy();
+  it('says how many are taken and what is missing; its header opens the register and the gear the administration', () => {
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()))} />);
+    expect(view.getByText('0 de 2 tomados · faltan 2')).toBeTruthy();
+    fireEvent.press(view.getByTestId('nutrition-supplements-manage'));
+    expect(mockManage).toHaveBeenCalledTimes(1);
     fireEvent.press(view.getByTestId('nutrition-supplements-register'));
     expect(view.getByTestId('supplement-day-sheet')).toBeTruthy();
-    expect(show(<NutritionSupplements surface={surface(entryOf(dayOf({ supplements: [] })))} />).queryByTestId('nutrition-supplements-section')).toBeNull();
+  });
+  it('with no supplement the card is only the way in', () => {
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(dayOf({ supplements: [] })))} />);
+    expect(view.queryByTestId('nutrition-supplements-section')).toBeNull();
+    expect(view.queryByText(/0 de 0/)).toBeNull();
+    fireEvent.press(view.getByLabelText('Suplementos. Agregá los que tomás'));
+    expect(mockManage).toHaveBeenCalledTimes(1);
+  });
+  it('one missing take is named, and nothing scheduled is not a zero', () => {
+    const one = dayOf({ supplements: [daySupplementOf()], summary: { scheduled: 2, resolved: 1, registered: 1, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 } });
+    expect(cardStatus(one)).toBe('1 de 2 tomados · falta Magnesio');
+    expect(cardStatus(dayOf({ supplements: [daySupplementOf({ occurrences: [] })], summary: { scheduled: null, resolved: null, registered: null, partialOpen: null, skipped: null, unregistered: null, pendingContext: 1 } })))
+      .toBe('Sin tomas programadas · 1 toma según tu día');
+    expect(cardStatus(dayOf({ supplements: [], summary: { scheduled: 3, resolved: 3, registered: 1, partialOpen: 0, skipped: 1, unregistered: 0, pendingContext: 0 } }))).toBe('1 de 3 tomados · 1 omitido · 1 parcial');
+  });
+  it('marks an open take in one tap with the same write as the sheet', () => {
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()))} />);
+    fireEvent.press(view.getByTestId(`nutrition-supplement-mark-${second}-${slot2}`));
+    expect(mockController.submit).toHaveBeenCalledTimes(1);
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ operation: 'register', date: DAY, items: [{ supplementId: second, kind: 'consume', slotKey: slot2, quantity: 1, declaredTime: null }] });
+    expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
+  });
+  it('a partial take is completed with what is left', () => {
+    const partial = dayOf({ supplements: [daySupplementOf({ occurrences: [occurrenceOf({ state: 'partial', consumed: 1, remaining: 1 })] })] });
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(partial))} />);
+    fireEvent.press(view.getByTestId(`nutrition-supplement-mark-${supplementId}-${slotKey}`));
+    expect(mockController.submit.mock.calls[0][0]).toMatchObject({ items: [{ quantity: 1 }] });
+  });
+  it('a take linked to a food opens its step instead of writing on its own', () => {
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(linkedDay()))} />);
+    fireEvent.press(view.getByTestId(`nutrition-supplement-mark-${supplementId}-${slotKey}`));
+    expect(mockController.submit).not.toHaveBeenCalled();
+    expect(within(view.getByTestId('supplement-day-sheet')).getByText('Creatina')).toBeTruthy();
+  });
+  it('writes nothing while another write is open, over a stale reading or on a day that has not arrived', () => {
+    for (const ui of [
+      <NutritionSupplements key="busy" onManage={mockManage} surface={surface(entryOf(twoDay()), idle({ write: 'uncertain' }))} />,
+      <NutritionSupplements key="stale" onManage={mockManage} surface={surface(entryOf(twoDay(), { load: 'error' }))} />,
+    ]) {
+      const view = show(ui);
+      fireEvent.press(view.getByTestId(`nutrition-supplement-mark-${second}-${slot2}`));
+      expect(mockController.submit).not.toHaveBeenCalled();
+      view.unmount();
+    }
+    const future = show(<NutritionSupplements onManage={mockManage} surface={{ ...surface(entryOf(twoDay())), date: '2026-12-20' }} />);
+    expect(future.queryByTestId(`nutrition-supplement-mark-${second}-${slot2}`)).toBeNull();
+  });
+  it('shows four takes at most, the rest are in the sheet', () => {
+    const many = dayOf({ supplements: Array.from({ length: 6 }, (_, i) => daySupplementOf({ id: `52200000-0000-4000-8000-00000000010${i}`, name: `S${i}`, sortOrder: i })) });
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(many))} />);
+    expect(view.getAllByLabelText(/^Marcar S/)).toHaveLength(4);
+    fireEvent.press(view.getByText('Ver 2 más'));
+    expect(view.getByTestId('supplement-day-sheet')).toBeTruthy();
   });
   it('a failed read is stated with retry', () => {
-    const view = show(<NutritionSupplements surface={surface({ load: 'error', day: null, outdated: false })} />);
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface({ load: 'error', day: null, outdated: false })} />);
     fireEvent.press(view.getByTestId('nutrition-supplements-retry'));
     expect(mockController.loadDay).toHaveBeenCalledWith(DAY);
   });
   it('shows an unsettled write', () => {
-    const view = show(<NutritionSupplements surface={surface(entryOf(), idle({ write: 'pending' }))} />);
+    const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(), idle({ write: 'pending' }))} />);
     expect(view.getByText('Guardando…')).toBeTruthy();
   });
 });
@@ -663,7 +719,7 @@ describe('notices that outlive the sheet', () => {
     fireEvent.press(home.getByTestId('supplement-notice-dismiss'));
     expect(mockController.dismissNotice).toHaveBeenCalledTimes(1);
     home.unmount();
-    const nutrition = show(<NutritionSupplements surface={surface(entryOf(twoDay()), noticed())} />);
+    const nutrition = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()), noticed())} />);
     expect(nutrition.getByText(/Esa toma cambió/)).toBeTruthy();
   });
   it('shows nothing without a notice, and a write that was confirmed (notice cleared) is not presented as a problem', () => {
@@ -682,7 +738,7 @@ describe('failures are not absence', () => {
     const home = show(<HomeSupplements surface={surface(stale)} />);
     expect(home.getByText(/No pudimos cargar tus suplementos/)).toBeTruthy();
     home.unmount();
-    const nutrition = show(<NutritionSupplements surface={surface(stale)} />);
+    const nutrition = show(<NutritionSupplements onManage={mockManage} surface={surface(stale)} />);
     expect(nutrition.getByTestId('nutrition-supplements-retry')).toBeTruthy();
   });
 });
@@ -716,7 +772,7 @@ describe('visibility edges', () => {
   const archivedDay = () => dayOf({ date: PAST_, supplements: [daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z' })], summary: { scheduled: 1, resolved: 0, registered: 0, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 } });
   it('Nutrición, with only archived supplements and a past day with a pauta in force, opens the retroactive register; Inicio shows no placeholder', () => {
     const entry = entryOf(archivedDay());
-    const nutrition = show(<NutritionSupplements surface={{ ...surface(entry), date: PAST_ }} />);
+    const nutrition = show(<NutritionSupplements onManage={mockManage} surface={{ ...surface(entry), date: PAST_ }} />);
     expect(nutrition.getByTestId('nutrition-supplements-section')).toBeTruthy();
     fireEvent.press(nutrition.getByTestId('nutrition-supplements-register'));
     expect(view_text(nutrition)).toBeTruthy();
@@ -727,7 +783,7 @@ describe('visibility edges', () => {
   });
   it('Nutrición, with only archived supplements and no pauta that past day, offers the extra take', () => {
     const day = dayOf({ date: PAST_, supplements: [daySupplementOf({ archivedAt: '2026-12-10T00:00:00Z', version: null, occurrences: [] })] });
-    const nutrition = show(<NutritionSupplements surface={{ ...surface(entryOf(day)), date: PAST_ }} />);
+    const nutrition = show(<NutritionSupplements onManage={mockManage} surface={{ ...surface(entryOf(day)), date: PAST_ }} />);
     fireEvent.press(nutrition.getByTestId('nutrition-supplements-register'));
     expect(nutrition.getByTestId('supplement-additional')).toBeTruthy();
   });
@@ -736,7 +792,7 @@ describe('visibility edges', () => {
     const empty = entryOf(dayOf({ supplements: [] }));
     for (const ui of [
       (st: SupplementState) => <HomeSupplements surface={surface(empty, st)} />,
-      (st: SupplementState) => <NutritionSupplements surface={surface(empty, st)} />,
+      (st: SupplementState) => <NutritionSupplements onManage={mockManage} surface={surface(empty, st)} />,
     ]) {
       const view = show(ui(idle({ notice })));
       expect(view.getByText(/Ese suplemento ya no existe/)).toBeTruthy();
@@ -747,7 +803,7 @@ describe('visibility edges', () => {
       expect(show(ui(idle())).queryByText(/Ese suplemento ya no existe/)).toBeNull();
     }
     expect(show(<HomeSupplements surface={surface(empty, idle())} />).queryByTestId('home-supplements')).toBeNull();
-    expect(show(<NutritionSupplements surface={surface(empty, idle())} />).queryByTestId('nutrition-supplements-section')).toBeNull();
+    expect(show(<NutritionSupplements onManage={mockManage} surface={surface(empty, idle())} />).queryByTestId('nutrition-supplements-section')).toBeNull();
     // A notice without a day (catalogue) does not keep an empty block alive.
     expect(show(<HomeSupplements surface={surface(empty, idle({ notice: { kind: 'error', message: 'x' } }))} />).queryByTestId('home-supplements')).toBeNull();
   });
@@ -802,23 +858,23 @@ describe('integration requests (F2.1)', () => {
     return view;
   };
   it('an id present that day opens the sheet scoped to it', () => {
-    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay()))} />);
+    const view = send(second, <NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()))} />);
     const sheet = within(view.getByTestId('supplement-day-sheet'));
     expect(sheet.getAllByText('Zinc').length).toBeGreaterThan(0);
     expect(sheet.queryByText('Magnesio')).toBeNull();
   });
   it('a foreign id opens the sheet unscoped', () => {
-    const view = send('52200000-0000-4000-8000-0000000000ff', <NutritionSupplements surface={surface(entryOf(twoDay()))} />);
+    const view = send('52200000-0000-4000-8000-0000000000ff', <NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()))} />);
     const sheet = within(view.getByTestId('supplement-day-sheet'));
     expect(sheet.getAllByText('Zinc').length).toBeGreaterThan(0);
     expect(sheet.getAllByText('Magnesio').length).toBeGreaterThan(0);
   });
   it('an uncertain write completes without opening', () => {
-    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay()), idle({ write: 'uncertain' }))} />);
+    const view = send(second, <NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()), idle({ write: 'uncertain' }))} />);
     expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
   });
   it('a denied read completes without opening', () => {
-    const view = send(second, <NutritionSupplements surface={surface(entryOf(twoDay(), { load: 'denied' }))} />);
+    const view = send(second, <NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay(), { load: 'denied' }))} />);
     expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
   });
 });

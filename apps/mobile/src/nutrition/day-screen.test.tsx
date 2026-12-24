@@ -1058,17 +1058,18 @@ describe('Native Nutrition day', () => {
       supplements: [{ id: 's1', name: 'Magnesio', archivedAt: null, additional: [], occurrences: [] }],
       summary: { scheduled: 2, resolved: 1, registered: 1, partialOpen: 0, skipped: 0, unregistered: 1, pendingContext: 0 } });
     beforeEach(() => { mockSupplementSurface = null; mockSupplementSync = null; mockSupplementDates.length = 0; });
-    it('shows the selected day\'s summary above the administration link, which stays', async () => {
+    it('is one card with the selected day\'s status and the way into the administration', async () => {
       mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
       mockSupplementSurface = { controller: { loadDay: jest.fn(), recover: jest.fn(), submit: jest.fn() }, state: { write: 'idle', notice: null, completed: null, days: {} },
         entry: { load: 'ready', outdated: false, day: day('2026-10-02') }, date: '2026-10-02' };
       const view = render(element());
       await view.findByTestId('nutrition-supplements-section');
-      expect(view.getByText('1 de 2 tomas registradas')).toBeTruthy();
-      expect(view.getByTestId('nutrition-supplements-link')).toBeTruthy();
+      expect(view.getByText('1 de 2 tomados')).toBeTruthy();
+      expect(view.getByTestId('nutrition-supplements-manage')).toBeTruthy();
+      expect(view.queryByTestId('nutrition-supplements-link')).toBeNull();
       expect(mockSupplementDates).toContain('2026-10-02');
     });
-    it('without a supplement there is only the administration link, and the day asks for no supplement read of its own', async () => {
+    it('without a supplement the card is only the way in, and the day asks for no supplement read of its own', async () => {
       mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
       const view = render(element());
       await view.findByTestId('nutrition-supplements-link');

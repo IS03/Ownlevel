@@ -4,7 +4,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
 import type { SupplementCatalog } from '@/api/supplements';
-import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme, Skeleton, SkeletonButton, SkeletonText } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme, Skeleton, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import {
@@ -55,12 +55,11 @@ export function SupplementSummary({ view, stale, onPress, testID, title }: { vie
   );
 }
 
-/** The section's place while the first reading of the day is on its way: heading, summary row and, in Nutrición, the button. `compact`: Inicio's header row. */
-export function SupplementsPlace({ compact = false, register = false }: { compact?: boolean; register?: boolean }) {
-  return <Skeleton label="Cargando tus suplementos" style={{ gap: compact ? spacing.sm : spacing.md }} testID="supplements-loading">
-    <View style={compact && styles.compactHead}><SkeletonText variant="title2" width="44%" /></View>
+/** Inicio's place while the first reading of the day is on its way: heading and summary row. */
+export function SupplementsPlace() {
+  return <Skeleton label="Cargando tus suplementos" style={{ gap: spacing.sm }} testID="supplements-loading">
+    <View style={styles.compactHead}><SkeletonText variant="title2" width="44%" /></View>
     <View style={styles.summary}><View style={styles.flex}><SkeletonText variant="headline" width="56%" /><SkeletonText variant="footnote" width="40%" /></View></View>
-    {register ? <SkeletonButton /> : null}
   </Skeleton>;
 }
 
@@ -110,8 +109,10 @@ function suggestedUnit(catalog: SupplementCatalog | null, supplementId: string):
  * fixed when the sheet opens: if the screen moves on to another day (midnight) this one keeps its own day, shown in the header, and never
  * sends a take to the new one from retained state.
  */
-export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, controller, state, onClose, supplementId }: {
+export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, controller, state, onClose, consume, supplementId }: {
   date: string; entry: DayEntry | undefined; controller: SupplementController | null; state: SupplementState; onClose: () => void;
+  /** Opened on the step that registers one take (a linked one, which asks what happens with Nutrición). */
+  consume?: { supplementId: string; slotKey: string; quantity: number; revision: string };
   /** Opened from a supplement's history: only that supplement is listed. The day itself stays whole, so Deshacer still reverts a whole operation. */
   supplementId?: string;
 }) {
@@ -122,7 +123,7 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   useEffect(() => controller?.watchDay(date), [controller, date]);
   // Each step remembers the last confirmation it started after: a write of this sheet that settles later returns it to the list
   // (what the server answered), without any state set from an effect.
-  const [step, setStep] = useState<{ view: View_; since: number }>({ view: { k: 'list' }, since: state.completed?.seq ?? 0 });
+  const [step, setStep] = useState<{ view: View_; since: number }>({ view: consume ? { k: 'consume', ...consume } : { k: 'list' }, since: state.completed?.seq ?? 0 });
   // A day whose read was denied shows nothing of it, whatever is still retained.
   const day = entry?.load === 'denied' ? null : entry?.day ?? null;
   const completed = state.completed;
