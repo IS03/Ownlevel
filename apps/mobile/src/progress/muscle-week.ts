@@ -102,9 +102,12 @@ function lastTime(group: { key: string; lastDate: string | null }, muscle: { set
 }
 
 const weekday = (date: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', weekday: 'long' }).format(new Date(`${date}T12:00:00Z`));
-/** «3 sesiones · 48 series · 2 h 30 min · 1 récord». A missing duration is said, never added as zero. */
-export function weekSummary({ sessions, sets, minutes, records }: MuscleWeekReading): string {
-  return [plural(sessions, 'sesión', 'sesiones'), plural(sets, 'serie'), sessions === 0 ? null : minutes === null ? 'Duración incompleta' : formatTrainingMinutes(minutes),
+/**
+ * «3 sesiones · 48 series · 2 h 30 min · 1 récord». A missing duration is said, never added as zero. The goal goes beside the sessions,
+ * only while the week is open and the same whether it was reached, passed or not.
+ */
+export function weekSummary({ week, sessions, sets, minutes, records }: MuscleWeekReading, goal: number | null = null): string {
+  return [plural(sessions, 'sesión', 'sesiones'), week.open && goal !== null ? `objetivo ${goal}` : null, plural(sets, 'serie'), sessions === 0 ? null : minutes === null ? 'Duración incompleta' : formatTrainingMinutes(minutes),
     records > 0 ? plural(records, 'récord') : null].filter(Boolean).join(' · ');
 }
 /** «Hasta hoy, jueves», or the dates of a closed week; and, once for the whole list, that there is no average yet. */
