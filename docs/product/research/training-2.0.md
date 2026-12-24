@@ -1,5 +1,7 @@
 # Entrenamiento 2.0 — investigación de producto Duet
 
+**P3 descartado por el PO el 24/12/2026** (ideas 13 a 16: superseries y circuitos, molestia por ejercicio, semana de descarga). Se conserva como historia.
+
 ## Estado de implementación — 24/12/2026
 
 El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este bloque manda sobre los estados anteriores del documento.
@@ -17,7 +19,8 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 | P2, ideas 8 + 9 + 11: series por grupo, Tu semana y objetivo semanal | **Alternativa A integrada**, solo Mobile: la semana en Músculos ([PR #919](https://github.com/IS03/Ownlevel/pull/919)) y el objetivo opcional ([PR #921](https://github.com/IS03/Ownlevel/pull/921)). **B sin decidir.** Sin QA física ([estudio](../specs/training-p2-tu-semana.md)) |
 | P2, idea 10: récord durante la sesión | **Alternativa B integrada**: una sola regla de récord ([PR #930](https://github.com/IS03/Ownlevel/pull/930)) y trofeo en la serie ([PR #932](https://github.com/IS03/Ownlevel/pull/932)). Sin QA física ([estudio](../specs/training-p2-record-en-sesion.md)) |
 | Modo Tiempo en Progreso (hallazgo del estudio de la idea 10) | Integrado en main, [PR #928](https://github.com/IS03/Ownlevel/pull/928): compara segundos, no repeticiones. Sin QA física |
-| Resto de P2 y P3 | Sin autorizar |
+| Resto de P2 | Sin autorizar |
+| P3, ideas 13 a 16 | **Descartado por el PO, 24/12/2026** |
 
 P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
 
