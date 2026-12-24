@@ -4,6 +4,8 @@ El proyecto Expo de `apps/mobile/ios` es generado y permanece ignorado. El `ios/
 
 Antes de reconstruir, aplicar la [política permanente de desarrollo local](../development/local-development-policy.md): mismo checkout físico, sin clon nuevo ni borrado de datos; validar toolchain y recuperar entorno público antes de generar iOS.
 
+**Una sola app para probar (PO, 24/12/2026):** el proyecto de `apps/mobile/ios` tiene la identidad de Dev, pero es la base de la que `ios:daily prepare` deriva Diario. Dev se usa solo para depurar con Metro; las funciones se prueban en Diario. No generar variantes nativas «solo Dev» ni prenderlas con una variable de entorno: lo que entra al proyecto generado tiene que llegar a Diario ([regla completa](ios-daily-release.md)).
+
 ## Reconstrucción controlada
 
 En un clon limpio, con `apps/mobile/ios` ausente:

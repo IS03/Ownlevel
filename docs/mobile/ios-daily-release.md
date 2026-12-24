@@ -4,6 +4,15 @@ Objetivo: usar **OWNLEVEL Diario** con JavaScript embebido, Supabase Auth y Mobi
 
 Para reinstalar desde GitHub o renovar firma, seguir primero la [política permanente de desarrollo local](../development/local-development-policy.md). El workspace Diario generado dentro de `.expo/ios-daily/` es una excepción técnica prevista, no otro checkout. Desde #634, la Live Activity tiene extensión y App Group propios por variante; comprobar sus identidades y firma también. Los diagnósticos fechados abajo son antecedentes y no describen necesariamente la configuración actual.
 
+## Diario es la única app para probar (decisión del PO, 24/12/2026)
+
+- Todo lo que está en main sale en la build Diario. Las funciones se prueban en Diario.
+- Dev queda solo para depurar con Metro, nunca para probar funciones.
+- No se hacen más spikes «solo Dev»: lo nativo se integra a main y `ios:daily prepare` lo lleva a Diario, como hoy lleva la Live Activity.
+- **Pendiente para la próxima build:** el App Intent «Registrar comida» y el menú del ícono, que hoy siguen en [#800](https://github.com/IS03/Ownlevel/pull/800) y no están en main ni en Diario. Ver «Unificación nativa» en [ROADMAP.md](../../ROADMAP.md).
+
+Las dos apps pueden seguir instaladas a la vez; esta regla no pide borrar Dev.
+
 ## Diagnóstico inicial (20/10/2026)
 
 | Elemento | Resultado |
