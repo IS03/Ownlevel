@@ -3,10 +3,10 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AnimatedNumber, AppIcon, AppText, BlockError, LoadedFade, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant, Skeleton } from '@/design-system';
+import { AppIcon, AppText, BlockError, LoadedFade, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant, Skeleton } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
-import { formatDecimal, formatInteger, formatLiters } from './format';
+import { formatDecimal, formatInteger } from './format';
 import type { HomeResource } from './home-resource';
 import { HEADER_SLACK } from './home-layout';
 import { HomeBar, HomeSectionTitle, StaleNote, useHomeGutter } from './home-ui';
@@ -55,7 +55,7 @@ export function calorieSplit(proteinG: number, carbsG: number | null | undefined
 
 const percent = (share: number) => `${Math.round(share * 100)} %`;
 
-/** Three columns: grams of each macro and its share of the calories, only when no meal is left out of them. */
+/** The one row of macros: grams of each macro and its share of the calories, only when no meal is left out of them. */
 function Legend({ band, carbsG, complete, fatG, proteinG }: { band: BandColors; carbsG: number | null | undefined; complete: boolean; fatG: number | null | undefined; proteinG: number | null }) {
   const { band: rhythm } = useHomeLayout();
   const split = complete && proteinG !== null ? calorieSplit(proteinG, carbsG, fatG) : null;
@@ -66,7 +66,7 @@ function Legend({ band, carbsG, complete, fatG, proteinG }: { band: BandColors; 
     { key: 'fat', label: 'Grasas', share: split?.fat, value: grams(fatG) },
   ];
   return (
-    <View style={[styles.legend, { borderTopColor: band.hairline, marginTop: rhythm.proteinBarToLegend, paddingTop: rhythm.legendPaddingTop }]} testID="home-calorie-split">
+    <View style={[styles.legend, { borderTopColor: band.hairline, marginTop: rhythm.barToLegend, paddingTop: rhythm.legendPaddingTop }]} testID="home-calorie-split">
       {items.map(item => (
         <View accessibilityLabel={item.value === null ? undefined : `${item.label}: ${item.value === '—' ? 'sin dato' : item.value}${item.share !== undefined ? `, ${percent(item.share)} de las calorías` : ''}`}
           accessible={item.value !== null} key={item.key} style={styles.legendItem} testID={`home-split-${item.key}`}>
@@ -100,12 +100,11 @@ export function HomeNutrition({
   onRetry: () => void;
   today: HomeResource<HistoryDay>;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const band = useBandColors();
   const gutter = useHomeGutter();
   const { band: rhythm, titleToContent } = useHomeLayout();
   const privacy = useHomePrivacy();
-  const tones = nutritionIndicatorStops(isDark), waterGradient = `linear-gradient(to right, ${tones.protein.join(', ')})`;
   const nutrition = home.data?.nutrition;
   const failed = !nutrition ? home.status === 'unavailable' : nutrition.status === 'unavailable';
   // Transparent section: keep the screen's upper-right glow, without a second backdrop.
@@ -121,11 +120,8 @@ export function HomeNutrition({
             <SkeletonBlock height={privacy.calories ? 46 : 65} style={{ backgroundColor: band.track }} width={180} />
             {privacy.calories ? null : <>
               <SkeletonBlock height={8} style={{ backgroundColor: band.track, marginTop: rhythm.caloriesToBar }} />
-              <SkeletonBlock height={57} style={{ backgroundColor: band.track, marginTop: rhythm.barToProtein }} />
+              <SkeletonBlock height={42} style={{ backgroundColor: band.track, marginTop: rhythm.barToLegend + rhythm.legendPaddingTop }} />
             </>}
-            <SkeletonBlock height={57} style={{ backgroundColor: band.track, marginTop: rhythm.barToProtein }} />
-            {privacy.calories ? null
-              : <SkeletonBlock height={42} style={{ backgroundColor: band.track, marginTop: rhythm.proteinBarToLegend + rhythm.legendPaddingTop }} />}
           </Skeleton>
         )}>
           {nutrition?.status !== 'ok' ? (
@@ -137,7 +133,6 @@ export function HomeNutrition({
                 <HiddenValue unit="kcal" variant="title2" />
                 <AppText muted variant="footnote">Calorías y macros ocultas por el modo privado.</AppText>
               </View>
-              <Water band={band} gradient={waterGradient} target={nutrition.data.waterTargetL} tone={tones.protein[1]} value={nutrition.data.waterL} />
             </View>
           ) : (
             <NutritionBody key={home.data!.date} balance={balance} band={band} colors={{ primary: colors.primary }} date={home.data!.date} fresh={home.status === 'ready'} n={nutrition.data} now={now}
@@ -172,8 +167,8 @@ function Balance({ partial, value }: { partial: boolean; value: number | null })
   const note = partial ? ' · parcial' : '';
   return (
     <View accessible accessibilityLabel={size === null ? 'Balance estimado: sin datos suficientes'
-      : `Balance estimado: ${size}${value! < 0 ? ' menos que' : value! > 0 ? ' más que' : ', igual a'} tu gasto estimado del día${partial ? ', parcial' : ''}`} style={{ marginTop: rhythm.barToProtein }} testID="home-balance">
-      <View style={styles.proteinRow}>
+      : `Balance estimado: ${size}${value! < 0 ? ' menos que' : value! > 0 ? ' más que' : ', igual a'} tu gasto estimado del día${partial ? ', parcial' : ''}`} style={{ marginTop: rhythm.barToBalance }} testID="home-balance">
+      <View style={styles.balanceRow}>
         <AppText variant="subheadline">Balance estimado</AppText>
         <AppText numeric testID="home-balance-value" variant="headline">{size === null ? '—' : `${value! < 0 ? '↘ ' : value! > 0 ? '↗ ' : ''}${size}${note}`}</AppText>
       </View>
@@ -184,37 +179,11 @@ function Balance({ partial, value }: { partial: boolean; value: number | null })
 
 type NutritionData = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
 
-/**
- * Water under protein, from /home. It only reads: loading a glass stays in Métricas. No record, a recorded zero, no goal and past the
- * goal are four different readings; with neither a record nor a goal there is nothing to say.
- */
-function Water({ band, gradient, target, tone, value }: { band: BandColors; gradient: string; target: number | null; tone: string; value: number | null }) {
-  const { band: rhythm } = useHomeLayout();
-  if (value === null && target === null) return null;
-  const goal = target === null ? ' L' : ` / ${formatLiters(target)} L`;
-  const over = value !== null && target !== null && value > target ? `, ${formatLiters(value - target)} L por encima del objetivo` : '';
-  return (
-    <View accessible accessibilityLabel={`Agua: ${value === null ? 'sin registro' : `${formatLiters(value)} L`}${target === null ? '' : `, objetivo ${formatLiters(target)} L`}${over}`}
-      style={{ marginTop: rhythm.barToProtein }} testID="home-water">
-      <View style={styles.proteinRow}>
-        <AppText variant="subheadline">{value === null ? 'Agua · Sin registro' : 'Agua'}</AppText>
-        <AnimatedNumber empty={`—${goal}`} format={liters => `${formatLiters(liters)}${goal}`} testID="home-water-value" value={value} variant="headline" />
-      </View>
-      {target !== null ? (
-        <View style={{ marginTop: rhythm.proteinToBar }}>
-          <HomeBar gradient={gradient} color={tone} fraction={value === null ? 0 : target > 0 ? value / target : 1} height={5} testID="home-water-bar" track={band.track} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure, onRetry, today }: {
   balance: boolean; band: BandColors; colors: { primary: string }; date: string; fresh: boolean; n: NutritionData; now?: number; onConfigure: () => void; onRetry: () => void; today: HomeResource<HistoryDay>;
 }) {
   const { isDark } = useOwnlevelTheme();
   const tones = nutritionIndicatorStops(isDark);
-  const gradient = (key: keyof typeof tones) => `linear-gradient(to right, ${tones[key].join(', ')})`;
   const { band: rhythm } = useHomeLayout();
   const [remaining, setRemaining] = useState(false);
   const reduceMotion = useReduceMotion();
@@ -246,16 +215,11 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
   const target = n.calorieTarget;
   const over = target !== null && n.calories > target;
   const consumed = formatInteger(n.calories);
-  const proteinTarget = n.proteinTargetG;
-  const protein = formatDecimal(Math.round(n.proteinG));
   const left = target === null || noCalories ? null : { label: over ? 'de más' : 'restantes', value: formatInteger(Math.abs(target - n.calories)) };
   const calorieLabel = remaining && left ? over ? 'Calorías por encima del objetivo' : 'Calorías restantes' : 'Calorías consumidas';
-  const proteinOver = proteinTarget !== null && n.proteinG > proteinTarget;
-  const proteinLeft = proteinTarget === null ? null : formatDecimal(Math.round(Math.abs(proteinTarget - n.proteinG)));
-  const proteinLabel = remaining && proteinTarget !== null ? proteinOver ? 'Proteína por encima' : 'Proteína restante' : 'Proteína';
-  const canToggle = left !== null || (proteinTarget !== null && !noProtein);
+  const canToggle = left !== null;
   const toggle = () => setRemaining(value => !value);
-  const hint = remaining ? 'Tocá para ver calorías y proteína consumidas' : 'Tocá para ver calorías y proteína restantes';
+  const hint = remaining ? 'Tocá para ver las calorías consumidas' : 'Tocá para ver las calorías restantes';
   return (
     <View>
       <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
@@ -275,7 +239,7 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
       </PressFeedback>
       <View style={{ marginTop: rhythm.caloriesToBar }}>
         {target !== null ? (
-          <HomeBar gradient={gradient('calories')} color={tones.calories[1]} fraction={noCalories ? 0 : target > 0 ? n.calories / target : 1} height={8} testID="home-calorie-bar" track={band.track} />
+          <HomeBar gradient={`linear-gradient(to right, ${tones.calories.join(', ')})`} color={tones.calories[1]} fraction={noCalories ? 0 : target > 0 ? n.calories / target : 1} height={8} testID="home-calorie-bar" track={band.track} />
         ) : (
           <PressFeedback variant="text" accessibilityRole="button" hitSlop={8} onPress={onConfigure} style={styles.link}>
             <AppText style={{ color: colors.primary }} variant="subheadline">Configurá tu objetivo de calorías</AppText>
@@ -283,31 +247,6 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
           </PressFeedback>
         )}
       </View>
-      <View style={{ marginTop: rhythm.barToProtein }}>
-        <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
-          accessibilityLabel={noProtein ? `Proteína: sin registro${proteinTarget !== null ? `, objetivo ${formatDecimal(proteinTarget)} g` : ''}` : `${proteinLabel}: ${remaining && proteinLeft !== null ? proteinLeft : protein}${proteinTarget !== null ? ` de ${formatDecimal(proteinTarget)} g` : ' g'}`} testID="home-protein">
-          <View style={styles.proteinRow}>
-            {noProtein ? <>
-              <AppText variant="subheadline">Proteína</AppText>
-              <AppText numeric testID="home-protein-value" variant="headline">{proteinTarget !== null ? `— / ${formatDecimal(proteinTarget)} g` : '—'}</AppText>
-            </> : <>
-              <NutritionSwitchText alternate={proteinTarget !== null ? proteinOver ? 'Proteína por encima' : 'Proteína restante' : 'Proteína'}
-                progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-protein-label" value="Proteína" variant="subheadline" />
-              <CountingSwitch alternate={proteinTarget === null ? null : Math.sign(proteinTarget - n.proteinG) * Math.round(Math.abs(proteinTarget - n.proteinG))}
-                format={grams => proteinTarget !== null ? `${formatDecimal(grams)} / ${formatDecimal(proteinTarget)} g` : `${formatDecimal(grams)} g`}
-                direction={proteinTarget !== null && Math.abs(proteinTarget - n.proteinG) < n.proteinG ? -1 : 1}
-                progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-protein-value"
-                value={Math.round(n.proteinG)} variant="headline" />
-            </>}
-          </View>
-        </PressFeedback>
-        {proteinTarget !== null ? (
-          <View style={{ marginTop: rhythm.proteinToBar }}>
-            <HomeBar gradient={gradient('protein')} color={tones.protein[1]} fraction={noProtein ? 0 : proteinTarget > 0 ? n.proteinG / proteinTarget : 1} height={5} testID="home-protein-bar" track={band.track} />
-          </View>
-        ) : null}
-      </View>
-      <Water band={band} gradient={gradient('protein')} target={n.waterTargetL} tone={tones.protein[1]} value={n.waterL} />
       {balance ? <Balance partial={(missing.calories ?? 0) > 0} value={noCalories ? null : n.energyBalanceKcal} /> : null}
       <Legend band={band} carbsG={empty ? null : dayNutrient(today, date, 'carbsG')} complete={summary !== null && partial === null} fatG={empty ? null : dayNutrient(today, date, 'fatG')} proteinG={noProtein ? null : n.proteinG} />
       {partial ? <AppText muted numeric style={styles.note} testID="home-nutrition-partial" variant="footnote">{partial}</AppText> : null}
@@ -324,5 +263,5 @@ const styles = StyleSheet.create({
   legendItem: { flex: 1, gap: 2, minWidth: 0 },
   link: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 2, minHeight: 44 },
   note: { marginTop: spacing.sm },
-  proteinRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', minHeight: 44 },
+  balanceRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', minHeight: 44 },
 });

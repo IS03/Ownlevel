@@ -14,7 +14,9 @@ Cómo quedó el tramo 1:
 
 - **Ahora** (`apps/mobile/src/home/home-now.tsx`): sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica. Los dos niveles de plan salen de `dayType` (tramo 3), pero el servidor todavía no tiene una fuente que los declare: no se muestran. Con el día abierto dice «Hasta ahora».
 - **Desactivar Ahora:** en el tramo 1 dependía de `HOME_NOW_ROW_ENABLED`; el tramo 2 lo reemplazó por el interruptor del usuario (D3). Apagada, vuelve el bloque anterior.
-- **Agua:** solo lectura. Sin registro, cero, sin objetivo y sobre el objetivo se distinguen.
+- **Agua: retirada de Nutrición por decisión del PO, 24/12/2026** ([#887](https://github.com/IS03/Ownlevel/issues/887), [#889](https://github.com/IS03/Ownlevel/issues/889)). Queda una sola vez en Inicio, como métrica del módulo Métricas.
+- **Nutrición compacta (24/12/2026):** calorías con su barra y una sola fila de macros. El objetivo de proteína se ve en Nutrición.
+- **Arrancar rutina (24/12/2026):** cuando no hay nada en curso, hecho ni planificado, «Ahora» es el botón champagne de antes de #862, sin título ([#886](https://github.com/IS03/Ownlevel/issues/886)). Las demás prioridades siguen como fila.
 - **Grupos musculares:** series completas de trabajo por grupo, sin juicio de volumen ni recuperación.
 - **Vacío:** `/home` manda `0` en calorías y proteína tanto para un cero real como para un total desconocido. Inicio lo resuelve con la cantidad de comidas y con la lectura del día que ya tenía. El tramo 2 amplió el contrato: `/home` manda cuántas comidas no tienen el dato. Contra un servidor anterior, y con la lectura del día fallida, todavía puede verse 0.
 - **Tira semanal (D8):** sin cambios; queda para después, con paridad comprobada.
@@ -76,7 +78,7 @@ Informe «OWNLEVEL Inicio 2.0», 11 páginas, 3 alternativas, 5 bocetos y 20 opo
 
 | # | Oportunidad | Clase original | Restricción |
 |---|---|---|---|
-|1|Agua bajo proteína|Visual|Dato /home, unidades, ausencia/objetivo nulo y sobreobjetivo, no duplicar carga rápida ni alterar #727.|
+|1|Agua bajo proteína (**retirada por el PO, 24/12/2026**)|Visual|Dato /home, unidades, ausencia/objetivo nulo y sobreobjetivo, no duplicar carga rápida ni alterar #727.|
 |2|Fila Ahora|Visual|Una sola acción prioritaria, sesión activa > completado hoy > planificación confirmada > descanso confirmado > acción genérica; no ofrecer repetir rutina como pendiente tras entrenar. Sin rutina asignada, abrir selector; no inventar próxima rutina/horario. Peso opcional solo con preferencia/recencia acreditadas, no presión.|
 |3|Grupos musculares de semana|Visual|Datos /home, unidad real, no volumen óptimo ni recuperación; coordinar Entrenamiento 2.0.|
 |4|Regla de vacío|Visual|Sin registro, cero válido, parcial, error, caché con antigüedad diferenciados.|

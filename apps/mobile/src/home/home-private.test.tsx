@@ -64,7 +64,7 @@ const report = ((): NutritionReport => {
 
 const BODY_FIGURES = ['78,4', '83,6', '77,9', '76,8', '91,3'];
 // Calories and target, what is left, macros and their shares, the balance, custom kcal metrics, and the week's averages and days.
-const CALORIE_FIGURES = ['1.847', '2.613', '766', '127', '163', '36', '218', '56', '739', '317', '43', '294', '1.973', '131', '223', '61', '1.901', '1.902', '1.903', '1.904', '1.905', '1.906'];
+const CALORIE_FIGURES = ['1.847', '2.613', '766', '127', '218', '56', '739', '317', '43', '294', '1.973', '131', '223', '61', '1.901', '1.902', '1.903', '1.904', '1.905', '1.906'];
 const LABELS = ['accessibilityLabel', 'accessibilityHint', 'accessibilityValue', 'accessibilityActions', 'aria-label', 'aria-valuetext'];
 
 /** Everything a person or a screen reader can get out of the tree, hidden pages included: texts, labels, values and drawn proportions. */
@@ -121,7 +121,6 @@ describe('Private mode: the leak gate', () => {
     expect(view.queryByTestId('home-register-ring-fasting-base')).toBeNull();
     expect(view.queryByTestId('home-register-ring-snack-base')).toBeNull();
     // What it does not cover is still there.
-    expect(text).toContain('Agua: 2,25 L, objetivo 3 L');
     expect(has(text, '54')).toBe(true);
   });
   it('covers a kept reading a refresh could not renew', () => {
@@ -191,7 +190,7 @@ describe('Density', () => {
     expect(fonts(compact)).toEqual(fonts(comfortable));
     expect(exposed(compact).text).toBe(exposed(comfortable).text);
     expect(style(compact, 'home-calories').minHeight).toBe(44);
-    for (const id of ['home-progress-records', 'home-progress-weight', 'home-now-start']) expect(style(compact, id).paddingVertical).toBe(0);
+    for (const id of ['home-progress-records', 'home-progress-weight']) expect(style(compact, id).paddingVertical).toBe(0);
   });
   it('large text always uses Cómoda', () => {
     mockFontScale = 1.6;
