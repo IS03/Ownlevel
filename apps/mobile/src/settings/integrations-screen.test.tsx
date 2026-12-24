@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { AccessibilityInfo, Share, StyleSheet, type ShareAction } from 'react-native';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { INTEGRATION_CATALOG, type IntegrationActionId } from '@/integrations/catalog';
 import { classifyExternalUrl } from '@/integrations/link';
@@ -11,6 +12,8 @@ import { IntegrationsSettingsScreen } from './integrations-screen';
 let mockUser: string | null = 'owner';
 let mockVariant: 'development' | 'daily' = 'development';
 let mockFontScale = 1;
+const mockCopy = jest.fn<(text: string) => void>();
+jest.mock('@/platform/clipboard', () => ({ copyText: (text: string) => mockCopy(text) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
   default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
@@ -28,12 +31,12 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 const ids = Object.keys(INTEGRATION_CATALOG) as IntegrationActionId[];
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, right: 0, bottom: 34, left: 0 } };
 const element = (showQuickActions?: boolean) => (
-  <OwnlevelThemeProvider initialMode="light">
+  <SafeAreaProvider initialMetrics={metrics}><OwnlevelThemeProvider initialMode="light">
     <IntegrationsSettingsScreen {...(showQuickActions === undefined ? {} : { showQuickActions })} />
-  </OwnlevelThemeProvider>
+  </OwnlevelThemeProvider></SafeAreaProvider>
 );
-const share = jest.spyOn(Share, 'share');
 const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
 
 beforeEach(async () => {
@@ -43,73 +46,70 @@ beforeEach(async () => {
   mockUser = 'owner';
   mockVariant = 'development';
   mockFontScale = 1;
-  share.mockResolvedValue({ action: 'sharedAction' } as ShareAction);
   announce.mockImplementation(() => undefined);
 });
 
 describe('Ajustes › Integraciones', () => {
-  it('lists the ten catalog actions, each with what it opens and that it saves nothing by itself', () => {
+  it('lists the ten catalog actions by name, in a card per part of the app, with no text of their own', () => {
     const view = render(element());
     expect(ids).toHaveLength(10);
-    for (const id of ids) {
-      const row = within(view.getByTestId(`integration-action-${id}`));
-      expect(row.getByText(INTEGRATION_CATALOG[id].navigation === 'form'
-        ? /^Abre .+ No guarda nada solo: confirmás vos\.$/
-        : /^Abre .+ Solo abre, no guarda nada\.$/)).toBeTruthy();
-    }
-    expect(view.getByText('Registrar comida')).toBeTruthy();
-    expect(view.getByText('Abre Nutrición con el menú para agregar. No guarda nada solo: confirmás vos.')).toBeTruthy();
-    expect(view.getByText('Abre el entrenamiento que tengas en curso. Solo abre, no guarda nada.')).toBeTruthy();
-  });
-
-  it('groups them by domain, under headers', () => {
-    const view = render(element());
-    for (const domain of ['Entrenar', 'Nutrición', 'Métricas', 'Cuerpo']) {
-      expect(view.getByRole('header', { name: domain })).toBeTruthy();
-    }
-  });
-
-  it('explains «Abrir URL» and promises nothing about Siri or Spotlight', () => {
-    const view = render(element());
-    expect(view.getByText(/agregá la acción «Abrir direcciones URL»\. La encontrás buscando «Abrir URL»/)).toBeTruthy();
+    for (const id of ids) expect(within(view.getByTestId(`integration-action-${id}`)).getAllByText(/./u)).toHaveLength(1);
+    for (const domain of ['Entrenar', 'Nutrición', 'Métricas', 'Cuerpo']) expect(view.getByRole('header', { name: domain })).toBeTruthy();
+    expect(view.getAllByText(/No guarda nada solo: confirmás vos/u)).toHaveLength(1);
+    expect(view.getByText('Los enlaces solo funcionan con tu sesión iniciada.')).toBeTruthy();
     expect(view.queryByText(/Siri|Spotlight|Widget|Centro de control|Actividad de integraciones/i)).toBeNull();
+    // The ten actions and the row with the steps; nothing shares.
+    expect(view.getAllByRole('button')).toHaveLength(11);
+    expect(view.queryByLabelText(/Compartir/u)).toBeNull();
   });
 
-  it('shows the fixed security text, without controls', () => {
+  it('«Cómo usarlo en Atajos» opens the steps in a sheet', () => {
     const view = render(element());
-    expect(view.getByText('Para usar un enlace tenés que tener la sesión iniciada.')).toBeTruthy();
-    expect(view.getByText('Un enlace nunca guarda datos: abre la app y confirmás vos.')).toBeTruthy();
-    expect(view.getByText('Otra cuenta no hereda tus acciones.')).toBeTruthy();
-    expect(view.queryAllByRole('switch')).toHaveLength(0);
-    // The only controls on the screen are the ten share buttons.
-    expect(view.getAllByRole('button')).toHaveLength(10);
+    expect(view.queryByText(/«Abrir direcciones URL»/u)).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Cómo usarlo en Atajos' }));
+    expect(view.getByTestId('integrations-how-to')).toBeTruthy();
+    expect(view.getByText(/agregá «Abrir direcciones URL»\. La encontrás buscando «Abrir URL»/u)).toBeTruthy();
   });
 
   describe.each<['development' | 'daily', string]>([['development', 'ownlevel-dev'], ['daily', 'ownlevel-daily']])('%s build', (variant, scheme) => {
-    it.each(ids)(`shares ${scheme}://i/%s, which the F2.1 gate accepts as that action`, async id => {
+    it.each(ids)(`copies ${scheme}://i/%s, which the F2.1 gate accepts as that action`, id => {
       mockVariant = variant;
       const view = render(element());
-      const row = within(view.getByTestId(`integration-action-${id}`));
-      await act(async () => { fireEvent.press(row.getByRole('button', { name: /^Compartir enlace de / })); });
-      expect(share).toHaveBeenCalledTimes(1);
-      expect(share).toHaveBeenCalledWith({ url: `${scheme}://i/${id}` });
+      fireEvent.press(view.getByTestId(`integration-action-${id}`));
+      expect(mockCopy.mock.calls).toEqual([[`${scheme}://i/${id}`]]);
       expect(classifyExternalUrl(`${scheme}://i/${id}`, { scheme, today: '2026-12-17', devClient: false }))
         .toEqual({ kind: 'action', action: id, params: {} });
     });
   });
 
-  it('a share that fails says so under its action, and announces it', async () => {
-    share.mockRejectedValueOnce(new Error('no sheet'));
-    const view = render(element());
-    await act(async () => { fireEvent.press(view.getByLabelText('Compartir enlace de Registrar peso')); });
-    expect(within(view.getByTestId('integration-action-weight.log')).getByText('No pudimos abrir Compartir. Probá de nuevo.')).toBeTruthy();
-    expect(announce).toHaveBeenCalledWith('No pudimos abrir Compartir. Probá de nuevo.');
+  it('says «Enlace copiado», aloud too and again for the next link, and it goes away', () => {
+    jest.useFakeTimers();
+    try {
+      const view = render(element());
+      fireEvent.press(view.getByRole('button', { name: 'Registrar peso' }));
+      expect(view.getByText('Enlace copiado')).toBeTruthy();
+      act(() => { jest.advanceTimersByTime(1500); });
+      fireEvent.press(view.getByRole('button', { name: 'Registrar agua' }));
+      expect(announce.mock.calls).toEqual([['Enlace copiado'], ['Enlace copiado']]);
+      act(() => { jest.advanceTimersByTime(1500); });
+      expect(view.getByText('Enlace copiado')).toBeTruthy();
+      act(() => { jest.advanceTimersByTime(1000); });
+      expect(view.queryByText('Enlace copiado')).toBeNull();
+    } finally { jest.useRealTimers(); }
   });
 
-  it('VoiceOver reads each action as one sentence, then its share button with the action name', () => {
+  it('a copy that fails never says it was copied', () => {
+    mockCopy.mockImplementationOnce(() => { throw new Error('no clipboard'); });
     const view = render(element());
-    expect(view.getByLabelText('Registrar peso. Abre la hoja de peso. No guarda nada solo: confirmás vos.')).toBeTruthy();
-    expect(view.getByRole('button', { name: 'Compartir enlace de Registrar peso' })).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Registrar peso' }));
+    expect(view.queryByText('Enlace copiado')).toBeNull();
+    expect(announce).toHaveBeenCalledWith('No pudimos copiar el enlace. Probá de nuevo.');
+  });
+
+  it.each(['light', 'dark'] as const)('%s, large text: every name is whole', theme => {
+    mockFontScale = 2;
+    const view = render(<OwnlevelThemeProvider initialMode={theme}><IntegrationsSettingsScreen /></OwnlevelThemeProvider>);
+    expect(view.getByText('Continuar entrenamiento').props.numberOfLines).toBeUndefined();
   });
 
   it('does not show quick actions until F2.2b', () => {
