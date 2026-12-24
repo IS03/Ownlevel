@@ -14,6 +14,8 @@ import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useFocusedRead } from '@/training/use-read';
 import { averageText, fetchMuscleWeek, muscleRows, muscleWeek, rowSpoken, weekNote, weekSummary, type MuscleRow, type WeekChoice } from './muscle-week';
 import { useProgressRange } from './progress-range-context';
+import { useWeeklyGoal, WEEKLY_GOAL_UNSAVED } from './weekly-goal';
+import { WeeklyGoalMenu } from './weekly-goal-menu';
 
 const UNAVAILABLE = { status: 'unavailable' as const, reason: 'network' as const, meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const } };
 const WEEKS: { value: WeekChoice; label: string }[] = [{ value: 'current', label: 'Esta semana' }, { value: 'previous', label: 'Semana pasada' }];
@@ -32,6 +34,7 @@ export function MusclesScreen() {
   const loadWeek = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchMuscleWeek(c, week, signal), [week]);
   const sets = useCachedRead(client, 'training', `muscle-week|${week.range.start}`, loadWeek, { keepPrevious: true, previousScope: 'muscle-week' });
   const reading = sets.data ?? null;
+  const goal = useWeeklyGoal();
   const retry = () => { void exercises.reload(); void sets.refresh(); };
   const rows = exercises.state.status === 'ready' ? muscleRows(exercises.state.data, reading, today) : [];
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
@@ -50,13 +53,17 @@ export function MusclesScreen() {
             : <BlockError message={reading ? 'No se pudo actualizar. Mostramos la última lectura confirmada.' : 'No pudimos leer las series de la semana.'} onRetry={() => void sets.refresh()} testID="muscles-week-error" />}
           <PreviousReading active={sets.isPrevious} label="Cargando la semana elegida">
             {reading ? <View style={styles.summary} testID="muscles-week">
-              <AppText numeric variant="headline">{weekSummary(reading)}</AppText>
+              <AppText numeric variant="headline">{weekSummary(reading, goal?.goal)}</AppText>
               <AppText muted numeric variant="footnote">{weekNote(reading, today)}</AppText>
             </View> : null}
             <View testID="muscles-list">{rows.map((row, index) => <Row key={row.key} row={row} first={index === 0} stacked={fontScale > 1.3} />)}</View>
             {reading?.cardio ? <AppText muted variant="footnote">El total incluye tu cardio.</AppText> : null}
           </PreviousReading>
-          <LinkRow label="Ver detalle" accessibilityHint="Abre Entrenamiento en la misma semana" onPress={openDetail} testID="muscles-detail" />
+          <View>
+            {choice === 'current' && goal ? <WeeklyGoalMenu setting={goal} /> : null}
+            {choice === 'current' && goal?.unsaved ? <AppText muted variant="footnote">{WEEKLY_GOAL_UNSAVED}</AppText> : null}
+            <LinkRow label="Ver detalle" accessibilityHint="Abre Entrenamiento en la misma semana" onPress={openDetail} testID="muscles-detail" />
+          </View>
         </>}
   </ScrollScreen></ScrollHeaderScreen>;
 }

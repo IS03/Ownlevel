@@ -14,6 +14,9 @@ import { training } from './training-fixture.test-helper';
 
 const TODAY = '2026-12-24', MONDAY = '2026-12-21';
 const mockPush = jest.fn();
+let mockGoal: { goal: number | null; label: string; choices: []; unsaved: boolean } | null = null;
+jest.mock('./weekly-goal', () => ({ WEEKLY_GOAL_UNSAVED: 'No guardado', useWeeklyGoal: () => mockGoal }));
+jest.mock('./weekly-goal-menu', () => jest.requireActual('./weekly-goal-menu.tsx'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }), useFocusEffect: (callback: () => void | (() => void)) => { jest.requireActual<typeof import('react')>('react').useEffect(callback, [callback]); } }));
 jest.mock('@/platform/haptics', () => ({ triggerMetricHaptic: jest.fn(), haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
@@ -82,6 +85,12 @@ describe('the summary line', () => {
   it('a missing duration is said, never a partial total', () => {
     expect(weekSummary(reading({ minutes: 100, average: null }))).toBe('3 sesiones · 48 series · Duración incompleta');
   });
+  it('the goal goes beside the sessions, reached, passed or not; never on a closed week', () => {
+    expect(weekSummary(reading(), 4)).toBe('3 sesiones · objetivo 4 · 48 series · 2 h 30 min');
+    expect(weekSummary(reading({ sessions: 5 }), 4)).toBe('5 sesiones · objetivo 4 · 48 series · 2 h 30 min');
+    expect(weekSummary(reading({ sessions: 0, sets: 0, minutes: 0 }), 4)).toBe('0 sesiones · objetivo 4 · 0 series');
+    expect(weekSummary(reading({}, undefined, 'previous'), 4)).toBe('3 sesiones · 48 series · 2 h 30 min');
+  });
   it('a closed week says its dates', () => { expect(weekNote(reading({}, ['2026-11-17'], 'previous'), TODAY)).toBe('14–20 dic'); });
 });
 
@@ -133,7 +142,7 @@ async function open() {
 let week: (path: string) => unknown;
 describe('Progreso › Músculos', () => {
   beforeEach(() => {
-    mockFontScale = 1; jest.clearAllMocks(); clearConfirmedReads(mockClient);
+    mockFontScale = 1; mockGoal = null; jest.clearAllMocks(); clearConfirmedReads(mockClient);
     week = path => ok(path.includes('from=2026-12-21') ? answer('current') : answer('previous', { sessions: 4, sets: 60, minutes: 60 }));
     mockRead.mockReset().mockImplementation(async ({ path }) => path.includes('/history/exercises') ? ok(EXERCISES)
       : path.includes('/history/days') ? ok({ month: path.slice(-7), days: [day(`${path.slice(-7)}-17`), day(`${path.slice(-7)}-24`)] }) : week(path));
@@ -154,6 +163,13 @@ describe('Progreso › Músculos', () => {
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/progress/trends/training');
     const range = mockRange.mock.lastCall![0];
     expect([range.unit, progressRange(range, TODAY)]).toEqual(['week', { start: '2026-12-14', end: '2026-12-20' }]);
+  });
+  it('«Objetivo semanal» belongs to the open week: row and number leave with it', async () => {
+    mockGoal = { goal: 4, label: '4', choices: [], unsaved: false };
+    const view = await open();
+    expect(view.getByText('3 sesiones · objetivo 4 · 48 series · 2 h 30 min')).toBeTruthy(); expect(view.getByLabelText('Objetivo semanal: 4 sesiones')).toBeTruthy();
+    fireEvent.press(view.getByText('Semana pasada')); await flush();
+    expect(view.getByText('4 sesiones · 60 series · 1 h')).toBeTruthy(); expect(view.queryByText(/objetivo/iu)).toBeNull();
   });
   it('a failed week says so and can be asked again; the last time stays and nothing reads zero', async () => {
     week = () => down();
