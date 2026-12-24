@@ -679,6 +679,9 @@ describe('Native Nutrition day', () => {
     fireEvent.press(view.getByTestId('nutrition-week-2026-10-01'));
     await view.findByText('Sin comidas registradas');
     expect(view.getByText('Las métricas de esta fecha no están disponibles. Deslizá para reintentar.')).toBeTruthy();
+    // #894: nothing eaten on record is not a 2.200 kcal deficit.
+    expect(view.getByRole('button', { name: /^Balance: Sin dato\./ })).toBeTruthy();
+    expect(view.queryByText(/↘/)).toBeNull();
     fireEvent.press(view.getByTestId('nutrition-week-2026-09-30'));
     await waitFor(() => expect(view.getByText('No pudimos cargar este día')).toBeTruthy());
     expect(view.queryByText('Sin comidas registradas')).toBeNull();

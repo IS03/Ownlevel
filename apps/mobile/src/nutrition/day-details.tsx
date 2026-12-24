@@ -8,7 +8,7 @@ import type {
 import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { canWriteDay } from './day-write-model';
 import { number } from './day-format';
-import { nutrientReading } from './day-home-model';
+import { dayBalance, nutrientReading } from './day-home-model';
 
 export type DayContextField = 'target' | 'expenditure';
 /** Opens the day's context editor focused on `field`. It never writes: saving needs the editor's own Guardar. */
@@ -237,7 +237,7 @@ export function NutritionDayDetails({
     expenditure = n?.context.expenditureKcal ?? null,
     target = n?.context.calorieTarget ?? null;
   const scale = Math.max(1, intake ?? 0, expenditure ?? 0, target ?? 0);
-  const balance = intake === null ? null : (n?.context.energyBalanceKcal ?? null);
+  const balance = n ? dayBalance(n) : null;
   const shownBalance =
     balance === null
       ? '—'
