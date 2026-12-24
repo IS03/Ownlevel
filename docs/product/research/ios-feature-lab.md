@@ -1,5 +1,7 @@
 # Laboratorio de funcionalidades iOS — Duet
 
+**Descartado entero por el PO el 24/12/2026.** Se conserva como historia; nada de este documento está pendiente de ejecución.
+
 ## Prioridad futura ratificada — R2/N2, 14/12/2026
 
 Idea 7 (Lugares de entrenamiento) será parte del primer bloque de evolución del banco junto con Entrenamiento 2.0, después de F1–F5. Las otras ideas permanecen sin orden de ejecución asignado; sus prioridades internas son candidatas. N2 ratifica navegación/formulario precompletado primero para idea 1, escritura directa solo fiable y autenticada. No altera D1–D11, ni amplía #723/F2 automáticamente. [Registro de decisiones](../decisions-2026-12-14.md).
