@@ -36,11 +36,11 @@ function formatLoad(value: number) {
   const [whole, decimal] = String(Math.round(value * 100) / 100).split('.');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimal ? `,${decimal}` : '');
 }
-/** The record load counts up from the previous best; whole steps (or half steps for decimal loads) read as real marks. */
-function RecordMark({ from, to, unit, reps, color, still }: { from: number; to: number; unit: string; reps: number; color: string; still: boolean }) {
+/** The record counts up from the previous mark; whole steps (or half steps for decimal loads) read as real marks. With `load`, the reps count. */
+function RecordMark({ from, to, unit, reps, load, color, still }: { from: number; to: number; unit: string; reps: number; load?: number; color: string; still: boolean }) {
   const whole = Number.isInteger(from) && Number.isInteger(to);
   const mark = (value: number) => value === to || value === from ? value : whole ? Math.round(value) : Math.round(value * 2) / 2;
-  return <AnimatedNumber value={to} places={whole ? 0 : 1} countFrom={still ? undefined : from} delay={220} format={value => `${formatLoad(mark(value))} ${unit} × ${reps}`}
+  return <AnimatedNumber value={to} places={whole ? 0 : 1} countFrom={still ? undefined : from} delay={220} format={value => load === undefined ? `${formatLoad(mark(value))} ${unit} × ${reps}` : `${formatLoad(load)} ${unit} × ${mark(value)}`}
     variant="largeTitle" style={{ color }} testID="post-workout-mark" />;
 }
 

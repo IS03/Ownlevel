@@ -5,6 +5,7 @@ import { loadTrainingRecordsData, trainingRecordsSource, type TrainingRecordsRea
 
 const MIGRATION = "supabase/migrations/20261030235611_training_records_read_expand.sql";
 const MIGRATION_V3 = "supabase/migrations/20261127091954_training_records_work_sets_expand.sql";
+const MIGRATION_V4 = "supabase/migrations/20261224230000_training_records_unregistered_variant_expand.sql";
 const MIGRATION_V2 = "supabase/migrations/20261110222214_training_records_read_v2_expand.sql";
 const read: TrainingRecordsRead = {
   sessions: [{ id: "s1", day_log_id: "d1", status: "completed", started_at: "2026-09-10T10:00:00Z", ended_at: "2026-09-10T11:00:00Z",
@@ -56,7 +57,7 @@ describe("Home's records read", () => {
   it("calls the RPC from the window's first day", async () => {
     const { context, supabase, tables } = client({ data: read, error: null });
     const source = await loadTrainingRecordsData(context, "2026-09-01");
-    expect(supabase.rpc).toHaveBeenCalledWith("mobile_read_training_records_v3", { p_from: "2026-09-01" });
+    expect(supabase.rpc).toHaveBeenCalledWith("mobile_read_training_records_v4", { p_from: "2026-09-01" });
     expect(supabase.rpc).toHaveBeenCalledTimes(1);
     expect(tables).toEqual([]);
     expect(source.sessions).toHaveLength(2);
@@ -124,4 +125,18 @@ it("v3 excludes marked warmups on both sides of the record boundary without chan
   expect(sql).toContain("select auth.uid()");
   expect(sql).toContain("revoke all on function public.mobile_read_training_records_v3(date) from public, anon;");
   expect(sql).not.toMatch(/create(?: or replace)? function public\.mobile_read_training_records_v2/i);
+});
+
+it("v4 is v3 with the unrecorded variants in the older history: nothing else changes, and v3 stays as it was", () => {
+  const body = (path: string) => { const sql = readFileSync(path, "utf8"); return sql.slice(sql.indexOf("begin;")).split("\n").filter(line => !line.trim().startsWith("--")).join("\n"); };
+  const v3 = body(MIGRATION_V3), v4 = body(MIGRATION_V4);
+  const join = "join public.workout_session_exercise_configurations c on c.session_exercise_id = x.id and c.user_id = u";
+  expect(v4).toBe(v3.replaceAll("records_v3", "records_v4").replace(`  ${join} and c.kind is not null`, `  left ${join}`));
+  expect(v4).not.toContain("records_v3");
+  expect(readFileSync(MIGRATION_V4, "utf8")).toContain("drop function if exists public.mobile_read_training_records_v4(date);");
+});
+it("a history row without a variant reaches the analysis as «sin registrar», never as a known one", () => {
+  const source = trainingRecordsSource({ ...read, history: [{ exercise_id: "bench", weight_mode_snapshot: "Peso total", implement_snapshot: "Barra", configuration_kind: null, configuration_label: null, load: 70, reps: 5 }] }, "2026-09-01");
+  expect(source.sessionExercises[1]).toMatchObject({ id: "record-history-0", implement_snapshot: "Barra" });
+  expect(source.configurations!.has("record-history-0")).toBe(false);
 });

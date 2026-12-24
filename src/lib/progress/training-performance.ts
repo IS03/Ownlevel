@@ -1,5 +1,6 @@
 import { completedWorkSet } from "../phase2/training-set-kind";
 import { TRAINING_PROGRESS_METRICS } from "./analytics/catalog";
+import { trainingRecord } from "@/lib/mobile-api/training-record";
 import { weightModeStrategy } from "@/lib/mobile-api/weight-modes";
 import type { ProgressMetricSample, ProgressPeriodRange } from "./analytics/types";
 import { buildProgressComparison, type ProgressComparisonReport, type ProgressTemporalComparisonReference } from "./comparisons";
@@ -49,16 +50,19 @@ export type TrainingExercisePerformance = {
   weightMode: string | null;
   status: TrainingPerformanceStatus;
   reason: TrainingPerformanceReason;
-  signal: {
-    kind: TrainingPerformanceSignalKind;
-    description: string;
-    currentValue: number | null;
-    referenceValue: number | null;
-    contextValue: number | null;
-  } | null;
+  signal: TrainingPerformanceSignal | null;
   primarySampleSize: number;
   referenceSampleSize: number;
   isPersonalRecord: boolean;
+  /**
+   * The record of the period against everything before it (`trainingRecord`), whatever the comparison with the reference
+   * period says: it may exist with `insufficient_data`. When both exist, it is also the `signal`.
+   */
+  record: TrainingPerformanceSignal | null;
+};
+export type TrainingPerformanceSignal = {
+  kind: TrainingPerformanceSignalKind; description: string;
+  currentValue: number | null; referenceValue: number | null; contextValue: number | null;
 };
 
 export type TrainingPerformanceSummary = {
@@ -295,35 +299,20 @@ function directLoadSignal(
   return null;
 }
 
-function recordSignal(
-  primary: ComparableSet[],
-  historyBeforePrimary: ComparableSet[],
-  unit: "kg" | "lingotes",
-): TrainingExercisePerformance["signal"] {
-  if (!historyBeforePrimary.length) return null;
-  const primaryBest = maxBy(primary.filter((set) => set.load !== null && set.load > 0), (set) => set.load ?? 0);
-  const historicBest = maxBy(historyBeforePrimary.filter((set) => set.load !== null && set.load > 0), (set) => set.load ?? 0);
-  if (primaryBest && historicBest && primaryBest.load! > historicBest.load!) {
-    return {
-      kind: "new_best_weight",
-      description: `Nuevo mejor ${unit === "kg" ? "peso" : "registro"}: ${number(primaryBest.load!)} ${unit} × ${number(primaryBest.reps, 0)}`,
-      currentValue: primaryBest.load,
-      referenceValue: historicBest.load,
-      contextValue: primaryBest.reps,
-    };
-  }
-
-  const historicByLoad = new Map<number, number>();
-  for (const set of historyBeforePrimary) if (set.load !== null) historicByLoad.set(set.load, Math.max(historicByLoad.get(set.load) ?? 0, set.reps));
-  const records = primary.filter((set) => set.load !== null && historicByLoad.has(set.load) && set.reps > historicByLoad.get(set.load!)!);
-  const record = maxBy(records, (set) => set.load ?? 0);
+/** Progreso's wording of the shared record rule: the exercise's blocks in the period against everything before it. */
+function recordSignal(primary: ExerciseSnapshot[], history: ExerciseSnapshot[]): TrainingExercisePerformance["signal"] {
+  const block = (item: ExerciseSnapshot) => ({ mode: item.mode, implement: item.implement, configuration: item.configuration, sets: item.sets });
+  const record = trainingRecord(primary.map(block), history.map(block));
   if (!record) return null;
-  return {
+  const { mark, previous, unit } = record;
+  return record.kind === "weight" ? {
+    kind: "new_best_weight",
+    description: `Nuevo mejor ${unit === "kg" ? "peso" : "registro"}: ${number(mark.load)} ${unit} × ${number(mark.reps, 0)}`,
+    currentValue: mark.load, referenceValue: previous.load, contextValue: mark.reps,
+  } : {
     kind: "new_rep_record",
-    description: `Nuevo récord de reps: ${number(record.reps, 0)} con ${number(record.load!)} ${unit}`,
-    currentValue: record.reps,
-    referenceValue: historicByLoad.get(record.load!)!,
-    contextValue: record.load,
+    description: `Nuevo récord de reps: ${number(mark.reps, 0)} con ${number(mark.load)} ${unit}`,
+    currentValue: mark.reps, referenceValue: previous.reps, contextValue: mark.load,
   };
 }
 
@@ -371,15 +360,21 @@ function insufficient(snapshot: ExerciseSnapshot, reason: TrainingPerformanceRea
     primarySampleSize: snapshot.sets.length,
     referenceSampleSize,
     isPersonalRecord: false,
+    record: null,
   };
 }
 
 export function compareTrainingExercisePerformance(input: {
   primary: ExerciseSnapshot | null;
   reference: ExerciseSnapshot | null;
-  historyBeforePrimary?: ExerciseSnapshot | null;
+  /** The period's record, already resolved: it never depends on the reference period. */
+  record?: TrainingPerformanceSignal | null;
 }): TrainingExercisePerformance | null {
-  const { primary, reference } = input;
+  const record = input.record ?? null, result = comparePeriods(input.primary, input.reference, record);
+  return result && record ? { ...result, record, isPersonalRecord: true } : result;
+}
+
+function comparePeriods(primary: ExerciseSnapshot | null, reference: ExerciseSnapshot | null, record: TrainingPerformanceSignal | null): TrainingExercisePerformance | null {
   if (!primary && !reference) return null;
   if (!primary) return insufficient(reference!, "not_trained_in_primary", reference!.sets.length);
   if (!reference) return insufficient(primary, "new_exercise");
@@ -406,9 +401,6 @@ export function compareTrainingExercisePerformance(input: {
   if (!primarySets.length || !referenceSets.length) return insufficient(primary, "incomplete_sets", referenceSets.length);
 
   const unit = strategy === "unit_reps" ? "lingotes" : "kg";
-  const record = strategy === "load_reps" || strategy === "unit_reps"
-    ? recordSignal(primarySets, input.historyBeforePrimary?.sets.filter(validLoad) ?? [], unit)
-    : null;
   const direct = strategy === "load_reps" || strategy === "unit_reps"
     ? directLoadSignal(primarySets, referenceSets, unit)
     : simpleSignal(primarySets, referenceSets, strategy);
@@ -425,13 +417,15 @@ export function compareTrainingExercisePerformance(input: {
     signal: signal ?? { kind: "stable", description: "Sin cambio claro", currentValue: null, referenceValue: null, contextValue: null },
     primarySampleSize: primarySets.length,
     referenceSampleSize: referenceSets.length,
-    isPersonalRecord: record !== null,
+    isPersonalRecord: false,
+    record: null,
   };
 }
 
 /**
  * Same exercise and load semantics are not enough: the implement and the variant must be known and the same on both
- * sides. Unknown is never assumed equal to unknown (#402 §9.3, aligned with #367's strict comparator).
+ * sides. Unknown is never assumed equal to unknown (#402 §9.3, aligned with #367's strict comparator). The record rule
+ * has its own reading of an unrecorded variant (`trainingRecord`).
  */
 function executionContextIssue(primary: ExerciseSnapshot, reference: ExerciseSnapshot): TrainingPerformanceReason | null {
   if (primary.implement === MULTIPLE || reference.implement === MULTIPLE) return "different_implement";
@@ -441,13 +435,6 @@ function executionContextIssue(primary: ExerciseSnapshot, reference: ExerciseSna
   if (!primary.configuration || !reference.configuration) return "unknown_configuration";
   if (primary.configuration !== reference.configuration) return "different_configuration";
   return null;
-}
-
-/** History that may feed a personal record: the same mode, implement and known variant as the period's sessions. */
-function sameExecution(item: ExerciseSnapshot, primary: ExerciseSnapshot | null) {
-  return !!primary && item.normalizedMode === primary.normalizedMode
-    && !!item.implement && item.implement !== MULTIPLE && item.implement === primary.implement
-    && !!item.configuration && item.configuration !== MULTIPLE && item.configuration === primary.configuration;
 }
 
 function performanceSummary(exercises: TrainingExercisePerformance[]): TrainingPerformanceSummary {
@@ -497,14 +484,11 @@ export function buildTrainingPerformanceComparison(input: {
   const exerciseIds = new Set([...primary.keys(), ...reference.keys()]);
   const exercises = [...exerciseIds].flatMap((exerciseId) => {
     const primarySnapshot = mergeSnapshots(primary.get(exerciseId) ?? []);
-    // A record is only against earlier sessions done the same way: another implement or variant never counts.
-    const comparableHistory = (history.get(exerciseId) ?? []).filter((item) => (
-      item.sets.some((set) => set.date < input.primaryPeriod.start) && sameExecution(item, primarySnapshot)
-    ));
+    const earlier = (history.get(exerciseId) ?? []).filter((item) => item.sets.some((set) => set.date < input.primaryPeriod.start));
     const result = compareTrainingExercisePerformance({
       primary: primarySnapshot,
       reference: mergeSnapshots(reference.get(exerciseId) ?? []),
-      historyBeforePrimary: mergeSnapshots(comparableHistory),
+      record: recordSignal(primary.get(exerciseId) ?? [], earlier),
     });
     return result ? [result] : [];
   }).sort((left, right) => statusOrder[left.status] - statusOrder[right.status] || Number(right.isPersonalRecord) - Number(left.isPersonalRecord) || left.name.localeCompare(right.name, "es-AR"));
@@ -512,7 +496,9 @@ export function buildTrainingPerformanceComparison(input: {
     summary: performanceSummary(exercises),
     exercises,
     findings: exercises
-      .filter((item) => (item.status === "improved" || item.status === "declined") && item.signal)
+      .filter((item) => item.record || (item.status === "improved" || item.status === "declined") && item.signal)
+      // A record without a comparable reference period is still a finding: it carries its own text.
+      .map((item) => item.signal ? item : { ...item, signal: item.record })
       .sort((a, b) => Number(b.isPersonalRecord) - Number(a.isPersonalRecord) || statusOrder[a.status] - statusOrder[b.status])
       .slice(0, 3),
   };

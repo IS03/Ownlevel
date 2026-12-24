@@ -45,9 +45,9 @@ function comparison(value: unknown): value is SessionExerciseComparison {
   return object(p, ['sessionId', 'endedAt', 'sets']) && uuid(p.sessionId) && typeof p.endedAt === 'string' && !Number.isNaN(Date.parse(p.endedAt))
     && Array.isArray(p.sets) && p.sets.every(set => object(set, ['weightKg', 'reps']) && optional(set.weightKg, false) && optional(set.reps, true));
 }
-export function parseSessionSummary(value: unknown): SessionSummaryDto | undefined {
+export function parseSessionSummary(value: unknown, repRecords = false): SessionSummaryDto | undefined {
   if (!object(value, ['sessionId', 'volumeKg', 'highlights', 'exercises']) || !Array.isArray(value.exercises)) return;
-  if (!parseSessionHighlights({ sessionId: value.sessionId, volumeKg: value.volumeKg, highlights: value.highlights })) return;
+  if (!parseSessionHighlights({ sessionId: value.sessionId, volumeKg: value.volumeKg, highlights: value.highlights }, repRecords)) return;
   const ids = new Set<string>();
   for (const row of value.exercises) {
     if (!comparison(row) || ids.has(row.sessionExerciseId)) return;

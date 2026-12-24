@@ -11,8 +11,8 @@ import { sessionFeelings, type RevisitFeeling } from './session-revisit-model';
 export type PostWorkoutHero =
   | {
     kind: 'record'; title: string; name: string; mark: string; before: string; more: string | null;
-    /** For the count-up: the load goes from the previous best to the record, the reps stay. */
-    count: { from: number; to: number; unit: string; reps: number };
+    /** For the count-up: what beat the previous mark moves (the load, or the reps with the same load); the rest stays. */
+    count: { from: number; to: number; unit: string; reps: number; load?: number };
   }
   | { kind: 'improved'; title: string; count: string; names: string; rest: string | null };
 export type PostWorkoutRow = { id: string; kind: 'improvement' | 'added'; title: string; detail: string };
@@ -79,7 +79,9 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
     hero = { kind: 'record', title: records.length === 1 ? '¡Récord hoy!' : `¡${records.length} récords hoy!`, name: first.name, mark: markOf(first),
       before: `Antes: ${exerciseSetLabel({ actualWeightKg: first.previous.weightKg, actualReps: first.previous.reps }, first.weightMode)}.`,
       more: others.length === 1 ? `Y ${others[0].name} ${markOf(others[0])}.` : others.length ? `Y ${others.length} más: ${list(others.map(item => item.name))}.` : null,
-      count: { from: first.previous.weightKg, to: first.mark.weightKg, unit: first.weightMode === 'Lingotes (no kg)' ? 'placas' : 'kg', reps: first.mark.reps } };
+      count: { unit: first.weightMode === 'Lingotes (no kg)' ? 'placas' : 'kg', reps: first.mark.reps,
+        ...(first.mark.weightKg > first.previous.weightKg ? { from: first.previous.weightKg, to: first.mark.weightKg }
+          : { from: first.previous.reps, to: first.mark.reps, load: first.mark.weightKg }) } };
   } else if (improved.length) {
     const compared = (data?.exercises ?? []).filter(row => row.status === 'improved' || row.status === 'same' || row.status === 'declined');
     const restSame = compared.length > improved.length && compared.every(row => row.status !== 'declined');

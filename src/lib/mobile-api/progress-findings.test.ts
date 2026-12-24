@@ -14,8 +14,9 @@ describe('fixed editorial selection',()=>{
     expect(result.map(r=>r.id)).toEqual(['record:a','first-last:a','other-reference']);
   });
   it('limits to three and uses a fixed exercise identity order, without selecting the largest difference',()=>{
-    const performance=(id:string,value:number)=>({exerciseId:id,name:id,isPersonalRecord:true,primarySampleSize:1,
-      signal:{kind:'new_rep_record',description:String(value),currentValue:value,referenceValue:1,contextValue:60}} as TrainingExercisePerformance);
+    // No comparable reference period: the record is still a finding.
+    const performance=(id:string,value:number)=>({exerciseId:id,name:id,isPersonalRecord:true,primarySampleSize:1,status:'insufficient_data',signal:null,
+      record:{kind:'new_rep_record',description:String(value),currentValue:value,referenceValue:1,contextValue:60}} as TrainingExercisePerformance);
     const input = {period, inPeriod: null, nutrition: null,
       training: {general: {performance: {exercises: [performance('z',100), performance('a',2)]}}},
     } as unknown as Parameters<typeof progressEditorialFindings>[0];

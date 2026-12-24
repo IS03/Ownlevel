@@ -42,8 +42,8 @@ export function setsLine(sets: Pick<SessionDetailDto['exercises'][number]['paylo
   const unit = unitOf(mode);
   return `${parts.join(' · ')}${unit ? ` ${unit}` : ''}`;
 }
-function statusOf(row: SessionSummaryDto['exercises'][number] | undefined, record: { weightKg: number; mode: string } | undefined, mode: string | null): RevisitStatus | null {
-  if (record) return { kind: 'record', label: `récord ${number(record.weightKg)} ${isKgWeightMode(record.mode) ? 'kg' : 'placas'}` };
+function statusOf(row: SessionSummaryDto['exercises'][number] | undefined, record: { weightKg: number; reps: number | null; mode: string } | undefined, mode: string | null): RevisitStatus | null {
+  if (record) return { kind: 'record', label: record.reps !== null ? `récord ${plural(record.reps, 'rep', 'reps')}` : `récord ${number(record.weightKg)} ${isKgWeightMode(record.mode) ? 'kg' : 'placas'}` };
   if (!row) return null;
   if (row.status === 'first') return { kind: 'first', label: 'primera vez' };
   if (row.status === 'same') return { kind: 'same', label: '=' };
@@ -95,7 +95,7 @@ export function revisitModel(detail: SessionDetailDto, summary?: SessionSummaryD
       identity: [exercise.muscleGroupLabelSnapshot, exercise.implementSnapshot, mode].filter(Boolean).join(' · '),
       done: exercise.payload.sets.some(set => set.isCompleted), line: setsLine(exercise.payload.sets, mode),
       note: exercise.payload.notes.trim() || null,
-      status: statusOf(row, record ? { weightKg: record.mark.weightKg, mode: record.weightMode } : undefined, mode), sets,
+      status: statusOf(row, record ? { weightKg: record.mark.weightKg, reps: record.mark.weightKg > record.previous.weightKg ? null : record.mark.reps, mode: record.weightMode } : undefined, mode), sets,
     };
   }).sort((left, right) => Number(right.done) - Number(left.done));
 
