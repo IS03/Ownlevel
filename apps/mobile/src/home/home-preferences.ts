@@ -13,9 +13,7 @@ export type HomeMetricChoice = { order: readonly string[]; hidden: readonly stri
 export type HomePreferences = {
   order: readonly HomeModule[];
   hidden: readonly HomeModule[];
-  /** The contextual «Ahora» row (D3); off, today's training is the plain block. */
-  nowRow: boolean;
-  /** Estimated energy balance in Nutrición (D7). */
+  /** Estimated energy balance in Nutrición (D7); chosen in Ajustes › Nutrición. */
   balance: boolean;
   /** null: never chosen, so Inicio still shows every active metric in the order of Nutrición. */
   metrics: HomeMetricChoice | null;
@@ -26,7 +24,7 @@ export type HomePreferences = {
 };
 
 export const DEFAULT_HOME_PREFERENCES: HomePreferences = {
-  order: HOME_MODULES, hidden: [], nowRow: true, balance: false, metrics: null, density: 'comfortable', privateMode: false, privateCalories: false,
+  order: HOME_MODULES, hidden: [], balance: false, metrics: null, density: 'comfortable', privateMode: false, privateCalories: false,
 };
 
 const isModule = (value: unknown): value is HomeModule => HOME_MODULES.includes(value as HomeModule);
@@ -47,23 +45,19 @@ function normalizeOrder(value: unknown): HomeModule[] {
 /** Field by field: what is not a valid choice is the default, so nothing stored or half stored can hide a module by itself. */
 export function normalizeHomePreferences(value: unknown): HomePreferences {
   if (!record(value)) return DEFAULT_HOME_PREFERENCES;
-  const flag = (key: 'nowRow' | 'balance' | 'privateMode' | 'privateCalories') => typeof value[key] === 'boolean' ? value[key] : DEFAULT_HOME_PREFERENCES[key];
+  const flag = (key: 'balance' | 'privateMode' | 'privateCalories') => typeof value[key] === 'boolean' ? value[key] : DEFAULT_HOME_PREFERENCES[key];
   return {
     order: normalizeOrder(value.order), hidden: strings(value.hidden).filter(isModule),
-    nowRow: flag('nowRow'), balance: flag('balance'), privateMode: flag('privateMode'), privateCalories: flag('privateCalories'),
+    balance: flag('balance'), privateMode: flag('privateMode'), privateCalories: flag('privateCalories'),
     metrics: record(value.metrics) ? { order: strings(value.metrics.order), hidden: strings(value.metrics.hidden) } : null,
     density: value.density === 'compact' ? 'compact' : 'comfortable',
   };
 }
 
-function swap<T>(items: readonly T[], a: T, b: T): T[] {
-  return items.map(item => item === a ? b : item === b ? a : item);
-}
 const toggle = <T,>(items: readonly T[], item: T, included: boolean) => included ? [...items.filter(other => other !== item), item] : items.filter(other => other !== item);
 
-export function moveHomeModule(preferences: HomePreferences, module: HomeModule, offset: -1 | 1): HomePreferences {
-  const other = preferences.order[preferences.order.indexOf(module) + offset];
-  return other ? { ...preferences, order: swap(preferences.order, module, other) } : preferences;
+export function orderHomeModules(preferences: HomePreferences, order: readonly string[]): HomePreferences {
+  return { ...preferences, order: normalizeOrder(order) };
 }
 export function showHomeModule(preferences: HomePreferences, module: HomeModule, visible: boolean): HomePreferences {
   return { ...preferences, hidden: toggle(preferences.hidden, module, !visible) };
@@ -83,14 +77,15 @@ function placed(active: readonly { id: string }[], choice: HomeMetricChoice | nu
   const known = choice?.order ?? [];
   return { hidden: choice?.hidden ?? [], order: [...known, ...orderHomeMetrics(active, choice).map(metric => metric.id).filter(id => !known.includes(id))] };
 }
-export function moveHomeMetric(preferences: HomePreferences, active: readonly { id: string }[], id: string, offset: -1 | 1): HomePreferences {
-  const shown = orderHomeMetrics(active, preferences.metrics).map(metric => metric.id);
-  const other = shown.includes(id) ? shown[shown.indexOf(id) + offset] : undefined;
-  if (!other) return preferences;
-  const choice = placed(active, preferences.metrics);
-  return { ...preferences, metrics: { ...choice, order: swap(choice.order, id, other) } };
+/** The active metrics in the order the user dropped them; what is archived keeps its place among them. */
+export function placeHomeMetrics(preferences: HomePreferences, active: readonly { id: string }[], ids: readonly string[]): HomePreferences {
+  const choice = placed(active, preferences.metrics), next = ids.filter(id => choice.order.includes(id)), moved = new Set(next);
+  return { ...preferences, metrics: { ...choice, order: choice.order.map(id => moved.has(id) ? next.shift()! : id) } };
 }
 export function showHomeMetric(preferences: HomePreferences, active: readonly { id: string }[], id: string, visible: boolean): HomePreferences {
   const choice = placed(active, preferences.metrics);
   return { ...preferences, metrics: { ...choice, hidden: toggle(choice.hidden, id, !visible) } };
 }
+
+/** Back to how Inicio comes. The balance is chosen in Ajustes › Nutrición, so it stays. */
+export const resetHome = (preferences: HomePreferences): HomePreferences => ({ ...DEFAULT_HOME_PREFERENCES, balance: preferences.balance });

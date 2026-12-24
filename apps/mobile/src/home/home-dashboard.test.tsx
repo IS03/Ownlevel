@@ -11,7 +11,6 @@ import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
 import type { HomeTrainingWeek } from './home-data';
 import { calorieSplit } from './home-nutrition';
 import { registerMetrics } from './home-register';
-import { DEFAULT_HOME_PREFERENCES } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { homeProgressHabits, homeProgressBody, homeProgressRecords } from './home-test-fixtures';
 
@@ -142,44 +141,10 @@ describe('Home header', () => {
   });
 });
 
-// The block «Ahora» replaces; it comes back when that row is off (home-now.test.tsx covers the row).
-describe('Today\'s training without the «Ahora» row: states by priority, no gradients', () => {
-  it('active session first: routine row with minutes and exercises and a solid "Volver a la sesión"', () => {
-    const data = home();
-    data.training.activeSession = { status: 'ok', data: { id: 'act', name: 'Push', logDate: TODAY, startedAt: '2026-10-10T21:00:00.000Z',
-      exercisesCompleted: 3, totalExercises: 6, completedSets: 9, totalSets: 18, progressPercent: 50 } };
-    if (data.training.week.status === 'ok') data.training.week.data.todaySessions = [{ id: 'done', name: 'Pull', startedAt: '2026-10-10T11:00:00.000Z',
-      endedAt: '2026-10-10T12:00:00.000Z', durationMilliseconds: 3_600_000, exercisesCompleted: 4, completedSets: 12, status: 'completed' }];
-    const view = renderHome({ home: ready(data), preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } });
-    expect(view.getByText('Sesión en curso')).toBeTruthy();
-    expect(view.getByText('23 min · 3 de 6 ejercicios')).toBeTruthy();
-    expect(view.queryByText('Entrenaste hoy')).toBeNull();
-    expect(view.queryByTestId('home-hero-active')).toBeNull();
-    fireEvent.press(view.getByRole('button', { name: 'Push. 23 min · 3 de 6 ejercicios' }));
-    fireEvent.press(view.getByRole('button', { name: 'Volver a la sesión' }));
-    expect(view.onOpenSession.mock.calls).toEqual([['act'], ['act']]);
-  });
-
-  it('trained today: one row per session (oldest first) to its detail, and "+ Nueva sesión" opens the start sheet', () => {
-    const data = home();
-    if (data.training.week.status === 'ok') data.training.week.data.todaySessions = [
-      { id: 'late', name: 'Push', startedAt: '2026-10-10T18:00:00.000Z', endedAt: '2026-10-10T18:55:00.000Z', durationMilliseconds: 55 * 60_000, exercisesCompleted: 6, completedSets: 18, status: 'completed' },
-      { id: 'early', name: 'Movilidad', startedAt: '2026-10-10T10:00:00.000Z', endedAt: '2026-10-10T10:20:00.000Z', durationMilliseconds: 20 * 60_000, exercisesCompleted: 3, completedSets: 6, status: 'completed' },
-    ];
-    const view = renderHome({ home: ready(data), preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } });
-    expect(view.getByRole('header', { name: 'Entrenaste hoy' })).toBeTruthy();
-    const rows = within(view.getByTestId('home-trained-today')).getAllByRole('button').map(button => button.props.accessibilityLabel);
-    expect(rows).toEqual(['Movilidad. 20 min · 6 series', 'Push. 55 min · 18 series', '+ Nueva sesión']);
-    fireEvent.press(view.getByRole('button', { name: 'Push. 55 min · 18 series' }));
-    fireEvent.press(view.getByRole('button', { name: 'Movilidad. 20 min · 6 series' }));
-    expect(view.onOpenCompletedSession.mock.calls).toEqual([['late'], ['early']]);
-    fireEvent.press(view.getByRole('button', { name: '+ Nueva sesión' }));
-    expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
-    expect(view.queryByRole('button', { name: 'Arrancar rutina' })).toBeNull();
-  });
-
+// home-now.test.tsx covers each state of the block.
+describe('Today\'s training', () => {
   it('not trained yet: only a solid "Arrancar rutina" that opens the start sheet (with or without routines)', () => {
-    const view = renderHome({ preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } });
+    const view = renderHome({});
     expect(view.queryByText(/Hoy te toca|Día libre/i)).toBeNull();
     const button = view.getByRole('button', { name: 'Arrancar rutina' });
     expect(StyleSheet.flatten(view.getByTestId('home-start-routine-glass').props.style)).toMatchObject({ minHeight: 50, borderRadius: 999 });
@@ -189,7 +154,7 @@ describe('Today\'s training without the «Ahora» row: states by priority, no gr
     view.unmount();
     const data = home();
     data.training.workoutStartRoutines = { status: 'ok', data: [] };
-    expect(renderHome({ home: ready(data), preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } }).getByRole('button', { name: 'Arrancar rutina' })).toBeTruthy();
+    expect(renderHome({ home: ready(data) }).getByRole('button', { name: 'Arrancar rutina' })).toBeTruthy();
   });
 
   it('an unverifiable active-session state never offers a start', () => {

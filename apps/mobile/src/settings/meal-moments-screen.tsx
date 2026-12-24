@@ -34,7 +34,11 @@ function step(bands: MealMomentBands, index: number, delta: number): MealMomentB
   return next === bands[key] ? null : { ...bands, [key]: next };
 }
 
-/** Ajustes › Horarios de comidas: when a meal loaded now is suggested as Desayuno, Almuerzo, Merienda or Cena. */
+/** «07:00 · 12:00 · 16:00 · 20:00»: when each moment starts. */
+export const bandsSummary = ({ bands, state }: NonNullable<ReturnType<typeof useMealMomentBands>>) => state.availability === 'unavailable' ? 'No disponibles ahora'
+  : [bands.breakfastFrom, bands.lunchFrom, bands.snackFrom, bands.dinnerFrom].map(clockOf).join(' · ');
+
+/** Ajustes › Nutrición › Horarios de comidas: when a meal loaded now is suggested as Desayuno, Almuerzo, Merienda or Cena. */
 export function MealMomentsScreen() {
   const context = useMealMomentBands();
   const { colors } = useOwnlevelTheme();

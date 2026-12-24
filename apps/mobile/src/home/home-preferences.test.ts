@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 
 import {
-  DEFAULT_HOME_PREFERENCES, HOME_MODULES, homeMetrics, moveHomeMetric, moveHomeModule, normalizeHomePreferences, orderHomeMetrics, showHomeMetric, showHomeModule,
+  DEFAULT_HOME_PREFERENCES, HOME_MODULES, homeMetrics, normalizeHomePreferences, orderHomeMetrics, orderHomeModules, placeHomeMetrics, resetHome, showHomeMetric, showHomeModule,
 } from './home-preferences';
 import { HomePreferencesStore, homePreferencesKey, homePreferencesStore, resetHomePreferencesForTests } from './home-preferences-storage';
 
@@ -17,22 +17,30 @@ beforeEach(() => resetHomePreferencesForTests());
 
 describe('Inicio preferences: the model', () => {
   it('starts exactly as Inicio is today: everything visible, private mode, compact and balance off', () => {
-    expect(DEFAULT_HOME_PREFERENCES).toEqual({ order: ['training', 'nutrition', 'supplements', 'week', 'metrics', 'progress'], hidden: [], nowRow: true, balance: false,
+    expect(DEFAULT_HOME_PREFERENCES).toEqual({ order: ['training', 'nutrition', 'supplements', 'week', 'metrics', 'progress'], hidden: [], balance: false,
       metrics: null, density: 'comfortable', privateMode: false, privateCalories: false });
   });
   it.each([null, 'x', 7, [], ['training']])('what is not a set of preferences is the default (%p)', value => {
     expect(normalizeHomePreferences(value)).toEqual(DEFAULT_HOME_PREFERENCES);
   });
   it('an invalid field falls back alone; unknown and repeated modules are dropped, a missing one takes its usual place', () => {
-    const read = normalizeHomePreferences({ order: ['progress', 'widget', 'training', 'progress', 'nutrition'], hidden: ['sleep', 'week', 3], nowRow: 'no', balance: true, density: 'tiny', metrics: 4 });
+    const read = normalizeHomePreferences({ order: ['progress', 'widget', 'training', 'progress', 'nutrition'], hidden: ['sleep', 'week', 3], balance: true, density: 'tiny', metrics: 4 });
     expect(read).toEqual({ ...DEFAULT_HOME_PREFERENCES, balance: true, hidden: ['week'], order: ['progress', 'training', 'nutrition', 'supplements', 'week', 'metrics'] });
     expect(normalizeHomePreferences({ order: ['week'] }).order).toEqual([...HOME_MODULES]);
   });
-  it('moves one place at a time and stops at the ends', () => {
-    const down = moveHomeModule(DEFAULT_HOME_PREFERENCES, 'training', 1);
-    expect(down.order.slice(0, 2)).toEqual(['nutrition', 'training']);
-    expect(moveHomeModule(DEFAULT_HOME_PREFERENCES, 'training', -1)).toBe(DEFAULT_HOME_PREFERENCES);
-    expect(moveHomeModule(DEFAULT_HOME_PREFERENCES, 'progress', 1)).toBe(DEFAULT_HOME_PREFERENCES);
+  it('takes the dropped order, and a list that is not complete never loses a module', () => {
+    expect(orderHomeModules(DEFAULT_HOME_PREFERENCES, ['progress', 'training', 'nutrition', 'supplements', 'week', 'metrics']).order[0]).toBe('progress');
+    expect([...orderHomeModules(DEFAULT_HOME_PREFERENCES, ['week', 'x']).order].sort()).toEqual([...HOME_MODULES].sort());
+  });
+  it('#895: what an account had stored with the «Ahora» option is kept, minus that option', () => {
+    const stored = { order: ['week', 'training', 'nutrition', 'supplements', 'metrics', 'progress'], hidden: ['progress'], nowRow: false, balance: true, metrics: { order: ['mood', 'sleep'], hidden: ['sleep'] },
+      density: 'compact', privateMode: true, privateCalories: true };
+    const { nowRow, ...kept } = stored;
+    expect(nowRow).toBe(false);
+    expect(normalizeHomePreferences(stored)).toEqual(kept);
+  });
+  it('reset brings Inicio back and leaves the balance, which is chosen in Nutrición', () => {
+    expect(resetHome({ ...DEFAULT_HOME_PREFERENCES, balance: true, hidden: ['week'], density: 'compact', privateMode: true })).toEqual({ ...DEFAULT_HOME_PREFERENCES, balance: true });
   });
   it('hiding keeps the place of a module', () => {
     const hidden = showHomeModule(showHomeModule(DEFAULT_HOME_PREFERENCES, 'week', false), 'week', false);
@@ -44,20 +52,19 @@ describe('Inicio preferences: the model', () => {
 describe('Inicio metrics (D9)', () => {
   it('without a choice they are the active ones in Nutrición’s order; the first change starts from there', () => {
     expect(ids(homeMetrics(metrics, null))).toEqual(['sleep', 'steps', 'mood']);
-    const moved = moveHomeMetric(DEFAULT_HOME_PREFERENCES, metrics, 'mood', -1);
+    const moved = placeHomeMetrics(DEFAULT_HOME_PREFERENCES, metrics, ['sleep', 'mood', 'steps']);
     expect(moved.metrics).toEqual({ order: ['sleep', 'mood', 'steps'], hidden: [] });
-    expect(moveHomeMetric(DEFAULT_HOME_PREFERENCES, metrics, 'sleep', -1)).toBe(DEFAULT_HOME_PREFERENCES);
   });
   it('once chosen, the order of Nutrición no longer moves them; a new metric goes last and is shown', () => {
-    const { metrics: choice } = showHomeMetric(moveHomeMetric(DEFAULT_HOME_PREFERENCES, metrics, 'mood', -1), metrics, 'steps', false);
+    const { metrics: choice } = showHomeMetric(placeHomeMetrics(DEFAULT_HOME_PREFERENCES, metrics, ['sleep', 'mood', 'steps']), metrics, 'steps', false);
     const now = [{ id: 'new' }, ...[...metrics].reverse()];
     expect(ids(orderHomeMetrics(now, choice))).toEqual(['sleep', 'mood', 'steps', 'new']);
     expect(ids(homeMetrics(now, choice))).toEqual(['sleep', 'mood', 'new']);
   });
   it('an archived metric is not shown, and comes back to its place when restored, also after other changes', () => {
-    const chosen = moveHomeMetric(DEFAULT_HOME_PREFERENCES, metrics, 'mood', -1), active = [metrics[0]!, metrics[1]!];
+    const chosen = placeHomeMetrics(DEFAULT_HOME_PREFERENCES, metrics, ['sleep', 'mood', 'steps']), active = [metrics[0]!, metrics[1]!];
     expect(ids(homeMetrics(active, chosen.metrics))).toEqual(['sleep', 'steps']);
-    const swapped = moveHomeMetric(chosen, active, 'steps', -1);
+    const swapped = placeHomeMetrics(chosen, active, ['steps', 'sleep']);
     expect(ids(homeMetrics(active, swapped.metrics))).toEqual(['steps', 'sleep']);
     expect(ids(homeMetrics(metrics, swapped.metrics))).toEqual(['steps', 'mood', 'sleep']);
   });

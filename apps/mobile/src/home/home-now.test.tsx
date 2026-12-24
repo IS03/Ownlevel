@@ -166,11 +166,6 @@ describe('Ahora on Inicio', () => {
     expect(first.getByLabelText('Cargando tu entrenamiento de hoy')).toBeTruthy();
     expect(first.queryByTestId('home-now')).toBeNull();
   });
-  it('off: the previous block', () => {
-    const view = show({ preferences: { ...DEFAULT_HOME_PREFERENCES, nowRow: false } });
-    expect(view.queryByTestId('home-now')).toBeNull();
-    expect(view.getByTestId('home-start-routine-glass')).toBeTruthy();
-  });
   it.each([
     [{ kind: 'planned', routineName: 'Pull' }, 'Hoy entrenás Pull. Elegí la rutina y arrancá'],
     [{ kind: 'rest' }, 'Hoy descansás. Si igual querés entrenar, elegí una rutina'],
@@ -233,13 +228,10 @@ describe('Ahora with the type of day of /home', () => {
     expect(resumed.onOpenSession).toHaveBeenCalledWith('act'); resumed.unmount();
     expect(show({ home: ready(typed('planned')), preferences }).queryByTestId('home-now')).toBeNull();
   });
-  it.each(['light', 'dark'] as const)('%s: private mode and Compacta keep the row readable, and «Ahora» off keeps the previous block', theme => {
+  it.each(['light', 'dark'] as const)('%s: private mode and Compacta keep the row readable', theme => {
     const compact: HomePreferences = { ...DEFAULT_HOME_PREFERENCES, density: 'compact', privateMode: true, privateCalories: true };
     const view = show({ home: ready(typed('rest')), preferences: compact }, theme);
-    expect(view.getByText('Hoy descansás')).toBeTruthy(); view.unmount();
-    const off = show({ home: ready(typed('rest')), preferences: { ...compact, nowRow: false } }, theme);
-    expect(off.queryByTestId('home-now')).toBeNull();
-    expect(off.getByText('Arrancar rutina')).toBeTruthy();
+    expect(view.getByText('Hoy descansás')).toBeTruthy();
   });
 });
 
@@ -346,13 +338,12 @@ describe('Inicio as the account chose it', () => {
     expect(drawn(show())).toEqual(BLOCKS);
     expect(drawn(choose({ order: ['progress', 'metrics', 'training', 'week', 'nutrition', 'supplements'], hidden: ['week'] }))).toEqual(['home-progress', 'home-register', 'home-start-routine', 'home-nutrition']);
   });
-  it('hiding Entrenamiento keeps a session in progress at the top, with or without «Ahora»', () => {
+  it('hiding Entrenamiento keeps a session in progress at the top', () => {
     const data = ready(home({ activeSession: active }));
     const view = choose({ hidden: ['training'] }, { home: data });
     expect(drawn(view)[0]).toBe('home-now');
     fireEvent.press(within(view.getByTestId('home-resume')).getByRole('button', { name: /^Volver a la sesión/u }));
-    expect(view.onOpenSession).toHaveBeenCalledWith('act'); view.unmount();
-    fireEvent.press(choose({ hidden: ['training'], nowRow: false }, { home: data }).getByTestId('home-active-resume'));
+    expect(view.onOpenSession).toHaveBeenCalledWith('act');
   });
   it('hidden and without a session it offers nothing; a session that could not be checked is said', () => {
     const view = choose({ hidden: ['training'] }, { home: ready(home({ sessions: [done('a', 'Push', '12', 55, 18)] })) });

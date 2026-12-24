@@ -20,6 +20,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="index" options={{ ...editorial, title: 'Ajustes', headerLeft: () => <SettingsBack /> }} />
       <Stack.Screen name="metrics" options={{ ...titled, title: 'Métricas' }} />
       <Stack.Screen name="meal-moments" options={{ ...titled, title: 'Horarios de comidas' }} />
+      <Stack.Screen name="nutrition" options={{ ...titled, title: 'Nutrición' }} />
       <Stack.Screen name="diagnostics" options={{ ...editorial, title: 'Diagnóstico' }} />
       <Stack.Screen name="account" options={{ ...titled, title: 'Cuenta' }} />
       <Stack.Screen name="delete-account" options={{ ...titled, title: 'Eliminar cuenta' }} />
