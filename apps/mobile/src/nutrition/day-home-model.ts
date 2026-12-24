@@ -12,12 +12,15 @@ export function nutrientReading(total: NutritionNutrientTotal, entries: number, 
 }
 type RecordedDay = Extract<Extract<MobileNutritionDayResponse['nutrition'], { status: 'ok' }>['data'], { dayState: 'recorded' }>;
 /**
- * Intake minus expenditure. The server counts a day without meals as 0 kcal eaten, which reads as a full-day deficit: without any
- * known calories there is no balance (#894). A meal of 0 kcal is a real zero.
+ * The server counts a day without meals as 0 kcal eaten, which reads as a full-day deficit: without any known calories, what is
+ * worked out from them is missing (#894). A meal of 0 kcal is a real zero.
  */
-export function dayBalance({ summary, context }: Pick<RecordedDay, 'summary' | 'context'>): number | null {
-  return summary.calories.missingCount === summary.entryCount ? null : context.energyBalanceKcal;
-}
+const fromKnownCalories = ({ summary }: Pick<RecordedDay, 'summary'>, value: number | null) =>
+  summary.calories.missingCount === summary.entryCount ? null : value;
+/** Intake minus expenditure. */
+export const dayBalance = (day: Pick<RecordedDay, 'summary' | 'context'>) => fromKnownCalories(day, day.context.energyBalanceKcal);
+/** Intake minus target. */
+export const dayTargetDelta = (day: Pick<RecordedDay, 'summary' | 'context'>) => fromKnownCalories(day, day.context.deltaVsTargetKcal);
 export function dayRings(data?: MobileNutritionDayResponse): DayRings {
   const n = data?.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded' ? data.nutrition.data : null;
   return n ? { calories: nutrientReading(n.summary.calories, n.summary.entryCount, n.context.calorieTarget),

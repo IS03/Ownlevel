@@ -8,7 +8,7 @@ import { isNutritionDate } from '@/api/nutrition-day';
 import { PullRefreshControl, LinkRow, AppText, BlockError, Button, Heading, InlineUnavailable, ListRow, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, useOwnlevelTheme } from '@/design-system';
 import { amount, displayNutritionDate, nutrientAmount, signedAmount } from '@/nutrition/day-format';
 import { metricValue } from '@/nutrition/day-content';
-import { dayBalance } from '@/nutrition/day-home-model';
+import { dayBalance, dayTargetDelta } from '@/nutrition/day-home-model';
 import { formatKg, measurementBadges, measurementValues } from '@/body/body-model';
 import { useHistoryResource } from './use-history-resource';
 import { historyDayHref } from './navigation';
@@ -74,7 +74,7 @@ function Day({ date, month }: { date: string; month?: string }) {
           <AppText muted variant="footnote" numeric>{nutrition.summary.mealCount} comidas · {nutrition.summary.entryCount} entradas{nutrition.summary.entryCount > nutrition.summary.mealCount ? ' · incluye resumen histórico' : ''}</AppText>
           <HistoryDetails label="Objetivo y balance de esta fecha">
             <AppText numeric>Objetivo: {amount(nutrition.context.calorieTarget, 'kcal')}</AppText>
-            <AppText numeric>Diferencia al objetivo: {signedAmount(nutrition.summary.entryCount > 0 && nutrition.summary.calories.missingCount === nutrition.summary.entryCount ? null : nutrition.context.deltaVsTargetKcal)}{nutrition.summary.calories.missingCount > 0 ? ' · parcial' : ''}</AppText>
+            <AppText numeric>Diferencia al objetivo: {signedAmount(dayTargetDelta(nutrition))}{nutrition.summary.calories.missingCount > 0 ? ' · parcial' : ''}</AppText>
             <AppText numeric>Gasto estimado: {amount(nutrition.context.expenditureKcal, 'kcal')}</AppText>
             <AppText numeric>Balance: {signedAmount(dayBalance(nutrition))}{nutrition.summary.calories.missingCount > 0 ? ' · parcial' : ''}</AppText>
             {fact?.hasExplicitOverrides ? <AppText>Ajustes explícitos de esta fecha.</AppText> : null}
