@@ -48,6 +48,8 @@ jest.mock('./finish-save-animation', () => {
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: () => mockSelection(), success: () => mockSuccess(), warning: () => mockWarning() },
   triggerHaptic: (event: string) => mockTrigger(event) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
 jest.mock('expo-router', () => {
   const Container = ({ children }: { children?: React.ReactNode }) => children ?? null;
   return { useLocalSearchParams: () => ({}), useRouter: () => mockRouter, useNavigation: () => mockNavigation, useFocusEffect: () => undefined,
@@ -1527,5 +1529,18 @@ describe('#645 · cronómetro de una serie por tiempo', () => {
     const view = renderWithPressOpen(<Screen />); await act(async () => {});
     expect(view.queryByRole('button', { name: /cronómetro/ })).toBeNull(); expect(view.getAllByText('KG', { includeHiddenElements: true }).length).toBeGreaterThan(0);
     expect(view.queryByText('RIR', { includeHiddenElements: true })).toBeNull();
+  });
+  it('a free bar in kg offers its plates, a machine or another unit does not, and looking writes nothing', async () => {
+    const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Discos para 40 kg, Configurar' }));
+    expect(view.getByText('Tu barra y tus discos')).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Cerrar discos' })); await act(async () => { await controller.flush(EXERCISE_ID); });
+    expect(controller.getExercise(EXERCISE_ID)!.dirty).toBe(false); expect(api.save).not.toHaveBeenCalled();
+    view.unmount(); controller.dispose();
+    for (const change of [{ implementSnapshot: 'Máquina' }, { weightModeSnapshot: 'Lingotes (no kg)' }]) {
+      const detail = testDetail(); Object.assign(detail.exercises[0], change);
+      const other = fixture(detail); await other.controller.refresh(); const shown = renderWithPressOpen(<other.Screen />); await act(async () => {});
+      expect(shown.queryByTestId('session-plates')).toBeNull(); shown.unmount(); other.controller.dispose();
+    }
   });
 });
