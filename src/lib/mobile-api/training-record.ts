@@ -22,23 +22,31 @@ const positive = (value: number | null) => value !== null && Number.isFinite(val
 const normalizeImplement = (value: string | null | undefined) => normalizeWeightMode(value?.normalize("NFC"));
 const counts = (strategy: string, set: RecordSet) => positive(set.reps) && (strategy !== "load_reps" && strategy !== "unit_reps" || positive(set.load));
 
-/** How a block was done, or null when it has no set that counts. An unknown implement is never equal to anything. */
+/**
+ * How an exercise was done, for records and best marks: two of them are comparable only when equal. Null, never comparable,
+ * without a weight mode or an implement. PO decision 1b (24/12/2026): a variant "sin registrar" equals another one, never a
+ * recorded variant.
+ */
+export function recordExecution(block: Omit<RecordBlock, "sets">): string | null {
+  const mode = normalizeWeightMode(block.mode), implement = normalizeImplement(block.implement);
+  return mode && implement ? JSON.stringify([mode, implement, block.configuration]) : null;
+}
+
+/** The execution of a block, or null when it has no set that counts. */
 function execution(block: RecordBlock) {
-  const mode = normalizeWeightMode(block.mode), strategy = weightModeStrategy(mode);
-  if (!block.sets.some(set => counts(strategy, set))) return null;
-  return { strategy, implement: normalizeImplement(block.implement), key: JSON.stringify([mode, normalizeImplement(block.implement), block.configuration]) };
+  const strategy = weightModeStrategy(normalizeWeightMode(block.mode));
+  return block.sets.some(set => counts(strategy, set)) ? { strategy, key: recordExecution(block) } : null;
 }
 
 /**
  * The record of `current` (the blocks of one exercise in a session or a period) against everything `earlier`, or null.
- * PO decision 1b (24/12/2026): for the record only, a variant "sin registrar" is comparable with another "sin registrar"
- * when implement and weight mode match. A recorded variant never compares with an unrecorded one, and two ways of doing
- * the exercise within `current` give no record. No earlier comparable mark: null, never a first-time record.
+ * Only what was done the same way compares (`recordExecution`), and two ways within `current` give no record. No earlier
+ * comparable mark: null, never a first-time record.
  */
 export function trainingRecord<S extends RecordSet>(current: readonly RecordBlock<S>[], earlier: readonly RecordBlock[]): TrainingRecord<S> | null {
   const done = current.flatMap(block => { const how = execution(block); return how ? [{ block, how }] : []; });
   const how = done[0]?.how;
-  if (!how || !how.implement || how.strategy !== "load_reps" && how.strategy !== "unit_reps" || done.some(item => item.how.key !== how.key)) return null;
+  if (!how?.key || how.strategy !== "load_reps" && how.strategy !== "unit_reps" || done.some(item => item.how.key !== how.key)) return null;
 
   const repsByLoad = new Map<number, number>();
   for (const block of earlier) {
