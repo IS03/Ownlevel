@@ -1,45 +1,83 @@
-import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
+import type { MobileApiClient } from '@/api/client';
+import { isDeniedRead } from '@/api/resource';
 import { fetchTrainingHistoryExercises } from '@/api/training-history';
-import { AppText, Button, EmptyState, ScrollScreen, Skeleton, SkeletonRows, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { useCachedRead } from '@/api/use-cached-read';
+import { AppText, BlockError, Button, ChipGroup, EmptyState, LinkRow, PreviousReading, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { plural } from '@/home/format';
 import { homeDay } from '@/home/home-day';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
+import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useFocusedRead } from '@/training/use-read';
-import { muscleRecency, recencyLabel } from './muscle-recency';
+import { averageText, fetchMuscleWeek, muscleRows, muscleWeek, rowSpoken, weekNote, weekSummary, type MuscleRow, type WeekChoice } from './muscle-week';
+import { useProgressRange } from './progress-range-context';
 
 const UNAVAILABLE = { status: 'unavailable' as const, reason: 'network' as const, meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const } };
-const shortDate = (date: string) => new Intl.DateTimeFormat('es-AR', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${date}T12:00:00Z`));
+const WEEKS: { value: WeekChoice; label: string }[] = [{ value: 'current', label: 'Esta semana' }, { value: 'previous', label: 'Semana pasada' }];
 
-/** #639 · Progreso → Músculos: when each muscle group last had sets, the longest ago first. */
+/** Progreso → Músculos: the sets of each group this week or the last one, beside its own average, and when it last had any (#639, #918). */
 export function MusclesScreen() {
+  const router = useRouter();
   const { client } = useMobileApi();
-  const { colors } = useOwnlevelTheme();
-  const load = useCallback((signal: AbortSignal) => client ? fetchTrainingHistoryExercises(client, signal) : Promise.resolve(UNAVAILABLE), [client]);
-  const { state, reload } = useFocusedRead(load);
+  const { fontScale } = useWindowDimensions();
+  const { state: period, setState: setPeriod } = useProgressRange();
+  const [choice, setChoice] = useState<WeekChoice>('current');
   const today = homeDay().today;
-  const rows = state.status === 'ready' ? muscleRecency(state.data) : [];
+  const week = useMemo(() => muscleWeek(choice, today), [choice, today]);
+  const loadExercises = useCallback((signal: AbortSignal) => client ? fetchTrainingHistoryExercises(client, signal) : Promise.resolve(UNAVAILABLE), [client]);
+  const exercises = useFocusedRead(loadExercises);
+  const loadWeek = useCallback((c: MobileApiClient, signal: AbortSignal) => fetchMuscleWeek(c, week, signal), [week]);
+  const sets = useCachedRead(client, 'training', `muscle-week|${week.range.start}`, loadWeek, { keepPrevious: true, previousScope: 'muscle-week' });
+  const reading = sets.data ?? null;
+  const retry = () => { void exercises.reload(); void sets.refresh(); };
+  const rows = exercises.state.status === 'ready' ? muscleRows(exercises.state.data, reading, today) : [];
+  const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
+  // The same week in Entrenamiento, through the period every Progreso screen shares.
+  const openDetail = () => { setPeriod({ ...period, unit: 'week', anchor: week.range.start, custom: null }); router.push('/(tabs)/progress/trends/training'); };
+
   return <ScrollHeaderScreen title="Músculos"><ScrollScreen contentContainerStyle={{ gap: spacing.lg }}>
-    <AppText muted>La última vez que cada grupo tuvo series, según tus ejercicios registrados.</AppText>
-    {state.status === 'loading' ? <Skeleton label="Cargando tus músculos" testID="muscles-loading"><SkeletonRows count={6} /></Skeleton>
-      : state.status !== 'ready' ? <UnavailableState title="No pudimos cargar tus músculos" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente."
-        action={<Button label="Reintentar" onPress={() => void reload()} />} />
-      : !rows.length ? <EmptyState title="Todavía no hay grupos con series" description="Aparecen acá cuando completás series de ejercicios con grupo muscular." />
-      : <View style={styles.list} testID="muscles-list">{rows.map((row, index) => <View key={row.group} accessible
-          accessibilityLabel={`${row.label}: ${recencyLabel(row.lastDate, today)}${row.lastDate ? `, ${shortDate(row.lastDate)}` : ''}`}
-          style={[styles.row, index > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} testID={`muscle-${row.group}`}>
-          <View style={styles.flex}>
-            <AppText variant="headline">{row.label}</AppText>
-            <AppText muted numeric variant="footnote">{`${row.exercises} ${row.exercises === 1 ? 'ejercicio' : 'ejercicios'}`}</AppText>
-          </View>
-          <View style={styles.right}>
-            <AppText numeric variant="subheadline">{recencyLabel(row.lastDate, today)}</AppText>
-            {row.lastDate ? <AppText muted numeric variant="footnote">{shortDate(row.lastDate)}</AppText> : null}
-          </View>
-        </View>)}</View>}
+    {exercises.state.status === 'loading' || (sets.state.status === 'loading' && !reading)
+      ? <Skeleton label="Cargando tus músculos" testID="muscles-loading"><SkeletonText width="72%" /><SkeletonRows count={6} /></Skeleton>
+      : exercises.state.status !== 'ready' || isDeniedRead(sets.state)
+        ? <UnavailableState title="No pudimos cargar tus músculos" description="Tus datos siguen seguros. Revisá la conexión e intentá nuevamente." action={<Button label="Reintentar" onPress={retry} />} />
+        : !rows.length && !reading?.sessions ? <EmptyState title="Todavía no hay grupos con series" description="Aparecen acá cuando completás series de ejercicios con grupo muscular." />
+        : <>
+          <View style={styles.selector}><Selector accessibilityLabel="Semana" value={choice} options={WEEKS} onChange={setChoice} /></View>
+          {sets.state.status === 'ready' || sets.isPrevious ? null
+            : <BlockError message={reading ? 'No se pudo actualizar. Mostramos la última lectura confirmada.' : 'No pudimos leer las series de la semana.'} onRetry={() => void sets.refresh()} testID="muscles-week-error" />}
+          <PreviousReading active={sets.isPrevious} label="Cargando la semana elegida">
+            {reading ? <View style={styles.summary} testID="muscles-week">
+              <AppText numeric variant="headline">{weekSummary(reading)}</AppText>
+              <AppText muted numeric variant="footnote">{weekNote(reading, today)}</AppText>
+            </View> : null}
+            <View testID="muscles-list">{rows.map((row, index) => <Row key={row.key} row={row} first={index === 0} stacked={fontScale > 1.3} />)}</View>
+            {reading?.cardio ? <AppText muted variant="footnote">El total incluye tu cardio.</AppText> : null}
+          </PreviousReading>
+          <LinkRow label="Ver detalle" accessibilityHint="Abre Entrenamiento en la misma semana" onPress={openDetail} testID="muscles-detail" />
+        </>}
   </ScrollScreen></ScrollHeaderScreen>;
 }
+
+function Row({ row, first, stacked }: { row: MuscleRow; first: boolean; stacked: boolean }) {
+  const { colors } = useOwnlevelTheme();
+  const { sets, average, last } = row;
+  return <View accessible accessibilityLabel={rowSpoken(row)} testID={`muscle-${row.key}`}
+    style={[styles.row, stacked && styles.stacked, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
+    <View style={!stacked && styles.flex}>
+      <AppText variant="headline">{row.label}</AppText>
+      {average === null ? null : <AppText muted numeric variant="footnote">{averageText(average)}</AppText>}
+    </View>
+    <View style={!stacked && styles.right}>
+      {sets === null ? null : <AppText numeric variant="headline">{plural(sets, 'serie')}</AppText>}
+      {last === null ? null : <AppText muted numeric variant="footnote">{last}</AppText>}
+    </View>
+  </View>;
+}
 const styles = StyleSheet.create({
-  list: { gap: 0 }, flex: { flex: 1 }, right: { alignItems: 'flex-end' },
+  flex: { flex: 1 }, right: { alignItems: 'flex-end' }, summary: { gap: spacing.xs }, selector: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, paddingVertical: spacing.sm },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
 });
