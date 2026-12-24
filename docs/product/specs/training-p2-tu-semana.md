@@ -1,6 +1,6 @@
 # Tu semana: estudio previo (Entrenamiento 2.0 P2, ideas 8 + 9 + 11)
 
-Fecha: 24/12/2026. Base: `29482f40`. Estado: **estudio hecho; implementación sin autorizar**. Este documento no autoriza código, migraciones, cambios de servidor ni builds. Origen: ideas 8, 9 y 11 y decisiones D4 y D6 de [training-2.0.md](../research/training-2.0.md).
+Fecha: 24/12/2026. Base: `29482f40`. Estado: **alternativa A integrada el 24/12/2026** ([PR #919](https://github.com/IS03/Ownlevel/pull/919) y [PR #921](https://github.com/IS03/Ownlevel/pull/921)); B sin decidir y sin QA física. Este documento no autoriza migraciones, cambios de servidor ni builds. Origen: ideas 8, 9 y 11 y decisiones D4 y D6 de [training-2.0.md](../research/training-2.0.md).
 
 # Idea
 
@@ -166,13 +166,20 @@ En B el campo tiene que ser pedido: las apps instaladas rechazan claves que no c
 
 **Recomendación: A, en dos entregas.** Usa datos y rutas que ya están, no toca servidor y deja un solo lugar para los grupos. B se decide después de usarla, si el promedio confunde a mitad de semana o la lectura resulta lenta. C no se justifica hoy.
 
-### Decisiones que necesita el PO
+### Decisiones del PO (24/12/2026)
 
-1. **¿Va la alternativa A?** Recomendado: sí, primero la semana y después el objetivo.
-2. **¿El objetivo cuenta sesiones o días?** Recomendado: sesiones, el número que ya muestran Inicio y el cierre del entrenamiento.
-3. **¿El objetivo puede vivir solo en el dispositivo?** Recomendado: sí, por cuenta, como el paso de carga.
-4. **¿Se saca «Series por grupo» de Inicio?** Recomendado: sí, junto con la primera entrega, para que el dato no desaparezca antes de estar en Músculos.
+1. Va la alternativa A, en dos entregas. B se decide después de usarla.
+2. El objetivo cuenta sesiones, no días.
+3. El objetivo se guarda solo en el teléfono, por cuenta, como el paso de carga.
+4. Los grupos musculares salen de Inicio por completo ([PR #917](https://github.com/IS03/Ownlevel/pull/917)).
+
+### Cómo quedó, frente a este estudio
+
+- «Todavía sin referencia» aparece una sola vez, junto al resumen, porque vale para toda la lista.
+- Si hay series en la semana y la última vez guardada es anterior, la fila dice «Esta semana» o «La semana pasada».
+- La fila perdió la cantidad de ejercicios y la fecha corta para hacer lugar.
+- El cálculo de la ruta tardó 61 ms de mediana con tres años de historial ficticio (626 sesiones), sin contar base de datos ni red. Falta medirlo con el historial real en el iPhone.
 
 ## Dónde entra en roadmap
 
-Entrenamiento 2.0, P2. Si el PO la autoriza, puede entrar en un frente de pulido Mobile, con boceto de la fila antes del código. No adelanta F2.2b, F3 ni F4, y no autoriza la etapa 2 de [rango de repeticiones](training-p2-rep-range-load-step.md).
+Entrenamiento 2.0, P2. La alternativa A está en main y espera la próxima build Diario. No adelanta F2.2b, F3 ni F4, y no autoriza la etapa 2 de [rango de repeticiones](training-p2-rep-range-load-step.md).
