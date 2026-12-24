@@ -211,7 +211,8 @@ export function trainingExerciseDto(ctx: TrainingContext, exerciseId: string, to
     const pool = strategy === "bodyweight_reps" ? sets.filter(set => !set.actual_weight_kg) : sets;
     const best = pool.sort((a, b) => b.actual_reps! - a.actual_reps!)[0];
     return best ? [{ date: session.logDate, sessionId: session.sessionId, value: best.actual_reps!, context: null }] : [];
-  });
+    // The sessions come by end time; one without it falls back to its date and could land before an earlier late-night one.
+  }).sort((a, b) => a.date.localeCompare(b.date));
   const p = selected.performance;
   return {
     today, period,
