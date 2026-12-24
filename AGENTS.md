@@ -2,7 +2,7 @@
 
 ## Current product scope and decision authority — 2026-12-14
 
-The owner confirmed 20 planning/product decisions in [the decision record](docs/product/decisions-2026-12-14.md). iOS is the sole evolution target. Keep existing Web UI/features unchanged and preserve shared contracts and regression compatibility; no Web 2.0, parity campaign, watchOS app, or Apple Watch features. HealthKit on iPhone remains in scope when explicitly activated. F0 implementation is integrated (20/20; [closure evidence](docs/product/f0-implementation-close-2026-12-14.md)), physical QA and personal diagnosis remain deferred. F1 implementation is integrated ([closure evidence](docs/product/f1-implementation-close-2026-12-16.md)); iOS build, installation and physical acceptance are not accredited. F2.1 and F2.2a are integrated; current state and next step live in the latest situation point of [ROADMAP.md](ROADMAP.md): F2.2b and F3 wait for physical acceptance of the spike #800, and without the iPhone the available work is F4.0 documental. Order stays F2 → F3 → F4 → F5 with explicit activation gates; first subsequent research-bank evolution is Training 2.0 + training places, not yet execution-authorized. Duet's role: see «Duet — Dirección integral» below. Earlier conflicting Web adoption instructions are historical. These choices do not authorize code, migrations, builds, installation, production, pilots or new native dependencies. Maintain deferred physical QA and truthful evidence; native feasibility and scientific/legal gates remain mandatory for claims/activation. Use current ROADMAP and phase specs; preserve previously approved decisions not changed by this record.
+The owner confirmed 20 planning/product decisions in [the decision record](docs/product/decisions-2026-12-14.md). iOS is the sole evolution target. Keep existing Web UI/features unchanged and preserve shared contracts and regression compatibility; no Web 2.0, parity campaign, watchOS app, or Apple Watch features. HealthKit on iPhone remains in scope when explicitly activated. F0 implementation is integrated (20/20; [closure evidence](docs/product/f0-implementation-close-2026-12-14.md)), physical QA and personal diagnosis remain deferred. F1 implementation is integrated ([closure evidence](docs/product/f1-implementation-close-2026-12-16.md)); iOS build, installation and physical acceptance are not accredited. F2.1 and F2.2a are integrated; current state and next step live in the latest situation point of [ROADMAP.md](ROADMAP.md): F2.2b enters main with the «Unificación nativa» front, together with the next Diario build (PO decision 24/12/2026: a single app, no more Dev-only spikes); F3 follows its physical acceptance. Order stays F2 → F3 → F4 → F5 with explicit activation gates; first subsequent research-bank evolution is Training 2.0 + training places, not yet execution-authorized. Duet's role: see «Duet — Dirección integral» below. Earlier conflicting Web adoption instructions are historical. These choices do not authorize code, migrations, builds, installation, production, pilots or new native dependencies. Maintain deferred physical QA and truthful evidence; native feasibility and scientific/legal gates remain mandatory for claims/activation. Use current ROADMAP and phase specs; preserve previously approved decisions not changed by this record.
 
 ## Product
 OWNLEVEL is a personal training/nutrition product.
@@ -161,6 +161,15 @@ Do not delete legacy Capacitor yet.
 
 Root and apps/mobile have separate package-lock/dependency trees.
 Do not assume workspaces.
+
+## Una sola app para probar (decisión del PO, 24/12/2026)
+
+- **OWNLEVEL Diario es la única app para probar.** Todo lo que está en main sale en la build Diario.
+- **OWNLEVEL Dev queda solo para depurar con Metro**, nunca para probar funciones.
+- **No más spikes «solo Dev».** Lo nativo se integra a main y llega por Diario.
+- El atajo nativo de [#800](https://github.com/IS03/Ownlevel/pull/800) entra con la próxima build: frente «Unificación nativa» de [ROADMAP.md](ROADMAP.md).
+
+Esta regla no autoriza builds, firma ni instalación.
 
 ## Mobile validation
 
