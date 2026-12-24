@@ -3,6 +3,7 @@
 Repo: ~/Developer/OWNLEVEL (IS03/Ownlevel), apps/mobile. Sin build, sin instalación, sin backend, sin dependencias nuevas. Rama `feat/pulido-07-acentos`, PR en borrador.
 Spec: docs/product/specs/interaction-polish.md, tabla «Evaluación de estilos pedidos» y D5 (aprobada el 19/12/2026: hacerlo después de 01 a 06).
 **Gate:** arrancar solo con pulido-01 a 06 en main y vistos por el PO en el iPhone. Si no se cumple, no empezar.
+**Estado, 24/12/2026:** gate cumplido e integrado en main ([PR #938](https://github.com/IS03/Ownlevel/pull/938)); falta la QA física ([#805](https://github.com/IS03/Ownlevel/issues/805)).
 
 ## Problema
 Nacho pidió evaluar bento, glassmorphism, gradient mesh, parallax y neumorphism. La spec decidió: neumorphism afuera; glass ya está donde corresponde (solo controles); los otros tres, en uno o dos lugares donde suman sin romper la marca.
