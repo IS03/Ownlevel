@@ -1,13 +1,13 @@
 # Rango de repeticiones y paso mínimo de carga: estudio previo (Entrenamiento 2.0 P2, ideas 7 + 12)
 
-Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **estudio autorizado por el PO (decisión D-D del 24/12/2026), solo documentos**. No autoriza código, migraciones ni cambios de servidor. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
+Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **alternativa B elegida por el PO el 24/12/2026. Etapa 1 en main ([#914](https://github.com/IS03/Ownlevel/pull/914)), sin QA física; etapa 2 sin autorizar**, se decide después de usar la etapa 1 en el iPhone. Este documento no autoriza migraciones ni cambios de servidor. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
 
 # Idea
 
 Dos ajustes opcionales por ejercicio, que elige la persona:
 
 - **Rango de repeticiones:** «8–10» en vez de un número único. El número que precarga la sesión sigue siendo uno.
-- **Paso mínimo de carga:** cuánto suman y restan los botones − y + en ese ejercicio. Hoy es 2,5 kg para todos.
+- **Paso mínimo de carga:** cuánto suman y restan los botones − y + en ese ejercicio. De fábrica es 2,5 kg para todos.
 
 Ninguno cambia un valor por su cuenta.
 
@@ -128,11 +128,11 @@ No existe ningún mínimo, máximo ni paso guardado en la base.
 
 **Recomendación: B.** La etapa 1 da valor en cada serie, no toca el servidor y se puede probar en la build Diario. La etapa 2 se decide después de usarla, con el riesgo de datos aislado en un solo lugar. C solo se justifica si hace falta un rango distinto en cada serie.
 
-### Decisiones que necesita el PO
+### Decisiones del PO
 
-1. ¿Va la alternativa B?
-2. ¿El paso puede vivir solo en el dispositivo, como la calculadora de discos?
-3. ¿Un solo rango por ejercicio alcanza?
+1. ¿Va la alternativa B? **Sí**, 24/12/2026, solo la etapa 1 por ahora.
+2. ¿El paso puede vivir solo en el dispositivo, como la calculadora de discos? **Sí**, 24/12/2026, por cuenta.
+3. ¿Un solo rango por ejercicio alcanza? **Pendiente**, junto con la etapa 2.
 
 ## Dónde entra en roadmap
 
