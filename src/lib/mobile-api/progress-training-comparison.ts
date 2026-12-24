@@ -28,7 +28,10 @@ const fmt = (n: number) => new Intl.NumberFormat('es-AR', {maximumFractionDigits
  * If neither lane has comparable exposures, reuse «lo tuyo» exactly (including its minimum historical baseline).
  * The methods never add their counts; the label identifies which question this reading answers.
  */
-export function trainingComparisonDto(source: TrainingAnalysisSource, period: ProgressPeriod): ProgressTrainingInPeriod {
+export function trainingComparisonDto(all: TrainingAnalysisSource, period: ProgressPeriod): ProgressTrainingInPeriod {
+  // A completed session without an end time has no place in the order this comparison needs, and `exercises`, which the contract
+  // checks these against, leaves it out too. One such row must not take the whole reading down.
+  const source = { ...all, sessions: all.sessions.filter(session => session.ended_at) };
   const input = comparisonSource(source, period.end), { sessions } = toPerformanceSessions(input);
   const strict = buildPerformanceInsightsV1({ sessions, historyCoverage: 'complete', output: 'compact', exclusionDetail: 'summary' });
   const partial = buildPerformanceInsightsPartialV1({ sessions, historyCoverage: 'complete', output: 'compact', exclusionDetail: 'summary' });
