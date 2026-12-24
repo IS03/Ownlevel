@@ -62,6 +62,11 @@ describe('M3.3B native session contracts (no UI)', () => {
     expect(parseSessionDetail(detail)?.quickHistory).toEqual({ status: 'ok', data: { [exerciseId]: [] } });
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'unavailable' } })?.quickHistory).toEqual({ status: 'unavailable' });
     // The automatic progression (#537) is gone: an answer that still carries it is valid and loses it.
+    // #931: the earlier marks are an extra; one that cannot be read whole is «unavailable», never a shorter history.
+    const recordReference = { status: 'ok', data: { [relationId]: [{ weightMode: 'Peso total', implement: 'Barra', configuration: null, sets: [{ load: 80, reps: 8 }] }] } };
+    expect(parseSessionDetail({ ...detail, recordReference })).toEqual({ ...detail, recordReference });
+    expect(parseSessionDetail({ ...detail, recordReference: { status: 'unavailable' } })).toEqual({ ...detail, recordReference: { status: 'unavailable' } });
+    expect(parseSessionDetail({ ...detail, recordReference: { status: 'ok', data: { [relationId]: [{ weightMode: 'Peso total', implement: 'Barra', configuration: null, sets: [{ load: 0, reps: 8 }] }] } } })?.recordReference).toEqual({ status: 'unavailable' });
     expect(parseSessionDetail({ ...detail, loadPatterns: { status: 'ok', data: { [relationId]: { signal: 'repeated' } } } })).toEqual(detail);
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'ok', data: { [exerciseId]: [{}] } } })?.quickHistory).toEqual({ status: 'unavailable' });
     expect(parseSessionDetail({ ...detail, quickHistory: { status: 'ok', data: { [exerciseId]: Array(7).fill({}) } } })?.quickHistory).toEqual({ status: 'unavailable' });
@@ -215,7 +220,7 @@ describe('routine additions adoption', () => {
     await saveSessionExercise(client(fetch), sessionId, relationId, { expectedUpdatedAt: timestamp, payload });
     // Detail and read-back ask for set kinds; the save answers no sets. Nobody asks for load patterns.
     const urls = fetch.mock.calls.map(([url]) => String(url));
-    expect(urls[0]!.endsWith('?routineAdditions=1&setKinds=1')).toBe(true);
+    expect(urls[0]!.endsWith('?routineAdditions=1&setKinds=1&recordReference=1')).toBe(true);
     expect(urls[1]!.endsWith('?routineAdditions=1&setKinds=1')).toBe(true);
     expect(urls[2]!.endsWith('?routineAdditions=1')).toBe(true);
   });

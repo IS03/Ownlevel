@@ -5,10 +5,11 @@ import type { MobileSupabaseAuthenticatedContext } from "./supabase";
 import { handleMobileAuthenticatedResourceRequest, handleMobileMutationRequest, MobileApiUnauthorizedError } from "./auth";
 import { parseSessionSave, parseSessionAdd, parseSessionRemove, parseSessionCancel, sessionDetailDto } from "./training-session";
 
-const mocks = vi.hoisted(() => ({ detail: vi.fn(), history: vi.fn(), patterns: vi.fn() }));
+const mocks = vi.hoisted(() => ({ detail: vi.fn(), history: vi.fn(), patterns: vi.fn(), marks: vi.fn() }));
 vi.mock("server-only", () => ({}));
-vi.mock("../phase2/training-robust", () => ({ getWorkoutSessionDetail: mocks.detail, listRecentRobustExerciseHistoryByExercise: mocks.history, listLoadPatternHistory: mocks.patterns }));
-import { readMobileSession, readMobileSessionExercise, saveMobileSessionExercise, addMobileSessionExercise, removeMobileSessionExercise, cancelMobileSession } from "./training-session-server";
+vi.mock("../phase2/training-robust", () => ({ getWorkoutSessionDetail: mocks.detail, listRecentRobustExerciseHistoryByExercise: mocks.history, listLoadPatternHistory: mocks.patterns, listTrainingRecordHistory: mocks.marks }));
+import { parseRecordReference } from "./training-record-reference";
+import { readMobileSession, readMobileSessionExercise, saveMobileSessionExercise, addMobileSessionExercise, removeMobileSessionExercise, cancelMobileSession, RECORD_REFERENCE_TIMEOUT_MS } from "./training-session-server";
 
 const sessionId = "33300000-0000-4000-8000-000000000001";
 const exerciseId = "33300000-0000-4000-8000-000000000002";
@@ -114,6 +115,48 @@ describe("M3.3B Bearer server adapters", () => {
     expect((await readMobileSession(sessionId, context(), performance, false, true)).loadPatterns).toEqual({ status: "ok", data: { [relationId]: null } });
     expect(mocks.patterns).toHaveBeenLastCalledWith({ exerciseIds: [exerciseId], routineId, fromDate: "2026-08-04", sessionExerciseIds: [relationId] },
       expect.objectContaining({ userId: "owner" }));
+  });
+  describe("#931 · recordReference", () => {
+    const read = () => readMobileSession(sessionId, context(), performance, false, false, false, true);
+    const row = { exercise_id: exerciseId, weight_mode_snapshot: "Peso total", implement_snapshot: "Barra", configuration_kind: null as string | null, configuration_label: null as string | null, load: 80, reps: 8 };
+    it("comes only when asked for, with every way of doing each exercise of the session up to its own day", async () => {
+      expect("recordReference" in await readMobileSession(sessionId, context(), performance, false, false, true)).toBe(false);
+      expect(mocks.marks).not.toHaveBeenCalled();
+      mocks.marks.mockResolvedValueOnce([row, { ...row, load: 82.5, reps: 5 }, { ...row, configuration_kind: "recorded", configuration_label: "Neutro" }, { ...row, implement_snapshot: "Mancuernas", configuration_kind: "not_applicable" },
+        { ...row, weight_mode_snapshot: "Tiempo (segundos)" }, { ...row, weight_mode_snapshot: "Peso corporal" }, { ...row, exercise_id: relationId }]);
+      const { recordReference } = await read(), barbell = { weightMode: "Peso total", implement: "Barra", sets: [{ load: 80, reps: 8 }] };
+      expect(recordReference).toEqual({ status: "ok", data: { [exerciseId]: [
+        { ...barbell, configuration: null, sets: [{ load: 80, reps: 8 }, { load: 82.5, reps: 5 }] }, { ...barbell, configuration: { kind: "recorded", label: "Neutro" } },
+        { ...barbell, implement: "Mancuernas", configuration: { kind: "not_applicable", label: null } }] } });
+      expect(parseRecordReference(JSON.parse(JSON.stringify(recordReference)))).toEqual(recordReference);
+      // The day after the session: earlier sessions of the same day count.
+      expect(mocks.marks).toHaveBeenLastCalledWith(expect.objectContaining({ userId: "owner" }), "2026-09-30");
+    });
+    it("tells no history from a failed read, and neither touches the session", async () => {
+      mocks.marks.mockResolvedValueOnce([]);
+      expect((await read()).recordReference).toEqual({ status: "ok", data: { [exerciseId]: [] } });
+      mocks.marks.mockRejectedValueOnce(new Error("offline"));
+      const failed = await read();
+      expect(failed.recordReference).toEqual({ status: "unavailable" });
+      expect(failed.exercises).toHaveLength(1); expect(failed.quickHistory.status).toBe("ok");
+    });
+    it("never holds the session: past the limit it opens without it", async () => {
+      vi.useFakeTimers();
+      try {
+        mocks.marks.mockReturnValueOnce(new Promise(() => {}));
+        const pending = read(); await vi.advanceTimersByTimeAsync(RECORD_REFERENCE_TIMEOUT_MS);
+        expect((await pending).recordReference).toEqual({ status: "unavailable" });
+      } finally { vi.useRealTimers(); }
+    });
+    it("a session that is not in progress reads nothing", async () => {
+      mocks.detail.mockResolvedValueOnce({ ...detail, session: { ...detail.session, status: "completed" } });
+      expect((await read()).recordReference).toEqual({ status: "ok", data: {} }); expect(mocks.marks).not.toHaveBeenCalled();
+    });
+    it("an answer that cannot be read whole is unavailable, never a shorter history", () => {
+      const block = { weightMode: "Peso total", implement: "Barra", configuration: null, sets: [{ load: 80, reps: 8 }] };
+      for (const bad of [null, {}, { status: "ok", data: [] }, ...[{ ...block, extra: 1 }, { ...block, implement: null }, { ...block, configuration: { kind: "recorded", label: "" } }, { ...block, configuration: { kind: null, label: null } },
+        { ...block, sets: [{ load: 80, reps: 0 }] }, { ...block, sets: [{ load: Number.NaN, reps: 8 }] }].map(item => ({ status: "ok", data: { [exerciseId]: [block, item] } }))]) expect(parseRecordReference(bad)).toEqual({ status: "unavailable" });
+    });
   });
   it("keeps auxiliary history failure independent and snapshots intact", async () => {
     mocks.history.mockRejectedValue(new Error("offline"));

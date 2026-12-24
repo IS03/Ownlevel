@@ -1455,6 +1455,14 @@ export async function loadTrainingRecordsData(context: AuthenticatedRequestConte
   return trainingRecordsSource(data, from);
 }
 
+/** The best reps per load of every completed session before `from` (exclusive), as the record rule reads them. Any failure throws. */
+export async function listTrainingRecordHistory(context: AuthenticatedRequestContext, from: string): Promise<TrainingRecordHistoryRow[]> {
+  const { data, error } = await context.supabase.rpc("mobile_read_training_records_v4", { p_from: from });
+  if (error) throw new Error(`Leer marcas: ${error.message}`);
+  if (!isRecordsRead(data)) throw new Error("Leer marcas: respuesta inválida.");
+  return data.history;
+}
+
 /**
  * One batched historical read model for the exercise tab. Memberships come
  * from completed session snapshots, never from the current routine template.

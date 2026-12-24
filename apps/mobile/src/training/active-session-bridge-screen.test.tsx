@@ -10,6 +10,7 @@ import Animated, { withSpring, withTiming } from 'react-native-reanimated';
 import TrainLayout from '../../app/(tabs)/train/_layout';
 import type { MobileApiClient } from '@/api/client';
 import type { SessionDetailDto } from '@/api/active-session';
+import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import { AppIcon, GlassSurface, OwnlevelThemeProvider, spacing } from '@/design-system';
 import { ActiveSessionController, type ActiveSessionApi } from './active-session-controller';
 import { SessionDraftRepository } from './active-session-storage';
@@ -87,7 +88,7 @@ function afterHold<T>(run: () => T): T {
   const pressed = Date.now(), spy = jest.spyOn(Date, 'now').mockReturnValueOnce(pressed).mockReturnValue(pressed + DRAG_DELAY);
   try { return run(); } finally { spy.mockRestore(); }
 }
-function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: FeelingsPort) {
+function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: FeelingsPort, configurations?: ExerciseConfigurationJournal) {
   const store = new Map<string, string>();
   const api: ActiveSessionApi = {
     detail: jest.fn<ActiveSessionApi['detail']>().mockImplementation(async () => ({ status: 'ok', data: detail, meta })),
@@ -114,7 +115,7 @@ function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: Feeling
     const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const header = useSyncExternalStore(mockSubscribeHeader, mockGetHeader, mockGetHeader);
     return <GestureHandlerRootView><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } }}>
-      <OwnlevelThemeProvider initialMode="light"><View>{header.headerLeft?.()}{header.headerRight?.()}</View><ActiveSessionView controller={controller} state={state} client={client} /></OwnlevelThemeProvider>
+      <OwnlevelThemeProvider initialMode="light"><View>{header.headerLeft?.()}{header.headerRight?.()}</View><ActiveSessionView controller={controller} state={state} client={client} configurations={configurations} /></OwnlevelThemeProvider>
     </SafeAreaProvider></GestureHandlerRootView>;
   }
   return { controller, api, repository, Screen };
@@ -205,6 +206,91 @@ describe('native active session screen', () => {
     expect(view.getByRole('button', { name: plus })).toBeTruthy();
     expect(Boolean(view.queryByTestId('load-step-menu'))).toBe(weightModeSnapshot === 'Lingotes (no kg)');
     controller.dispose(); loadSteps.forget(); await AsyncStorage.clear();
+  });
+  describe('#931 · the record of the session', () => {
+    /** The variant journal as the card reads it: `undefined` is «not read yet», null «sin registrar». */
+    function variants(initial: { kind: string; label: string | null } | null | undefined) {
+      let value = initial, snapshot = { ready: true, busy: false, error: null, server: null, pending: null };
+      const listeners = new Set<() => void>();
+      const journal = { subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; }, getSnapshot: () => snapshot,
+        view: () => ({ item: value === undefined ? null : { previous: null }, value: value ?? null, state: 'saved' }), mixed: () => false, refresh: async () => undefined };
+      return { journal: journal as unknown as ExerciseConfigurationJournal, set: (next: typeof initial) => { value = next; snapshot = { ...snapshot }; listeners.forEach(listener => listener()); } };
+    }
+    const marks = (sets: { load: number; reps: number }[]) => ({ status: 'ok' as const, data: { [EXERCISE_ID]: [{ weightMode: 'Peso total', implement: 'Barra', configuration: null, sets }], [SECOND_ID]: [] } });
+    function withMarks() {
+      const detail = testDetail(); detail.exercises[0].payload.sets.push({ ...detail.exercises[0].payload.sets[0], setNumber: 2, actualWeightKg: 42.5 });
+      detail.recordReference = marks([{ load: 37.5, reps: 8 }]);
+      return detail;
+    }
+    const trophies = (view: ReturnType<typeof render>) => view.queryAllByTestId(/^set-record-set-/, { includeHiddenElements: true });
+    const tap = async (view: ReturnType<typeof render>, name: string | RegExp) => { fireEvent(view.getByRole('checkbox', { name }), 'accessibilityTap'); await act(async () => {}); };
+
+    it('appears with the set that leads, moves, says «Antes» only when tapped and leaves without a word', async () => {
+      const variant = variants(null), { controller, Screen } = fixture(withMarks(), undefined, variant.journal); await controller.refresh();
+      const view = renderWithPressOpen(<Screen />); await act(async () => {});
+      const [first, second] = controller.getExercise(EXERCISE_ID)!.draft.sets.map(set => `set-record-${set.localId}`);
+      expect(trophies(view)).toHaveLength(0);
+      await tap(view, 'Serie 1 completada');
+      expect(trophies(view).map(item => item.props.testID)).toEqual([first]);
+      expect(view.getByRole('checkbox', { name: 'Serie 1, completada, récord por ahora. Antes, 37,5 kilos por 8.' })).toBeTruthy();
+      expect(view.queryByText('Antes: 37,5 kg × 8', { includeHiddenElements: true })).toBeNull();
+      expect(StyleSheet.flatten(trophies(view)[0].props.style)).toMatchObject({ minHeight: 48, width: 44 });
+      fireEvent.press(trophies(view)[0]);
+      expect(view.getByText('Antes: 37,5 kg × 8', { includeHiddenElements: true })).toBeTruthy();
+      await tap(view, 'Serie 2 completada'); // Heavier: one trophy, on that set, and nothing opens by itself.
+      expect(trophies(view).map(item => item.props.testID)).toEqual([second]);
+      expect(view.queryByText('Antes: 37,5 kg × 8', { includeHiddenElements: true })).toBeNull();
+      fireEvent.changeText(view.getByLabelText('Peso serie 2 de PRESS'), '37,5'); // Corrected: the first one leads again.
+      expect(trophies(view).map(item => item.props.testID)).toEqual([first]);
+      await tap(view, /^Serie 1, completada/); // Undone.
+      expect(trophies(view)).toHaveLength(0);
+      // Only the haptic of completing, once per confirmed set; no record one and no message.
+      expect(mockTrigger.mock.calls.every(([event]) => event === 'setComplete')).toBe(true); expect(mockSuccess).not.toHaveBeenCalled();
+      controller.dispose();
+    });
+    it('follows the kind of set, the variant, a removed set and what the server brings', async () => {
+      const variant = variants(undefined), detail = withMarks(), { controller, api, Screen } = fixture(detail, undefined, variant.journal); await controller.refresh();
+      const view = renderWithPressOpen(<Screen />); await act(async () => {});
+      await tap(view, 'Serie 1 completada');
+      expect(trophies(view)).toHaveLength(0); // The variant was not read yet: that is not «sin registrar».
+      act(() => variant.set(null)); expect(trophies(view)).toHaveLength(1);
+      act(() => variant.set({ kind: 'recorded', label: 'Agarre cerrado' })); expect(trophies(view)).toHaveLength(0);
+      act(() => variant.set(null)); expect(trophies(view)).toHaveLength(1);
+      const change = (operation: (sets: ReturnType<typeof current>) => ReturnType<typeof current>) => act(() => { controller.change(EXERCISE_ID, draft => ({ ...draft, sets: operation(draft.sets) }), true); });
+      const current = () => controller.getExercise(EXERCISE_ID)!.draft.sets;
+      change(sets => sets.map((set, index) => index ? set : { ...set, setKind: 'warmup' as const })); expect(trophies(view)).toHaveLength(0);
+      change(sets => sets.map((set, index) => index ? set : { ...set, setKind: 'work' as const })); expect(trophies(view)).toHaveLength(1);
+      change(sets => sets.slice(1)); expect(trophies(view)).toHaveLength(0);
+      await act(async () => { await controller.flush(EXERCISE_ID); });
+      // A refresh brings the saved session: with a done set over the marks, the trophy is back.
+      const saved = structuredClone(detail); saved.exercises[0].payload.isCompleted = true; saved.exercises[0].payload.sets[1].isCompleted = true; saved.exercises[0].updatedAt = '2026-09-30T12:09:00.000000+00:00';
+      jest.mocked(api.detail).mockResolvedValue({ status: 'ok', data: saved, meta });
+      await act(async () => { await controller.refresh(); }); expect(trophies(view)).toHaveLength(1);
+      controller.dispose();
+    });
+    it('works without network once open, and a refresh that could not read the marks keeps them', async () => {
+      const detail = withMarks(), { controller, api, Screen } = fixture(detail, undefined, variants(null).journal); await controller.refresh();
+      const view = renderWithPressOpen(<Screen />); await act(async () => {});
+      const offline = { status: 'network_unavailable', message: 'Sin conexión', meta } as unknown as Awaited<ReturnType<ActiveSessionApi['detail']>>;
+      jest.mocked(api.detail).mockResolvedValueOnce(offline); jest.mocked(api.save).mockResolvedValue(offline as never);
+      await act(async () => { await controller.refresh(); });
+      await tap(view, 'Serie 1 completada'); expect(trophies(view)).toHaveLength(1);
+      jest.mocked(api.detail).mockResolvedValueOnce({ status: 'ok', data: { ...detail, recordReference: { status: 'unavailable' } }, meta });
+      await act(async () => { await controller.refresh(); });
+      expect(controller.getSnapshot().detail!.recordReference).toEqual(detail.recordReference);
+      controller.dispose();
+    });
+    it.each(['missing', 'unavailable', 'no history', 'folded'])('shows nothing with the reference %s', async state => {
+      const detail = withMarks();
+      if (state === 'missing') delete detail.recordReference; else if (state === 'unavailable') detail.recordReference = { status: 'unavailable' };
+      else if (state === 'no history') detail.recordReference = { status: 'ok', data: { [EXERCISE_ID]: [] } };
+      const { controller, Screen } = fixture(detail, undefined, variants(null).journal); await controller.refresh();
+      const view = renderWithPressOpen(<Screen />); await act(async () => {});
+      await tap(view, 'Serie 1 completada');
+      if (state === 'folded') { expect(trophies(view)).toHaveLength(1); fireEvent(view.getByLabelText('Contraer PRESS'), 'accessibilityTap'); }
+      expect(trophies(view)).toHaveLength(0);
+      controller.dispose();
+    });
   });
   it.each([false, true])('a completed set beats and vibrates only once the server confirms it; the rest does not wait (reduced motion: %s) (#814, 17)', async reduced => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);

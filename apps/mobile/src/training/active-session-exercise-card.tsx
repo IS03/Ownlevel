@@ -18,6 +18,9 @@ import { LoadStepMenu } from './load-step-menu';
 import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
 import { formatRest, muscleGroupLabel } from './exercise-library-model';
 import { SessionNoteSheet } from './active-session-sheets';
+import { sessionRecord, type SessionRecord } from './session-record';
+import type { RecordReferenceBlock } from '../../../../src/lib/mobile-api/training-record-reference';
+import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList, NativeSwipeActions } from './session-native-interactions';
 
 const statusLabels: Partial<Record<ExercisePhase, string>> = {
@@ -42,12 +45,14 @@ function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false
     <View style={stopwatch ? styles.completedColumn : styles.completedWideColumn}>{completed}</View>
   </View>;
 }
-export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, variant, onSheetChange, onReveal, reveal = 0 }: {
+export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, variant, configurations, recordReference, onSheetChange, onReveal, reveal = 0 }: {
   /** Bumped after "Usar": the set rows remount and cascade in with the copied values. */
   reveal?: number;
   controller: ActiveSessionController; id: string; expanded: boolean; locked: boolean; refreshing?: boolean; sessionStorageError?: boolean; reorderDisabled?: boolean; addToRoutineName?: string | null;
   /** #367: the optional variant row of this session exercise. */
-  variant?: ReactNode; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (top: number) => void;
+  variant?: ReactNode;
+  /** #931: today's variant and the earlier marks, for the provisional record. Without either there is no trophy. */
+  configurations?: ExerciseConfigurationJournal; recordReference?: readonly RecordReferenceBlock[]; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (top: number) => void;
   onToggle: (id: string) => void; onHistory: (id: string) => void; onRemove: (id: string, name: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => controller.subscribeExercise(id, listener), [controller, id]);
@@ -72,6 +77,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
     if (!enabled) { setNextOpen(false); setAddedSet(null); }
   }
   const timer = useSyncExternalStore(controller.subscribeTimer, controller.getTimer, controller.getTimer);
+  useSyncExternalStore(configurations?.subscribe ?? subscribeNothing, configurations?.getSnapshot ?? readNothing, configurations?.getSnapshot ?? readNothing);
   const tapHeader = useCallback(() => { Keyboard.dismiss(); haptics.selection(); onToggle(id); }, [id, onToggle]);
   if (!state) return null;
   const { exercise, draft } = state;
@@ -84,6 +90,9 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const completion = setProgress(draft);
   const reminder = nextReminder(exercise);
   const timed = exercise.weightModeSnapshot === TIME_MODE;
+  // Only in the open exercise. A variant not read yet, or two of them in this session, gives no record.
+  const variantView = expanded ? configurations?.view(id) : undefined;
+  const record = expanded ? sessionRecord(exercise, draft.sets, variantView?.item && !configurations!.mixed(id) ? variantView.value : undefined, recordReference) : null;
   const identity = [exercise.muscleGroupLabelSnapshot || muscleGroupLabel(exercise.muscleGroupSnapshot), exercise.implementSnapshot, exercise.weightModeSnapshot].filter(Boolean).join(' · ');
   const discardChanges = () => {
     if (!contextual || !canDiscard || refreshing) return;
@@ -159,7 +168,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
           <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
-            ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
+            record={record?.localId === set.localId ? record : null} ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
         </NativeReorderItem>)}
       </NativeReorderList>
       {state.phase !== 'closed' && state.phase !== 'removed' ? <Animated.View layout={reducedMotion ? undefined : LinearTransition.duration(300)} style={styles.row}>
@@ -217,6 +226,19 @@ function SetCheck({ checked, animate, pulse }: { checked: boolean; animate: bool
     ? <Animated.View key="done" testID="set-check-done" style={beat}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
     : <Animated.View key="open" testID="set-check-open" entering={entering} style={[styles.unchecked, { borderColor: colors.textMuted }]} />;
 }
+/**
+ * #931 · The set holds the record so far. It fades in and never scales; a tap says what it beat. VoiceOver hears both on the check, so
+ * the trophy itself is left out of its order.
+ */
+function SetRecordMark({ open, onPress, testID }: { open: boolean; onPress: () => void; testID: string }) {
+  const { colors } = useOwnlevelTheme();
+  return <Animated.View entering={FadeIn.duration(motionDurations.fast)} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <PressFeedback variant="control" radius={radius.chip} accessible={false} accessibilityState={{ expanded: open }} testID={testID} onPress={onPress} style={styles.controlTrack}>
+      <AppIcon name="trophy" color={colors.primary} size={17} />
+    </PressFeedback>
+  </Animated.View>;
+}
+const subscribeNothing = () => () => undefined, readNothing = () => null;
 /** «Serie 2 de 3» counts working sets only (#537); a pending warm-up reads «Calentamiento». */
 function pendingLabel(sets: SessionExerciseDraft['sets'], index: number) {
   const ordinal = setOrdinal(sets, index);
@@ -267,8 +289,9 @@ function SetSteppers({ value, kind, step = SET_STEPS[kind].step, amount = `${Str
     </PressFeedback>;
   })}</View>;
 }
-function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, saved, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
+function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, saved, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
+  /** This set holds the exercise's record so far. */ record: SessionRecord | null;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
   /** The exercise as shown is what the server has. */ saved: boolean;
   /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean; mode?: string | null;
@@ -276,6 +299,10 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
 }) {
   const { colors } = useOwnlevelTheme();
   const [tapped, setTapped] = useState(false);
+  const large = useWindowDimensions().fontScale > 1.3;
+  const [beforeOpen, setBeforeOpen] = useState(false);
+  if (beforeOpen && !record) setBeforeOpen(false); // It left; if it comes back, nothing opens by itself.
+  const recordMark = record ? <SetRecordMark open={beforeOpen} onPress={() => setBeforeOpen(value => !value)} testID={`set-record-${set.localId}`} /> : null;
   // Completed here and not confirmed yet. The beat and the brand haptic wait for the server; the rest clock and the Live Activity do not
   // wait for them. A row that arrives completed (reload, other device) stays still, and un-completing is silent.
   const awaiting = useRef(false);
@@ -361,14 +388,19 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
         kg={<TextInput accessibilityLabel={`${timed ? 'Segundos' : 'Peso'} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={loadBar.id}
           placeholder={plannedLoad ?? '—'} accessibilityHint={plannedHint(plannedLoad)} placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
           onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedLoad !== null && styles.plannedInput, { borderColor: colors.border, color: colors.text }]} />}
-        reps={<TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={repsBar.id}
+        reps={<View style={styles.repsCell}><TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={repsBar.id}
           placeholder={plannedReps ?? '—'} accessibilityHint={plannedHint(plannedReps)} placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
-          onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedReps !== null && styles.plannedInput, { borderColor: colors.border, color: colors.text }]} />}
+          onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, styles.flex, plannedReps !== null && styles.plannedInput, { borderColor: colors.border, color: colors.text }]} />{large ? null : recordMark}</View>}
         stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}
-        completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={`${label} completada`} accessibilityHint={saves} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
+        completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={record ? `${label}, completada, récord por ahora. ${record.spoken}` : `${label} completada`} accessibilityHint={saves} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
           accessibilityActions={actions} onAccessibilityAction={accessibilityAction}
           onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
           <SetCheck checked={set.isCompleted} animate={tapped} pulse={pulse} /></NativeDragHandle>} />
+      {/* With large text the trophy goes under the row instead of squeezing the reps. */}
+      {record && (beforeOpen || large) ? <View style={styles.recordLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {beforeOpen ? <Animated.View entering={FadeIn.duration(motionDurations.fast)} style={styles.recordText}><AppText muted numeric variant="footnote" testID={`set-record-before-${set.localId}`}>{record.before}</AppText></Animated.View> : null}
+        {large ? recordMark : null}
+      </View> : null}
     </Animated.View>
   </NativeSwipeActions>{loadBar.accessory}{repsBar.accessory}</View>;
 }
@@ -383,7 +415,8 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, ordinalColumn: { width: sizes.touchTarget }, numericColumn: { flex: 1, minWidth: 0 },
   completedColumn: { width: sizes.touchTarget }, completedWideColumn: { width: sizes.touchTarget + spacing.sm }, columnTitle: { textAlign: 'center' },
   controlTrack: { minHeight: 48, width: sizes.touchTarget, justifyContent: 'center', alignItems: 'center' },
-  completeTrack: { width: '100%' }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
+  completeTrack: { width: '100%' }, repsCell: { flexDirection: 'row', alignItems: 'center' },
+  recordLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingTop: spacing.xs, paddingRight: spacing.sm }, recordText: { flexShrink: 1 }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
   /** Planned, not typed: lighter as well as muted. */ plannedInput: { fontWeight: '400' },
   numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
   setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
