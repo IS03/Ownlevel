@@ -19,6 +19,8 @@ import { ActiveSessionView } from './active-session-screen';
 import { EXERCISE_ID, NEXT_VERSION, SECOND_ID, SESSION_ID, testDetail, testExercise, testFinished } from './active-session-test-fixtures';
 import { DRAG_DELAY, LIFT_SCALE, PRESS_SCALE } from './session-native-interactions';
 import { exercisePayload } from './active-session-model';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { loadSteps, loadStepsKey } from './load-step-storage';
 import { TrainingFeelingsJournal } from '@/api/training-feelings';
 import type { FeelingsInput, FeelingsPort } from '../../../../src/lib/mobile-api/training-feelings-journal';
 import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-feelings-contract';
@@ -56,6 +58,7 @@ jest.mock('expo-router', () => {
     Stack: Object.assign(Container, { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) }) };
 });
 jest.mock('expo-router/build/react-navigation/core/usePreventRemove', () => ({ usePreventRemove: () => undefined }));
+jest.mock('./load-step-menu', () => jest.requireActual('./load-step-menu.tsx'));
 jest.mock('./routine-exercise-picker-body', () => jest.requireActual('./routine-exercise-picker-body.tsx'));
 jest.mock('./session-next-options', () => {
   const React = jest.requireActual<typeof import('react')>('react');
@@ -177,6 +180,31 @@ describe('native active session screen', () => {
     await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(jest.mocked(api.save).mock.calls.at(-1)?.[2].sets[0]).toMatchObject({ actualWeightKg: 48.5, actualReps: 1, isCompleted: false });
     controller.dispose();
+  });
+  it('−/+ move the load by the step of that exercise, chosen in the session and kept off the routine and the server', async () => {
+    loadSteps.forget();
+    const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    const before = JSON.stringify(controller.getExercise(EXERCISE_ID)!.draft), kg = () => view.getByLabelText('Peso serie 1 de PRESS').props.value;
+    fireEvent.press(view.getByRole('button', { name: 'Paso de carga de PRESS: 2,5 kg' })); fireEvent.press(view.getByText('1,25 kg'));
+    await act(async () => { await controller.flush(EXERCISE_ID); });
+    // Choosing it moves nothing: no value, no draft, no request.
+    expect(kg()).toBe('40'); expect(JSON.stringify(controller.getExercise(EXERCISE_ID)!.draft)).toBe(before);
+    expect(controller.getExercise(EXERCISE_ID)!.dirty).toBe(false); expect(api.save).not.toHaveBeenCalled(); expect(api.sync).not.toHaveBeenCalled();
+    fireEvent.press(view.getByRole('button', { name: 'Sumar 1,25 kg a peso de serie 1' })); expect(kg()).toBe('41,25');
+    fireEvent.press(view.getByRole('button', { name: 'Restar 1,25 kg a peso de serie 1' })); expect(kg()).toBe('40');
+    expect(view.getByRole('button', { name: 'Sumar 1 rep a reps de serie 1' })).toBeTruthy();
+    // The other exercise keeps the factory step.
+    fireEvent(view.getByLabelText('Expandir ROW'), 'accessibilityTap');
+    expect(view.getByRole('button', { name: 'Sumar 2,5 kg a peso de serie 1' })).toBeTruthy();
+    controller.dispose(); loadSteps.forget(); await AsyncStorage.clear();
+  });
+  it.each([['Tiempo (segundos)', 'Sumar 5 s a segundos de serie 1'], ['Peso corporal', 'Sumar 2,5 kg a peso de serie 1'], ['Lingotes (no kg)', 'Sumar 2,5 placas a peso de serie 1']])('with «%s» a step chosen in kilos no longer applies', async (weightModeSnapshot, plus) => {
+    loadSteps.forget(); await AsyncStorage.setItem(loadStepsKey('owner'), JSON.stringify({ [EXERCISE_ID]: { step: 1, unit: 'kg' } }));
+    const detail = testDetail(); detail.exercises[0] = { ...detail.exercises[0], weightModeSnapshot };
+    const { controller, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    expect(view.getByRole('button', { name: plus })).toBeTruthy();
+    expect(Boolean(view.queryByTestId('load-step-menu'))).toBe(weightModeSnapshot === 'Lingotes (no kg)');
+    controller.dispose(); loadSteps.forget(); await AsyncStorage.clear();
   });
   it.each([false, true])('a completed set beats and vibrates only once the server confirms it; the rest does not wait (reduced motion: %s) (#814, 17)', async reduced => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);

@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { OwnlevelThemeProvider } from '@/design-system';
+import { loadSteps } from './load-step-storage';
 import { ExerciseDetailScreen } from './exercise-detail-screen';
 const mockLibrary = jest.fn(), mockLast = jest.fn(), mockPush = jest.fn(), mockRefresh = jest.fn();
 const mockHeaderOptions = jest.fn();
@@ -18,6 +19,11 @@ jest.mock('./exercise-add-routine-sheet', () => {
     <Text>{`Agregar ${exercise.name}`}</Text><Pressable accessibilityRole="button" accessibilityLabel={`Agregar ${exercise.name} a PUSH`} />
   </View> };
 });
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
+jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() }, triggerHaptic: jest.fn() }));
+/** The native menu never renders its actions as views: what it was given. */
+const mockMenuAction = jest.fn();
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('./use-exercise-library', () => {
@@ -30,7 +36,7 @@ jest.mock('@/api', () => ({ useApiResource: () => ({ state: mockLast(), refresh:
 jest.mock('expo-router', () => {
   const Container = ({ children }: { children: React.ReactNode }) => children;
   return { useRouter: () => ({ push: mockPush }), useLocalSearchParams: () => ({ id: 'exercise' }), useFocusEffect: (effect: () => (() => void) | void) => mockUseFocusEffect(effect),
-    Stack: { Screen: ({ options }: { options: unknown }) => { mockHeaderOptions(options); return null; }, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: () => null }) } };
+    Stack: { Screen: ({ options }: { options: unknown }) => { mockHeaderOptions(options); return null; }, Toolbar: Object.assign(Container, { Menu: Container, MenuAction: (props: unknown) => { mockMenuAction(props); return null; } }) } };
 });
 const exercise = { id: 'exercise', name: 'Press', muscleGroup: 'pecho', implement: 'Máquina', weightMode: 'Peso total', routineIds: ['routine'], isActive: true, notes: 'Agarre cómodo' };
 beforeEach(() => {
@@ -39,6 +45,21 @@ beforeEach(() => {
   mockLast.mockReturnValue({ status: 'ready', current: { data: { latest: null, sets: [] } } }); mockPush.mockReset();
 });
 function setup(mode: 'light' | 'dark' = 'light') { return render(<OwnlevelThemeProvider initialMode={mode}><ExerciseDetailScreen /></OwnlevelThemeProvider>); }
+it('••• changes the load step of the exercise, and offers none for time or bodyweight', async () => {
+  type Action = { children: string; isOn?: boolean; onPress: () => void };
+  const actions = () => mockMenuAction.mock.calls.map(([props]) => props as Action);
+  loadSteps.forget();
+  const view = setup(); await act(async () => {});
+  expect(actions().filter(action => action.isOn).at(-1)?.children).toBe('De fábrica · 2,5 kg');
+  const one = actions().findLast(action => action.children === '1 kg')!;
+  mockMenuAction.mockClear(); await act(async () => { one.onPress(); });
+  expect(actions().filter(action => action.isOn).map(action => action.children)).toEqual(['1 kg']);
+  for (const weightMode of ['Tiempo (segundos)', 'Peso corporal']) {
+    mockLibrary.mockReturnValue({ ...mockLibrary() as object, exercises: [{ ...exercise, weightMode }] });
+    mockMenuAction.mockClear(); view.rerender(<OwnlevelThemeProvider initialMode="light"><ExerciseDetailScreen /></OwnlevelThemeProvider>);
+    expect(actions().map(action => action.children)).toEqual(['Editar', 'Archivar']);
+  }
+});
 it('keeps a single multiline name and shows the compact title only past the measured title', () => {
   const name = 'Press inclinado con agarre neutro y pausa en la posición inferior';
   mockLibrary.mockReturnValue({ ...mockLibrary() as object, exercises: [{ ...exercise, name, muscleGroupLabel: 'Pectoral clavicular' }] });

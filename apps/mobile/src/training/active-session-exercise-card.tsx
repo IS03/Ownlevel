@@ -1,5 +1,5 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
 import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
@@ -14,6 +14,8 @@ import { restSeconds } from './active-session-model';
 import { weightModeUnit } from './history-model';
 import { usesPlates } from './plates';
 import { SessionPlates } from './session-plates';
+import { LoadStepMenu } from './load-step-menu';
+import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
 import { formatRest, muscleGroupLabel } from './exercise-library-model';
 import { SessionNoteSheet } from './active-session-sheets';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList, NativeSwipeActions } from './session-native-interactions';
@@ -52,6 +54,8 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const get = useCallback(() => controller.getExercise(id), [controller, id]);
   const state = useSyncExternalStore(subscribe, get, get);
   const { colors } = useOwnlevelTheme();
+  const loadStep = useLoadStep(state?.exercise.exerciseId, state?.exercise.weightModeSnapshot ?? null);
+  const large = useWindowDimensions().fontScale > 1.3;
   const [noteOpen, setNoteOpen] = useState(false), [durationOpen, setDurationOpen] = useState(false), [dialogOpen, setDialogOpen] = useState(false), [platesOpen, setPlatesOpen] = useState(false);
   const card = useRef<View>(null);
   const [nextOpen, setNextOpen] = useState(false);
@@ -136,13 +140,15 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
       </> : state.error && (!state.storageReady || state.phase === 'scheduled') ? <Button label="Reintentar lectura" onPress={() => void controller.refresh()} variant="secondary" /> : null}
     </View> : null}
     {expanded ? <Animated.View entering={FadeIn.duration(reducedMotion ? 200 : 220)} style={styles.body}>
-      <View style={styles.row}><AppText muted style={styles.flex} variant="caption">
+      <View style={[styles.row, large && styles.wrap]}><AppText muted style={large ? styles.full : styles.flex} variant="caption">
         {pendingSet ? pendingLabel(draft.sets, draft.sets.findIndex(set => set.localId === pendingSet)) : 'Series completadas'}
       </AppText>
+        {loadStep ? <LoadStepMenu name={exercise.nameSnapshot} setting={loadStep} disabled={locked} /> : null}
         <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Historial de ${exercise.nameSnapshot}`} disabled={locked}
           onPress={() => { Keyboard.dismiss(); onHistory(id); }} style={[styles.historyTrigger, { opacity: locked ? 0.45 : 1 }]}>
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
         </PressFeedback></View>
+      {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
       {variant}
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
@@ -153,7 +159,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
           <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
-            ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} />
+            ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
         </NativeReorderItem>)}
       </NativeReorderList>
       {state.phase !== 'closed' && state.phase !== 'removed' ? <Animated.View layout={reducedMotion ? undefined : LinearTransition.duration(300)} style={styles.row}>
@@ -250,11 +256,10 @@ function SetStopwatchCell({ controller, id, set, label, editable, onCompleted }:
   </Pressable>;
 }
 /** #814 (13): − and + for the field being typed, next to «Listo». They write the draft like typing does; nothing completes or saves by itself. */
-function SetSteppers({ value, kind, target, editable, onStep }: { value: string; kind: keyof typeof SET_STEPS; target: string; editable: boolean; onStep: (direction: 1 | -1) => void }) {
+function SetSteppers({ value, kind, step = SET_STEPS[kind].step, amount = `${String(step).replace('.', ',')} ${SET_STEPS[kind].unit}`, target, editable, onStep }: { value: string; kind: keyof typeof SET_STEPS; /** The exercise's own load step, and how it reads. */ step?: number; amount?: string; target: string; editable: boolean; onStep: (direction: 1 | -1) => void }) {
   const { colors } = useOwnlevelTheme();
-  const { step, unit } = SET_STEPS[kind], amount = `${String(step).replace('.', ',')} ${unit}`;
   return <View style={styles.steppers}>{([-1, 1] as const).map(direction => {
-    const disabled = !editable || stepSetValue(value, kind, direction) === null;
+    const disabled = !editable || stepSetValue(value, kind, direction, step) === null;
     return <PressFeedback key={direction} variant="control" radius={radius.chip} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
       accessibilityLabel={`${direction < 0 ? 'Restar' : 'Sumar'} ${amount} a ${target}`} accessibilityValue={{ text: value.trim() || 'Sin valor' }}
       onPress={() => onStep(direction)} style={[styles.stepper, { backgroundColor: colors.surfaceRaised }, disabled && styles.dim]}>
@@ -262,11 +267,12 @@ function SetSteppers({ value, kind, target, editable, onStep }: { value: string;
     </PressFeedback>;
   })}</View>;
 }
-function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, saved, kinds, timed = false, mode = null }: {
+function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, ordinal, saved, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
   /** The exercise as shown is what the server has. */ saved: boolean;
   /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean; mode?: string | null;
+  /** What − and + move the load of this exercise; absent, the factory step. */ loadStep?: number; loadStepLabel?: string;
 }) {
   const { colors } = useOwnlevelTheme();
   const [tapped, setTapped] = useState(false);
@@ -326,9 +332,9 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   const updateActual = (key: 'actualReps' | 'actualWeightKg', value: string) => controller.change(id, current => ({ ...current,
     sets: current.sets.map(row => row.localId === set.localId ? { ...row, [key]: value } : row) }));
   // One bar over the numeric keyboard per field (#814): iOS ties an accessory to the first input with its ID, so two fields cannot share it.
-  const step = (field: 'actualWeightKg' | 'actualReps', kind: keyof typeof SET_STEPS, direction: 1 | -1) => {
+  const step = (field: 'actualWeightKg' | 'actualReps', kind: keyof typeof SET_STEPS, direction: 1 | -1, by?: number) => {
     const current = controller.getExercise(id)?.draft.sets.find(row => row.localId === set.localId)?.[field];
-    const next = current === undefined || !controller.canEdit(id) ? null : stepSetValue(current, kind, direction);
+    const next = current === undefined || !controller.canEdit(id) ? null : stepSetValue(current, kind, direction, by);
     if (next === null) return;
     triggerHaptic('stepperChange'); updateActual(field, next);
   };
@@ -339,8 +345,8 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   const saves = set.isCompleted ? undefined : !shown.reps ? 'Faltan las reps. Abre el campo'
     : `Guarda ${timing ? 'el tiempo del cronómetro por ' : shown.weight ? `${shown.weight} ${timed ? 'segundos' : weightModeUnit(mode) ?? 'kg'} por ` : ''}${shown.reps} ${shown.reps === '1' ? 'rep' : 'reps'}`;
   const loadKind = timed ? 'seconds' : 'kg';
-  const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} editable={editable}
-    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction)} />);
+  const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} step={loadStep} amount={loadStepLabel} editable={editable}
+    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />);
   const repsBar = useKeyboardDone('number-pad', undefined, <SetSteppers value={set.actualReps} kind="reps" editable={editable}
     target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />);
   // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
@@ -373,7 +379,7 @@ const styles = StyleSheet.create({
   badgeDone: { flexDirection: 'row', gap: 3 },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: 10, marginTop: spacing.xs },
   noteIndicator: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, body: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, wrap: { flexWrap: 'wrap' }, full: { width: '100%' },
   columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, ordinalColumn: { width: sizes.touchTarget }, numericColumn: { flex: 1, minWidth: 0 },
   completedColumn: { width: sizes.touchTarget }, completedWideColumn: { width: sizes.touchTarget + spacing.sm }, columnTitle: { textAlign: 'center' },
   controlTrack: { minHeight: 48, width: sizes.touchTarget, justifyContent: 'center', alignItems: 'center' },

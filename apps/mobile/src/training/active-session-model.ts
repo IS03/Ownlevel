@@ -35,18 +35,18 @@ function numeric(value: string, label: string, max: number, integer: boolean): n
 }
 /** What a set admits; typing and the +/- buttons share it. */
 const SET_LIMITS = { reps: 1000, load: 9999.99 } as const;
-/** #814 (13), PO 22/12/2026: a fixed step per unit. A step per exercise waits for Entrenamiento 2.0. */
+/** #814 (13): the factory step per unit. The load of an exercise can have its own (load-step.ts). */
 export const SET_STEPS = { kg: { step: 2.5, unit: 'kg' }, reps: { step: 1, unit: 'rep' }, seconds: { step: 5, unit: 's' } } as const;
 /**
  * The text after one tap on + or −, or null when there is nothing to change: at a limit, with a half typed value, or taking
  * from an empty field (missing is not zero). Adding to an empty field counts from zero, never from the plan.
  */
-export function stepSetValue(text: string, kind: keyof typeof SET_STEPS, direction: 1 | -1): string | null {
+export function stepSetValue(text: string, kind: keyof typeof SET_STEPS, direction: 1 | -1, step: number = SET_STEPS[kind].step): string | null {
   const integer = kind === 'reps', max = integer ? SET_LIMITS.reps : SET_LIMITS.load;
   let current: number | null;
   try { current = numeric(text, 'Valor', max, integer); } catch { return null; }
   if (current === null && direction < 0) return null;
-  const next = Math.min(max, Math.max(0, Math.round(((current ?? 0) + direction * SET_STEPS[kind].step) * 100) / 100));
+  const next = Math.min(max, Math.max(0, Math.round(((current ?? 0) + direction * step) * 100) / 100));
   return next === current ? null : String(next).replace('.', ',');
 }
 export function exercisePayload(draft: SessionExerciseDraft): SessionExercisePayloadDto {

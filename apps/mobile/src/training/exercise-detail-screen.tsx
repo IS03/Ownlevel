@@ -13,6 +13,7 @@ import { useCatalogLinks } from '@/catalog/use-catalog-links';
 import { FAVORITE_SLOT, FavoriteStar } from '@/catalog/favorite-star';
 import { isFavorite } from '@/catalog/favorites-state';
 import { useExerciseFavorites } from '@/catalog/use-exercise-favorites';
+import { haptics } from '@/platform/haptics';
 import { useExerciseLibrary, exerciseUnavailable } from './use-exercise-library';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { ExerciseAddRoutineSheet } from './exercise-add-routine-sheet';
@@ -21,6 +22,7 @@ import { TrainingContextMenu } from './routine-context-menu';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { muscleGroupLabel } from './exercise-library-model';
 import { exerciseSetLabel, fetchLastExercise } from './exercise-detail-model';
+import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
 import { dayHeading } from './history-model';
 import { trainingRoutineColor } from './routine-colors';
 export function ExerciseDetailScreen() {
@@ -54,8 +56,12 @@ export function ExerciseDetailScreen() {
   // Focus, foreground and the 30 s reuse belong to the retained library reading (useExerciseLibrary).
   const lastRead = last.state.status === 'ready' ? last.state.current : last.state.status === 'loading' ? undefined : last.state.previous;
   const locked = library.pending || Boolean(editing) || adding;
+  const loadStep = useLoadStep(exercise?.id, exercise?.weightMode ?? null);
   const menu = exercise ? <Stack.Toolbar placement="right"><Stack.Toolbar.Menu icon="ellipsis" accessibilityLabel="Opciones del ejercicio" separateBackground disabled={locked}>
     <Stack.Toolbar.MenuAction icon="pencil" onPress={() => setEditing(exercise)}>Editar</Stack.Toolbar.MenuAction>
+    {loadStep?.choices.length ? <Stack.Toolbar.Menu icon="plusminus" title={`Paso de carga: ${loadStep.label}`}>
+      {loadStep.choices.map(choice => <Stack.Toolbar.MenuAction key={choice.key} isOn={choice.selected} onPress={() => { if (!choice.selected) { haptics.selection(); choice.choose(); } }}>{choice.label}</Stack.Toolbar.MenuAction>)}
+    </Stack.Toolbar.Menu> : null}
     <Stack.Toolbar.MenuAction icon="archivebox" onPress={() => void library.status(exercise)}>{exercise.isActive ? 'Archivar' : 'Restaurar'}</Stack.Toolbar.MenuAction>
   </Stack.Toolbar.Menu></Stack.Toolbar> : null;
   return <><Stack.Screen options={{ title: exercise ? compactTitleFor === titleKey ? exercise.name : '' : 'Ejercicio',
@@ -79,6 +85,7 @@ export function ExerciseDetailScreen() {
         }}>{exercise.name}</Heading>
         {favorites.enabled ? <FavoriteStar name={exercise.name} favorite={isFavorite(favorites.state, { kind: 'personal', id: exercise.id })} disabled={locked} onToggle={() => void favorites.toggle({ kind: 'personal', id: exercise.id })} style={styles.star} /> : null}
         {metadata ? <AppText muted variant="subheadline" testID="exercise-metadata">{metadata}</AppText> : null}
+        {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
         {library.stale ? <InlineUnavailable message="Mostramos la última lectura confirmada." actionLabel="Reintentar" onAction={() => void refresh()} /> : null}
         {catalogLink ? <View testID="exercise-detail-catalog">{catalogEntry
           ? <LinkRow label="Vinculado al catálogo" value={catalogEntry.nameEs} onPress={() => router.push({ pathname: '/(tabs)/train/exercises/catalog/[slug]', params: { slug: catalogSlug(catalogEntry.ref) } })} testID="exercise-detail-catalog-link" />

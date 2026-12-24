@@ -27,6 +27,8 @@ jest.mock('@/training/use-exercise-library', () => {
   }) };
 });
 jest.mock('@/api', () => ({ useApiResource: () => ({ state: { status: 'ready', current: { data: { latest: null, sets: [] } } }, refresh: jest.fn() }), useMobileApi: () => ({ client: {} }) }));
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: null }) }));
+jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('expo-router', () => {
