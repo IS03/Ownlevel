@@ -296,4 +296,9 @@ describe('routine editor sheets and native list', () => {
     expect(view.getByText('Mostramos la última lectura confirmada.')).toBeTruthy(); expect(mockCreateExercise).not.toHaveBeenCalled();
   });
 
+  it('opens Preparar sesión with the reading on screen, without starting', async () => {
+    const view = screen(); await ready(view); press(view, 'Preparar sesión');
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id: detailFixture.routine.id, name: 'PUSH', from: 'routine' } });
+    expect(mockStart).not.toHaveBeenCalled();
+  });
 });

@@ -170,6 +170,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
       else router.push({ pathname: '/(tabs)/progress/trends/exercise/[id]', params: { id: target.exerciseId, period: target.period } });
     },
     onOpenSession: (id: string) => { haptics.selection(); router.push(`/(tabs)/train/session/${id}`); },
+    onPrepareRoutine: ({ id, name }: { id: string; name: string }) => { haptics.selection(); router.push({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id, name } }); },
     onRegister: (target: HomeRegisterTarget) => {
       if(target.kind!=='metric'||!target.quick)haptics.selection();
       if (target.kind === 'metric') void openMetric(target.metric, target.date, target.quick);

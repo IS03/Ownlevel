@@ -12,6 +12,7 @@ import { homeResource } from '@/home/home-resource';
 import { addIsoDays } from '@/home/format';
 import { mondayOf } from '@/home/home-day';
 import { nutritionToday } from '@/nutrition/day-format';
+import { rememberingSessions } from './recent-sessions';
 
 /** `recent`: every session read on the way, newest first, also those of other weeks (as HomeTrainingWeek). */
 export type HubWeek = { start: string; end: string; sessions: TrainingHistorySession[]; recent: TrainingHistorySession[] };
@@ -27,7 +28,8 @@ export function shiftHubMonth(month: string, delta: number): string {
 }
 
 /** Uses stored logDate for membership; endedAt only proves pagination has passed the week. */
-export async function loadHubWeek(client: MobileApiClient, start: string, signal?: AbortSignal): Promise<MobileApiReadResult<HubWeek>> {
+export const loadHubWeek = (client: MobileApiClient, start: string, signal?: AbortSignal) => rememberingSessions(client, () => readHubWeek(client, start, signal));
+async function readHubWeek(client: MobileApiClient, start: string, signal?: AbortSignal): Promise<MobileApiReadResult<HubWeek>> {
   const end = addIsoDays(start, 6);
   const sessions = new Map<string, TrainingHistorySession>();
   const recent: TrainingHistorySession[] = [];

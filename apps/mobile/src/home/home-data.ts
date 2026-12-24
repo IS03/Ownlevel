@@ -9,6 +9,7 @@ import { fetchProgressHabitWeek, fetchProgressBody, fetchProgressTrainingRecords
 import type { MobileApiReadResult } from '@/api/results';
 import { fetchTrainingHistory, type TrainingHistorySession } from '@/api/training-history';
 
+import { rememberingSessions } from '@/training/recent-sessions';
 import { homeDay } from './home-day';
 import type { HomeModule } from './home-preferences';
 import { useSharedHomeRead, useSharedTodayRead } from './shared-home-read';
@@ -34,7 +35,8 @@ const unavailable = {
 // History pages are newest first; the current week fits in the first page almost always.
 const MAX_WEEK_PAGES = 4;
 
-export async function loadTrainingWeek(
+export const loadTrainingWeek = (client: MobileApiClient, weekStart: string, signal?: AbortSignal) => rememberingSessions(client, () => readTrainingWeek(client, weekStart, signal));
+async function readTrainingWeek(
   client: MobileApiClient, weekStart: string, signal?: AbortSignal,
 ): Promise<MobileApiReadResult<HomeTrainingWeek>> {
   const sessions: TrainingHistorySession[] = [];
