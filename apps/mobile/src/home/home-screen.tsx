@@ -21,8 +21,6 @@ import {
 } from '@/design-system';
 import { useNutritionConfiguration } from '@/nutrition/config-provider';
 import { haptics } from '@/platform/haptics';
-import { useRotation } from '@/training/rotation-storage';
-import { useStartConfirmPointerEvents } from '@/training/start-confirm-lock';
 import { useNewSession } from '@/training/use-new-session';
 import { useSessionStarter } from '@/training/use-session-starter';
 
@@ -137,8 +135,6 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   // "Arrancar rutina" / "+ Nueva sesión": the shared native sheet (same as Training). The start
   // flow owns verification, idempotency and conflicts; Home only follows the session it reports.
   const starter = useSessionStarter({ onSession: id => { refresh(); router.push(`/(tabs)/train/session/${id}`); } });
-  const { snapshot: rotation } = useRotation(session?.user.id);
-  const confirmPointerEvents = useStartConfirmPointerEvents();
   const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), onRetryRoutines: () => { void refresh(); }, start: starter.start, today: day.today });
 
   const actions = useMemo(() => ({
@@ -170,7 +166,6 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
       else router.push({ pathname: '/(tabs)/progress/trends/exercise/[id]', params: { id: target.exerciseId, period: target.period } });
     },
     onOpenSession: (id: string) => { haptics.selection(); router.push(`/(tabs)/train/session/${id}`); },
-    onPrepareRoutine: ({ id, name }: { id: string; name: string }) => { haptics.selection(); router.push({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id, name } }); },
     onRegister: (target: HomeRegisterTarget) => {
       if(target.kind!=='metric'||!target.quick)haptics.selection();
       if (target.kind === 'metric') void openMetric(target.metric, target.date, target.quick);
@@ -202,7 +197,6 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
         // Blocks apply their own gutter (with the side insets) so the Nutrition band is full-bleed;
         // the bottom keeps the tab bar inset plus homeLayout.bottomExtra.
         contentContainerStyle={styles.content}
-        pointerEvents={confirmPointerEvents}
         safeAreaEdges={['bottom']}
         scrollEdge
         testID={home.data ? 'home-screen' : home.status === 'unavailable' ? 'home-partial' : 'home-loading'}
@@ -218,9 +212,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
           now={() => now().getTime()}
           onNavigate={navigate}
           onRefresh={refresh}
-          onStartRoutine={routineId => starter.start({ routineId })}
           onStartWorkout={newSession.open}
-          rotation={rotation.preferences}
           preferences={preferences}
           revealed={reveal.revealed} onReveal={reveal.toggle}
           progressBody={homeResource(resources.progressBody.state)}

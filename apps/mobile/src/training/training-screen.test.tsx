@@ -1,5 +1,5 @@
 import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
-import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { clearConfirmedReads, confirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import { sharedHomeRead } from '@/home/shared-home-read';
 import { integrationStore } from '@/integrations/store';
@@ -8,7 +8,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { MobileHomeResponse } from '@/api/home';
 import type { TrainingHistorySession } from '@/api/training-history';
 import { OwnlevelThemeProvider } from '@/design-system';
-import { resetRotationForTests } from './rotation-storage';
 import { TrainingScreen } from './training-screen';
 
 const mockHome = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -121,36 +120,6 @@ function renderScreen(at = now) {
 }
 let appStateListeners: ((state: string) => void)[] = [];
 describe('Training native hub', () => {
-  describe('rotation', () => {
-    afterEach(() => resetRotationForTests());
-    const order = [routineId, 'r2', 'r3', 'r4'];
-    it('says what follows from the week reading, asks before starting it and adds no request', async () => {
-      const plain = renderScreen(); await waitFor(() => expect(plain.getByText('PULL')).toBeTruthy());
-      expect(plain.queryByText(/Te toca/)).toBeNull();
-      const reads = mockHistory.mock.calls.length; plain.unmount();
-      clearConfirmedReads(mockClient as never); mockHistory.mockClear();
-      // The last one done was days before this week: `recent` still knows it.
-      mockHistory.mockResolvedValue({ status: 'ok', meta, data: { sessions: [session('old', '2026-09-20')], nextCursor: null } });
-      await resetRotationForTests('owner', { enabled: true, order, skipped: ['r2'] });
-      const view = renderScreen();
-      await waitFor(() => expect(view.getByText('Te toca: LEGS')).toBeTruthy());
-      expect(view.getByText('Sigue en tu rotación')).toBeTruthy();
-      expect(mockHistory.mock.calls.length).toBe(reads);
-      fireEvent.press(view.getByRole('button', { name: 'Iniciar LEGS, la que te toca' }));
-      expect(mockStart).not.toHaveBeenCalled();
-      expect(view.getByRole('button', { name: 'Empezar LEGS' })).toBeTruthy();
-      fireEvent.press(view.getByRole('button', { name: 'Te toca: LEGS, Sigue en tu rotación' }));
-      expect(mockPush).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/routines/prepare/[id]', params: { id: 'r3', name: 'LEGS' } });
-      // Any other routine is still one tap away.
-      expect(view.getByRole('button', { name: 'Iniciar PUSH' })).toBeTruthy();
-    });
-    it('without history it says nothing', async () => {
-      mockHistory.mockResolvedValue({ status: 'ok', meta, data: { sessions: [], nextCursor: null } });
-      await resetRotationForTests('owner', { enabled: true, order });
-      const view = renderScreen(); await waitFor(() => expect(view.getByTestId('training-today-empty')).toBeTruthy());
-      expect(view.queryByText(/Te toca/)).toBeNull();
-    });
-  });
   beforeEach(() => {
     // The shared /home reading is retained per client (#303 C2): every test starts from an empty cache.
     clearConfirmedReads(mockClient as never);

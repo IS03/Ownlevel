@@ -97,13 +97,15 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 | 4 | [#890](https://github.com/IS03/Ownlevel/issues/890) | Inicio › Esta semana: hueco antes de los puntos del carrusel. |
 | 5 | [#892](https://github.com/IS03/Ownlevel/issues/892) | `PressFeedback`: velo con aire alrededor del contenido, token en el adaptador. |
 | 6 | [#894](https://github.com/IS03/Ownlevel/issues/894) | Tu día: Balance sin comidas como «sin dato». |
-| 7 | [#883](https://github.com/IS03/Ownlevel/issues/883) | Sesión activa: quitar «Para hoy»; sugerencia de progresión solo cuando existe. |
+| 7 | [#883](https://github.com/IS03/Ownlevel/issues/883) | Sesión activa: quitar «Para hoy» completo; la sugerencia automática de progresión no vuelve (decisión del PO, 24/12). |
 | 8 | [#886](https://github.com/IS03/Ownlevel/issues/886) | «Ahora»: tarjeta anterior de empezar rutina. |
 | 9 | [#887](https://github.com/IS03/Ownlevel/issues/887) + [#889](https://github.com/IS03/Ownlevel/issues/889) | Nutrición compacta en Inicio; agua solo como métrica. |
 | 10 | [#891](https://github.com/IS03/Ownlevel/issues/891) | Hojas con ✓ propio sin «Listo» sobre el teclado. |
 | 11 | [#893](https://github.com/IS03/Ownlevel/issues/893) | Nutrición: tarjeta de Suplementos con el estado del día. |
 | 12 | [#895](https://github.com/IS03/Ownlevel/issues/895) | Ajustes › Inicio simplificado. |
 | 13 | [#896](https://github.com/IS03/Ownlevel/issues/896) | Ajustes › Integraciones con filas compactas que copian el enlace. |
+
+**Sin «Te toca» ni progresión automática — decisión del PO, 24/12/2026** ([#907](https://github.com/IS03/Ownlevel/issues/907)): salen la rotación de rutinas (D5, #876) y la sugerencia de progresión (#537). La sesión arranca con lo cargado en la rutina y en cada ejercicio, y solo «Próxima vez» lo cambia.
 
 La aceptación física de cada arreglo va a [#805](https://github.com/IS03/Ownlevel/issues/805) en la próxima build Diario. Figurar acá no autoriza builds ni producción.
 

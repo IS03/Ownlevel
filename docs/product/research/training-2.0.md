@@ -1,6 +1,6 @@
 # Entrenamiento 2.0 — investigación de producto Duet
 
-## Estado de implementación — 23/12/2026
+## Estado de implementación — 24/12/2026
 
 El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este bloque manda sobre los estados anteriores del documento.
 
@@ -8,11 +8,13 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 |---|---|
 | P1.1, D1: «Para hoy» unificado | **Retirado por decisión del PO, 24/12/2026** ([#883](https://github.com/IS03/Ownlevel/issues/883)). Había entrado en [#872](https://github.com/IS03/Ownlevel/pull/872). Objetivo repetía los valores ya precargados y Última vez está en Historial |
 | P1.1, D2: completar con un toque | Integrado en main, [#873](https://github.com/IS03/Ownlevel/pull/873) |
-| P1.2a, idea 3 (D5): rotación configurable | Integrado en main, [#876](https://github.com/IS03/Ownlevel/pull/876) |
+| P1.2a, idea 3 (D5): rotación configurable | **Retirada por decisión del PO, 24/12/2026** ([#907](https://github.com/IS03/Ownlevel/issues/907)). Había entrado en [#876](https://github.com/IS03/Ownlevel/pull/876). El dato local se borra del dispositivo al abrir la app |
+| Sugerencia automática de progresión ([#537](https://github.com/IS03/Ownlevel/issues/537)) | **Retirada de Mobile por decisión del PO, 24/12/2026** ([#907](https://github.com/IS03/Ownlevel/issues/907)). El servidor conserva el campo opcional para las apps ya instaladas |
 | P1.2a, idea 4: días desde último estímulo | Integrado en main, [#879](https://github.com/IS03/Ownlevel/pull/879), con el campo opcional de `/home` autorizado por el PO el 23/12 ([preflight](../specs/training-days-since-preflight.md)) |
-| P1.2b, idea 5: Preparar sesión | Integrado en main, [#880](https://github.com/IS03/Ownlevel/pull/880) |
+| P1.2b, idea 5: Preparar sesión | Integrado en main, [#880](https://github.com/IS03/Ownlevel/pull/880). Se abre desde cada rutina |
 | P1.2b, idea 6: calculadora de discos y calentamiento | Integrado en main, [#881](https://github.com/IS03/Ownlevel/pull/881) |
-| P2 y P3 | Sin autorizar |
+| P2, ideas 7 + 12: rango de repeticiones y paso mínimo de carga | Estudio previo autorizado por el PO el 24/12/2026 (solo documentos); implementación sin autorizar |
+| Resto de P2 y P3 | Sin autorizar |
 
 P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
 
@@ -20,7 +22,7 @@ Lo que conviene saber para los próximos tramos:
 
 - **El objetivo puede faltar.** Al arrancar desde una rutina se copia en el objetivo y también en los valores reales, que nacen precargados. Un ejercicio agregado nace sin ninguno de los dos.
 - **El check y la Live Activity comparten el fallback** (`completionValues`). Queda una diferencia: con peso y sin reps, el check abre el campo y la Live Activity marca la serie, que queda pendiente de validación.
-- **La rotación vive en el dispositivo**, por cuenta y sin sincronizar. Sigue desde la última rutina realmente terminada. En Inicio usa la lectura de «Esta semana»: si ese módulo está oculto, «Ahora» no la propone.
+- **La sesión arranca con lo cargado en la rutina y en cada ejercicio** (decisión del PO, 24/12/2026). Superar el plan no cambia nada: solo lo cambia «Próxima vez». Lo verifica `supabase/tests/training_start_prefill.sql`.
 - **La recomendación de «Nueva sesión» no cambió**: sale de lo más repetido ese día de la semana.
 - **La duración de Preparar sesión es una mediana** de las últimas cinco sesiones elegibles, con un mínimo de tres. Elegible: terminada, no descartada, de esa misma rutina y con duración conocida. Usa el historial ya leído por la app (la página más reciente, 20 sesiones), así que una rutina poco frecuente puede quedar sin estimación.
 - **La calculadora de discos vive en el dispositivo**, por cuenta, con una sola barra para todos los ejercicios y pares suficientes de cada disco. Barras distintas por ejercicio serían otra decisión.
@@ -85,7 +87,7 @@ No recomendados en este informe: porcentaje de recuperación muscular (no calibr
 | D2 | Registro de un toque | Sí, mostrar valores exactos a confirmar, reutilizar fallback y guardado existentes. Sin aceptación automática de subida. |
 | D3 | Rango de reps | Sí, opcional por ejercicio/objetivo de reps; preservar número actual, sin obligar a doble progresión. |
 | D4 | Series por músculo | Sí, grupo principal explícito inicialmente; secundarios solo F4, no duplicar conteos. |
-| D5 | Rotación | Sí, configurable; definir orden, omitidos y rutina manual; no sustituir automáticamente la recomendación actual. |
+| D5 | Rotación | Sí, configurable; definir orden, omitidos y rutina manual; no sustituir automáticamente la recomendación actual. **Revertida por el PO el 24/12/2026** ([#907](https://github.com/IS03/Ownlevel/issues/907)). |
 | D6 | Meta semanal | Sí, opcional, sin rachas ni juicio; unidad y límites pendientes. |
 | D7 | Variante al menú | Sí, mantener variante usada visible y cambio accesible; no perder contexto/historial. |
 

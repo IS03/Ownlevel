@@ -1,17 +1,13 @@
-import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
 import { AppIcon, AppText, brandTokens, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
-import { StartConfirm } from '@/training/start-confirm';
 
 import { formatInteger, plural } from './format';
 import { elapsedMinutes } from './home-day';
 import { HomeButton, HomeLink, HomeRow } from './home-ui';
 
 type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
-/** What follows in the person's own rotation (nextInRotation): a suggestion, never a plan nor a rest. */
-type NextRoutine = { id: string; name: string };
 /** Only a confirmed plan: neither a missing session nor a reminder's time is one. */
 export type HomeDayPlan = { kind: 'training'; routineName: string | null } | { kind: 'rest' };
 export type HomeNow =
@@ -19,7 +15,6 @@ export type HomeNow =
   | { kind: 'done'; sessions: MobileHomeTodaySession[] }
   | { kind: 'planned'; routineName: string | null }
   | { kind: 'rest' }
-  | { kind: 'rotation'; routine: NextRoutine }
   | { kind: 'start' };
 
 /**
@@ -32,13 +27,12 @@ export function homeDayPlan(home: MobileHomeResponse, today: string): HomeDayPla
   return state === 'planned' ? { kind: 'training', routineName: null } : state === 'rest' ? { kind: 'rest' } : null;
 }
 
-/** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > what follows in the rotation > a generic start. */
-export function homeNow({ active, next = null, plan, sessions }: { active: ActiveSession | null; next?: NextRoutine | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {
+/** One state, by priority: session in progress > trained today > confirmed plan > confirmed rest > a generic start. */
+export function homeNow({ active, plan, sessions }: { active: ActiveSession | null; plan: HomeDayPlan | null; sessions: MobileHomeTodaySession[] }): HomeNow {
   if (active) return { kind: 'active', session: active };
   if (sessions.length) return { kind: 'done', sessions };
   if (plan?.kind === 'training') return { kind: 'planned', routineName: plan.routineName };
-  if (plan) return { kind: 'rest' };
-  return next ? { kind: 'rotation', routine: next } : { kind: 'start' };
+  return plan ? { kind: 'rest' } : { kind: 'start' };
 }
 
 export function durationLabel(ms: number | null): string | null {
@@ -57,18 +51,13 @@ type Row = { accent: boolean; detail: string; hint: string; icon: AppIconName; o
 
 /**
  * «Ahora»: one action. With nothing in progress, done or planned it is the «Arrancar rutina» button; otherwise, one row. The day stays open until midnight, so what is done reads «Hasta ahora» and never as a closed day;
- * another session is then a quiet link in the header, not something left to do. The rotation asks before starting (as ▶ in Entrenar)
- * and always leaves the chooser one tap away.
+ * another session is then a quiet link in the header, not something left to do.
  */
-export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSession, onPrepareRoutine, onStartRoutine, onStartWorkout, state }: {
-  now: number; onOpenCompletedSession: (id: string) => void; onOpenDay: () => void; onOpenSession: (id: string) => void; onPrepareRoutine: (routine: NextRoutine) => void; onStartRoutine: (id: string) => void;
+export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSession, onStartWorkout, state }: {
+  now: number; onOpenCompletedSession: (id: string) => void; onOpenDay: () => void; onOpenSession: (id: string) => void;
   onStartWorkout: () => void; state: HomeNow;
 }) {
   const { colors } = useOwnlevelTheme();
-  // The routine asked about, not a flag: if another one takes its place meanwhile, the question closes.
-  const [asking, setAsking] = useState<string | null>(null);
-  // Large text wraps the links under the title, where the minimum height no longer keeps them off the row.
-  const wrapped = useWindowDimensions().fontScale > 1.3;
   // Nothing to say but the action itself: the champagne button, without a heading over it (#886).
   if (state.kind === 'start') return <HomeButton accessibilityHint="Elegí qué entrenar hoy" label="Arrancar rutina" onPress={onStartWorkout} testID="home-start-routine" tone="solid" />;
   const row = ((): Row => {
@@ -88,24 +77,15 @@ export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSessi
           title: state.routineName ? `Hoy entrenás ${state.routineName}` : 'Hoy entrenás' };
       case 'rest':
         return { accent: false, detail: 'Si igual querés entrenar, elegí una rutina', hint: 'Abre el selector de rutinas', icon: 'moon', onPress: onStartWorkout, title: 'Hoy descansás' };
-      case 'rotation':
-        return { accent: true, detail: 'Sigue en tu rotación', hint: 'Pide confirmación antes de empezar', icon: 'dumbbell', onPress: () => setAsking(state.routine.id),
-          title: `Te toca: ${state.routine.name}` };
     }
   })();
   return (
     <View testID="home-now">
-      <View style={[styles.header, (state.kind === 'done' || state.kind === 'rotation') && styles.withLink, state.kind === 'rotation' && wrapped && { paddingBottom: spacing.md }]}>
+      <View style={[styles.header, state.kind === 'done' && styles.withLink]}>
         <AppText accessibilityRole="header" variant="headline">{state.kind === 'done' ? 'Hasta ahora' : 'Ahora'}</AppText>
         {state.kind === 'done' ? <HomeLink label="+ Nueva sesión" onPress={onStartWorkout} testID="home-new-session" /> : null}
-        {state.kind === 'rotation' ? <View style={styles.links}>
-          <HomeLink accessibilityLabel={`Preparar ${state.routine.name}`} label="Preparar" onPress={() => onPrepareRoutine(state.routine)} testID="home-prepare-routine" />
-          <HomeLink label="Elegir otra" onPress={onStartWorkout} testID="home-choose-routine" />
-        </View> : null}
       </View>
       <View>
-        {state.kind === 'rotation' ? <StartConfirm onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); onStartRoutine(state.routine.id); }}
-          open={asking === state.routine.id} routineName={state.routine.name} /> : null}
         <HomeRow accessibilityHint={row.hint} accessibilityLabel={`${row.title}. ${row.detail}`} chevron
           leading={<AppIcon color={row.accent ? colors.primary : colors.textMuted} name={row.icon} size={20} />}
           onPress={row.onPress} subtitle={row.detail} testID={`home-now-${state.kind}`} title={row.title} />
@@ -116,8 +96,6 @@ export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSessi
 
 const styles = StyleSheet.create({
   header: { alignItems: 'center', columnGap: spacing.md, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  // The links' touch areas reach 12 pt around them: the gap keeps them apart.
-  links: { columnGap: spacing.xxl, flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.xxl },
   // The row below would take the lower part of the link's touch area: the header itself is as tall as a touch.
   withLink: { minHeight: brandTokens.layout.minTouch },
 });
