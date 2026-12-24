@@ -52,6 +52,18 @@ describe('Nutrition day energy and explanation', () => {
     view.rerender(wrap(<NutritionDayDetails data={{ ...data }} />));
     expect(view.getByText('200 kcal · parcial')).toBeTruthy();
   });
+  it('a day without meals has no balance, whatever the server worked out; one meal is enough to have it (#894)', () => {
+    const data = fixture({ energyBalanceKcal: -2200 });
+    if (data.nutrition.status !== 'ok' || data.nutrition.data.dayState !== 'recorded') throw new Error('fixture');
+    const { summary } = data.nutrition.data;
+    summary.entryCount = 0; summary.mealCount = 0; summary.calories = { knownTotal: 0, missingCount: 0 };
+    const view = render(wrap(<NutritionDayDetails data={data} />));
+    expect(view.getByLabelText('Balance del día, sin dato')).toBeTruthy();
+    expect(view.queryByText(/↘/)).toBeNull();
+    summary.entryCount = 1; summary.mealCount = 1;
+    view.rerender(wrap(<NutritionDayDetails data={{ ...data }} />));
+    expect(view.getByText('↘ 2.200 kcal')).toBeTruthy();
+  });
   it('missing expenditure does not render a bar or a fake balance', () => {
     const view = render(
       wrap(<NutritionDayDetails data={fixture({ expenditureKcal: null, energyBalanceKcal: null })} />),

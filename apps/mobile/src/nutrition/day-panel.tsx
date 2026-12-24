@@ -7,6 +7,7 @@ import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutri
 import { AnimatedNumber, AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppIconName } from '@/design-system';
 import { homeMetricIcon } from '@/home/home-metric-icons';
 import { amount } from './day-format';
+import { dayBalance } from './day-home-model';
 import { NutritionSectionHeading } from './day-controls';
 import { NutritionDayDetails, metricValue, type DayContextAction } from './day-details';
 import { canWriteDay } from './day-write-model';
@@ -62,9 +63,9 @@ export function NutritionDayPanel({ data, onDetail, onMetric }: {
   const { colors } = useOwnlevelTheme();
   const definitions=useMetricPresentations();
   const n = data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded' ? data.nutrition.data : null;
-  const caloriesKnown = n && !(n.summary.entryCount > 0 && n.summary.calories.missingCount === n.summary.entryCount);
+  const kcal = n ? dayBalance(n) : null;
   // The arrow carries the direction; the number is the magnitude (no minus sign next to an arrow, no color).
-  const balance = caloriesKnown && n.context.energyBalanceKcal !== null ? amount(Math.abs(n.context.energyBalanceKcal), 'kcal') : 'Sin dato';
+  const balance = kcal === null ? 'Sin dato' : `${kcal < 0 ? '↘ ' : kcal > 0 ? '↗ ' : ''}${amount(Math.abs(kcal), 'kcal')}${n && n.summary.calories.missingCount > 0 ? ' · parcial' : ''}`;
   const metrics = data.activity.status === 'ok' ? data.activity.data.metrics : [];
   return <View style={styles.section} testID="nutrition-day-panel">
     <NutritionSectionHeading action="Detalle" onAction={onDetail}>Tu día</NutritionSectionHeading>
@@ -72,7 +73,7 @@ export function NutritionDayPanel({ data, onDetail, onMetric }: {
     <GlassSurface style={styles.panel} testID="nutrition-day-panel-material">
       <View style={styles.row}>
         <PanelCell title="Gasto estimado" value={amount(n?.context.expenditureKcal ?? null, 'kcal')} icon="flame" actionLabel="Abrir detalle del día" onPress={onDetail} />
-        <PanelCell title="Balance" value={`${n && caloriesKnown && n.context.energyBalanceKcal !== null ? n.context.energyBalanceKcal < 0 ? '↘ ' : n.context.energyBalanceKcal > 0 ? '↗ ' : '' : ''}${balance}${caloriesKnown && n.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}
+        <PanelCell title="Balance" value={balance}
           icon="scale" actionLabel="Abrir detalle del día" onPress={onDetail} />
       </View>
       {data.activity.status === 'unavailable' ? <AppText muted variant="footnote">Las métricas de esta fecha no están disponibles. Deslizá para reintentar.</AppText>

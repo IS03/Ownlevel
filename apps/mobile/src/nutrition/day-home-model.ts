@@ -10,6 +10,14 @@ export function nutrientReading(total: NutritionNutrientTotal, entries: number, 
   return { value: entries > 0 && total.missingCount === entries ? null : total.knownTotal,
     target, partial: total.missingCount > 0 && total.missingCount < entries };
 }
+type RecordedDay = Extract<Extract<MobileNutritionDayResponse['nutrition'], { status: 'ok' }>['data'], { dayState: 'recorded' }>;
+/**
+ * Intake minus expenditure. The server counts a day without meals as 0 kcal eaten, which reads as a full-day deficit: without any
+ * known calories there is no balance (#894). A meal of 0 kcal is a real zero.
+ */
+export function dayBalance({ summary, context }: Pick<RecordedDay, 'summary' | 'context'>): number | null {
+  return summary.calories.missingCount === summary.entryCount ? null : context.energyBalanceKcal;
+}
 export function dayRings(data?: MobileNutritionDayResponse): DayRings {
   const n = data?.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded' ? data.nutrition.data : null;
   return n ? { calories: nutrientReading(n.summary.calories, n.summary.entryCount, n.context.calorieTarget),
