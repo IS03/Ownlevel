@@ -53,6 +53,8 @@ it('covers the account-key inventory; new prefixes require a cleanup decision', 
     'ownlevel.home.preferences.v1.',
     // Entrenamiento 2.0 (idea 6): the bar and the plates, removed with the account like the rest.
     'ownlevel.training.plates.v1.',
+    // Entrenamiento 2.0 P2: how much − and + move the load of each exercise, removed with the account like the rest.
+    'ownlevel.training.load-steps.v1.',
   ].sort());
   templates.forEach(template => expect(belongsToAccount(template.replace('${encodeURIComponent(userId)}', USER).replace('${encodeURIComponent(sessionId)}', 'session'), USER)).toBe(true));
 });
