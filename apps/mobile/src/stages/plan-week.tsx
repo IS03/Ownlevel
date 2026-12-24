@@ -20,6 +20,7 @@ import {
   Chip,
   Heading,
   PressFeedback,
+  SheetWithConfirm,
   TextField,
   useAppSheetDismiss,
   useOwnlevelTheme,
@@ -281,7 +282,7 @@ function PlanDaySheet({
       style={{ backgroundColor: colors.background, maxHeight: nativeKeyboard ? '100%' : '92%', flexShrink: 1 }}
       testID="stage-day-sheet"
     >
-      <DaySheetBody stage={stage} day={day} same={same} onApply={onApply} />
+      <SheetWithConfirm><DaySheetBody stage={stage} day={day} same={same} onApply={onApply} /></SheetWithConfirm>
     </AppSheet>
   );
 }

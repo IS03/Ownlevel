@@ -100,3 +100,9 @@ describe('routine targets interactions', () => {
     await act(async () => undefined);
   });
 });
+
+it('#891: the targets sheet has its own ✓, so no «Listo» bar', () => {
+  const view = setup();
+  expect(view.getByLabelText('Serie 1, peso').props.inputAccessoryViewID).toBeUndefined();
+  expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
+});

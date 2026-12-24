@@ -3,7 +3,7 @@ import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition, ReduceMotion, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { RoutineDetail } from '@/api/routine-editor';
-import { AppIcon, AppText, GlassSurface, PressFeedback, TextField, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, PressFeedback, SheetWithConfirm, TextField, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { setOrdinal } from './active-session-model';
 import { addSet, exerciseIdentity, removeSet, routineKnowsSetKinds, toggleAdjustment, toggleRoutineSetKind, type TargetsDraft } from './routine-editor-model';
 import { RoutineEditorSheet } from './routine-editor-sheet';
@@ -45,7 +45,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
   const updateSet = (index: number, field: 'targetWeightKg' | 'targetReps', value: string) =>
     onChange({ ...draft, sets: draft.sets.map((set, position) => position === index ? { ...set, [field]: value } : set) });
   return <RoutineEditorSheet open={open} onDismissed={onDismissed} pending={pending} dirty={dirty} onClose={onClose}>
-    <View style={styles.root} testID="routine-targets-sheet">
+    <SheetWithConfirm><View style={styles.root} testID="routine-targets-sheet">
       <View style={styles.header}>
         <RoutineSheetButton label="Cerrar ejercicio" icon="close" onPress={onClose} disabled={pending} />
         <GlassSurface interactive style={styles.history}>
@@ -104,7 +104,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
           value={draft.notes} onChangeText={value => onChange({ ...draft, notes: value })} error={errors.notes} />
         {errors.write ? <AppText accessibilityRole="alert" style={{ color: colors.danger }} variant="footnote">{errors.write}</AppText> : null}
       </ScrollView>
-    </View>
+    </View></SheetWithConfirm>
   </RoutineEditorSheet>;
 }
 function AdjustmentButton({ label, selected, pending, onPress }: { label: string; selected: boolean; pending: boolean; onPress: () => void }) {

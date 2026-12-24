@@ -564,3 +564,9 @@ describe('#635 swipe dismissal of the metric notice', () => {
     f.controller.dispose();
   });
 });
+it('#891: no «Listo» bar over the keyboard, the ✓ in the header is the way out',async()=>{
+  const {view}=await open();
+  expect(view.getByLabelText('Valor de Agua').props.inputAccessoryViewID).toBeUndefined();
+  expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
+  expect(view.getByLabelText('Guardar Agua')).toBeTruthy();
+});

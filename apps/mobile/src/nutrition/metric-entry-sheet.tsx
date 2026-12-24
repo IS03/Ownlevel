@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentProps, type RefObject } from
 import { sleepNightCaption } from '../../../../src/lib/daily-metrics/sleep-night';
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppIcon, AppSheet, AppText, Button, GlassSurface, PressFeedback, useAppSheetDismiss, useOwnlevelTheme, brandTokens, type AppIconName, DoneTextInput } from '@/design-system';
+import { AppIcon, AppSheet, AppText, Button, GlassSurface, PressFeedback, useAppSheetDismiss, useOwnlevelTheme, brandTokens, type AppIconName, DoneTextInput, SheetWithConfirm } from '@/design-system';
 import type { NutritionDayMetric } from '@/api/nutrition-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
@@ -195,7 +195,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
       : duration ? metric.value === null ? `Elegí cuánto fue ${relative}. El 0 también cuenta.` : 'Elegí el nuevo valor'
       : metric.value === null ? `Escribí el valor de ${relative}` : 'Escribí el nuevo valor';
   }
-  return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={reserveBody && styles.reservedBody}>
+  return <SheetWithConfirm><KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={reserveBody && styles.reservedBody}>
       <View style={[{ paddingBottom: restInset }, reserveBody && styles.reservedBody]} testID="nutrition-metric-sheet">
         {/* "always": a tap on the native Sumar/Reemplazar control must not drop the keyboard. */}
         <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={styles.content}>
@@ -229,8 +229,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
           {['uncertain', 'confirmed', 'blocked'].includes(state.phase) && !running ? <Button label={state.intent?.receipt ? 'Actualizar el día' : 'Comprobar cambio'} onPress={() => void controller.recover()} /> : null}
         </ScrollView>
       </View>
-    </KeyboardAvoidingView>
-  ;
+    </KeyboardAvoidingView></SheetWithConfirm>;
 }
 const styles = StyleSheet.create({
   fill: { flex: 1, justifyContent: 'flex-end' }, scrim: { backgroundColor: 'rgba(0,0,0,0.3)' },

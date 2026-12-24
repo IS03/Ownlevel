@@ -176,3 +176,9 @@ describe('weight editor behavior is unchanged', () => {
     expect(input(view).props.editable).toBe(false);
   });
 });
+
+it('#891: the weight sheet has its own ✓, so no «Listo» bar', async () => {
+  const { view } = await mount();
+  expect(input(view).props.inputAccessoryViewID).toBeUndefined();
+  expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
+});

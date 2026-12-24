@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Scr
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput, SheetWithConfirm } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
@@ -124,7 +124,7 @@ function WeightForm({ editor, state, controller, closing }: { editor: WeightEdit
   // The last known weight is the grey hint behind an empty field: typing starts from nothing, never from "0".
   const hint = editor.baseline ?? state.read.overview?.current?.weightKg ?? null;
   const placeholder = hint === null ? '0' : String(hint).replace('.', ',');
-  return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height">
+  return <SheetWithConfirm><KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height">
     <View style={{ paddingBottom: Math.max(insets.bottom, 16) }} testID="body-editor">
     <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="always" contentContainerStyle={styles.content}>
       <Header title={editing ? 'Editar peso' : 'Registrar peso'} subtitle={editing ? `${formatBodyDate(editor.draft.date.split('/').reverse().join('-'))} · guardado ${formatKg(editor.baseline)}` : 'Si la fecha ya tiene peso, se reemplaza'}
@@ -140,7 +140,7 @@ function WeightForm({ editor, state, controller, closing }: { editor: WeightEdit
       {editing && editable ? <DeleteLink label="Eliminar peso" confirm="¿Eliminar el peso de esta fecha? El resto del día se conserva." onPress={() => void controller.deleteWeight()} /> : null}
     </ScrollView>
     </View>
-  </KeyboardAvoidingView>;
+  </KeyboardAvoidingView></SheetWithConfirm>;
 }
 
 /**
