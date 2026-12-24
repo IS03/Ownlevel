@@ -128,6 +128,12 @@ export type MobileHomeDayTypeDto = {
   work: { state: "work" | "off" | "unknown"; source: "schedule" | "override" | null };
 };
 
+/** Last date of each main muscle group since `since`, the first day read. A group left out has no record in that time: never 0 days. */
+export type MobileHomeMuscleLastDatesDto = {
+  since: string;
+  groups: Array<{ group: MobileTrainingMuscleGroup; lastDate: string }>;
+};
+
 export type MobileHomeResponse = {
   date: string;
   // Emitted by the current server; optional for additive v1 compatibility.
@@ -141,6 +147,8 @@ export type MobileHomeResponse = {
     week: MobileReadResult<{
       summary: MobileHomeWeekDto;
       todaySessions: MobileHomeTodaySessionDto[];
+      // Emitted by the current server; optional for additive v1 compatibility.
+      muscleLastDates?: MobileHomeMuscleLastDatesDto;
     }>;
   };
 };

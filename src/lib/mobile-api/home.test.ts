@@ -67,6 +67,7 @@ function sources(
           trainingDays: ["2026-09-15", "2026-09-17", "2026-09-19"],
         },
         todaySessions: [],
+        muscleLastDates: { since: "2026-07-27", groups: [{ group: "pecho", lastDate: "2026-09-19" }] },
       },
     },
     ...overrides,
@@ -142,6 +143,12 @@ describe("Mobile API v1 Home", () => {
         },
       ],
     });
+  });
+
+  it("adds the last date of each muscle group only when the week was read", () => {
+    const week = buildMobileHomeResponse(date, sources()).training.week;
+    expect(week.status === "ok" && week.data.muscleLastDates).toEqual({ since: "2026-07-27", groups: [{ group: "pecho", lastDate: "2026-09-19" }] });
+    expect(buildMobileHomeResponse(date, sources({ training: { status: "unavailable" } })).training.week).toEqual({ status: "unavailable" });
   });
 
   it("keeps workout-start routines unavailable independently", () => {

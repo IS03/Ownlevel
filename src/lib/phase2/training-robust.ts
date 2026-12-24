@@ -46,6 +46,7 @@ import {
 } from "./training-analysis";
 import { listExercises, listRoutines } from "./training";
 import { daysBetweenIsoDates } from "./session-history";
+import { buildMuscleLastDates, type MuscleLastDates } from "./muscle-last-dates";
 import { buildTrainingHistoryDirectory, type TrainingHistoryDirectory } from "./training-history";
 import { resolveWorkoutSessionLookup } from "./training-session-lookup";
 import { summarizeTrainingSessionVolume } from "./training-day-summary";
@@ -1065,6 +1066,7 @@ export type HomeTrainingSnapshot = {
   weeks: WeeklyTrainingSummary[];
   currentWeek: WeeklyTrainingSummary;
   todaySessions: CompletedSessionSummary[];
+  muscleLastDates: MuscleLastDates;
 };
 
 type HomeActiveSessionQueryRow = Pick<
@@ -1090,7 +1092,7 @@ type HomeTrainingSession = Pick<
 >;
 type HomeTrainingExercise = Pick<
   WorkoutSessionExercise,
-  "id" | "workout_session_id" | "is_completed" | "muscle_group_label_snapshot" | "grupo_muscular_snapshot"
+  "id" | "workout_session_id" | "exercise_id" | "is_completed" | "muscle_group_label_snapshot" | "grupo_muscular_snapshot"
 >;
 type HomeTrainingSet = Pick<
   WorkoutSet,
@@ -1155,6 +1157,9 @@ function summarizeCompletedSessions(
   }).slice(0, 20);
 }
 
+/** First day Home reads: the Monday seven weeks before the current one. */
+const homeHistoryStart = (today: string) => addUtcDays(mondayOfIsoDate(today), -49);
+
 export function buildHomeTrainingSnapshot(
   source: HomeTrainingData,
   today: string,
@@ -1164,6 +1169,7 @@ export function buildHomeTrainingSnapshot(
     weeks,
     currentWeek: weeks[0],
     todaySessions: summarizeCompletedSessions(source, today),
+    muscleLastDates: buildMuscleLastDates(source, homeHistoryStart(today)),
   };
 }
 
@@ -1208,11 +1214,11 @@ export async function getHomeTrainingSnapshot(
 ): Promise<HomeTrainingSnapshot> {
   const weekStart = mondayOfIsoDate(today);
   const weekEnd = addUtcDays(weekStart, 6);
-  const historyStart = addUtcDays(weekStart, -49);
+  const historyStart = homeHistoryStart(today);
   const { data: rawRows, error } = await context.supabase
     .from("workout_sessions")
     .select(
-      "id, day_log_id, routine_id, routine_name_snapshot, session_name, status, started_at, ended_at, day_log:day_logs!inner(log_date), exercises:workout_session_exercises(id, workout_session_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot, sets:workout_sets(workout_session_exercise_id, actual_reps, actual_weight_kg, is_completed, set_kind))",
+      "id, day_log_id, routine_id, routine_name_snapshot, session_name, status, started_at, ended_at, day_log:day_logs!inner(log_date), exercises:workout_session_exercises(id, workout_session_id, exercise_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot, sets:workout_sets(workout_session_exercise_id, actual_reps, actual_weight_kg, is_completed, set_kind))",
     )
     .eq("user_id", context.userId)
     .eq("status", "completed")

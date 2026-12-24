@@ -1,5 +1,6 @@
 import type { HomeActiveSessionSummary } from "@/lib/home-dashboard";
 import type { Profile } from "@/lib/phase1/profile";
+import type { MuscleLastDates } from "@/lib/phase2/muscle-last-dates";
 import type {
   CompletedSessionSummary,
   WeeklyTrainingSummary,
@@ -38,6 +39,7 @@ export type MobileHomeNutritionSource = {
 export type MobileHomeTrainingSource = {
   currentWeek: WeeklyTrainingSummary;
   todaySessions: CompletedSessionSummary[];
+  muscleLastDates: MuscleLastDates;
 };
 
 export type MobileHomeSources = {
@@ -155,7 +157,7 @@ export function buildMobileHomeResponse(
             setCount: routine.setCount,
           })),
       ),
-      week: mapReadResult(sources.training, ({ currentWeek, todaySessions }) => ({
+      week: mapReadResult(sources.training, ({ currentWeek, todaySessions, muscleLastDates }) => ({
         summary: {
           weekStart: currentWeek.weekStart,
           weekEnd: currentWeek.weekEnd,
@@ -176,6 +178,7 @@ export function buildMobileHomeResponse(
           completedSets: session.completedSets,
           status: "completed" as const,
         })),
+        muscleLastDates,
       })),
     },
   };
