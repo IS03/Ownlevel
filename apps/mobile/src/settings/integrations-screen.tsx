@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { AccessibilityInfo, Platform, Share, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { useMobileAuth } from '@/auth';
 import { iosVariant } from '@/config/ios-variant';
-import { AppText, Button, brandTokens } from '@/design-system';
+import { AppSheet, AppText, Button, ListGroup, ListRow, TransientNotice, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { integrationActionCopy, integrationActionUrl, integrationActionsByDomain } from '@/integrations/action-copy';
 import type { IntegrationActionId } from '@/integrations/catalog';
 import {
@@ -15,6 +15,7 @@ import {
   type QuickActionId,
 } from '@/integrations/quick-actions';
 import { useQuickActions } from '@/integrations/quick-actions-storage';
+import { copyText } from '@/platform/clipboard';
 import { EditorialScreen, ScreenTitle, useEditorialLayout } from './editorial';
 import { SettingIconButton, SettingLine, SettingSection } from './setting-rows';
 
@@ -23,55 +24,58 @@ const SHOW_QUICK_ACTIONS = false;
 
 const { space } = brandTokens;
 
-function ShortcutLinks({ scheme }: { scheme: string }) {
-  const [failed, setFailed] = useState<IntegrationActionId | null>(null);
-  const share = async (id: IntegrationActionId) => {
-    setFailed(null);
-    const url = integrationActionUrl(id, scheme);
-    try {
-      await Share.share(Platform.OS === 'ios' ? { url } : { message: url });
-    } catch {
-      setFailed(id);
-      AccessibilityInfo.announceForAccessibility('No pudimos abrir Compartir. Probá de nuevo.');
-    }
-  };
+/** How long «Enlace copiado» stays. */
+const NOTICE_MS = 2200;
+
+const STEPS = [
+  'Tocá una acción de la lista para copiar su enlace.',
+  'En la app Atajos, creá un atajo y agregá «Abrir direcciones URL». La encontrás buscando «Abrir URL».',
+  'Pegá el enlace y ponele un nombre.',
+];
+
+function HowToSheet({ onClose }: { onClose: () => void }) {
+  const { colors } = useOwnlevelTheme();
   return (
-    <SettingSection title="Atajos y enlaces">
-      <AppText muted>Cada acción tiene un enlace que abre OWNLEVEL en ese lugar.</AppText>
-      <View style={{ gap: space.xs, paddingTop: space.xs }}>
-        <AppText accessibilityRole="header" variant="headline">Cómo usarlos en Atajos</AppText>
-        <AppText>1. Tocá compartir en la acción que quieras y elegí Copiar.</AppText>
-        <AppText>2. En la app Atajos, creá un atajo y agregá la acción «Abrir direcciones URL». La encontrás buscando «Abrir URL».</AppText>
-        <AppText>3. Pegá el enlace y ponele un nombre al atajo.</AppText>
-        <AppText muted variant="footnote">
-          Si tenés algo abierto, como un formulario o estos Ajustes, el enlace no te saca de ahí. Volvé a una pestaña y probá de nuevo.
-        </AppText>
+    <AppSheet closeLabel="Cerrar" onClose={onClose} style={{ backgroundColor: colors.background }} testID="integrations-how-to">
+      <ScrollView contentContainerStyle={{ gap: space.lg, padding: space.xl, paddingBottom: space.xxxl }} showsVerticalScrollIndicator={false}>
+        <AppText accessibilityRole="header" variant="title2">Cómo usarlo en Atajos</AppText>
+        {STEPS.map((step, index) => (
+          <View accessible accessibilityLabel={`${index + 1}. ${step}`} key={step} style={{ flexDirection: 'row', gap: space.md }}>
+            <AppText muted numeric variant="headline">{index + 1}</AppText>
+            <AppText style={{ flex: 1 }}>{step}</AppText>
+          </View>
+        ))}
+        <AppText muted variant="footnote">Con un formulario o estos Ajustes abiertos, el enlace no te saca de ahí: volvé a una pestaña y probá de nuevo.</AppText>
+      </ScrollView>
+    </AppSheet>
+  );
+}
+
+/** One card per part of the app; a row is an action, and tapping it copies its link. */
+function ShortcutLinks({ onCopy }: { onCopy: (id: IntegrationActionId) => void }) {
+  const [howTo, setHowTo] = useState(false);
+  return (
+    <View style={{ gap: space.xl }}>
+      <View style={{ gap: space.md }}>
+        <AppText muted>Tocá una acción para copiar su enlace. No guarda nada solo: confirmás vos.</AppText>
+        <ListGroup compact>
+          <ListRow accessibilityHint="Abre los pasos" icon="info" onPress={() => setHowTo(true)} testID="integrations-how-to-row" title="Cómo usarlo en Atajos" />
+        </ListGroup>
       </View>
       {integrationActionsByDomain().map(({ domain, actions }) => (
-        <View key={domain} style={{ paddingTop: space.md }}>
+        <View key={domain} style={{ gap: space.sm }}>
           <AppText accessibilityRole="header" muted variant="footnote">{domain}</AppText>
-          {actions.map(id => {
-            const { title, opens, saving } = integrationActionCopy(id);
-            return (
-              <View key={id} testID={`integration-action-${id}`}>
-                <SettingLine>
-                  <View accessible accessibilityLabel={`${title}. ${opens} ${saving}`} style={{ flex: 1, gap: space.xxs }}>
-                    <AppText variant="headline">{title}</AppText>
-                    <AppText muted variant="footnote">{`${opens} ${saving}`}</AppText>
-                  </View>
-                  <SettingIconButton icon="share" label={`Compartir enlace de ${title}`} onPress={() => void share(id)} />
-                </SettingLine>
-                {failed === id ? (
-                  <AppText accessibilityLiveRegion="polite" muted variant="footnote" style={{ paddingTop: space.xs }}>
-                    No pudimos abrir Compartir. Probá de nuevo.
-                  </AppText>
-                ) : null}
-              </View>
-            );
-          })}
+          <ListGroup compact>
+            {actions.map(id => {
+              const { icon, title } = integrationActionCopy(id);
+              return <ListRow accessibilityHint="Copia el enlace para usarlo en Atajos" chevron={false} icon={icon} key={id} onPress={() => onCopy(id)} testID={`integration-action-${id}`} title={title} />;
+            })}
+          </ListGroup>
         </View>
       ))}
-    </SettingSection>
+      <AppText muted variant="footnote">Los enlaces solo funcionan con tu sesión iniciada.</AppText>
+      {howTo ? <HowToSheet onClose={() => setHowTo(false)} /> : null}
+    </View>
   );
 }
 
@@ -154,16 +158,26 @@ function QuickActions({ owner, scheme }: { owner: string | undefined; scheme: st
 export function IntegrationsSettingsScreen({ showQuickActions = SHOW_QUICK_ACTIONS }: { showQuickActions?: boolean }) {
   const { session } = useMobileAuth();
   const scheme = iosVariant().scheme;
+  // `count` restarts the notice, and says it again, when another link is copied while it is up.
+  const [notice, setNotice] = useState<{ count: number; message: string } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const copy = (id: IntegrationActionId) => {
+    let message = 'Enlace copiado';
+    try { copyText(integrationActionUrl(id, scheme)); } catch { message = 'No pudimos copiar el enlace. Probá de nuevo.'; }
+    setNotice(current => ({ count: (current?.count ?? 0) + 1, message }));
+  };
   return (
-    <EditorialScreen>
-      <ScreenTitle>Integraciones</ScreenTitle>
-      {showQuickActions ? <QuickActions owner={session?.user.id} scheme={scheme} /> : null}
-      <ShortcutLinks scheme={scheme} />
-      <SettingSection title="Seguridad">
-        <AppText>Para usar un enlace tenés que tener la sesión iniciada.</AppText>
-        <AppText>Un enlace nunca guarda datos: abre la app y confirmás vos.</AppText>
-        <AppText>Otra cuenta no hereda tus acciones.</AppText>
-      </SettingSection>
-    </EditorialScreen>
+    <>
+      <EditorialScreen>
+        <ScreenTitle>Integraciones</ScreenTitle>
+        {showQuickActions ? <QuickActions owner={session?.user.id} scheme={scheme} /> : null}
+        <ShortcutLinks onCopy={copy} />
+      </EditorialScreen>
+      {notice ? <TransientNotice announce announceKey={notice.count} message={notice.message} onDismiss={() => setNotice(null)} state={notice.message === 'Enlace copiado' ? 'done' : 'info'} testID="integrations-notice" /> : null}
+    </>
   );
 }

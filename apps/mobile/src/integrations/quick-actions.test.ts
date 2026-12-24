@@ -40,14 +40,6 @@ describe('catalog copy and links', () => {
     for (const id of ids) expect(integrationActionCopy(id).title).not.toBe('');
   });
 
-  it('takes the «no guarda» line from the catalog navigation', () => {
-    for (const id of ids) {
-      expect(integrationActionCopy(id).saving).toBe(
-        INTEGRATION_CATALOG[id].navigation === 'form' ? 'No guarda nada solo: confirmás vos.' : 'Solo abre, no guarda nada.',
-      );
-    }
-  });
-
   it.each(['ownlevel-dev', 'ownlevel-daily'])('builds links that the F2.1 parser accepts as that action, without parameters (%s)', variant => {
     for (const id of ids) {
       expect(classifyExternalUrl(integrationActionUrl(id, variant), { scheme: variant, today: '2026-12-17', devClient: false }))
