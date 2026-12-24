@@ -2,7 +2,6 @@ import { describe, expect, it } from '@jest/globals';
 
 import {
   addIsoDays,
-  entriesByCount,
   firstName,
   formatDuration,
   formatEnergyBalance,
@@ -33,10 +32,5 @@ describe('Home formatting', () => {
 
   it('builds logical week dates without device-local today semantics', () => {
     expect(addIsoDays('2026-09-21', 6)).toBe('2026-09-27');
-    expect(entriesByCount({ Push: 1, Pull: 3, Legs: 3 })).toEqual([
-      ['Legs', 3],
-      ['Pull', 3],
-      ['Push', 1],
-    ]);
   });
 });

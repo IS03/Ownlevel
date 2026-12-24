@@ -50,7 +50,7 @@ function home(): MobileHomeResponse {
       week: {
         status: 'ok',
         data: {
-          summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: { Push: 1 }, muscleGroups: { Pecho: 8 }, trainingDays: ['2026-10-05', '2026-10-06', '2026-10-08'] },
+          summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: { Push: 1 }, trainingDays: ['2026-10-05', '2026-10-06', '2026-10-08'] },
           todaySessions: [],
         },
       },
@@ -279,7 +279,6 @@ describe('Esta semana', () => {
     const view = renderHome();
     expect(view.getByLabelText('3 entrenos esta semana, 54 series · 2 h 37 min')).toBeTruthy();
     expect(view.getByText('54 series · 2 h 37 min')).toBeTruthy();
-    expect(view.getByLabelText('Series por grupo muscular esta semana: Pecho 8')).toBeTruthy();
     expect(view.queryByText(/Rutinas|óptim|recuper/i)).toBeNull();
     fireEvent.press(view.getByRole('button', { name: 'Progreso' }));
     expect(view.onNavigate).toHaveBeenCalledWith('progress');

@@ -85,10 +85,3 @@ export function addIsoDays(date: string, days: number): string {
   parsed.setUTCDate(parsed.getUTCDate() + days);
   return parsed.toISOString().slice(0, 10);
 }
-
-export function entriesByCount(values: Record<string, number>) {
-  return Object.entries(values).sort(
-    ([leftName, leftValue], [rightName, rightValue]) =>
-      rightValue - leftValue || leftName.localeCompare(rightName, 'es-AR'),
-  );
-}

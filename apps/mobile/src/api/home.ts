@@ -85,7 +85,6 @@ export type MobileHomeResponse = {
         sets: number;
         minutes: number;
         routines: Record<string, number>;
-        muscleGroups: Record<string, number>;
         trainingDays: string[];
       };
       todaySessions: MobileHomeTodaySession[];
@@ -229,9 +228,6 @@ function parseActiveSession(value: unknown) {
 
 function parseWeekSummary(value: unknown) {
   const routines = isRecord(value) ? parseCountRecord(value.routines) : undefined;
-  const muscleGroups = isRecord(value)
-    ? parseCountRecord(value.muscleGroups)
-    : undefined;
   if (
     !isRecord(value) ||
     !isIsoDate(value.weekStart) ||
@@ -240,7 +236,6 @@ function parseWeekSummary(value: unknown) {
     !isCount(value.sets) ||
     !isNonNegativeNumber(value.minutes) ||
     !routines ||
-    !muscleGroups ||
     !Array.isArray(value.trainingDays) ||
     !value.trainingDays.every(isIsoDate)
   ) {
@@ -254,7 +249,6 @@ function parseWeekSummary(value: unknown) {
     sets: value.sets,
     minutes: value.minutes,
     routines,
-    muscleGroups,
     trainingDays: [...value.trainingDays],
   };
 }
