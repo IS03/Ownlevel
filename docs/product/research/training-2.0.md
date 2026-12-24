@@ -15,7 +15,8 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 | P1.2b, idea 6: calculadora de discos y calentamiento | Integrado en main, [#881](https://github.com/IS03/Ownlevel/pull/881) |
 | P2, ideas 7 + 12: rango de repeticiones y paso mínimo de carga | [Estudio previo](../specs/training-p2-rep-range-load-step.md) del 24/12/2026; el PO eligió la alternativa B. Etapa 1 (paso por ejercicio, en el dispositivo) en main, [#914](https://github.com/IS03/Ownlevel/pull/914), sin QA física. Etapa 2 (rango) espera su decisión tras usar la etapa 1 |
 | P2, ideas 8 + 9 + 11: series por grupo, Tu semana y objetivo semanal | **Alternativa A integrada**, solo Mobile: la semana en Músculos ([PR #919](https://github.com/IS03/Ownlevel/pull/919)) y el objetivo opcional ([PR #921](https://github.com/IS03/Ownlevel/pull/921)). **B sin decidir.** Sin QA física ([estudio](../specs/training-p2-tu-semana.md)) |
-| P2, idea 10: récord durante la sesión | [Estudio previo](../specs/training-p2-record-en-sesion.md) del 24/12/2026. **Implementación sin autorizar**; espera tres decisiones del PO |
+| P2, idea 10: récord durante la sesión | **Alternativa B integrada**: una sola regla de récord ([PR #930](https://github.com/IS03/Ownlevel/pull/930)) y trofeo en la serie ([PR #932](https://github.com/IS03/Ownlevel/pull/932)). Sin QA física ([estudio](../specs/training-p2-record-en-sesion.md)) |
+| Modo Tiempo en Progreso (hallazgo del estudio de la idea 10) | Integrado en main, [PR #928](https://github.com/IS03/Ownlevel/pull/928): compara segundos, no repeticiones. Sin QA física |
 | Resto de P2 y P3 | Sin autorizar |
 
 P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).

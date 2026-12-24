@@ -1,6 +1,26 @@
 # Récord durante la sesión: estudio previo (Entrenamiento 2.0 P2, idea 10)
 
-Fecha: 24/12/2026. Base: `fa6a5b08`. Estado: **estudio hecho; implementación sin autorizar**. Este documento no autoriza código, migraciones, cambios de servidor ni builds. Origen: idea 10 de [training-2.0.md](../research/training-2.0.md).
+Fecha: 24/12/2026. Base: `fa6a5b08`. Estado: **alternativa B integrada el 24/12/2026**; ver «Implementación». Sin build ni QA física. Origen: idea 10 de [training-2.0.md](../research/training-2.0.md).
+
+# Implementación
+
+El PO decidió 1b, 2 (sí) y 3 (B, dos entregas). El resto del documento es el estudio previo, tal como se decidió.
+
+| Entrega | PR | Dónde |
+|---|---|---|
+| Modo Tiempo compara segundos | [#928](https://github.com/IS03/Ownlevel/pull/928) | Hallazgo de «Límites» |
+| 1. Una sola regla | [#930](https://github.com/IS03/Ownlevel/pull/930) | `src/lib/mobile-api/training-record.ts`; lectura `mobile_read_training_records_v4` |
+| 2. Trofeo en la serie | [#932](https://github.com/IS03/Ownlevel/pull/932) | `recordReference` en el detalle de la sesión; `apps/mobile/src/training/session-record.ts` |
+
+Precisiones al implementar:
+
+- **Implemento sin registrar:** sigue sin comparar. 1b habla solo de la variante.
+- **Récord sin comparación con el período:** viaja solo en la lista de récords. Las apps instaladas rechazan una fila «sin comparación» marcada como récord.
+- **Resumen en apps anteriores:** un récord de reps se ve como mejora. Solo quien lo pide (`repRecords=1`) lo recibe como récord.
+- **Mejores marcas** en el detalle de un ejercicio de Progreso: siguen exigiendo variante registrada. No son un récord y quedaron fuera.
+- **Marcas ya leídas:** si un refresco no las trae, se conservan las que estaban.
+- **Tiempo límite:** la referencia tiene 2 segundos; si no llega, la sesión abre sin trofeo.
+- **Texto grande:** el trofeo va debajo de la fila.
 
 # Idea
 
