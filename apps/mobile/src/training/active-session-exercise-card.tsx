@@ -12,6 +12,8 @@ import { appendSessionSet, completionValues, draftIncomplete, knowsSetKinds, nex
 import { SessionRestDuration } from './session-rest-duration';
 import { restSeconds } from './active-session-model';
 import { weightModeUnit } from './history-model';
+import { usesPlates } from './plates';
+import { SessionPlates } from './session-plates';
 import { SessionTodayBlock } from './session-today-block';
 import { goalLabel, type LastTime } from './session-today-model';
 import type { LoadPattern, QuickSessionHistoryDto } from '@/api/active-session';
@@ -58,11 +60,11 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const get = useCallback(() => controller.getExercise(id), [controller, id]);
   const state = useSyncExternalStore(subscribe, get, get);
   const { colors } = useOwnlevelTheme();
-  const [noteOpen, setNoteOpen] = useState(false), [durationOpen, setDurationOpen] = useState(false), [dialogOpen, setDialogOpen] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false), [durationOpen, setDurationOpen] = useState(false), [dialogOpen, setDialogOpen] = useState(false), [platesOpen, setPlatesOpen] = useState(false);
   const card = useRef<View>(null);
   const [nextOpen, setNextOpen] = useState(false);
   const [nextRequest, setNextRequest] = useState(0);
-  useEffect(() => { onSheetChange?.(id, noteOpen || nextOpen || durationOpen || dialogOpen); return () => onSheetChange?.(id, false); }, [id, noteOpen, nextOpen, durationOpen, dialogOpen, onSheetChange]);
+  useEffect(() => { onSheetChange?.(id, noteOpen || nextOpen || durationOpen || dialogOpen || platesOpen); return () => onSheetChange?.(id, false); }, [id, noteOpen, nextOpen, durationOpen, dialogOpen, platesOpen, onSheetChange]);
   const [addedSet, setAddedSet] = useState<string | null>(null);
   const reducedMotion = useReduceMotion();
   const pendingSet = state?.draft.sets.find(set => !set.isCompleted)?.localId;
@@ -156,6 +158,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         suggestion={reminder ? { kind: 'reminder', text: reminder }
           : loadPattern && onLoadPattern && contextual && draft.decision === 'maintain' ? { kind: 'pattern', pattern: loadPattern, disabled: locked, onPress: () => { Keyboard.dismiss(); onLoadPattern(id); } } : null}
         use={last.status === 'ready' && onUseLast && exercise.routineExerciseId === null && untouched ? { disabled: !editable, onPress: () => { Keyboard.dismiss(); onUseLast(id, last.session); } } : undefined} />
+      {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
         kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}
         stopwatch={timed ? <View accessible accessibilityLabel="Cronómetro" style={styles.columnIcon}><AppIcon name="timer" color={colors.textMuted} size={15} /></View> : undefined}
