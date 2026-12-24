@@ -17,24 +17,21 @@ function screen(calories: number, proteinG: number, date = '2026-12-22') {
     onConfigure={() => undefined} onMealEntry={() => undefined} onRetry={() => undefined} /></OwnlevelThemeProvider>;
 }
 
-describe('Inicio · calories and protein after a meal', () => {
+describe('Inicio · calories after a meal', () => {
   beforeEach(() => { jest.useFakeTimers(); });
   afterEach(() => { jest.useRealTimers(); });
   const shown = (view: ReturnType<typeof render>, id: string) => view.getByTestId(id, { includeHiddenElements: true }).props.accessibilityLabel;
 
-  it('both count to the new total in under half a second; the card already says the final one', () => {
+  it('counts to the new total in under half a second; the card already says the final one', () => {
     const view = render(screen(1240, 80));
     expect(shown(view, 'home-calorie-value')).toBe('1.240');
     view.rerender(screen(1860, 128));
     expect(view.getByLabelText('Calorías consumidas: 1.860 de 2.100 kcal, 240 restantes')).toBeTruthy();
-    expect(view.getByLabelText('Proteína: 128 de 160 g')).toBeTruthy();
     act(() => { jest.advanceTimersByTime(100); });
     expect(shown(view, 'home-calorie-value')).toMatch(/^1\.[2-8]\d\d$/);
     expect(['1.240', '1.860']).not.toContain(shown(view, 'home-calorie-value'));
-    expect(shown(view, 'home-protein-value')).toMatch(/^\d+ \/ 160 g$/);
     act(() => { jest.advanceTimersByTime(400); });
     expect(shown(view, 'home-calorie-value')).toBe('1.860');
-    expect(shown(view, 'home-protein-value')).toBe('128 / 160 g');
   });
   it('what is left counts through zero when a meal goes past the goal, never from one excess to another', () => {
     const view = render(screen(1900, 80));

@@ -7,7 +7,7 @@ import { StartConfirm } from '@/training/start-confirm';
 
 import { formatInteger, plural } from './format';
 import { elapsedMinutes } from './home-day';
-import { HomeLink, HomeRow } from './home-ui';
+import { HomeButton, HomeLink, HomeRow } from './home-ui';
 
 type ActiveSession = NonNullable<Extract<MobileHomeResponse['training']['activeSession'], { status: 'ok' }>['data']>;
 /** What follows in the person's own rotation (nextInRotation): a suggestion, never a plan nor a rest. */
@@ -56,7 +56,7 @@ export function doneDetail(sessions: MobileHomeTodaySession[]): string {
 type Row = { accent: boolean; detail: string; hint: string; icon: AppIconName; onPress: () => void; title: string };
 
 /**
- * «Ahora»: one row, one action. The day stays open until midnight, so what is done reads «Hasta ahora» and never as a closed day;
+ * «Ahora»: one action. With nothing in progress, done or planned it is the «Arrancar rutina» button; otherwise, one row. The day stays open until midnight, so what is done reads «Hasta ahora» and never as a closed day;
  * another session is then a quiet link in the header, not something left to do. The rotation asks before starting (as ▶ in Entrenar)
  * and always leaves the chooser one tap away.
  */
@@ -69,6 +69,8 @@ export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSessi
   const [asking, setAsking] = useState<string | null>(null);
   // Large text wraps the links under the title, where the minimum height no longer keeps them off the row.
   const wrapped = useWindowDimensions().fontScale > 1.3;
+  // Nothing to say but the action itself: the champagne button, without a heading over it (#886).
+  if (state.kind === 'start') return <HomeButton accessibilityHint="Elegí qué entrenar hoy" label="Arrancar rutina" onPress={onStartWorkout} testID="home-start-routine" tone="solid" />;
   const row = ((): Row => {
     switch (state.kind) {
       case 'active': {
@@ -89,8 +91,6 @@ export function HomeNowRow({ now, onOpenCompletedSession, onOpenDay, onOpenSessi
       case 'rotation':
         return { accent: true, detail: 'Sigue en tu rotación', hint: 'Pide confirmación antes de empezar', icon: 'dumbbell', onPress: () => setAsking(state.routine.id),
           title: `Te toca: ${state.routine.name}` };
-      case 'start':
-        return { accent: true, detail: 'Elegí qué entrenar', hint: 'Abre el selector de rutinas', icon: 'dumbbell', onPress: onStartWorkout, title: 'Arrancar rutina' };
     }
   })();
   return (

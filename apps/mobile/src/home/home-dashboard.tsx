@@ -205,9 +205,7 @@ function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOp
   onOpenSession: (id: string) => void; onPrepareRoutine: HomeDashboardProps['onPrepareRoutine']; onRefresh: () => void; onStartRoutine: (id: string) => void; onStartWorkout: () => void;
   rotation: Rotation; training: HomeResource<HomeTrainingWeek>;
 }) {
-  if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy" style={styles.today}>
-    {nowRow ? <SkeletonBlock height={22} width={72} /> : null}<SkeletonBlock height={nowRow ? 52 : 50} style={styles.skeleton} />
-  </Skeleton>;
+  if (!home && !failed) return <Skeleton label="Cargando tu entrenamiento de hoy"><SkeletonBlock height={50} style={styles.skeleton} /></Skeleton>;
 
   // Without a reading of the active session there is no «Arrancar rutina»: it could start a second one.
   if (!home || home.training.activeSession.status === 'unavailable') {

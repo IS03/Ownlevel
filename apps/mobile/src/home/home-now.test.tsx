@@ -102,9 +102,11 @@ describe('Ahora on Inicio', () => {
   });
   it('without a session nor a plan it opens the chooser and never claims rest', () => {
     const view = show();
-    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina. Elegí qué entrenar' }));
+    fireEvent.press(view.getByRole('button', { name: 'Arrancar rutina' }));
     expect(view.onStartWorkout).toHaveBeenCalledTimes(1);
-    expect(now(view).queryByText(/descans|libre|Hasta ahora/i)).toBeNull();
+    // The champagne button on its own (#886), without a heading that repeats it.
+    expect(view.queryByRole('header', { name: 'Ahora' })).toBeNull();
+    expect(view.queryByText(/descans|libre|Hasta ahora/i)).toBeNull();
   });
   describe('rotation', () => {
     const rotation = { enabled: true, order: ['push', 'pull'], skipped: [] };
@@ -115,7 +117,7 @@ describe('Ahora on Inicio', () => {
     };
     const kind = (props: Partial<HomeDashboardProps>) => {
       const view = show({ home: ready(withRoutines()), rotation, training: history(), ...props });
-      const found = String(view.getByTestId(/^home-now-/).props.testID); view.unmount(); return found;
+      const found = String(view.getByTestId(/^home-(now-|start-routine$)/).props.testID); view.unmount(); return found;
     };
     it.each<ThemeMode>(['light', 'dark'])('says what follows as a suggestion, asks before starting and keeps the chooser at hand (%s)', theme => {
       const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -142,18 +144,18 @@ describe('Ahora on Inicio', () => {
       expect(homeNow({ active: null, next, plan: { kind: 'training', routineName: null }, sessions: [] }).kind).toBe('planned');
     });
     it('off, without history, or with the history unread, failed or from another day, it is the plain start', () => {
-      expect(kind({ rotation: { ...rotation, enabled: false } })).toBe('home-now-start');
-      expect(kind({ rotation: undefined })).toBe('home-now-start');
-      expect(kind({ training: history(null) })).toBe('home-now-start');
-      expect(kind({ training: loading })).toBe('home-now-start');
-      expect(kind({ training: { ...history(), status: 'unavailable' } })).toBe('home-now-start');
-      expect(kind({ home: stale(withRoutines({ date: '2026-10-09' })) })).toBe('home-now-start');
+      expect(kind({ rotation: { ...rotation, enabled: false } })).toBe('home-start-routine');
+      expect(kind({ rotation: undefined })).toBe('home-start-routine');
+      expect(kind({ training: history(null) })).toBe('home-start-routine');
+      expect(kind({ training: loading })).toBe('home-start-routine');
+      expect(kind({ training: { ...history(), status: 'unavailable' } })).toBe('home-start-routine');
+      expect(kind({ home: stale(withRoutines({ date: '2026-10-09' })) })).toBe('home-start-routine');
     });
   });
   it("yesterday's cached reading is not «Entrenaste hoy»", () => {
     const view = show({ home: stale(home({ date: '2026-10-09', sessions: [done('a', 'Push', '12', 55, 18)] })) });
     expect(view.queryByText('Entrenaste hoy')).toBeNull();
-    expect(view.getByTestId('home-now-start')).toBeTruthy();
+    expect(view.getByTestId('home-start-routine')).toBeTruthy();
   });
   it('an unverifiable session offers a retry, not a start; loading claims nothing', () => {
     const data = home(); data.training.activeSession = { status: 'unavailable' };
@@ -194,6 +196,7 @@ describe('Ahora with the type of day of /home', () => {
     [state, 'nothing yet', {}, state === 'planned' ? 'planned' : state === 'rest' ? 'rest' : 'start'],
   ] as [State | 'old server', string, Parameters<typeof home>[0], string][]))('%s · %s', (state, _name, options, kind) => {
     const view = show({ home: ready(typed(state, options)) });
+    if (kind === 'start') { expect(view.getByTestId('home-start-routine')).toBeTruthy(); expect(view.queryByText(/Hoy entrenás|descans/i)).toBeNull(); return; }
     expect(view.getByTestId(`home-now-${kind}`)).toBeTruthy();
     expect(now(view).getAllByRole('button')).toHaveLength(kind === 'done' ? 2 : 1); // done adds the quiet «+ Nueva sesión»
     expect(now(view).getByRole('header', { name: kind === 'done' ? 'Hasta ahora' : 'Ahora' })).toBeTruthy();
@@ -219,7 +222,7 @@ describe('Ahora with the type of day of /home', () => {
       const unread = typed(state); unread.training.week = { status: 'unavailable' };
       for (const reading of [stale(typed(state, { date: '2026-10-09' })), ready(unread)]) {
         const view = show({ home: reading });
-        expect(view.getByTestId('home-now-start')).toBeTruthy(); view.unmount();
+        expect(view.getByTestId('home-start-routine')).toBeTruthy(); view.unmount();
       }
     }
   });
@@ -240,26 +243,6 @@ describe('Ahora with the type of day of /home', () => {
   });
 });
 
-describe('Agua under protein', () => {
-  const water = (waterL: number | null, waterTargetL: number | null) => show({ home: ready(home({ nutrition: { waterL, waterTargetL } })) });
-  it.each([
-    [2.25, 3, 'Agua: 2,25 L, objetivo 3 L', '2,25 / 3 L', '75%'],
-    [3.5, 3, 'Agua: 3,5 L, objetivo 3 L, 0,5 L por encima del objetivo', '3,5 / 3 L', '100%'],
-    [0, 3, 'Agua: 0 L, objetivo 3 L', '0 / 3 L', null],
-    [null, 3, 'Agua: sin registro, objetivo 3 L', '— / 3 L', null],
-    [2, null, 'Agua: 2 L', '2 L', undefined],
-  ])('%s of %s', (value, target, label, text, width) => {
-    const view = water(value, target);
-    expect(view.getByLabelText(label)).toBeTruthy();
-    expect(view.getByText(text, { includeHiddenElements: true })).toBeTruthy();
-    expect(view.getByTestId('home-water').props.accessibilityRole).toBeUndefined(); // it reads; Métricas loads
-    if (width === undefined) expect(view.queryByTestId('home-water-bar')).toBeNull();
-    else if (width === null) expect(view.queryByTestId('home-water-bar-fill')).toBeNull();
-    else expect(StyleSheet.flatten(view.getByTestId('home-water-bar-fill').props.style).width).toBe(width);
-  });
-  it('without a record nor a goal it says nothing', () => { expect(water(null, null).queryByTestId('home-water')).toBeNull(); });
-});
-
 describe('Nutrition: no record, real zero, partial, failed and cached differ', () => {
   const nutrition = (values: Partial<Nutrition>, today: HomeResource<HistoryDay>) => show({ home: ready(home({ nutrition: values })), today });
   it('a meal of 0 kcal is a zero with the whole goal left', () => {
@@ -270,13 +253,13 @@ describe('Nutrition: no record, real zero, partial, failed and cached differ', (
   it('meals without any known value are not a zero', () => {
     const view = nutrition({ calories: 0, proteinG: 0, mealCount: 2 }, ready(day({ entries: 2, missing: { calories: 2, proteinG: 2 }, totals: { calories: 0, proteinG: 0 } })));
     expect(view.getByText('Comidas sin calorías cargadas')).toBeTruthy();
-    expect(view.getByLabelText('Proteína: sin registro, objetivo 160 g')).toBeTruthy();
+    expect(view.getByLabelText('Proteína: sin dato')).toBeTruthy();
     expect(view.getByText('Parcial · Faltan datos: calorías (2 de 2 comidas), proteína (2 de 2)')).toBeTruthy();
   });
   it('/home alone tells an unknown or partial total from a zero, with the day reading failed', () => {
     const unknown = nutrition({ calories: 0, proteinG: 0, mealCount: 2, missingMeals: { calories: 2, proteinG: 0 } }, failed);
     expect(unknown.getByText('Comidas sin calorías cargadas')).toBeTruthy();
-    expect(unknown.getByLabelText('Proteína: 0 de 160 g')).toBeTruthy();
+    expect(unknown.getByLabelText('Proteína: 0 g')).toBeTruthy();
     expect(unknown.getByText('Parcial · Faltan datos: calorías (2 de 2 comidas)')).toBeTruthy(); unknown.unmount();
     const zero = nutrition({ calories: 0, proteinG: 0, mealCount: 2, missingMeals: { calories: 0, proteinG: 0 } }, failed);
     expect(zero.getByLabelText('Calorías consumidas: 0 de 2.600 kcal, 2.600 restantes')).toBeTruthy();
@@ -336,7 +319,7 @@ describe('large text and both themes', () => {
   it.each(['light', 'dark'] as const)('nothing new is cut to a line in %s', theme => {
     mockFontScale = 3;
     const view = show({ home: ready(home({ activeSession: active, groups: { Pecho: 8, Espalda: 6 } })), today: ready(day({ missing: { calories: 1 } })) }, theme);
-    for (const id of ['home-now', 'home-water', 'home-week-muscles', 'home-nutrition-partial']) {
+    for (const id of ['home-now', 'home-week-muscles', 'home-nutrition-partial']) {
       const block = view.getByTestId(id);
       expect(block.findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
     }
@@ -347,13 +330,13 @@ describe('large text and both themes', () => {
 describe('Inicio as the account chose it', () => {
   const choose = (preferences: Partial<HomePreferences>, overrides: Partial<HomeDashboardProps> = {}, theme?: ThemeMode) =>
     show({ ...overrides, preferences: { ...DEFAULT_HOME_PREFERENCES, ...preferences } }, theme);
-  const BLOCKS = ['home-now', 'home-nutrition', 'home-week', 'home-register', 'home-progress'];
+  const BLOCKS = ['home-start-routine', 'home-nutrition', 'home-week', 'home-register', 'home-progress'];
   const drawn = (view: ReturnType<typeof show>) => {
     const found: string[] = [];
     const walk = (node: unknown): void => {
       if (Array.isArray(node)) { node.forEach(walk); return; }
       const { children, props } = (node ?? {}) as { children?: unknown; props?: { testID?: string } };
-      if (props?.testID && BLOCKS.includes(props.testID)) found.push(props.testID);
+      if (props?.testID && ['home-now', ...BLOCKS].includes(props.testID)) found.push(props.testID);
       if (children) walk(children);
     };
     walk(view.toJSON());
@@ -361,7 +344,7 @@ describe('Inicio as the account chose it', () => {
   };
   it('without a choice it is Inicio as it was; the chosen order and what is hidden are followed', () => {
     expect(drawn(show())).toEqual(BLOCKS);
-    expect(drawn(choose({ order: ['progress', 'metrics', 'training', 'week', 'nutrition', 'supplements'], hidden: ['week'] }))).toEqual(['home-progress', 'home-register', 'home-now', 'home-nutrition']);
+    expect(drawn(choose({ order: ['progress', 'metrics', 'training', 'week', 'nutrition', 'supplements'], hidden: ['week'] }))).toEqual(['home-progress', 'home-register', 'home-start-routine', 'home-nutrition']);
   });
   it('hiding Entrenamiento keeps a session in progress at the top, with or without «Ahora»', () => {
     const data = ready(home({ activeSession: active }));

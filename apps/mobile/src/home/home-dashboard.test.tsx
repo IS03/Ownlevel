@@ -205,16 +205,17 @@ describe('Today\'s training without the «Ahora» row: states by priority, no gr
 });
 
 describe('Nutrition', () => {
-  it('title and "+ Comida"; consumed / target with what is left; calorie and protein bars', () => {
+  it('title and "+ Comida"; consumed / target with what is left; one bar and one row of macros, protein said once and no water (#887, #889)', () => {
     const view = renderHome();
     expect(view.getByRole('header', { name: 'Nutrición' })).toBeTruthy();
     expect(view.getByTestId('home-add-menu')).toBeTruthy();
     expect(view.getByLabelText('Calorías consumidas: 1.840 de 2.600 kcal, 760 restantes')).toBeTruthy();
     expect(view.queryByTestId('home-calories-left')).toBeNull();
-    expect(view.getByText('128 / 160 g')).toBeTruthy();
+    expect(view.getAllByText('Proteína')).toHaveLength(1);
+    expect(within(view.getByTestId('home-nutrition')).queryByText(/Agua/)).toBeNull();
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar').props.style)).toMatchObject({ height: 8, backgroundColor: '#DFD8C8' });
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style)).toMatchObject({ backgroundColor: '#705F36' });
-    expect(StyleSheet.flatten(view.getByTestId('home-protein-bar').props.style)).toMatchObject({ height: 5 });
+    expect(view.queryByTestId('home-protein-bar')).toBeNull();
     expect(view.queryByTestId('home-calorie-ring')).toBeNull();
   });
 
@@ -244,7 +245,7 @@ describe('Nutrition', () => {
     const view = renderHome({ home: ready(data), today: ready(day) });
     expect(view.getByLabelText('Calorías: todavía no registraste comidas, objetivo 2.600 kcal')).toBeTruthy();
     expect(view.getByText('Todavía no registraste comidas')).toBeTruthy();
-    expect(view.getByLabelText('Proteína: sin registro, objetivo 160 g')).toBeTruthy();
+    expect(view.getByLabelText('Proteína: sin dato')).toBeTruthy();
     expect(view.getByTestId('home-calories')).toBeDisabled();
     expect(view.queryByTestId('home-calorie-bar-fill')).toBeNull();
     expect(within(view.getByTestId('home-calorie-split')).getAllByText('—')).toHaveLength(3);
@@ -278,43 +279,33 @@ describe('Nutrition', () => {
     expect(view.onRefresh).toHaveBeenCalledTimes(1);
   });
 
-  it('touching either goal changes both together, without changing consumed bars or macros', () => {
+  it('touching the calories turns consumed into what is left, without changing the bar or the macros', () => {
     const view = renderHome();
     fireEvent.press(view.getByTestId('home-calories'));
     expect(view.getByLabelText('Calorías restantes: 760 kcal, objetivo 2.600')).toBeTruthy();
-    expect(view.getByLabelText('Proteína restante: 32 de 160 g')).toBeTruthy();
     const bar = StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style);
     expect(bar.width).toBe(`${1840 / 2600 * 100}%`);
     expect(within(view.getByTestId('home-calorie-split')).getByText('128 g · 28 %')).toBeTruthy();
-    fireEvent.press(view.getByTestId('home-protein'));
+    fireEvent.press(view.getByTestId('home-calories'));
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style)).toEqual(bar);
     expect(view.getByText('Calorías consumidas')).toBeTruthy();
-    expect(view.getByLabelText('Proteína: 128 de 160 g')).toBeTruthy();
   });
 
   it('remaining mode distinguishes exceeding a goal from zero remaining, without judgment colors', () => {
     const data = home();
     if (data.nutrition.status === 'ok') Object.assign(data.nutrition.data, { calories: 2720, proteinG: 174 });
     const view = renderHome({ home: ready(data) });
-    fireEvent.press(view.getByTestId('home-protein'));
+    fireEvent.press(view.getByTestId('home-calories'));
     expect(view.getByLabelText('Calorías por encima del objetivo: 120 kcal, objetivo 2.600')).toBeTruthy();
-    expect(view.getByLabelText('Proteína por encima: 14 de 160 g')).toBeTruthy();
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).backgroundColor).toBe('#705F36');
   });
 
-  it('a missing goal never manufactures remaining values; no goals disables toggling', () => {
+  it('a missing goal never manufactures remaining values: there is nothing to turn', () => {
     const data = home();
     if (data.nutrition.status === 'ok') data.nutrition.data.calorieTarget = null;
     const view = renderHome({ home: ready(data) });
-    fireEvent.press(view.getByTestId('home-protein'));
+    expect(view.getByTestId('home-calories')).toBeDisabled();
     expect(view.getByLabelText('Calorías consumidas: 1.840 kcal')).toBeTruthy();
-    expect(view.getByLabelText('Proteína restante: 32 de 160 g')).toBeTruthy();
-    view.unmount();
-    if (data.nutrition.status === 'ok') data.nutrition.data.proteinTargetG = null;
-    const noGoals = renderHome({ home: ready(data) });
-    expect(noGoals.getByTestId('home-calories')).toBeDisabled();
-    expect(noGoals.getByTestId('home-protein')).toBeDisabled();
-    expect(noGoals.getByLabelText('Proteína: 128 g')).toBeTruthy();
   });
 });
 
@@ -493,16 +484,14 @@ describe('Screen states', () => {
     const textColor = theme === 'dark' ? '#F4F4F5' : '#18181B';
     const accent = theme === 'dark' ? '#C9B68A' : '#705F36';
     expect(StyleSheet.flatten(view.getByText('1.840').props.style).color).toBe(textColor);
-    expect(StyleSheet.flatten(view.getByText('128 / 160 g').props.style).color).toBe(textColor);
+    expect(StyleSheet.flatten(view.getByText('128 g · 28 %').props.style).color).toBe(textColor);
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).width).toBe(`${1840 / 2600 * 100}%`);
-    expect(StyleSheet.flatten(view.getByTestId('home-protein-bar-fill').props.style).width).toBe('80%');
     for (const date of ['2026-10-05', '2026-10-06', '2026-10-08']) {
       expect(StyleSheet.flatten(view.getByTestId(`home-week-marker-${date}-fill`).props.style)).toMatchObject({ backgroundColor: accent, width: '100%' });
     }
     expect(view.queryByTestId('home-week-marker-2026-10-07-fill')).toBeNull();
     fireEvent.press(view.getByTestId('home-calories'));
     expect(StyleSheet.flatten(view.getByText('760').props.style).color).toBe(textColor);
-    expect(StyleSheet.flatten(view.getByText('32 / 160 g').props.style).color).toBe(textColor);
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).width).toBe(`${1840 / 2600 * 100}%`);
   });
 

@@ -17,16 +17,15 @@ export const homeLayout = {
     gapBefore: 32,
     gapAfter: 32,
     caloriesToBar: 12,
-    barToProtein: 20,
-    proteinToBar: 8,
-    proteinBarToLegend: 20,
+    barToBalance: 20,
+    barToLegend: 20,
     legendPaddingTop: 16,
   },
 } as const;
 
 export type HomeLayout = {
   sectionGap: number; titleToContent: number; headerToToday: number; rowPadding: number;
-  band: { caloriesToBar: number; barToProtein: number; proteinToBar: number; proteinBarToLegend: number; legendPaddingTop: number };
+  band: { caloriesToBar: number; barToBalance: number; barToLegend: number; legendPaddingTop: number };
 };
 const { space } = brandTokens;
 /** Compacta (D6) only takes air out: type sizes, bars and 44 pt touch targets are the same in both. */
@@ -34,7 +33,7 @@ export const homeLayouts: Record<'comfortable' | 'compact', HomeLayout> = {
   comfortable: { ...homeLayout, rowPadding: space.xs },
   compact: {
     sectionGap: space.lg, titleToContent: space.xs, headerToToday: space.md, rowPadding: 0,
-    band: { caloriesToBar: space.xs, barToProtein: space.xs, proteinToBar: space.xxs, proteinBarToLegend: space.sm, legendPaddingTop: space.sm },
+    band: { caloriesToBar: space.xs, barToBalance: space.xs, barToLegend: space.sm, legendPaddingTop: space.sm },
   },
 };
 
