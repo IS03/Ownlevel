@@ -54,6 +54,11 @@ describe('SF1 · a session seen again', () => {
     expect(model.exercises[0].sets[0]).toMatchObject({ warmup: true, record: false, before: null });
     expect(model.exercises[0].sets[1]).toMatchObject({ record: true, before: '17,5×8' });
   });
+  it('a reps record says its reps, not the weight', () => {
+    const data = summary(); const row = data.highlights.find(item => item.kind === 'record')!;
+    row.previous = { weightKg: row.mark.weightKg, reps: row.mark.reps - 1 };
+    expect(revisitModel(detail(), data).exercises.find(exercise => exercise.exerciseId === row.exerciseId)!.status).toEqual({ kind: 'record', label: `récord ${row.mark.reps} reps` });
+  });
   it('feelings only when answered: a recorded 0 pain is shown', () => {
     expect(revisitModel(detail()).feelings).toEqual([
       { key: 'energyLevel', label: 'Energía', value: 4, scale: 5 }, { key: 'painLevel', label: 'Dolor', value: 0, scale: 10 }]);

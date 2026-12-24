@@ -14,7 +14,7 @@ it('reads the summary with the bearer and rejects one bound to another session',
   const api = client();
   expect((await fetchSessionSummary(api, id)).status).toBe('ok');
   const [url, init] = fetchImplementation.mock.calls[0];
-  expect(String(url)).toBe(`https://example.test/api/mobile/v1/training/sessions/${id}/summary`);
+  expect(String(url)).toBe(`https://example.test/api/mobile/v1/training/sessions/${id}/summary?repRecords=1`);
   expect(new Headers(init?.headers).get('authorization')).toBe('Bearer token');
   expect(await fetchSessionSummary(api, other)).toMatchObject({ status: 'unavailable', reason: 'invalid_response' });
 });

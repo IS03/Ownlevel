@@ -3,10 +3,10 @@ import { NextRequest } from 'next/server';
 import type { WorkoutSet, WorkoutSessionDetail } from '../phase2/types';
 import type { RobustExerciseHistoryItem } from '../phase2/training-robust';
 import { MobileApiNotFoundError } from './auth';
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), detail: vi.fn(), history: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), detail: vi.fn(), history: vi.fn(), configurations: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('./supabase', () => ({ authenticateMobileAccessToken: mocks.auth }));
-vi.mock('../phase2/training-robust', () => ({ getWorkoutSessionDetail: mocks.detail, listCompleteRobustExerciseHistory: mocks.history }));
+vi.mock('../phase2/training-robust', () => ({ getWorkoutSessionDetail: mocks.detail, listCompleteRobustExerciseHistory: mocks.history, listSessionExerciseConfigurations: mocks.configurations }));
 import { exerciseComparison, readMobileSessionSummary } from './training-session-highlights-server';
 import { parseSessionSummary, type SessionSummaryDto } from './training-session-summary';
 import { GET } from '../../app/api/mobile/v1/training/sessions/[sessionId]/summary/route';
@@ -17,16 +17,16 @@ const previousSessionId = '33333333-3333-4333-8333-333333333333';
 const context = { userId: 'owner', supabase: {} } as never, performance = { requestId: 'test' } as never;
 const set = (weight: number | null, reps: number | null = 10, done = true, n = 1) => ({ actual_weight_kg: weight, actual_reps: reps, is_completed: done, set_number: n }) as WorkoutSet;
 const exercise = (mode: string | null = 'Peso total', sets = [set(60)], eid = exerciseId, sid = sessionExerciseId) =>
-  ({ id: sid, exercise_id: eid, nombre_snapshot: 'Jalón', weight_mode_snapshot: mode, sets });
+  ({ id: sid, exercise_id: eid, nombre_snapshot: 'Jalón', weight_mode_snapshot: mode, implement_snapshot: 'Polea', sets });
 const detail = (...exercises: ReturnType<typeof exercise>[]) => ({
-  session: { id, status: 'completed', ended_at: '2026-10-14T17:00:00Z' }, exercises: exercises.length ? exercises : [exercise()],
+  session: { id, status: 'completed', ended_at: '2026-10-14T17:00:00Z' }, logDate: '2026-10-14', exercises: exercises.length ? exercises : [exercise()],
 }) as unknown as WorkoutSessionDetail;
 const previous = (sets: WorkoutSet[], mode = 'Peso total', date = '2026-10-10T17:00:00Z', sessionId = previousSessionId, status = 'completed') => ({
-  session: { id: sessionId, status, ended_at: date }, logDate: date.slice(0, 10), exercise: { weight_mode_snapshot: mode, sets },
+  session: { id: sessionId, status, ended_at: date }, logDate: date.slice(0, 10), exercise: { id: `x-${sessionId}`, weight_mode_snapshot: mode, implement_snapshot: 'Polea', sets },
 }) as unknown as RobustExerciseHistoryItem;
 const compare = (now: ReturnType<typeof exercise>, before: RobustExerciseHistoryItem[]) => exerciseComparison(now as never, before);
 
-beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockResolvedValue(context); mocks.detail.mockResolvedValue(detail()); mocks.history.mockResolvedValue([previous([set(50)])]); });
+beforeEach(() => { vi.clearAllMocks(); mocks.configurations.mockResolvedValue(new Map()); mocks.auth.mockResolvedValue(context); mocks.detail.mockResolvedValue(detail()); mocks.history.mockResolvedValue([previous([set(50)])]); });
 
 describe('per-exercise comparison against the last time', () => {
   it('compares the best set by load, then by reps, and keeps the previous sets in order for "antes"', () => {
@@ -73,6 +73,35 @@ describe('GET /training/sessions/{id}/summary', () => {
     expect(data.highlights).toEqual([expect.objectContaining({ kind: 'record', exerciseId, mark: { weightKg: 60, reps: 10 }, previous: { weightKg: 50, reps: 10 } })]);
     expect(data.exercises.map(e => [e.exerciseId, e.status])).toEqual([[exerciseId, 'improved'], [otherExercise, 'first']]);
     expect(parseSessionSummary(data)).toBeDefined();
+  });
+  const get = (query = '') => GET(new NextRequest(`https://www.ownlevel.fit/api/mobile/v1/training/sessions/${id}/summary${query}`, { headers: { authorization: 'Bearer t' } }), { params: Promise.resolve({ sessionId: id }) });
+  it('a reps record only reaches apps that ask for it; the installed ones keep a valid answer', async () => {
+    mocks.history.mockResolvedValue([previous([set(60, 8)]), previous([set(70, 5)], 'Peso total', '2026-10-01T17:00:00Z', '88888888-8888-4888-8888-888888888888')]);
+    const old = await (await get()).json(), asked = await (await get('?repRecords=1')).json();
+    expect(old.highlights).toMatchObject([{ kind: 'improvement', mark: { weightKg: 60, reps: 10 } }]);
+    expect(parseSessionSummary(old)).toBeDefined();
+    expect(asked.highlights).toEqual([{ kind: 'record', exerciseId, name: 'Jalón', weightMode: 'Peso total', mark: { weightKg: 60, reps: 10 }, previous: { weightKg: 60, reps: 8 } }]);
+    expect(parseSessionSummary(asked)).toBeUndefined(); expect(parseSessionSummary(asked, true)).toBeDefined();
+    expect(asked.exercises).toEqual(old.exercises);
+    for (const query of ['?repRecords=0', '?repRecords=1&x=1', '?repRecords=1&repRecords=1']) expect((await get(query)).status).toBe(400);
+  });
+  it('the record follows the common rule: implement, variant and what came before, not only the weight', async () => {
+    const kinds = async () => (await readMobileSessionSummary(id, context, performance, true)).highlights.map(item => item.kind);
+    const earlier = previous([set(50)]);
+    mocks.history.mockResolvedValue([{ ...earlier, exercise: { ...earlier.exercise, implement_snapshot: 'Máquina' } }]);
+    expect(await kinds()).toEqual(['improvement']);
+    mocks.history.mockResolvedValue([earlier]);
+    expect(await kinds()).toEqual(['record']);
+    mocks.configurations.mockResolvedValue(new Map([[sessionExerciseId, 'recorded:neutro']]));
+    expect(await kinds()).toEqual(['improvement']);
+    mocks.configurations.mockResolvedValue(new Map([[sessionExerciseId, 'recorded:neutro'], [`x-${previousSessionId}`, 'recorded:neutro']]));
+    expect(await kinds()).toEqual(['record']);
+  });
+  it('an earlier session of the same day counts; a later one does not', async () => {
+    mocks.history.mockResolvedValue([previous([set(60)], 'Peso total', '2026-10-14T09:00:00Z'), previous([set(50)], 'Peso total', '2026-10-01T17:00:00Z', '88888888-8888-4888-8888-888888888888')]);
+    expect((await readMobileSessionSummary(id, context, performance, true)).highlights).toEqual([]);
+    mocks.history.mockResolvedValue([previous([set(60)], 'Peso total', '2026-10-14T21:00:00Z'), previous([set(50)], 'Peso total', '2026-10-01T17:00:00Z', '88888888-8888-4888-8888-888888888888')]);
+    expect((await readMobileSessionSummary(id, context, performance, true)).highlights).toMatchObject([{ kind: 'record', previous: { weightKg: 50 } }]);
   });
   it('an active or missing session is not found; extra params are rejected', async () => {
     mocks.detail.mockResolvedValue({ ...detail(), session: { id, status: 'active', ended_at: null } });

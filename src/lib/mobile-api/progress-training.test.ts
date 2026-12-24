@@ -268,7 +268,7 @@ function narrow(full: ReturnType<typeof source>) {
     sets: pick(data.sets, columns(RECORD_COLUMNS.sets)), dateByDayLog: data.dateByDayLog, configurations: (full as unknown as { configurations: Map<string, string | null> }).configurations } as never;
 }
 type Row = Record<string, unknown>;
-/** What `mobile_read_training_records_v2` returns for the fixture, with the migration's own filters. */
+/** What `mobile_read_training_records_v4` returns for the fixture, with the migration's own filters. */
 function rpcRead(full: ReturnType<typeof source>, from: string) {
   const data = full as unknown as { sessions: Row[]; sessionExercises: Row[]; sets: Row[]; dateByDayLog: Map<string, string>; stored: Map<string, StoredConfiguration> };
   const date = (session: Row) => data.dateByDayLog.get(String(session.day_log_id));
@@ -284,9 +284,9 @@ function rpcRead(full: ReturnType<typeof source>, from: string) {
   for (const set of data.sets) {
     const exercise = olderExercises.get(set.workout_session_exercise_id), reps = set.actual_reps, load = set.actual_weight_kg;
     if (!exercise || !set.is_completed || typeof reps !== "number" || reps <= 0 || typeof load !== "number" || !Number.isFinite(load) || load <= 0) continue;
-    // v2's own filters: a known implement and a stored variant kind.
+    // v4's own filter: a known implement. The variant comes as stored, null when there is none.
     const configuration = storedOf(exercise.id), implement = exercise.implement_snapshot as string | null;
-    if (!implement?.trim() || configuration.configuration_kind === null) continue;
+    if (!implement?.trim()) continue;
     const key = JSON.stringify([exercise.exercise_id, exercise.weight_mode_snapshot, implement, configuration, load]);
     if (((history.get(key)?.reps as number | undefined) ?? 0) < reps) history.set(key, { exercise_id: String(exercise.exercise_id),
       weight_mode_snapshot: exercise.weight_mode_snapshot as string | null, implement_snapshot: implement, ...configuration, load, reps });
@@ -330,7 +330,7 @@ describe("GET /progress/training/records — Home's records card", () => {
       { date: d(-29), exercises: [bench([[10, 50], [5, 0], [0, 55], [null, 55]]), { id: ex.cable, name: "Remo", mode: "Lingotes (no kg)", sets: [[12, 9]] }] },
       { date: d(-3), exercises: [bench([[7, 55]]), { id: ex.cable, name: "Remo nuevo", mode: "Lingotes (no kg)", sets: [[10, 10]] }] },
     ]],
-    ["P1-C2: another implement, another variant and history before the capture never feed a record", variantScenario],
+    ["P1-C2: another implement, another variant and history before the capture never feed a record of a known one", variantScenario],
   ];
   it.each(scenarios)("same records, performance and exercises as /progress/training: %s", async (_name, specs) => {
     serve(source(specs));
@@ -343,8 +343,11 @@ describe("GET /progress/training/records — Home's records card", () => {
     for (const dto of [full, home]) {
       // Bench: 60 × 10 beats only the barbell, «no aplica» history (60 × 8); the dumbbell, close-grip and unknown sets
       // with more reps are another way of doing it.
-      expect(dto.personalRecords.map(record => record.exerciseId).sort()).toEqual([ex.bench, ex.squat].sort());
+      expect(dto.personalRecords.map(record => record.exerciseId).sort()).toEqual([ex.bench, ex.squat, ex.curl].sort());
       expect(dto.personalRecords.find(record => record.exerciseId === ex.bench)!.description).toBe("Nuevo récord de reps: 10 con 60 kg");
+      // Curl never had its variant recorded: 1b makes it a record against the same implement and mode. The comparison with
+      // the period stays unknown, and the row keeps the shape installed apps accept.
+      expect(dto.personalRecords.find(record => record.exerciseId === ex.curl)!.description).toBe("Nuevo récord de reps: 11 con 12 kg");
       expect(dto.exercises.find(item => item.id === ex.curl)).toMatchObject({ status: "insufficient_data", reason: "unknown_configuration", isPersonalRecord: false });
       expect(dto.exercises.find(item => item.id === ex.cable)).toMatchObject({ status: "insufficient_data", reason: "different_implement", isPersonalRecord: false });
     }
@@ -393,8 +396,8 @@ describe('overview editorial findings — canonical sources, opt-in and fixed id
     expect(loadCompletedTrainingData).toHaveBeenCalledTimes(1);
     expect(findings).toHaveLength(2);
     expect(findings![0]).toMatchObject({kind: 'record', method: 'progress-record', title: 'Press banca',
-      // The existing record rule chooses the first new rep record at the highest load, not max reps on that load.
-      description: 'Nuevo récord de reps: 9 con 60 kg', reference: {start: null, end: d(-30)},
+      // The most reps at the highest load that beat its mark: the same set the session and the summary show.
+      description: 'Nuevo récord de reps: 10 con 60 kg', reference: {start: null, end: d(-30)},
       coverage: {current: 2, unit: 'sets'}, destination: {exerciseId: ex.bench}});
     expect(findings![1]).toMatchObject({kind: 'change', method: 'progress-first-last',
       reference: {start: d(-5), end: d(-5)}, observedDate: d(-1), coverage: {current: 2, unit: 'sessions'}});

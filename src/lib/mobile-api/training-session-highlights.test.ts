@@ -3,10 +3,10 @@ import { NextRequest } from 'next/server';
 import type { WorkoutSet, WorkoutSessionDetail } from '../phase2/types';
 import type { RobustExerciseHistoryItem } from '../phase2/training-robust';
 import { MobileApiNotFoundError } from './auth';
-const mocks = vi.hoisted(() => ({ auth: vi.fn(), detail: vi.fn(), history: vi.fn() }));
+const mocks = vi.hoisted(() => ({ auth: vi.fn(), detail: vi.fn(), history: vi.fn(), configurations: vi.fn() }));
 vi.mock('server-only', () => ({}));
 vi.mock('./supabase', () => ({ authenticateMobileAccessToken: mocks.auth }));
-vi.mock('../phase2/training-robust', () => ({ getWorkoutSessionDetail: mocks.detail, listCompleteRobustExerciseHistory: mocks.history }));
+vi.mock('../phase2/training-robust', () => ({ getWorkoutSessionDetail: mocks.detail, listCompleteRobustExerciseHistory: mocks.history, listSessionExerciseConfigurations: mocks.configurations }));
 import { readMobileSessionHighlights } from './training-session-highlights-server';
 import { parseSessionHighlights } from './training-session-highlights';
 import { GET } from '../../app/api/mobile/v1/training/sessions/[sessionId]/highlights/route';
@@ -14,14 +14,14 @@ const id = '11111111-1111-4111-8111-111111111111', exerciseId = '22222222-2222-4
 const context = { userId: 'owner', supabase: {} } as never, performance = { requestId: 'test' } as never;
 const set = (weight: number | null, reps = 10, done = true) => ({ actual_weight_kg: weight, actual_reps: reps, is_completed: done }) as WorkoutSet;
 const detail = (mode: string | null = 'Peso total', sets = [set(60)]) => ({
-  session: { id, status: 'completed', ended_at: '2026-10-14T17:00:00Z' },
-  exercises: [{ exercise_id: exerciseId, nombre_snapshot: 'Jalón', weight_mode_snapshot: mode, sets }],
+  session: { id, status: 'completed', ended_at: '2026-10-14T17:00:00Z' }, logDate: '2026-10-14',
+  exercises: [{ exercise_id: exerciseId, nombre_snapshot: 'Jalón', weight_mode_snapshot: mode, implement_snapshot: 'Polea', sets }],
 }) as unknown as WorkoutSessionDetail;
 const previous = (weight: number, reps = 10, mode = 'Peso total', status = 'completed', date = '2026-10-10T17:00:00Z') => ({
   session: { id: '33333333-3333-4333-8333-333333333333', status, ended_at: date }, logDate: date.slice(0, 10),
-  exercise: { weight_mode_snapshot: mode, sets: [set(weight, reps)] },
+  exercise: { weight_mode_snapshot: mode, implement_snapshot: 'Polea', sets: [set(weight, reps)] },
 }) as unknown as RobustExerciseHistoryItem;
-beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockResolvedValue(context); mocks.detail.mockResolvedValue(detail()); mocks.history.mockResolvedValue([previous(50)]); });
+beforeEach(() => { vi.clearAllMocks(); mocks.configurations.mockResolvedValue(new Map()); mocks.auth.mockResolvedValue(context); mocks.detail.mockResolvedValue(detail()); mocks.history.mockResolvedValue([previous(50)]); });
 const read = () => readMobileSessionHighlights(id, context, performance);
 
 describe('additive session highlights', () => {

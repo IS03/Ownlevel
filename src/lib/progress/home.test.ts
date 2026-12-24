@@ -63,6 +63,7 @@ function training(): TrainingGeneralAnalytics {
         primarySampleSize: 4,
         referenceSampleSize: 4,
         isPersonalRecord: false,
+        record: null,
       }],
     },
     loadComparison: {} as ProgressComparisonReport,

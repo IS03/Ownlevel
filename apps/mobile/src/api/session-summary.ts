@@ -6,8 +6,8 @@ export type { SessionComparisonStatus, SessionExerciseComparison, SessionPreviou
 
 export type SessionSummaryLoader = (signal?: AbortSignal) => Promise<MobileApiReadResult<SessionSummaryDto>>;
 export function fetchSessionSummary(client: MobileApiClient, sessionId: string, signal?: AbortSignal) {
-  return client.read({ path: `/api/mobile/v1/training/sessions/${encodeURIComponent(sessionId)}/summary`, signal,
-    parse: raw => { const data = parseSessionSummary(raw); return data?.sessionId === sessionId ? data : undefined; } });
+  return client.read({ path: `/api/mobile/v1/training/sessions/${encodeURIComponent(sessionId)}/summary?repRecords=1`, signal,
+    parse: raw => { const data = parseSessionSummary(raw, true); return data?.sessionId === sessionId ? data : undefined; } });
 }
 
 // Prefetch: the read starts on the tap (or while the save animation plays) and the screen reuses it. Only confirmed

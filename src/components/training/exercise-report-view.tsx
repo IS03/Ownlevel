@@ -64,7 +64,7 @@ function PerformanceSection({ analytics }: { analytics: TrainingExerciseDetailAn
 }
 
 function FindingsSection({ analytics }: { analytics: TrainingExerciseDetailAnalytics }) {
-  const finding = analytics.performance.signal && analytics.performance.signal.kind !== "stable" ? analytics.performance.signal.description : null;
+  const finding = analytics.performance.record?.description ?? (analytics.performance.signal && analytics.performance.signal.kind !== "stable" ? analytics.performance.signal.description : null);
   return <section className="space-y-2" aria-labelledby="exercise-findings-title"><h2 id="exercise-findings-title" className="text-lg font-semibold tracking-tight">Qué cambió</h2>{finding ? <div className="rounded-xl border bg-card px-4 py-3"><p className="text-sm font-medium">{finding}</p>{analytics.performance.isPersonalRecord ? <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-primary">Nueva marca real</p> : null}</div> : <p className="text-sm text-muted-foreground">No hubo cambios claros con evidencia comparable en este ejercicio.</p>}</section>;
 }
 

@@ -1,14 +1,15 @@
 import 'server-only';
 import { completedWorkSet } from '../phase2/training-set-kind';
-import { getWorkoutSessionDetail, listCompleteRobustExerciseHistory, type RobustExerciseHistoryItem } from '../phase2/training-robust';
+import { getWorkoutSessionDetail, listCompleteRobustExerciseHistory, listSessionExerciseConfigurations, type RobustExerciseHistoryItem } from '../phase2/training-robust';
 import { buildExercisePerformance, type ExerciseReportSession } from '../phase2/exercise-insights';
 import { measuredSet } from '../phase2/training-time-sets';
-import type { WorkoutSet } from '../phase2/types';
+import type { WorkoutSessionExerciseDetail, WorkoutSet } from '../phase2/types';
 import { isTimeMode } from './weight-modes';
 import type { RequestPerformanceContext } from '../request-performance';
 import { MobileApiNotFoundError } from './auth';
 import type { MobileSupabaseAuthenticatedContext } from './supabase';
 import { parseMobileTrainingId } from './training';
+import { trainingRecord, type RecordMark } from './training-record';
 import { HIGHLIGHT_WEIGHT_MODES, isKgWeightMode, parseSessionHighlights, type SessionHighlight, type SessionHighlightMark, type SessionHighlightsDto } from './training-session-highlights';
 import { loadCompared, parseSessionSummary, type SessionExerciseComparison, type SessionSummaryDto } from './training-session-summary';
 
@@ -18,28 +19,34 @@ function bestMark(sets: WorkoutSet[]): SessionHighlightMark | null {
   return best && best.weightKg !== null && best.reps !== null ? { weightKg: best.weightKg, reps: best.reps } : null;
 }
 const better = (mark: SessionHighlightMark, previous: SessionHighlightMark) => mark.weightKg > previous.weightKg || mark.weightKg === previous.weightKg && mark.reps > previous.reps;
-/** Same strict load record as history's bestWeight; equal load + more reps is an improvement, not another load record. */
-export function exerciseHighlight(exerciseId: string, name: string, mode: string | null, sets: WorkoutSet[], history: RobustExerciseHistoryItem[]): SessionHighlight | null {
-  if (!HIGHLIGHT_WEIGHT_MODES.some(value => value === mode)) return null;
-  const mark = bestMark(sets);
-  if (!mark) return null;
-  const ordered = history.map(item => ({ value: bestMark(item.exercise.sets), item })).sort((a, b) => Date.parse(b.item.session.ended_at!) - Date.parse(a.item.session.ended_at!) || b.item.session.id.localeCompare(a.item.session.id));
-  const previous = ordered.filter((row): row is { value: SessionHighlightMark; item: RobustExerciseHistoryItem } => row.value !== null);
-  if (!previous.length) return null;
-  const best = previous.reduce((left, right) => better(right.value, left.value) ? right : left).value;
-  if (mark.weightKg > best.weightKg) return { kind: 'record', exerciseId, name, mark, previous: best, weightMode: mode! };
-  const last = ordered.find(row => !onlyWarmups(row.item.exercise.sets))?.value;
-  return last && better(mark, last) ? { kind: 'improvement', exerciseId, name, mark, previous: last, weightMode: mode! } : null;
+/** Better than the last time by load, then reps. What counts as a record is only `trainingRecord`'s. */
+function improvementHighlight(exercise: SessionDetail['exercises'][number], history: RobustExerciseHistoryItem[]): SessionHighlight | null {
+  const mode = exercise.weight_mode_snapshot, mark = bestMark(exercise.sets);
+  const last = history.find(item => item.exercise.weight_mode_snapshot === mode && !onlyWarmups(item.exercise.sets));
+  const previous = last && bestMark(last.exercise.sets);
+  return mark && previous && better(mark, previous)
+    ? { kind: 'improvement', exerciseId: exercise.exercise_id, name: exercise.nombre_snapshot, mark, previous, weightMode: mode! } : null;
+}
+const recordBlock = (exercise: Pick<WorkoutSessionExerciseDetail, 'id' | 'weight_mode_snapshot' | 'implement_snapshot' | 'sets'>, configurations: ReadonlyMap<string, string | null>) => ({
+  mode: exercise.weight_mode_snapshot, implement: exercise.implement_snapshot, configuration: configurations.get(exercise.id) ?? null,
+  sets: exercise.sets.filter(completedWorkSet).map(set => ({ load: set.actual_weight_kg, reps: set.actual_reps })) });
+/** The exercise's record in this session against everything before it: earlier days, and earlier sessions of the same day. */
+function recordHighlight(exercise: SessionDetail['exercises'][number], detail: SessionDetail, history: RobustExerciseHistoryItem[], configurations: ReadonlyMap<string, string | null>): SessionHighlight | null {
+  const before = history.filter(item => item.logDate < detail.logDate
+    || item.logDate === detail.logDate && Date.parse(item.session.ended_at!) < Date.parse(detail.session.ended_at!));
+  const record = trainingRecord(detail.exercises.filter(item => item.exercise_id === exercise.exercise_id).map(item => recordBlock(item, configurations)),
+    before.map(item => recordBlock(item.exercise, configurations)));
+  const mark = (value: RecordMark) => ({ weightKg: value.load, reps: value.reps });
+  return record && { kind: 'record', exerciseId: exercise.exercise_id, name: exercise.nombre_snapshot, mark: mark(record.mark), previous: mark(record.previous), weightMode: exercise.weight_mode_snapshot! };
 }
 type SessionDetail = NonNullable<Awaited<ReturnType<typeof getWorkoutSessionDetail>>>;
 type Auth = { supabase: MobileSupabaseAuthenticatedContext['supabase']; userId: string; requestPerformance: RequestPerformanceContext };
 const completed = (sets: WorkoutSet[]) => sets.filter(completedWorkSet);
 const onlyWarmups = (sets: WorkoutSet[]) =>
   sets.some(set => set.is_completed && set.set_kind === 'warmup') && !sets.some(completedWorkSet);
-/** Earlier completed sessions with this exercise, newest first (the session itself never counts). */
+/** Those that ended before this session, newest first. */
 function earlier(history: RobustExerciseHistoryItem[], detail: SessionDetail) {
-  return history.filter(item => item.session.id !== detail.session.id && item.session.status === 'completed' && item.session.ended_at
-    && Date.parse(item.session.ended_at) < Date.parse(detail.session.ended_at!))
+  return history.filter(item => Date.parse(item.session.ended_at!) < Date.parse(detail.session.ended_at!))
     .sort((a, b) => Date.parse(b.session.ended_at!) - Date.parse(a.session.ended_at!) || b.session.id.localeCompare(a.session.id));
 }
 async function completedSession(id: unknown, auth: Auth) {
@@ -48,24 +55,26 @@ async function completedSession(id: unknown, auth: Auth) {
   if (!detail || detail.session.status !== 'completed' || !detail.session.ended_at) throw new MobileApiNotFoundError();
   return { sessionId, detail };
 }
-/** Four concurrent history reads, complete/paginated by the existing owner-scoped loader. */
+/** Other completed sessions with each exercise: four concurrent reads, complete/paginated by the owner-scoped loader. */
 async function histories(detail: SessionDetail, auth: Auth, wanted: (exercise: SessionDetail['exercises'][number]) => boolean) {
   const out = new Map<string, RobustExerciseHistoryItem[]>();
   const ids = [...new Set(detail.exercises.filter(wanted).map(exercise => exercise.exercise_id))];
   for (let offset = 0; offset < ids.length; offset += 4) {
-    const rows = await Promise.all(ids.slice(offset, offset + 4).map(async id => [id, earlier(await listCompleteRobustExerciseHistory(id, auth), detail)] as const));
+    const rows = await Promise.all(ids.slice(offset, offset + 4).map(async id => [id, (await listCompleteRobustExerciseHistory(id, auth))
+      .filter(item => item.session.id !== detail.session.id && item.session.status === 'completed' && !!item.session.ended_at)] as const));
     rows.forEach(([id, items]) => out.set(id, items));
   }
   return out;
 }
-function highlightsOf(detail: SessionDetail, history: Map<string, RobustExerciseHistoryItem[]>): Pick<SessionHighlightsDto, 'volumeKg' | 'highlights'> {
+/** `repRecords`: only for apps that ask. The others reject a record with the same load, so theirs reads as an improvement. */
+function highlightsOf(detail: SessionDetail, history: Map<string, RobustExerciseHistoryItem[]>, configurations: ReadonlyMap<string, string | null>, repRecords: boolean): Pick<SessionHighlightsDto, 'volumeKg' | 'highlights'> {
   const weighted = detail.exercises.filter(exercise => isKgWeightMode(exercise.weight_mode_snapshot))
     .flatMap(exercise => exercise.sets.filter(set => completedWorkSet(set) && set.actual_weight_kg !== null && set.actual_reps !== null));
   const volumeKg = weighted.length ? weighted.reduce((total, set) => total + set.actual_weight_kg! * set.actual_reps!, 0) : null;
   const highlights = detail.exercises.flatMap(exercise => {
     if (!HIGHLIGHT_WEIGHT_MODES.some(mode => mode === exercise.weight_mode_snapshot) || !bestMark(exercise.sets)) return [];
-    const before = (history.get(exercise.exercise_id) ?? []).filter(item => item.exercise.weight_mode_snapshot === exercise.weight_mode_snapshot);
-    const item = exerciseHighlight(exercise.exercise_id, exercise.nombre_snapshot, exercise.weight_mode_snapshot, exercise.sets, before);
+    const before = history.get(exercise.exercise_id) ?? [], record = recordHighlight(exercise, detail, before, configurations);
+    const item = record && (repRecords || record.mark.weightKg > record.previous.weightKg) ? record : improvementHighlight(exercise, earlier(before, detail));
     return item ? [item] : [];
   });
   // One exercise can only appear once (the same exercise twice in a session is reported by its first entry).
@@ -75,9 +84,11 @@ function highlightsOf(detail: SessionDetail, history: Map<string, RobustExercise
 export async function readMobileSessionHighlights(id: unknown, context: MobileSupabaseAuthenticatedContext, performance: RequestPerformanceContext): Promise<SessionHighlightsDto> {
   const auth = { supabase: context.supabase, userId: context.userId, requestPerformance: performance };
   const { sessionId, detail } = await completedSession(id, auth);
-  const history = await histories(detail, auth, exercise => HIGHLIGHT_WEIGHT_MODES.some(mode => mode === exercise.weight_mode_snapshot) && !!bestMark(exercise.sets));
+  const [history, configurations] = await Promise.all([
+    histories(detail, auth, exercise => HIGHLIGHT_WEIGHT_MODES.some(mode => mode === exercise.weight_mode_snapshot) && !!bestMark(exercise.sets)),
+    listSessionExerciseConfigurations(auth)]);
   // Never manufacture a receipt from incomplete data.
-  const dto = { sessionId, ...highlightsOf(detail, history) };
+  const dto = { sessionId, ...highlightsOf(detail, history, configurations, false) };
   if (!parseSessionHighlights(dto)) throw new Error('Invalid session highlights');
   return dto;
 }
@@ -114,12 +125,12 @@ export function exerciseComparison(exercise: SessionDetail['exercises'][number],
   return { ...base, status: 'same', change: null, previous };
 }
 /** One read for "Entrenamiento guardado" and the completed session: highlights + per-exercise comparison. */
-export async function readMobileSessionSummary(id: unknown, context: MobileSupabaseAuthenticatedContext, performance: RequestPerformanceContext): Promise<SessionSummaryDto> {
+export async function readMobileSessionSummary(id: unknown, context: MobileSupabaseAuthenticatedContext, performance: RequestPerformanceContext, repRecords = false): Promise<SessionSummaryDto> {
   const auth = { supabase: context.supabase, userId: context.userId, requestPerformance: performance };
   const { sessionId, detail } = await completedSession(id, auth);
-  const history = await histories(detail, auth, () => true);
-  const dto: SessionSummaryDto = { sessionId, ...highlightsOf(detail, history),
-    exercises: detail.exercises.map(exercise => exerciseComparison(exercise, history.get(exercise.exercise_id) ?? [])) };
-  if (!parseSessionSummary(dto)) throw new Error('Invalid session summary');
+  const [history, configurations] = await Promise.all([histories(detail, auth, () => true), listSessionExerciseConfigurations(auth)]);
+  const dto: SessionSummaryDto = { sessionId, ...highlightsOf(detail, history, configurations, repRecords),
+    exercises: detail.exercises.map(exercise => exerciseComparison(exercise, earlier(history.get(exercise.exercise_id) ?? [], detail))) };
+  if (!parseSessionSummary(dto, repRecords)) throw new Error('Invalid session summary');
   return dto;
 }

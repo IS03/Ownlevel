@@ -232,6 +232,7 @@ export function buildTrainingExercisesAnalytics(input: {
       primarySampleSize: 0,
       referenceSampleSize: 0,
       isPersonalRecord: false,
+      record: null,
     };
     const itemPerformance = performanceById.get(exerciseId) ?? fallbackPerformance;
     return [{

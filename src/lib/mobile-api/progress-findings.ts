@@ -26,11 +26,11 @@ export function progressEditorialFindings(input: {
   const window = { start: period.start, end: period.end };
   const result: ProgressEditorialFinding[] = [];
   // Identity order is stable across magnitudes, signs and source row order.
-  const record = training?.general.performance.exercises.filter(e => e.isPersonalRecord && e.signal && e.primarySampleSize > 0)
+  const record = training?.general.performance.exercises.filter(e => e.record && e.primarySampleSize > 0)
     .sort((a, b) => a.exerciseId.localeCompare(b.exerciseId))[0];
-  if (record?.signal) result.push({
+  if (record?.record) result.push({
     id: `record:${record.exerciseId}`, kind: 'record', method: 'progress-record',
-    title: record.name, description: record.signal.description, period: window, observedDate: null,
+    title: record.name, description: record.record.description, period: window, observedDate: null,
     reference: { start: null, end: addProgressIsoDays(period.start, -1) },
     coverage: { current: record.primarySampleSize, reference: null, eligibleCurrent: null, eligibleReference: null, unit: 'sets' },
     destination: { kind: 'training_exercise', exerciseId: record.exerciseId },

@@ -1381,6 +1381,11 @@ function readTrainingConfigurations(supabase: AuthenticatedRequestContext["supab
     .returns<ConfigurationRow[]>());
 }
 
+/** The recorded variant of every session exercise of the owner, as `configurationIdentity`. Absent = "sin registrar". */
+export async function listSessionExerciseConfigurations(context: AuthenticatedRequestContext): Promise<Map<string, string | null>> {
+  return new Map((await readTrainingConfigurations(context.supabase, context.userId)).map((row) => [row.session_exercise_id, configurationIdentity(row)]));
+}
+
 function configurationMap(rows: readonly ConfigurationRow[], exerciseIds: ReadonlySet<string>) {
   return new Map(rows.flatMap((row) => exerciseIds.has(row.session_exercise_id) ? [[row.session_exercise_id, configurationIdentity(row)] as const] : []));
 }
@@ -1389,7 +1394,7 @@ function configurationMap(rows: readonly ConfigurationRow[], exerciseIds: Readon
 type StoredConfiguration = { configuration_kind?: string | null; configuration_label?: string | null };
 /**
  * Older history as the record rule reads it: the best reps per (exercise, weight mode, implement and variant as
- * stored, load > 0). The read only returns aggregates whose implement and variant are known: no other can feed a record.
+ * stored, load > 0). A row without a variant is one "sin registrar", which only feeds records of the same kind (`trainingRecord`).
  */
 export type TrainingRecordHistoryRow = StoredConfiguration & {
   exercise_id: string; weight_mode_snapshot: string | null; implement_snapshot?: string | null; load: number; reps: number;
@@ -1437,13 +1442,13 @@ const isRecordsRead = (value: unknown): value is TrainingRecordsRead => !!value 
   && ["sessions", "exercises", "sets", "history"].every((key) => Array.isArray((value as Record<string, unknown>)[key]));
 
 /**
- * Home's records in one read (`mobile_read_training_records_v3`): rows from `from` on with their implement and variant,
- * older history aggregated per exercise, mode, implement and variant. Before that EXPAND is applied, or after its
- * reversal, the narrow paged read (with the variants) returns the same records. The v1 function is not a fallback:
- * without implement and variant every comparison would read as unknown.
+ * Home's records in one read (`mobile_read_training_records_v4`): rows from `from` on with their implement and variant,
+ * older history aggregated per exercise, mode, implement and variant, "sin registrar" included. Before that EXPAND is
+ * applied, or after its reversal, the narrow paged read (with the variants) returns the same records. v3 is not a
+ * fallback: it leaves out the history without a variant, so it would call a load already lifted a record or miss one.
  */
 export async function loadTrainingRecordsData(context: AuthenticatedRequestContext, from: string): Promise<CompletedTrainingData> {
-  const { data, error } = await context.supabase.rpc("mobile_read_training_records_v3", { p_from: from });
+  const { data, error } = await context.supabase.rpc("mobile_read_training_records_v4", { p_from: from });
   if (error?.code === "PGRST202") return loadCompletedTrainingData(context, { recordColumns: true });
   if (error) throw new Error(`Leer récords: ${error.message}`);
   if (!isRecordsRead(data)) throw new Error("Leer récords: respuesta inválida.");

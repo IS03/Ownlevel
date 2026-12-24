@@ -61,6 +61,10 @@ describe('SF2/SF3 · just finished', () => {
     expect(postWorkoutModel(finished(), flat, detail())).toMatchObject({ hero: null, rows: [] });
     expect(postWorkoutModel(finished())).toMatchObject({ hero: null, rows: [], line: 'Mié 30 sept · 1 h 04 min · 24 series' });
   });
+  it('a reps record says the same weight before and after, and counts the reps', () => {
+    const data = summary(); data.highlights = [{ ...record, mark: { weightKg: 20, reps: 10 }, previous: { weightKg: 20, reps: 8 } }];
+    expect(postWorkoutModel(finished(), data).hero).toMatchObject({ kind: 'record', mark: '20 kg × 10', before: 'Antes: 20 kg × 8.', count: { from: 8, to: 10, load: 20, unit: 'kg' } });
+  });
   it('more records are named after the first; additions to the routine count as rows', () => {
     const data = summary(); data.highlights.push({ ...record, exerciseId: SECOND_ID, name: 'PECHO DECLIVE', weightMode: 'Peso total', mark: { weightKg: 90, reps: 10 } });
     const receipt = finished(); receipt.routineAdditions = [{ sessionExerciseId: 'a', exerciseId: THIRD, name: 'FONDOS', outcome: 'added' }];

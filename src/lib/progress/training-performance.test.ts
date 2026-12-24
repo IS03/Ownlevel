@@ -7,6 +7,7 @@ import {
 import { buildSessionRecords, type TrainingAnalysisSource } from "../phase2/training-analysis";
 import { buildWeeklyTrainingSummaries } from "../phase2/training-progress-summary";
 import { trainingComparisonDto } from "../mobile-api/progress-training-comparison";
+import { trainingRecord } from "../mobile-api/training-record";
 import { configurationIdentity } from "../mobile-api/training-exercise-configuration-contract";
 import type { WorkoutSession, WorkoutSessionExercise, WorkoutSet } from "../phase2/types";
 
@@ -372,7 +373,43 @@ describe("Training V2 comparable performance — implement and variant (P1-C2)",
       { id: "c-now", exerciseId: "c", date: "2026-09-03", configuration: null, sets: [{ weight: 30, reps: 8 }] },
     ]);
     expect(result.summary).toMatchObject({ improved: 1, comparable: 1, insufficient: 2, headline: "1 de 1 ejercicios subieron" });
-    // Only the comparable one may be a record; the barbell set and the unknown one never are.
-    expect(result.exercises.filter((item) => item.isPersonalRecord).map((item) => item.exerciseId)).toEqual(["a"]);
+    // The barbell set is another way of doing it. The one without a variant is a record (1b) but stays out of «X de Y».
+    expect(result.exercises.filter((item) => item.isPersonalRecord).map((item) => item.exerciseId)).toEqual(["a", "c"]);
+  });
+
+  it("1b: an unrecorded variant feeds a record of another unrecorded one, and the comparison with the period stays as it was", () => {
+    const result = compare([
+      { id: "before", date: "2026-08-28", configuration: null, sets: [{ weight: 20, reps: 8 }] },
+      { id: "now", date: "2026-09-03", configuration: null, sets: [{ weight: 22.5, reps: 8 }] },
+    ]);
+    expect(result.exercises[0]).toMatchObject({ status: "insufficient_data", reason: "unknown_configuration", signal: null, isPersonalRecord: true,
+      record: { kind: "new_best_weight", description: "Nuevo mejor peso: 22,5 kg × 8", currentValue: 22.5, referenceValue: 20 } });
+    expect(result.summary).toMatchObject({ comparable: 0, improved: 0, insufficient: 1 });
+    // Web shows it among the changes with its own text.
+    expect(result.findings).toMatchObject([{ exerciseId: "press", isPersonalRecord: true, signal: { kind: "new_best_weight" } }]);
+    for (const [before, now] of [[null, variant("Agarre neutro")], [variant("Agarre neutro"), null]] as const) expect(one([
+      { id: "before", date: "2026-08-28", configuration: before, sets: [{ weight: 20, reps: 8 }] },
+      { id: "now", date: "2026-09-03", configuration: now, sets: [{ weight: 22.5, reps: 8 }] },
+    ])).toMatchObject({ isPersonalRecord: false, record: null });
+  });
+
+  it("the record does not depend on the reference period: coming back after a break and beating the mark counts", () => {
+    expect(one([
+      { id: "historic", date: "2026-06-10", sets: [{ weight: 80, reps: 8 }] },
+      { id: "now", date: "2026-09-03", sets: [{ weight: 85, reps: 5 }] },
+    ])).toMatchObject({ status: "insufficient_data", reason: "new_exercise", signal: null, record: { kind: "new_best_weight", referenceValue: 80 } });
+    expect(one([
+      { id: "historic", date: "2026-06-10", sets: [{ weight: 80, reps: 8 }] },
+      { id: "now", date: "2026-09-03", sets: [{ weight: 80, reps: 8 }] },
+    ])).toMatchObject({ status: "insufficient_data", isPersonalRecord: false, record: null });
+  });
+
+  it("the study's legitimate difference: a weight first used within the period has no mark before it", () => {
+    const monday = { id: "monday", date: "2026-09-01", sets: [{ weight: 75, reps: 8 }] }, thursday = { id: "thursday", date: "2026-09-04", sets: [{ weight: 75, reps: 10 }] };
+    const before = { id: "before", date: "2026-08-28", sets: [{ weight: 80, reps: 8 }] };
+    // Thursday's session on its own beats Monday's 75 × 8; the week, against what came before it, does not.
+    const blocks = [before, monday].map((item) => ({ mode: "Peso total", implement: "Barra", configuration: null, sets: item.sets.map((set) => ({ load: set.weight, reps: set.reps })) }));
+    expect(trainingRecord([{ ...blocks[1]!, sets: [{ load: 75, reps: 10 }] }], blocks)).toMatchObject({ kind: "reps", previous: { load: 75, reps: 8 } });
+    expect(one([before, monday, thursday])).toMatchObject({ isPersonalRecord: false, record: null });
   });
 });

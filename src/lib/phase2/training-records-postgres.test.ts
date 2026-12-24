@@ -24,7 +24,9 @@ describe.skipIf(!path)('real PostgreSQL records fixture',()=>{
     let pages=0;
     // HTTP error mapping is covered separately; runner verifies PostgreSQL 42883 after the actual DROP.
     const supabase={rpc:vi.fn(async()=>({data:null,error:{code:'PGRST202'}})),from:(table:string)=>{
-      const rows: unknown[]=table==='workout_sessions'?fixture!.full.sessions:table==='workout_sets'?fixture!.full.sets:fixture!.full.exercises;
+      const rows: unknown[]=table==='workout_sessions'?fixture!.full.sessions:table==='workout_sets'?fixture!.full.sets
+        :table==='workout_session_exercise_configurations'?fixture!.full.exercises.filter(x=>x.configuration_kind)
+          .map(x=>({session_exercise_id:x.id,kind:x.configuration_kind,label:x.configuration_label})):fixture!.full.exercises;
       let start=0,end=999;
       const chain={select:()=>chain,eq:()=>chain,order:()=>chain,returns:()=>chain,
         range:(a:number,b:number)=>{start=a;end=b;return chain;},

@@ -77,7 +77,9 @@ function performanceDto(perf: TrainingPerformanceSummary): ProgressTrainingSumma
 function exerciseDto(item: TrainingExercisePerformance, stats: TrainingAnalysis["exercises"][number] | undefined): ProgressTrainingExercise {
   return {
     id: item.exerciseId, name: stats?.name ?? item.name, muscleLabel: stats?.muscleLabel ?? item.muscleLabel, weightMode: item.weightMode,
-    status: item.status, reason: item.reason, signal: item.status === "insufficient_data" ? null : item.signal, isPersonalRecord: item.isPersonalRecord,
+    status: item.status, reason: item.reason, signal: item.status === "insufficient_data" ? null : item.signal,
+    // Installed apps reject a record without a comparable improvement: that one travels only in `personalRecords`.
+    isPersonalRecord: item.isPersonalRecord && item.status === "improved",
     sessions: stats?.sessions ?? 0, sets: stats?.sets ?? 0, lastDate: stats?.lastDate ?? null,
   };
 }
@@ -90,7 +92,7 @@ function exercisesDto(performance: TrainingExercisePerformance[], stats: Trainin
 }
 
 function personalRecordsDto(performance: TrainingExercisePerformance[]): ProgressTraining["personalRecords"] {
-  return performance.filter(item => item.isPersonalRecord && item.signal).map(item => ({ exerciseId: item.exerciseId, name: item.name, description: item.signal!.description }));
+  return performance.flatMap(item => item.record ? [{ exerciseId: item.exerciseId, name: item.name, description: item.record.description }] : []);
 }
 
 export function trainingDto(ctx: TrainingContext, today: string, period: ProgressPeriod, compare: CompareDto): ProgressTraining {
