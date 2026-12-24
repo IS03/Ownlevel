@@ -2,6 +2,18 @@
 
 14/12/2026. Base del informe b1e20b0; revisión de Dirección en 63e2f78 (cambio documental respecto de la base). Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase asignada ni implementación autorizada**.
 
+## Estado al 24/12/2026
+
+Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **La implementación sigue sin autorizar.**
+
+El estudio leyó el código y corrige estas notas del 14/12, que quedan abajo como antecedente:
+
+- **3:** Plato ya registra directo, sin guardar plantilla.
+- **10 y 11:** «Cuándo comés» existe en Progreso › Nutrición, con proteína. La hora declarada no alcanza: hay que excluir también la que puso el reloj del servidor (`default_clock`).
+- **13:** queda afuera. No hay plan de entrenamiento por fecha.
+- **Simplificaciones C y D:** Rápido ya multiplica una guardada simple (×2 a ×20). Mobile oculta las sugerencias; Web las muestra.
+- **Comprobaciones:** la comida registrada no conserva de qué guardada o alimento salió. Los escritores finales aceptan fechas futuras según las migraciones; no se probó de punta a punta.
+
 ## Fuente y límites
 
 Informe «OWNLEVEL Nutrición 2.0» de 11 páginas, 22 oportunidades (15 mejoras, 4 módulos, 3 experimentos), cinco bocetos y seis simplificaciones. Lienzo https://claude.ai/artifact/LaeD3fqQYckzfkQSaMVMVw (acceso externo no verificado). Competencia: MacroFactor, Cronometer, MyFitnessPal, Yazio, Carbon, Lose It!, fuentes oficiales/App Store consultadas por Duet 13–14/12/2026; sin cuentas ni pruebas funcionales. No convertir sus afirmaciones en capacidades verificadas independientemente ni reproducir precios. Cifras ficticias. No publicar PDF ni información personal. F1 suplementos, F5 y #724/#714 permanecen separados.
