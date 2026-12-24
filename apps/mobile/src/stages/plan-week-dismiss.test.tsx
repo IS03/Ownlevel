@@ -48,6 +48,11 @@ describe('Day editor native dismissal boundary', () => {
     expect(change).not.toHaveBeenCalled();
     keyboard.mockRestore();
   });
+  it('#891: its own ✓ is enough, no «Listo» bar over the keyboard', () => {
+    const { view } = open();
+    expect(view.getByLabelText('Calorías (kcal)').props.inputAccessoryViewID).toBeUndefined();
+    expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
+  });
   it.each([false, true])('applies only locally, once native close and Modal dismissal finish (all days=%s)', same => {
     const { view, change } = open(same);
     fireEvent.changeText(view.getByLabelText('Calorías (kcal)'), '2400');

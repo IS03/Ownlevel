@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 
 import { TextField } from './form';
 import { FieldRow } from './form-rows';
-import { DoneTextInput } from './keyboard-done';
+import { DoneTextInput, SheetWithConfirm } from './keyboard-done';
 import { OwnlevelThemeProvider } from './theme';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -49,6 +49,12 @@ describe.each([
     const view = wrap(field({ keyboardType: 'decimal-pad', inputAccessoryViewID: 'siguiente' }));
     expect(done()).toBeNull();
     expect(view.getByLabelText('Cantidad').props.inputAccessoryViewID).toBe('siguiente');
+  });
+
+  it('inside a sheet with its own ✓ there is none (#891)', () => {
+    const view = wrap(<SheetWithConfirm>{field({ keyboardType: 'decimal-pad' })}</SheetWithConfirm>);
+    expect(done()).toBeNull();
+    expect(view.getByLabelText('Cantidad').props.inputAccessoryViewID).toBeUndefined();
   });
 
   it('Android keeps its keyboard as it is', () => {
