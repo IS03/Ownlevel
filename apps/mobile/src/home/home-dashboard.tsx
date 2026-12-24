@@ -1,7 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import type { MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
+import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
 import type { NutritionReport } from '@/api/nutrition-report';
 import type { ProgressHabitWeek, ProgressBody, ProgressTrainingRecords } from '@/api/progress';
@@ -17,10 +17,10 @@ import {
   spacing,
   useOwnlevelTheme, Skeleton } from '@/design-system';
 
-import { formatInteger, profileInitial } from './format';
+import { profileInitial } from './format';
 import type { HomeTrainingWeek } from './home-data';
-import { elapsedMinutes, headerDate, readAge } from './home-day';
-import { homeDayPlan, HomeNowRow, durationLabel, homeNow } from './home-now';
+import { headerDate, readAge } from './home-day';
+import { homeDayPlan, HomeNowRow, homeNow } from './home-now';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
 import { HomeSupplements, drawsSupplements } from './home-supplements';
 import type { SupplementSurface } from '@/supplements/use-day';
@@ -31,7 +31,7 @@ import type { HomeResource } from './home-resource';
 import { HEADER_SLACK, homeLayouts } from './home-layout';
 import { DEFAULT_HOME_PREFERENCES, type HomeModule, type HomePreferences } from './home-preferences';
 import { COMPACT_MAX_FONT_SCALE, HomeViewProvider } from './home-view';
-import { HomeButton, HomeGutter, HomeRow, HomeRowSeparator } from './home-ui';
+import { HomeGutter } from './home-ui';
 import { HomeWeek } from './home-week';
 
 export type HomeNavigationTarget = 'nutrition' | 'progress' | 'settings' | 'home-settings';
@@ -46,7 +46,7 @@ export type HomeDashboardProps = MetricPresentationProps & {
   supplements?: SupplementSurface;
   home: HomeResource<MobileHomeResponse>;
   now?: () => number;
-  /** The account's own Inicio: modules, order, «Ahora», metrics and balance. */
+  /** The account's own Inicio: modules, order, metrics and balance. */
   preferences?: HomePreferences;
   /** Private mode: whether what it covers is being shown now, and the control that turns it. */
   revealed?: boolean;
@@ -169,38 +169,13 @@ function TodayHeading({ children }: { children: string }) {
   return <AppText accessibilityRole="header" variant="headline">{children}</AppText>;
 }
 
-/** Every finished routine of the day (oldest first), each row opening its real detail. */
-function TrainedToday({ onOpenCompletedSession, onStartWorkout, sessions }: {
-  onOpenCompletedSession: (id: string) => void; onStartWorkout: () => void; sessions: MobileHomeTodaySession[];
-}) {
-  return (
-    <View style={styles.today} testID="home-trained-today">
-      <TodayHeading>Entrenaste hoy</TodayHeading>
-      <View>
-        {sessions.map((session, index) => {
-          const duration = durationLabel(session.durationMilliseconds);
-          const detail = [duration, `${formatInteger(session.completedSets)} ${session.completedSets === 1 ? 'serie' : 'series'}`].filter(Boolean).join(' · ');
-          return (
-            <View key={session.id}>
-              {index > 0 ? <HomeRowSeparator /> : null}
-              <HomeRow accessibilityHint="Abre el detalle de la sesión" accessibilityLabel={`${session.name}. ${detail}`} chevron
-                onPress={() => onOpenCompletedSession(session.id)} subtitle={detail} testID={`home-trained-${session.id}`} title={session.name} />
-            </View>
-          );
-        })}
-      </View>
-      <HomeButton accessibilityHint="Elegí qué entrenar" label="+ Nueva sesión" onPress={onStartWorkout} testID="home-new-session" tone="soft" />
-    </View>
-  );
-}
-
 /**
  * Today's training, by priority: active session → trained today → "Arrancar rutina"
  * (opens the start sheet; with no routines the sheet offers creating one or training free).
  */
-function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOpenDay, onOpenSession, onPrepareRoutine, onRefresh, onStartRoutine, onStartWorkout, rotation, today, training }: {
+function TodayTraining({ failed, home, now, onOpenCompletedSession, onOpenDay, onOpenSession, onPrepareRoutine, onRefresh, onStartRoutine, onStartWorkout, rotation, today, training }: {
   /** The summary could not be read and there is no earlier reading of it. */
-  failed: boolean; home: MobileHomeResponse | undefined; now: () => number; nowRow: boolean; today: string;
+  failed: boolean; home: MobileHomeResponse | undefined; now: () => number; today: string;
   onOpenCompletedSession: (id: string) => void; onOpenDay: (date: string) => void;
   onOpenSession: (id: string) => void; onPrepareRoutine: HomeDashboardProps['onPrepareRoutine']; onRefresh: () => void; onStartRoutine: (id: string) => void; onStartWorkout: () => void;
   rotation: Rotation; training: HomeResource<HomeTrainingWeek>;
@@ -222,33 +197,14 @@ function TodayTraining({ failed, home, now, nowRow, onOpenCompletedSession, onOp
 
   const { activeSession, week } = home.training;
   if (activeSession.status !== 'ok') return null;
-  const active = activeSession.data;
   // A reading kept from yesterday says nothing about today: its sessions are not «Entrenaste hoy».
   const doneToday = home.date === today && week.status === 'ok' ? [...week.data.todaySessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) : [];
-  if (nowRow) {
-    // Only from the history «Esta semana» already reads, confirmed, with today's sessions known: hidden or failed, nothing is proposed.
-    const routines = home.training.workoutStartRoutines;
-    const next = home.date === today && week.status === 'ok' && routines.status === 'ok' && training.status === 'ready' && training.data
-      ? nextInRotation(rotation, routines.data, training.data.recent) : null;
-    return <HomeNowRow now={now()} onOpenCompletedSession={onOpenCompletedSession} onOpenDay={() => onOpenDay(today)} onOpenSession={onOpenSession}
-      onPrepareRoutine={onPrepareRoutine} onStartRoutine={onStartRoutine} onStartWorkout={onStartWorkout} state={homeNow({ active, next, plan: homeDayPlan(home, today), sessions: doneToday })} />;
-  }
-  if (active) {
-    const detail = `${elapsedMinutes(active.startedAt, now())} min · ${active.exercisesCompleted} de ${active.totalExercises} ejercicios`;
-    return (
-      <View style={styles.today} testID="home-active-session">
-        <TodayHeading>Sesión en curso</TodayHeading>
-        <HomeRow accessibilityHint="Vuelve a la sesión" accessibilityLabel={`${active.name}. ${detail}`} chevron onPress={() => onOpenSession(active.id)}
-          subtitle={detail} testID="home-active-row" title={active.name} />
-        <HomeButton label="Volver a la sesión" onPress={() => onOpenSession(active.id)} testID="home-active-resume" tone="solid" />
-      </View>
-    );
-  }
-
-  if (doneToday.length) {
-    return <TrainedToday onOpenCompletedSession={onOpenCompletedSession} onStartWorkout={onStartWorkout} sessions={doneToday} />;
-  }
-  return <HomeButton accessibilityHint="Elegí qué entrenar hoy" label="Arrancar rutina" onPress={onStartWorkout} testID="home-start-routine" tone="solid" />;
+  // Only from the history «Esta semana» already reads, confirmed, with today's sessions known: hidden or failed, nothing is proposed.
+  const routines = home.training.workoutStartRoutines;
+  const next = home.date === today && week.status === 'ok' && routines.status === 'ok' && training.status === 'ready' && training.data
+    ? nextInRotation(rotation, routines.data, training.data.recent) : null;
+  return <HomeNowRow now={now()} onOpenCompletedSession={onOpenCompletedSession} onOpenDay={() => onOpenDay(today)} onOpenSession={onOpenSession}
+    onPrepareRoutine={onPrepareRoutine} onStartRoutine={onStartRoutine} onStartWorkout={onStartWorkout} state={homeNow({ active: activeSession.data, next, plan: homeDayPlan(home, today), sessions: doneToday })} />;
 }
 
 function OfflineNotice({ confirmedAt, now, onRetry }: { confirmedAt: number; now: () => number; onRetry: () => void }) {
@@ -285,7 +241,7 @@ export function HomeDashboard(props: HomeDashboardProps) {
   const activeSession = data?.training.activeSession;
   const resume = !visible('training') && (failed || activeSession?.status === 'unavailable' || (activeSession?.status === 'ok' && activeSession.data !== null));
   const trainingBlock = (
-    <TodayTraining failed={failed} home={data} now={now} nowRow={preferences.nowRow} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
+    <TodayTraining failed={failed} home={data} now={now} onOpenCompletedSession={props.onOpenCompletedSession} onOpenDay={props.onOpenDay} today={day.today}
       onOpenSession={props.onOpenSession} onPrepareRoutine={props.onPrepareRoutine} onRefresh={onRefresh} onStartRoutine={props.onStartRoutine} onStartWorkout={props.onStartWorkout}
       rotation={props.rotation ?? DEFAULT_ROTATION} training={props.training} />
   );

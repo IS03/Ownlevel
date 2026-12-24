@@ -8,7 +8,7 @@ import { useMobileAuth } from '@/auth';
 import { AppText, Button, Heading, PressFeedback, SkeletonBlock, UnavailableState, radius, useOwnlevelTheme, Skeleton } from '@/design-system';
 import { useHapticsPreference } from '@/platform/haptics';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
-import { clockOf } from './meal-moments-screen';
+import { bandsSummary } from './meal-moments-screen';
 import { AccountAvatar } from './account-avatar';
 import { CountingNumber, EditorialRow, EditorialScreen, Reveal } from './editorial';
 import { stageNames } from './settings-model';
@@ -158,13 +158,12 @@ export function SettingsScreen() {
               'No disponibles ahora'
             )}
           </EditorialRow>,
-          ...(moments ? [<EditorialRow
-            key="meal-moments"
+          <EditorialRow
+            key="nutrition"
             large
-            title="Horarios de comidas"
-            onPress={() => router.push('/settings/meal-moments')}
-          >{moments.state.availability === 'unavailable' ? 'No disponibles ahora'
-            : [moments.bands.breakfastFrom, moments.bands.lunchFrom, moments.bands.snackFrom, moments.bands.dinnerFrom].map(clockOf).join(' · ')}</EditorialRow>] : []),
+            title="Nutrición"
+            onPress={() => router.push('/settings/nutrition')}
+          >{moments ? `Comidas ${bandsSummary(moments).replace(/^No/u, 'no')}` : 'Balance estimado'}</EditorialRow>,
           <EditorialRow
             key="home"
             large

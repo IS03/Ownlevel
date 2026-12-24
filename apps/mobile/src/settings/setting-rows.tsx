@@ -1,4 +1,4 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
 import { AppIcon, AppText, PressFeedback, brandTokens, useOwnlevelTheme, type AppIconName } from '@/design-system';
@@ -8,10 +8,13 @@ import { useEditorialLayout } from './editorial';
 const { space, layout } = brandTokens;
 
 /** Pieces of the Ajustes lists the user orders by hand (Integraciones, Inicio, Rotación): a titled section, a line and its round icon buttons. */
-export function SettingSection({ title, children }: PropsWithChildren<{ title: string }>) {
+export function SettingSection({ title, action, children }: PropsWithChildren<{ title: string; action?: ReactNode }>) {
   return (
     <View style={{ gap: space.sm }}>
-      <AppText accessibilityRole="header" variant="title2">{title}</AppText>
+      <View style={{ alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'space-between' }}>
+        <AppText accessibilityRole="header" variant="title2">{title}</AppText>
+        {action}
+      </View>
       {children}
     </View>
   );
@@ -58,8 +61,8 @@ export function SettingLine({ children, stacked = false, testID }: PropsWithChil
   );
 }
 
-export function SettingToggle({ detail, disabled = false, onChange, title, value }: {
-  detail: string; disabled?: boolean; onChange: (value: boolean) => void; title: string; value: boolean;
+export function SettingToggle({ detail, disabled = false, label, onChange, title, value }: {
+  detail?: string; disabled?: boolean; /** What VoiceOver reads when the title alone is not enough. */ label?: string; onChange: (value: boolean) => void; title: string; value: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
   const { largeText } = useEditorialLayout();
@@ -67,10 +70,10 @@ export function SettingToggle({ detail, disabled = false, onChange, title, value
     <SettingLine stacked={largeText}>
       <View style={[{ gap: space.xxs }, largeText ? null : { flex: 1 }]}>
         <AppText muted={disabled} variant="headline">{title}</AppText>
-        <AppText muted variant="footnote">{detail}</AppText>
+        {detail ? <AppText muted variant="footnote">{detail}</AppText> : null}
       </View>
       <View style={{ alignItems: 'flex-start' }}>
-        <Switch accessibilityHint={detail} accessibilityLabel={title} disabled={disabled} onValueChange={onChange} trackColor={{ true: colors.primary }} value={value} />
+        <Switch accessibilityHint={detail} accessibilityLabel={label ?? title} disabled={disabled} onValueChange={onChange} trackColor={{ true: colors.primary }} value={value} />
       </View>
     </SettingLine>
   );
