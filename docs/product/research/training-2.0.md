@@ -6,7 +6,7 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 
 | Tramo | Estado |
 |---|---|
-| P1.1, D1: «Para hoy» unificado | Integrado en main, [#872](https://github.com/IS03/Ownlevel/pull/872) |
+| P1.1, D1: «Para hoy» unificado | **Retirado por decisión del PO, 24/12/2026** ([#883](https://github.com/IS03/Ownlevel/issues/883)). Había entrado en [#872](https://github.com/IS03/Ownlevel/pull/872). Objetivo repetía los valores ya precargados y Última vez está en Historial |
 | P1.1, D2: completar con un toque | Integrado en main, [#873](https://github.com/IS03/Ownlevel/pull/873) |
 | P1.2a, idea 3 (D5): rotación configurable | Integrado en main, [#876](https://github.com/IS03/Ownlevel/pull/876) |
 | P1.2a, idea 4: días desde último estímulo | Integrado en main, [#879](https://github.com/IS03/Ownlevel/pull/879), con el campo opcional de `/home` autorizado por el PO el 23/12 ([preflight](../specs/training-days-since-preflight.md)) |
@@ -19,7 +19,6 @@ P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de
 Lo que conviene saber para los próximos tramos:
 
 - **El objetivo puede faltar.** Al arrancar desde una rutina se copia en el objetivo y también en los valores reales, que nacen precargados. Un ejercicio agregado nace sin ninguno de los dos.
-- **«Última vez» exige la misma variante, implemento y modalidad.** El historial rápido no trae implemento ni modalidad, así que la app lee el detalle de cada sesión anterior distinta. Sumarlos a ese contrato evitaría esas lecturas; necesita su propio EXPAND.
 - **El check y la Live Activity comparten el fallback** (`completionValues`). Queda una diferencia: con peso y sin reps, el check abre el campo y la Live Activity marca la serie, que queda pendiente de validación.
 - **La rotación vive en el dispositivo**, por cuenta y sin sincronizar. Sigue desde la última rutina realmente terminada. En Inicio usa la lectura de «Esta semana»: si ese módulo está oculto, «Ahora» no la propone.
 - **La recomendación de «Nueva sesión» no cambió**: sale de lo más repetido ese día de la semana.
@@ -82,7 +81,7 @@ No recomendados en este informe: porcentaje de recuperación muscular (no calibr
 
 | ID | Decisión | Aprobación |
 |---|---|---|
-| D1 | Unificar Para hoy | Sí, distinguir objetivo, historial y sugerencia y conservar accesos. |
+| D1 | Unificar Para hoy | Sí, distinguir objetivo, historial y sugerencia y conservar accesos. **Revertida por el PO el 24/12/2026** ([#883](https://github.com/IS03/Ownlevel/issues/883)). |
 | D2 | Registro de un toque | Sí, mostrar valores exactos a confirmar, reutilizar fallback y guardado existentes. Sin aceptación automática de subida. |
 | D3 | Rango de reps | Sí, opcional por ejercicio/objetivo de reps; preservar número actual, sin obligar a doble progresión. |
 | D4 | Series por músculo | Sí, grupo principal explícito inicialmente; secundarios solo F4, no duplicar conteos. |

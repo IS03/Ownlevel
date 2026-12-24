@@ -19,7 +19,6 @@ import { ActiveSessionView } from './active-session-screen';
 import { EXERCISE_ID, NEXT_VERSION, SECOND_ID, SESSION_ID, testDetail, testExercise, testFinished } from './active-session-test-fixtures';
 import { DRAG_DELAY, LIFT_SCALE, PRESS_SCALE } from './session-native-interactions';
 import { exercisePayload } from './active-session-model';
-import { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import { TrainingFeelingsJournal } from '@/api/training-feelings';
 import type { FeelingsInput, FeelingsPort } from '../../../../src/lib/mobile-api/training-feelings-journal';
 import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-feelings-contract';
@@ -85,16 +84,7 @@ function afterHold<T>(run: () => T): T {
   const pressed = Date.now(), spy = jest.spyOn(Date, 'now').mockReturnValueOnce(pressed).mockReturnValue(pressed + DRAG_DELAY);
   try { return run(); } finally { spy.mockRestore(); }
 }
-/** The variants of a session where nothing was ever recorded, and the earlier sessions with the setup they were done with. */
-function comparable(detail: SessionDetailDto, implement = 'Barra') {
-  const items = detail.exercises.map(row => ({ sessionExerciseId: row.id, exerciseId: row.exerciseId, revision: 0, value: null, previous: null }));
-  const journal = new ExerciseConfigurationJournal({ getItem: async () => null, setItem: async () => undefined }, { write: async () => ({ status: 'unavailable' }),
-    read: async () => ({ status: 'ok', data: { contractVersion: 'training-exercise-configuration/1', sessionId: SESSION_ID, sessionStatus: 'in_progress', items } }) }, 'owner', SESSION_ID, () => 'k');
-  const request = jest.fn(async ({ path }: { path: string }) => ({ status: 'ok', meta, data: { ...detail, session: { ...detail.session, id: path.split('?')[0]!.split('/').at(-1)!, status: 'completed' },
-    exercises: detail.exercises.map(row => ({ ...row, implementSnapshot: implement })) } }));
-  return { journal, request, client: { request } as unknown as MobileApiClient };
-}
-function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: FeelingsPort, last?: ReturnType<typeof comparable>) {
+function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: FeelingsPort) {
   const store = new Map<string, string>();
   const api: ActiveSessionApi = {
     detail: jest.fn<ActiveSessionApi['detail']>().mockImplementation(async () => ({ status: 'ok', data: detail, meta })),
@@ -116,12 +106,12 @@ function fixture(detail: SessionDetailDto = testDetail(), feelingsPort?: Feeling
   const journal = feelingsPort ? new TrainingFeelingsJournal({ getItem: async key => store.get(key) ?? null, setItem: async (key, value) => { store.set(key, value); } },
     feelingsPort, 'owner', SESSION_ID, 'mobile', () => `feelings:${++keys}`) : null;
   const controller = journal ? new ActiveSessionController(api, repository, () => `session:${++keys}`, Date.now, journal) : new ActiveSessionController(api, repository);
-  const client = last?.client ?? {} as MobileApiClient;
+  const client = {} as MobileApiClient;
   function Screen() {
     const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
     const header = useSyncExternalStore(mockSubscribeHeader, mockGetHeader, mockGetHeader);
     return <GestureHandlerRootView><SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 83 } }}>
-      <OwnlevelThemeProvider initialMode="light"><View>{header.headerLeft?.()}{header.headerRight?.()}</View><ActiveSessionView controller={controller} state={state} client={client} configurations={last?.journal} /></OwnlevelThemeProvider>
+      <OwnlevelThemeProvider initialMode="light"><View>{header.headerLeft?.()}{header.headerRight?.()}</View><ActiveSessionView controller={controller} state={state} client={client} /></OwnlevelThemeProvider>
     </SafeAreaProvider></GestureHandlerRootView>;
   }
   return { controller, api, repository, Screen };
@@ -321,7 +311,7 @@ describe('native active session screen', () => {
     jest.useFakeTimers();
     const detail = testDetail(), added = testExercise('44444444-4444-4444-8444-444444444444', 3);
     added.nameSnapshot = 'PULLOVER';
-    const { controller, api, Screen } = fixture(detail, undefined, comparable({ ...detail, exercises: [...detail.exercises, added] })); await controller.refresh(); const view = render(<Screen />);
+    const { controller, api, Screen } = fixture(detail); await controller.refresh(); const view = render(<Screen />);
     mockCatalog.mockResolvedValue({ status: 'ok', data: { catalog: { status: 'ok', data: { exercises: [{ id: added.exerciseId, name: 'PULLOVER', muscleGroup: 'espalda', implement: 'Polea', weightMode: 'Peso total', isActive: true }], routines: [] } } }, meta });
     jest.mocked(api.add).mockImplementation(async () => {
       const updated = { ...detail, exercises: [...detail.exercises, added], quickHistory: { status: 'ok' as const, data: { [added.exerciseId]: [{ sessionId: SECOND_ID, logDate: '2026-10-05', completedAt: null, routineId: EXERCISE_ID, routineName: 'PULL', decision: 'maintain' as const, sets: added.payload.sets.map(set => ({ ...set, isCompleted: true })) }] } } };
@@ -337,7 +327,7 @@ describe('native active session screen', () => {
     await act(async () => { await jest.advanceTimersByTimeAsync(1000); });
     expect(view.queryByLabelText('Buscar ejercicio')).toBeNull(); expect(view.getByText('PULLOVER agregado')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Deshacer' })).toBeTruthy();
-    expect(view.getByLabelText(/^Última vez, .*: 40 kg por 8 reps$/)).toBeTruthy(); expect(api.add).toHaveBeenCalledTimes(1); expect(api.save).not.toHaveBeenCalled();
+    expect(api.add).toHaveBeenCalledTimes(1); expect(api.save).not.toHaveBeenCalled();
     controller.dispose();
   });
   it('confirms removal of completed sets and only hides the exercise after persistence confirms', async () => {
@@ -410,48 +400,26 @@ describe('native active session screen', () => {
     expect(api.remove).not.toHaveBeenCalled(); expect(api.add).toHaveBeenCalledTimes(1); expect(view.getByLabelText('Contraer PULLOVER')).toBeTruthy();
     controller.dispose();
   });
-  /** PRESS as added today: nothing planned and nothing loaded, with one earlier session. */
-  function addedDetail() {
+  /** #883: the session starts with what the routine loads; the last time lives in Historial and nothing is suggested by itself. */
+  it('shows no «Para hoy» nor any automatic suggestion, and the last time stays in Historial', async () => {
     const detail = testDetail(), done = detail.exercises[0].payload.sets.map(set => ({ ...set, isCompleted: true }));
+    detail.exercises[0]!.nextAdjustmentSnapshot = 'maintain';
     detail.quickHistory = { status: 'ok', data: { [EXERCISE_ID]: [{ sessionId: SECOND_ID, logDate: '2026-10-05', completedAt: null, routineId: EXERCISE_ID, routineName: 'PULL', decision: 'maintain', sets: done }] } };
-    detail.exercises[0].payload.sets = done.map(set => ({ ...set, targetReps: null, targetWeightKg: null, actualReps: null, actualWeightKg: null, isCompleted: false }));
-    return detail;
-  }
-  it('Para hoy: the last time never fills today by itself; «Usar» copies it without completing and then goes away', async () => {
-    const detail = addedDetail(), last = comparable(detail);
-    const { controller, Screen } = fixture(detail, undefined, last); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
-    await waitFor(() => expect(view.getByLabelText(/^Última vez, .*: 40 kg por 8 reps$/)).toBeTruthy());
-    expect(view.queryByText('Objetivo')).toBeNull();
-    expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('');
-    expect(last.request).toHaveBeenCalledTimes(1);
-    fireEvent.press(view.getByRole('button', { name: 'Usar' })); await act(async () => {});
-    expect(controller.getExercise(EXERCISE_ID)!.draft.sets).toEqual([expect.objectContaining({ actualWeightKg: '40', actualReps: '8', isCompleted: false })]);
-    expect(view.queryByRole('button', { name: 'Usar' })).toBeNull();
-    expect(view.getByRole('button', { name: 'Historial de PRESS' })).toBeTruthy();
-    controller.dispose();
+    // An older server can still send a pattern (#537): it is not shown.
+    detail.loadPatterns = { status: 'ok', data: { [SECOND_ID]: null, [EXERCISE_ID]: { key: 'k', signal: 'repeated', count: 2, scheme: [{ reps: 8, weightKg: 40 }],
+      sessions: [SECOND_ID, EXERCISE_ID].map(sessionId => ({ sessionId, logDate: '2026-10-05', routineName: 'PULL', sets: done })) } } };
+    const { controller, api, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    for (const text of [/Para hoy/, /^Objetivo/, /^Última vez/, /Sugerencia/, /Repetiste este esquema/]) { expect(view.queryByText(text)).toBeNull(); expect(view.queryByLabelText(text)).toBeNull(); }
+    expect(view.getByLabelText('Peso serie 1 de PRESS').props.value).toBe('40');
+    fireEvent.press(view.getByRole('button', { name: 'Historial de PRESS' }));
+    expect(view.getByTestId(`quick-history-session-${SECOND_ID}`)).toBeTruthy();
+    expect(api.save).not.toHaveBeenCalled(); controller.dispose();
   });
-  it('Para hoy: a session with another implement is not the last time', async () => {
-    const detail = addedDetail(), { controller, Screen } = fixture(detail, undefined, comparable(detail, 'Mancuernas')); await controller.refresh();
-    const view = renderWithPressOpen(<Screen />); await act(async () => {}); await act(async () => {});
-    expect(view.queryByText('Última vez')).toBeNull(); expect(view.getByRole('button', { name: 'Historial de PRESS' })).toBeTruthy(); controller.dispose();
-  });
-  it('Para hoy: a failed read is said, not repeated on its own, and asked again when the session refreshes', async () => {
-    const detail = addedDetail(), last = comparable(detail); last.request.mockRejectedValueOnce(new Error('offline'));
-    const { controller, api, Screen } = fixture(detail, undefined, last); await controller.refresh();
-    jest.mocked(api.detail).mockImplementation(async () => ({ status: 'ok', data: { ...detail }, meta }));
-    const view = renderWithPressOpen(<Screen />); await act(async () => {});
-    await waitFor(() => expect(view.getByLabelText('Última vez: no disponible por ahora')).toBeTruthy());
-    await act(async () => {}); expect(last.request).toHaveBeenCalledTimes(1);
-    await act(async () => { await controller.refresh(); });
-    await waitFor(() => expect(view.getByLabelText(/^Última vez, .*: 40 kg por 8 reps$/)).toBeTruthy()); controller.dispose();
-  });
-  it('Para hoy: the reminder is in the folded header and, open, only in the block', async () => {
+  it('keeps the reminder the user chose with «Próxima vez» in the header, folded and open', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = render(<Screen />);
     expect(view.getAllByText('Próxima sesión · Subir repeticiones')).toHaveLength(2);
     fireEvent(view.getByLabelText('Expandir PRESS'), 'accessibilityTap');
-    expect(view.getAllByText('Próxima sesión · Subir repeticiones')).toHaveLength(1);
-    expect(view.getByLabelText('Sugerencia, tu recordatorio: Subir repeticiones')).toBeTruthy();
-    expect(view.getByLabelText('Objetivo: 40 kg por 8 reps')).toBeTruthy(); controller.dispose();
+    expect(view.getAllByText('Próxima sesión · Subir repeticiones')).toHaveLength(2); controller.dispose();
   });
   it('shows independent quick-history empty/unavailable states in a native modal', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
@@ -1323,66 +1291,6 @@ describe('feelings capture at start and finish (#462, #473)', () => {
     expect(controller.getSnapshot().summary.energyLevel).toBeNull(); expect(stepTicks()).toBe(2); controller.dispose();
   });
 });
-
-/** #537 · Synthetic pattern only: PRESS repeated 3 × 10 · 60 kg in four previous sessions of its routine. */
-function patternDetail(status: 'ok' | 'unavailable' = 'ok') {
-  const detail = testDetail();
-  const sets = [1, 2, 3].map(setNumber => ({ setNumber, targetReps: 10, targetWeightKg: 60, targetRir: 2, actualReps: 10, actualWeightKg: 60, isCompleted: true, notes: null }));
-  // The server never sends a pattern next to a reminder (`detectLoadPattern`).
-  detail.exercises[0]!.nextAdjustmentSnapshot = 'maintain';
-  const sessions = ['2026-09-26', '2026-09-22', '2026-09-18', '2026-09-14'].map((logDate, index) => ({ sessionId: `55555555-5555-4555-8555-00000000000${index}`, logDate, routineName: 'PUSH', sets }));
-  detail.loadPatterns = status === 'unavailable' ? { status } : { status, data: {
-    [EXERCISE_ID]: { key: `repeated|ex|routine|10x60,10x60,10x60`, signal: 'repeated', scheme: [1, 2, 3].map(() => ({ reps: 10, weightKg: 60 })), count: 4, sessions },
-    [SECOND_ID]: null } };
-  return detail;
-}
-function lowerSheet(view: ReturnType<typeof render>, closeLabel: string) {
-  const lowered = view.UNSAFE_root.findAll(node => typeof node.props.onDismiss === 'function' && node.props.isPresented === false
-    && node.findAll(child => child.props.accessibilityLabel === closeLabel).length > 0)[0];
-  act(() => { lowered!.props.onDismiss(); });
-}
-describe('#537 · esquema repetido en la sesión activa', () => {
-  beforeEach(() => { mockHeaderOptions = {}; mockSelection.mockReset(); mockTrigger.mockReset(); });
-  afterEach(() => { jest.restoreAllMocks(); });
-  it('shows the row inside the expanded exercise; marking a set never moves it; unavailable shows nothing', async () => {
-    const { controller, Screen } = fixture(patternDetail()); await controller.refresh();
-    const view = renderWithPressOpen(<Screen />); await act(async () => {});
-    expect(view.getByRole('button', { name: 'Sugerencia. Repetiste este esquema 4 veces. 3 por 10 reps · 60 kg' })).toBeTruthy();
-    fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => {});
-    expect(view.getByTestId('load-pattern-repeated')).toBeTruthy();
-    const empty = fixture(patternDetail('unavailable')); await empty.controller.refresh();
-    const other = renderWithPressOpen(<empty.Screen />); await act(async () => {});
-    expect(other.queryByTestId('load-pattern-repeated')).toBeNull();
-  });
-  it('the sheet shows the evidence; «Más peso» sets the existing «Próxima vez» decision and leaves today\'s sets as they were', async () => {
-    const { controller, Screen } = fixture(patternDetail()); await controller.refresh();
-    const view = renderWithPressOpen(<Screen />); await act(async () => {});
-    const before = JSON.stringify(controller.getExercise(EXERCISE_ID)!.draft.sets);
-    fireEvent.press(view.getByTestId('load-pattern-repeated'));
-    expect(view.getByText('Tu esquema reciente')).toBeTruthy();
-    expect(view.getByText('Lo registraste en estas 4 sesiones.')).toBeTruthy();
-    for (const id of [0, 1, 2, 3]) expect(view.getByTestId(`quick-history-session-55555555-5555-4555-8555-00000000000${id}`)).toBeTruthy();
-    expect(view.queryByRole('button', { name: /^Usar/ })).toBeNull();
-    fireEvent.press(view.getByRole('button', { name: 'Más peso' }));
-    lowerSheet(view, 'Cerrar esquema reciente'); await act(async () => {});
-    expect(controller.getExercise(EXERCISE_ID)!.draft.decision).toBe('increase_weight');
-    expect(JSON.stringify(controller.getExercise(EXERCISE_ID)!.draft.sets)).toBe(before);
-    // With a decision already set, the hint does not insist.
-    expect(view.queryByTestId('load-pattern-repeated')).toBeNull();
-  });
-  it('«Más adelante» hides it for this session; «Revisar series de hoy» only closes the sheet', async () => {
-    const { controller, Screen } = fixture(patternDetail()); await controller.refresh();
-    const view = renderWithPressOpen(<Screen />); await act(async () => {});
-    fireEvent.press(view.getByTestId('load-pattern-repeated'));
-    fireEvent.press(view.getByRole('button', { name: 'Revisar series de hoy' })); lowerSheet(view, 'Cerrar esquema reciente');
-    expect(view.getByTestId('load-pattern-repeated')).toBeTruthy();
-    expect(controller.getExercise(EXERCISE_ID)!.draft.decision).toBe('maintain');
-    fireEvent.press(view.getByTestId('load-pattern-repeated'));
-    fireEvent.press(view.getByRole('button', { name: 'Más adelante' })); lowerSheet(view, 'Cerrar esquema reciente');
-    expect(view.queryByTestId('load-pattern-repeated')).toBeNull();
-  });
-});
-
 
 /** #537 · Synthetic sets only: one warm-up before two working sets. */
 function kindDetail(kinds = true) {

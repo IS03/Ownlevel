@@ -14,9 +14,6 @@ import { restSeconds } from './active-session-model';
 import { weightModeUnit } from './history-model';
 import { usesPlates } from './plates';
 import { SessionPlates } from './session-plates';
-import { SessionTodayBlock } from './session-today-block';
-import { goalLabel, type LastTime } from './session-today-model';
-import type { LoadPattern, QuickSessionHistoryDto } from '@/api/active-session';
 import { formatRest, muscleGroupLabel } from './exercise-library-model';
 import { SessionNoteSheet } from './active-session-sheets';
 import { NativeDragHandle, NativeReorderItem, NativeReorderList, NativeSwipeActions } from './session-native-interactions';
@@ -43,17 +40,12 @@ function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false
     <View style={stopwatch ? styles.completedColumn : styles.completedWideColumn}>{completed}</View>
   </View>;
 }
-const NO_LAST: LastTime = { status: 'none' };
-export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, last = NO_LAST, onUseLast, variant, onSheetChange, onReveal, reveal = 0, loadPattern = null, onLoadPattern }: {
+export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, variant, onSheetChange, onReveal, reveal = 0 }: {
   /** Bumped after "Usar": the set rows remount and cascade in with the copied values. */
   reveal?: number;
   controller: ActiveSessionController; id: string; expanded: boolean; locked: boolean; refreshing?: boolean; sessionStorageError?: boolean; reorderDisabled?: boolean; addToRoutineName?: string | null;
-  /** The last comparable session of this exercise, and the explicit way to copy it. */
-  last?: LastTime; onUseLast?: (id: string, session: QuickSessionHistoryDto) => void;
   /** #367: the optional variant row of this session exercise. */
   variant?: ReactNode; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (top: number) => void;
-  /** #537: a confirmed load pattern of the previous executions (already filtered for silenced or «Más adelante»). */
-  loadPattern?: LoadPattern | null; onLoadPattern?: (id: string) => void;
   onToggle: (id: string) => void; onHistory: (id: string) => void; onRemove: (id: string, name: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => controller.subscribeExercise(id, listener), [controller, id]);
@@ -88,7 +80,6 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const completion = setProgress(draft);
   const reminder = nextReminder(exercise);
   const timed = exercise.weightModeSnapshot === TIME_MODE;
-  const untouched = draft.sets.every(set => !set.isCompleted && !set.actualReps.trim() && !set.actualWeightKg.trim());
   const identity = [exercise.muscleGroupLabelSnapshot || muscleGroupLabel(exercise.muscleGroupSnapshot), exercise.implementSnapshot, exercise.weightModeSnapshot].filter(Boolean).join(' · ');
   const discardChanges = () => {
     if (!contextual || !canDiscard || refreshing) return;
@@ -123,8 +114,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
       <View style={styles.flex}>
         <AppText numberOfLines={2} variant="label" style={styles.exerciseName}>{exercise.nameSnapshot}</AppText>
         <AppText muted numberOfLines={2} variant="caption">{identity}</AppText>
-        {/* Folded only: open, the block «Para hoy» says it. */}
-        {reminder && !expanded ? <View style={[styles.reminder, { backgroundColor: colors.surfaceRaised }]} accessibilityLabel={`Próxima sesión · ${reminder}`}>
+        {reminder ? <View style={[styles.reminder, { backgroundColor: colors.surfaceRaised }]} accessibilityLabel={`Próxima sesión · ${reminder}`}>
           <AppText muted variant="caption">↑</AppText><AppText muted variant="caption" style={styles.flex}>Próxima sesión · {reminder}</AppText>
         </View> : null}
         {draft.notes.trim() ? <View style={styles.noteIndicator} accessibilityLabel="Este ejercicio tiene una nota">
@@ -154,10 +144,6 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
         </PressFeedback></View>
       {variant}
-      <SessionTodayBlock goal={goalLabel(draft.sets, exercise.weightModeSnapshot)} last={last} mode={exercise.weightModeSnapshot}
-        suggestion={reminder ? { kind: 'reminder', text: reminder }
-          : loadPattern && onLoadPattern && contextual && draft.decision === 'maintain' ? { kind: 'pattern', pattern: loadPattern, disabled: locked, onPress: () => { Keyboard.dismiss(); onLoadPattern(id); } } : null}
-        use={last.status === 'ready' && onUseLast && exercise.routineExerciseId === null && untouched ? { disabled: !editable, onPress: () => { Keyboard.dismiss(); onUseLast(id, last.session); } } : undefined} />
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
         kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}

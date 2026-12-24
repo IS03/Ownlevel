@@ -99,7 +99,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
  * Completed sets with identical recorded values and kind share one row. Recorded RIR targets stay in the data and in «Usar», never on the card (#729).
  * Folding long sessions is visual only: «Usar» always hands over the whole session.
  */
-export function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
+function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
   session: QuickSessionHistoryDto; showRoutine: boolean; expanded: boolean; large: boolean; numberWidth: number; canUse: boolean;
   /** Without it the card only shows the session (#537 evidence): nothing is copied from there. */
   onExpand: () => void; onUse?: (session: QuickSessionHistoryDto) => void;
