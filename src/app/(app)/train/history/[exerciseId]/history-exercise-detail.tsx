@@ -35,9 +35,11 @@ function markMetadata(completedSets: number, rirValues: number[]) {
 function Highlight({
   title,
   item,
+  weightMode,
   record = false,
 }: {
   title: string;
+  weightMode: string | null;
   item: ReturnType<typeof buildTrainingHistoryExerciseDetail>["latest"];
   record?: boolean;
 }) {
@@ -55,7 +57,7 @@ function Highlight({
               <p className="text-sm text-muted-foreground">{date(item.logDate)}</p>
               {record ? <span className="rounded-full bg-primary/10 px-2 py-1 text-[11px] font-medium text-primary">Récord</span> : null}
             </div>
-            <p className="metric-number mt-1 truncate text-xl font-semibold tracking-tight">{formatTrainingHistoryMark(item.mark)}</p>
+            <p className="metric-number mt-1 truncate text-xl font-semibold tracking-tight">{formatTrainingHistoryMark(item.mark, weightMode)}</p>
             <p className="metric-number mt-1 truncate text-xs text-muted-foreground">{markMetadata(item.completedSets, item.rirValues)}</p>
           </div>
         ) : <p className="text-sm text-muted-foreground">Todavía no hay una marca comparable.</p>}
@@ -111,8 +113,8 @@ export function HistoryExerciseDetail({
         </div>
       </header>
 
-      <Highlight title="Última vez" item={detail.latest} />
-      <Highlight title="Mejor marca" item={detail.best} record={Boolean(detail.best)} />
+      <Highlight title="Última vez" item={detail.latest} weightMode={weightMode} />
+      <Highlight title="Mejor marca" item={detail.best} weightMode={weightMode} record={Boolean(detail.best)} />
 
       <section className="space-y-2" aria-labelledby="exercise-history-sessions-title">
         <h2 id="exercise-history-sessions-title" className="px-1 text-lg font-semibold tracking-tight">Sesiones</h2>
@@ -125,7 +127,7 @@ export function HistoryExerciseDetail({
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"><CalendarDays className="size-4" aria-hidden /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs text-muted-foreground">{date(session.logDate, true)} · {session.routineName}</span>
-                  <span className="metric-number mt-0.5 block truncate text-sm font-semibold">{formatTrainingHistoryMark(session.mark)}</span>
+                  <span className="metric-number mt-0.5 block truncate text-sm font-semibold">{formatTrainingHistoryMark(session.mark, weightMode)}</span>
                   <span className="metric-number mt-0.5 block truncate text-xs text-muted-foreground">{markMetadata(session.completedSets, session.rirValues)}</span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />

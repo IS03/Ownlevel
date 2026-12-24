@@ -1,6 +1,7 @@
 import type { SessionDetailDto, SessionFinishMetadata } from '@/api/active-session';
 import { loadCompared, type SessionSummaryDto } from '@/api/session-summary';
 import { isKgWeightMode } from '@/api/session-highlights';
+import { isTimeMode, timeSetSeconds } from '@/api/weight-modes';
 import { volumeLabel } from './history-model';
 import { completedSessionModel } from './completed-session-model';
 import { exerciseSetLabel } from './exercise-detail-model';
@@ -27,6 +28,7 @@ function unitOf(mode: string | null) {
 }
 function compact(weight: number | null, reps: number | null, mode: string | null) {
   if (mode === 'Peso corporal') return reps === null ? null : number(reps);
+  if (isTimeMode(mode) && !weight) { const seconds = timeSetSeconds(reps, weight); return seconds === null ? null : number(seconds); }
   return weight !== null && reps !== null ? `${number(weight)}×${number(reps)}` : weight !== null ? number(weight) : reps !== null ? number(reps) : null;
 }
 /** "90×10 · 90×9 · 90×8 kg": the completed sets in a line, the unit once at the end. */
@@ -48,9 +50,10 @@ function statusOf(row: SessionSummaryDto['exercises'][number] | undefined, recor
   if (!row.change || (row.status !== 'improved' && row.status !== 'declined')) return null;
   const amount = Math.abs(row.change.amount), arrow = row.status === 'improved' ? '↗' : '↘';
   const load = mode === 'Lingotes (no kg)' ? 'placas' : 'kg';
+  const single = (value: number) => isTimeMode(mode) ? `${number(value)} s` : plural(value, 'rep', 'reps');
   // volume: the best set tied and the rest of the work decided (load × reps, or total reps when the mode compares reps).
-  const label = row.change.kind === 'reps' ? plural(amount, 'rep', 'reps') : row.change.kind === 'weight' ? `${number(amount)} ${load}`
-    : `${loadCompared(mode) ? `${number(amount)} ${load}` : plural(amount, 'rep', 'reps')} en total`;
+  const label = row.change.kind === 'reps' ? single(amount) : row.change.kind === 'weight' ? `${number(amount)} ${load}`
+    : `${loadCompared(mode) ? `${number(amount)} ${load}` : single(amount)} en total`;
   return { kind: row.status, label: `${arrow} ${label}` };
 }
 

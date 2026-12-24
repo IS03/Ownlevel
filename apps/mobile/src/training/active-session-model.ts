@@ -1,4 +1,5 @@
 import { canonicalSessionExercisePayload, parseSessionExercisePayload, parseSessionFinishMetadata, type QuickSessionHistoryDto, type SessionFinishMetadata, type SessionExerciseDto, type SessionExercisePayloadDto, type SessionSetDto } from '@/api/active-session';
+import { timeSetSeconds } from '@/api/weight-modes';
 
 export type SessionExerciseDraft = Omit<SessionExercisePayloadDto, 'sets' | 'isCompleted'> & {
   sets: (Omit<SessionSetDto, 'actualReps' | 'actualWeightKg'> & { localId: string; actualReps: string; actualWeightKg: string })[];
@@ -175,7 +176,11 @@ export function historySetLabel(set: SessionSetDto): string {
     set.actualWeightKg === null ? null : `${compactActual(set.actualWeightKg)} kg`].filter(Boolean);
   return `${set.setKind === 'warmup' ? 'Calentamiento: ' : ''}${parts.join(' · ') || 'Sin carga ni reps registradas'}`;
 }
-export function historyLoadLabel(set: Pick<SessionSetDto, 'actualWeightKg' | 'actualReps'>): string {
+export function historyLoadLabel(set: Pick<SessionSetDto, 'actualWeightKg' | 'actualReps'>, mode: string | null = null): string {
+  if (mode === TIME_MODE && (set.actualWeightKg !== null || set.actualReps !== null)) {
+    const seconds = `${compactActual(timeSetSeconds(set.actualReps, set.actualWeightKg)!)} s`;
+    return set.actualWeightKg && set.actualReps !== null ? `${seconds} × ${set.actualReps}` : seconds;
+  }
   if (set.actualWeightKg !== null && set.actualReps !== null) return `${compactActual(set.actualWeightKg)} kg × ${set.actualReps}`;
   if (set.actualWeightKg !== null) return `${compactActual(set.actualWeightKg)} kg`;
   if (set.actualReps !== null) return `${set.actualReps} reps`;

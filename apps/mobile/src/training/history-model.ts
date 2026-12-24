@@ -1,6 +1,7 @@
 import type { SessionDetailDto } from '@/api/active-session';
 import type { SessionCorrectionInput, TrainingHistoryMark, TrainingHistorySession } from '@/api/training-history';
 import { formatDuration, formatTimeRange } from '@/home/format';
+import { isTimeMode, timeSetSeconds } from '@/api/weight-modes';
 import { parseDraftNumber } from './active-session-model';
 
 // M3.4-3 — presentation for history/day/exercise history and the correction draft.
@@ -143,6 +144,13 @@ export type HistoryBar = { sessionId: string; date: string; value: number | null
 /** Best set per session, oldest → newest, up to 8. A session without a weight is a gap, never a 0 bar. */
 export function bestSetBars(sessions: readonly { sessionId: string; logDate: string; mark: TrainingHistoryMark | null }[], limit = 8): HistoryBar[] {
   return sessions.slice(0, limit).map(session => ({ sessionId: session.sessionId, date: session.logDate, value: session.mark?.weightKg ?? null })).reverse();
+}
+type HistorySets = { mark: TrainingHistoryMark | null; sets?: readonly (TrainingHistoryMark & { setKind?: 'work' | 'warmup' })[] };
+/** A timed exercise's sessions read in seconds, wherever each set holds them: the seconds take the place of the reps, without a weight. */
+export function timedSessions<T extends HistorySets>(sessions: readonly T[], mode: string | null): T[] {
+  if (!isTimeMode(mode)) return [...sessions];
+  const seconds = <M extends TrainingHistoryMark>(mark: M): M => ({ ...mark, weightKg: null, reps: timeSetSeconds(mark.reps, mark.weightKg) });
+  return sessions.map(session => ({ ...session, mark: session.mark && seconds(session.mark), ...(session.sets ? { sets: session.sets.map(seconds) } : {}) }));
 }
 export const sameMark = (left: TrainingHistoryMark | null, right: TrainingHistoryMark | null) =>
   left !== null && right !== null && left.weightKg === right.weightKg && left.reps === right.reps;

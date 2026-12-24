@@ -6,10 +6,11 @@ import { useMobileApi } from '@/api';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
 import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { isTimeMode } from '@/api/weight-modes';
 import { exerciseSetLabel } from './exercise-detail-model';
 import { GroupChip } from './group-chip';
 import { HistoryScroll, ReadStateScreen, StaleNotice } from './history-components';
-import { dayHeading, plural, repsOverWeights, sameMark, setChips, shortDate, weightModeUnit } from './history-model';
+import { dayHeading, plural, repsOverWeights, sameMark, setChips, shortDate, timedSessions, weightModeUnit } from './history-model';
 import { useFocusedRead } from './use-read';
 
 const number = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 1 }).format(value);
@@ -59,7 +60,7 @@ const CHART_H = 150, TOP = 18, BOTTOM = 34, DOT = 3.5;
  * The reps of each session's best set, over a band per weight: a slope inside a band is reps at the same weight, a new band is a
  * weight change. Small on purpose (the full analysis goes to Progreso). The latest point is in the accent; a gap is a missing value.
  */
-function RepsChart({ sessions, unit }: { sessions: TrainingExerciseHistorySession[]; unit: string }) {
+function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistorySession[]; unit: string; timed: boolean }) {
   const { colors } = useOwnlevelTheme();
   const [width, setWidth] = useState(0);
   const { points, bands } = repsOverWeights(sessions);
@@ -68,16 +69,16 @@ function RepsChart({ sessions, unit }: { sessions: TrainingExerciseHistorySessio
   const min = Math.min(...reps) - 1, max = Math.max(...reps) + 1, slot = width / points.length;
   const x = (index: number) => slot * index + slot / 2, y = (value: number) => TOP + (1 - (value - min) / (max - min)) * (CHART_H - TOP - BOTTOM);
   const weightText = (weight: number | null) => weight === null ? 'sin peso' : `${number(weight)} ${unit}`;
-  const spoken = `Reps de tu mejor serie en cada sesión, sobre su peso. ${bands.map(band => `${weightText(band.weight)}: ${points.slice(band.start, band.end + 1).map(point => point.reps === null ? 'sin dato' : number(point.reps)).join(', ')}`).join('. ')}.`;
+  const spoken = timed ? `Segundos de tu mejor serie en cada sesión: ${points.map(point => point.reps === null ? 'sin dato' : number(point.reps)).join(', ')}.` : `Reps de tu mejor serie en cada sesión, sobre su peso. ${bands.map(band => `${weightText(band.weight)}: ${points.slice(band.start, band.end + 1).map(point => point.reps === null ? 'sin dato' : number(point.reps)).join(', ')}`).join('. ')}.`;
   return <View style={styles.chart} accessible accessibilityRole="image" accessibilityLabel={spoken} testID="exercise-history-reps">
-    <AppText muted variant="footnote">Reps de tu mejor serie</AppText>
+    <AppText muted variant="footnote">{timed ? 'Segundos' : 'Reps'} de tu mejor serie</AppText>
     <View style={{ height: CHART_H }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
       {width ? <Svg width={width} height={CHART_H}>
         {bands.map((band, index) => {
           const last = index === bands.length - 1, left = slot * band.start + 1, w = slot * (band.end - band.start + 1) - 2;
           return <G key={band.start}>
             <Rect x={left} y={0} width={w} height={CHART_H - BOTTOM + 14} rx={8} fill={last ? colors.primary : colors.textMuted} fillOpacity={last ? 0.14 : 0.08} />
-            {w >= 44 ? <SvgText x={left + 6} y={CHART_H - BOTTOM + 8} fontSize={11} fill={last ? colors.primary : colors.textMuted} fontWeight={last ? '600' : '400'}>{weightText(band.weight)}</SvgText> : null}
+            {w >= 44 && !timed ? <SvgText x={left + 6} y={CHART_H - BOTTOM + 8} fontSize={11} fill={last ? colors.primary : colors.textMuted} fontWeight={last ? '600' : '400'}>{weightText(band.weight)}</SvgText> : null}
             {points.slice(band.start, band.end + 1).map((point, offset) => {
               const index = band.start + offset, next = points[index + 1];
               return point.reps !== null && next && index < band.end && next.reps !== null
@@ -140,7 +141,8 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
     {options.map(option => <GroupChip key={option.id} label={option.name} selected={routineId === option.id} onPress={() => onRoutineChange(option.id)} />)}
   </ScrollView> : null;
   if (state.status !== 'ready') return <>{screen}<ReadStateScreen frame={scroll => <ScrollHeaderScreen title={name} fallback="/(tabs)/train">{scroll}</ScrollHeaderScreen>} header={filters} loading={<HistoryLoading />} state={state} onRetry={() => void reload()} testID="exercise-history" notFoundTitle="Ejercicio no disponible" /></>;
-  const { exercise, latest, best, sessions, hasMore } = state.data;
+  const { exercise, latest, best, hasMore } = state.data;
+  const timed = isTimeMode(exercise.weightMode), sessions = timedSessions(state.data.sessions, exercise.weightMode);
   const mode = exercise.weightMode ?? 'Peso total', unit = weightModeUnit(exercise.weightMode);
   const markText = (mark: TrainingHistoryMark | null) => mark ? exerciseSetLabel({ actualWeightKg: mark.weightKg, actualReps: mark.reps }, mode) : '—';
   const selectedName = options.find(option => option.id === routineId)?.name ?? 'esta rutina';
@@ -153,7 +155,7 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
     {state.stale ? <StaleNotice onRetry={() => void reload()} /> : null}
     {latest ? <LastTime item={latest} label={markText(latest.mark)} record={single && record} /> : null}
     {best && latest && !single ? <AppText muted numeric variant="footnote" testID="exercise-history-best">{routineId ? `Mejor en ${selectedName}` : 'Mejor marca'}: {markText(best.mark)} · {shortDate(best.logDate)}{record ? ' · Récord' : ''}</AppText> : null}
-    {unit ? <RepsChart sessions={sessions} unit={unit} /> : null}
+    {unit ? <RepsChart sessions={sessions} unit={unit} timed={timed} /> : null}
     <AppText muted variant="caption" style={[styles.kicker, styles.section]} accessibilityRole="header">Sesiones</AppText>
     {sessions.length === 0 ? <EmptyState title={routineId ? `Todavía no lo hiciste en ${selectedName}` : 'Todavía no lo hiciste'} description="Las sesiones terminadas aparecen acá."
       action={routineId ? <LinkRow label="Ver todas" onPress={() => onRoutineChange(null)} /> : undefined} />

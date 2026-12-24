@@ -1,5 +1,6 @@
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import { loadCompared, type SessionSummaryDto } from '@/api/session-summary';
+import { isTimeMode, timeSetSeconds } from '@/api/weight-modes';
 import { compactWeekdayDate, volumeLabel } from './history-model';
 import { sessionDuration } from './completed-session-model';
 import { exerciseSetLabel } from './exercise-detail-model';
@@ -35,15 +36,17 @@ function list(names: string[]) {
 type Exercise = SessionDetailDto['exercises'][number];
 /** The best completed set, the same rule as the comparison: load then reps, or reps when the mode compares reps. */
 function bestSet(exercise: Exercise) {
-  const byLoad = loadCompared(exercise.weightModeSnapshot);
-  const done = exercise.payload.sets.filter(set => set.isCompleted && set.setKind !== "warmup" && set.actualReps !== null && set.actualReps > 0 && (!byLoad || set.actualWeightKg !== null));
+  const byLoad = loadCompared(exercise.weightModeSnapshot), timed = isTimeMode(exercise.weightModeSnapshot);
+  const measure = (set: Exercise['payload']['sets'][number]) => timed ? timeSetSeconds(set.actualReps, set.actualWeightKg) : set.actualReps;
+  const done = exercise.payload.sets.filter(set => set.isCompleted && set.setKind !== "warmup" && (measure(set) ?? 0) > 0 && (!byLoad || set.actualWeightKg !== null));
   if (!done.length) return null;
-  const better = (a: (typeof done)[number], b: (typeof done)[number]) => byLoad && a.actualWeightKg !== b.actualWeightKg ? a.actualWeightKg! > b.actualWeightKg! : a.actualReps! > b.actualReps!;
+  const better = (a: (typeof done)[number], b: (typeof done)[number]) => byLoad && a.actualWeightKg !== b.actualWeightKg ? a.actualWeightKg! > b.actualWeightKg! : measure(a)! > measure(b)!;
   const best = done.reduce((left, right) => better(right, left) ? right : left);
   return exerciseSetLabel(best, exercise.weightModeSnapshot ?? 'Peso total');
 }
 function changeText(change: NonNullable<SessionSummaryDto['exercises'][number]['change']>, mode: string | null) {
   const unit = mode === 'Lingotes (no kg)' ? 'placas' : 'kg';
+  if (isTimeMode(mode)) return `+${number(change.amount)} s ${change.kind === 'volume' ? 'en total' : 'que la última vez'}`;
   if (change.kind === 'weight') return `+${number(change.amount)} ${unit} que la última vez`;
   if (change.kind === 'reps') return `${plural(change.amount, 'rep', 'reps')} más que la última vez`;
   return loadCompared(mode) ? `+${number(change.amount)} ${unit} en total` : `${plural(change.amount, 'rep', 'reps')} más en total`;

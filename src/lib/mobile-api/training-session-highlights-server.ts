@@ -2,7 +2,9 @@ import 'server-only';
 import { completedWorkSet } from '../phase2/training-set-kind';
 import { getWorkoutSessionDetail, listCompleteRobustExerciseHistory, type RobustExerciseHistoryItem } from '../phase2/training-robust';
 import { buildExercisePerformance, type ExerciseReportSession } from '../phase2/exercise-insights';
+import { measuredSet } from '../phase2/training-time-sets';
 import type { WorkoutSet } from '../phase2/types';
+import { isTimeMode } from './weight-modes';
 import type { RequestPerformanceContext } from '../request-performance';
 import { MobileApiNotFoundError } from './auth';
 import type { MobileSupabaseAuthenticatedContext } from './supabase';
@@ -100,12 +102,14 @@ export function exerciseComparison(exercise: SessionDetail['exercises'][number],
     sets: completed(last.exercise.sets).sort((a, b) => a.set_number - b.set_number).map(set => ({ weightKg: set.actual_weight_kg, reps: set.actual_reps })) };
   if (last.exercise.weight_mode_snapshot !== exercise.weight_mode_snapshot) return { ...base, status: 'not_comparable', change: null, previous: null };
   const byLoad = loadCompared(exercise.weight_mode_snapshot);
-  const now = best(exercise.sets, byLoad), then = best(last.exercise.sets, byLoad);
+  // A timed exercise compares whole seconds in the reps' place, wherever each set holds them.
+  const timed = (sets: WorkoutSet[]) => isTimeMode(exercise.weight_mode_snapshot) ? sets.map(set => { const row = measuredSet(set, exercise.weight_mode_snapshot); return { ...row, actual_reps: row.actual_reps === null ? null : Math.round(row.actual_reps) }; }) : sets;
+  const current = timed(exercise.sets), reference = timed(last.exercise.sets), now = best(current, byLoad), then = best(reference, byLoad);
   if (!now || !then) return { ...base, status: 'not_comparable', change: null, previous };
   if (now.load !== then.load) return { ...base, status: now.load > then.load ? 'improved' : 'declined', change: { kind: 'weight', amount: Math.round((now.load - then.load) * 100) / 100 }, previous };
   if (now.reps !== then.reps) return { ...base, status: now.reps > then.reps ? 'improved' : 'declined', change: { kind: 'reps', amount: now.reps - then.reps }, previous };
   // Same best set: the rest of the work decides, so a top set held while the others dropped is not "the same".
-  const total = Math.round((volume(exercise.sets, byLoad) - volume(last.exercise.sets, byLoad)) * 100) / 100;
+  const total = Math.round((volume(current, byLoad) - volume(reference, byLoad)) * 100) / 100;
   if (total !== 0) return { ...base, status: total > 0 ? 'improved' : 'declined', change: { kind: 'volume', amount: total }, previous };
   return { ...base, status: 'same', change: null, previous };
 }

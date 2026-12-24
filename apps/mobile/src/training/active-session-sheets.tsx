@@ -90,7 +90,7 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
       contentContainerStyle={[styles.historyContent, { paddingBottom: Math.max(bottom, spacing.lg) + spacing.lg }]}>
       {history.status === 'unavailable' ? <BlockError message="No pudimos consultar las últimas sesiones. Podés seguir entrenando." onRetry={onRefresh} /> :
         visible.length === 0 ? <><EmptyState title={filter ? `Todavía no lo hiciste en ${routines.get(filter)}` : 'Todavía sin registros'} description={filter ? 'Estas son las últimas seis sesiones disponibles.' : 'No hay sesiones finalizadas con este ejercicio.'} />{filter ? <LinkRow label="Ver todas" onPress={() => setFilter(null)} /> : null}</> : visible.map(session =>
-          <QuickHistoryCard key={session.sessionId} session={session} showRoutine={filter === null} expanded={expanded.has(session.sessionId)} large={large} numberWidth={numberWidth} canUse={canUse}
+          <QuickHistoryCard key={session.sessionId} session={session} mode={exercise.weightModeSnapshot} showRoutine={filter === null} expanded={expanded.has(session.sessionId)} large={large} numberWidth={numberWidth} canUse={canUse}
             onExpand={() => setExpanded(prev => new Set(prev).add(session.sessionId))} onUse={onUse} />)}
     </ScrollView>
   </View></RoutineEditorSheet>;
@@ -99,8 +99,8 @@ export function SessionQuickHistory({ exercise, history, routineId = null, routi
  * Completed sets with identical recorded values and kind share one row. Recorded RIR targets stay in the data and in «Usar», never on the card (#729).
  * Folding long sessions is visual only: «Usar» always hands over the whole session.
  */
-function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
-  session: QuickSessionHistoryDto; showRoutine: boolean; expanded: boolean; large: boolean; numberWidth: number; canUse: boolean;
+function QuickHistoryCard({ session, mode, showRoutine, expanded, large, numberWidth, canUse, onExpand, onUse }: {
+  session: QuickSessionHistoryDto; mode: string | null; showRoutine: boolean; expanded: boolean; large: boolean; numberWidth: number; canUse: boolean;
   /** Without it the card only shows the session (#537 evidence): nothing is copied from there. */
   onExpand: () => void; onUse?: (session: QuickSessionHistoryDto) => void;
 }) {
@@ -121,15 +121,15 @@ function QuickHistoryCard({ session, showRoutine, expanded, large, numberWidth, 
       {onUse ? <UseAction date={date} disabled={!canUse || completed === 0} onPress={() => onUse(session)} /> : null}
     </View>
     {decisionLabel[session.decision] ? <AppText muted variant="footnote">{decisionLabel[session.decision]}</AppText> : null}
-    {shown.length ? <View style={styles.sets}>{shown.map(row => <QuickHistorySetRow key={row.from} row={row} large={large} numberWidth={numberWidth} />)}</View> : null}
+    {shown.length ? <View style={styles.sets}>{shown.map(row => <QuickHistorySetRow key={row.from} row={row} mode={mode} large={large} numberWidth={numberWidth} />)}</View> : null}
     {hiddenSets > 0 ? <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Ver ${hiddenSets} series más`} onPress={onExpand} testID="quick-history-more"
       style={styles.more}>
       <AppText numeric variant="subheadline" style={{ color: colors.primary }}>Ver {hiddenSets} series más</AppText>
     </PressFeedback> : null}
   </Surface>;
 }
-function QuickHistorySetRow({ row, large, numberWidth }: { row: QuickHistoryRow; large: boolean; numberWidth: number }) {
-  const load = historyLoadLabel(row);
+function QuickHistorySetRow({ row, mode, large, numberWidth }: { row: QuickHistoryRow; mode: string | null; large: boolean; numberWidth: number }) {
+  const load = historyLoadLabel(row, mode);
   const warmup = row.setKind === 'warmup';
   const spoken = `${row.count === 1 ? `Serie ${row.from}` : `Series ${row.from} a ${row.to}`}${warmup ? ', calentamiento' : ''}: ${load}${row.note ? `. Nota: ${row.note}` : ''}`;
   return <View accessible accessibilityLabel={spoken} testID={`quick-history-row-${row.from}`}>

@@ -10,3 +10,10 @@ export function weightModeStrategy(mode: string | null): WeightModeStrategy {
   return "unsupported";
 }
 export const normalizeWeightMode = (value: string | null | undefined): string | null => value?.trim().replace(/\s+/g, " ").toLocaleLowerCase("es-AR") || null;
+
+export const isTimeMode = (mode: string | null | undefined) => weightModeStrategy(normalizeWeightMode(mode)) === "time";
+/**
+ * The seconds of a «Tiempo (segundos)» set. Two shapes live together and neither is rewritten: the session timer (and its
+ * «Segundos» field) stores them in the weight, with the reps apart; older sets hold them in the reps, with no weight.
+ */
+export const timeSetSeconds = (reps: number | null, weight: number | null): number | null => weight !== null && weight > 0 ? weight : reps;

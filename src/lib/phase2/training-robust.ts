@@ -50,6 +50,7 @@ import { buildMuscleLastDates, type MuscleLastDates } from "./muscle-last-dates"
 import { buildTrainingHistoryDirectory, type TrainingHistoryDirectory } from "./training-history";
 import { resolveWorkoutSessionLookup } from "./training-session-lookup";
 import { summarizeTrainingSessionVolume } from "./training-day-summary";
+import { measuredSets } from "./training-time-sets";
 import {
   validateCompletedSessionCorrection,
   validateRoutineExercisePayload,
@@ -701,13 +702,13 @@ export async function listCompletedSessionHistory(input?: {
     supabase.from("day_logs").select("id, log_date").eq("user_id", userId).in("id", dayLogIds),
     supabase
       .from("workout_session_exercises")
-      .select("id, workout_session_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot")
+      .select("id, workout_session_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot, weight_mode_snapshot")
       .eq("user_id", userId)
       .in("workout_session_id", sessionIds),
   ]);
   if (daysError) throw new Error(`Leer fechas de sesiones: ${daysError.message}`);
   if (exercisesError) throw new Error(`Leer ejercicios de sesiones: ${exercisesError.message}`);
-  const exercises = (rawExercises ?? []) as Array<Pick<WorkoutSessionExercise, "id" | "workout_session_id" | "is_completed" | "muscle_group_label_snapshot" | "grupo_muscular_snapshot">>;
+  const exercises = (rawExercises ?? []) as Array<Pick<WorkoutSessionExercise, "id" | "workout_session_id" | "is_completed" | "muscle_group_label_snapshot" | "grupo_muscular_snapshot" | "weight_mode_snapshot">>;
   const exerciseIds = exercises.map((exercise) => exercise.id);
   const { data: rawSets, error: setsError } = exerciseIds.length
     ? await supabase
@@ -735,9 +736,9 @@ export async function listCompletedSessionHistory(input?: {
     string,
     Array<Pick<WorkoutSet, "actual_reps" | "actual_weight_kg">>
   >();
-  for (const set of (rawSets ?? []) as Array<
+  for (const set of measuredSets(exercises, (rawSets ?? []) as Array<
     Pick<WorkoutSet, "workout_session_exercise_id" | "actual_reps" | "actual_weight_kg">
-  >) {
+  >)) {
     const sessionId = sessionIdByExercise.get(set.workout_session_exercise_id);
     if (!sessionId) continue;
     completedSetsBySession.set(sessionId, (completedSetsBySession.get(sessionId) ?? 0) + 1);
@@ -1093,7 +1094,7 @@ type HomeTrainingSession = Pick<
 type HomeTrainingExercise = Pick<
   WorkoutSessionExercise,
   "id" | "workout_session_id" | "exercise_id" | "is_completed" | "muscle_group_label_snapshot" | "grupo_muscular_snapshot"
->;
+> & { weight_mode_snapshot?: string | null };
 type HomeTrainingSet = Pick<
   WorkoutSet,
   "workout_session_exercise_id" | "actual_reps" | "actual_weight_kg" | "is_completed" | "set_kind"
@@ -1218,7 +1219,7 @@ export async function getHomeTrainingSnapshot(
   const { data: rawRows, error } = await context.supabase
     .from("workout_sessions")
     .select(
-      "id, day_log_id, routine_id, routine_name_snapshot, session_name, status, started_at, ended_at, day_log:day_logs!inner(log_date), exercises:workout_session_exercises(id, workout_session_id, exercise_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot, sets:workout_sets(workout_session_exercise_id, actual_reps, actual_weight_kg, is_completed, set_kind))",
+      "id, day_log_id, routine_id, routine_name_snapshot, session_name, status, started_at, ended_at, day_log:day_logs!inner(log_date), exercises:workout_session_exercises(id, workout_session_id, exercise_id, is_completed, muscle_group_label_snapshot, grupo_muscular_snapshot, weight_mode_snapshot, sets:workout_sets(workout_session_exercise_id, actual_reps, actual_weight_kg, is_completed, set_kind))",
     )
     .eq("user_id", context.userId)
     .eq("status", "completed")
@@ -1249,7 +1250,7 @@ export async function getHomeTrainingSnapshot(
     }
   }
 
-  const source = { sessions, sessionExercises, sets, dateByDayLog };
+  const source = { sessions, sessionExercises, sets: measuredSets(sessionExercises, sets), dateByDayLog };
   return buildHomeTrainingSnapshot(source, today);
 }
 
@@ -1360,7 +1361,7 @@ export async function loadCompletedTrainingData(
   const exerciseIds = new Set(sessionExercises.map((exercise) => exercise.id));
   const sets = allSets.filter((set) => exerciseIds.has(set.workout_session_exercise_id) && (scope.includeWarmups || completedWorkSet(set)));
 
-  return { sessions, sessionExercises, sets, dateByDayLog, configurations: configurationMap(configurationRows, exerciseIds) };
+  return { sessions, sessionExercises, sets: measuredSets(sessionExercises, sets), dateByDayLog, configurations: configurationMap(configurationRows, exerciseIds) };
 }
 
 type ConfigurationRow = { session_exercise_id: string; kind: string | null; label: string | null };
@@ -1429,7 +1430,7 @@ export function trainingRecordsSource(read: TrainingRecordsRead, from: string): 
       sets.push({ id, workout_session_exercise_id: id, is_completed: true, actual_reps: row.reps, actual_weight_kg: row.load } as unknown as WorkoutSet);
     });
   }
-  return { sessions, sessionExercises, sets, dateByDayLog, configurations };
+  return { sessions, sessionExercises, sets: measuredSets(sessionExercises, sets), dateByDayLog, configurations };
 }
 
 const isRecordsRead = (value: unknown): value is TrainingRecordsRead => !!value && typeof value === "object"
