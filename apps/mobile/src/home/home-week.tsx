@@ -1,9 +1,12 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import type { MobileHomeResponse } from '@/api/home';
+import type { MobileHomeMuscleLastDates, MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
 import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
+
+import { recencyLabel } from '@/progress/muscle-recency';
+import { MUSCLE_GROUP_OPTIONS } from '@/training/exercise-library-model';
 
 import { entriesByCount, formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
@@ -102,15 +105,39 @@ function MuscleGroups({ groups }: { groups: Record<string, number> }) {
 }
 
 /**
- * The carousel's pages have a fixed height, known before drawing: room for the groups' lines (three at the usual size) and for the
+ * When each main group last had a completed exercise (#639's rule), the most recent first. The server reads eight weeks: a group
+ * without a date there is «sin registro reciente», never 0 days. Cardio is no muscle: it only appears with a date.
+ */
+export function muscleRecencyText({ groups }: MobileHomeMuscleLastDates, today: string): string {
+  const byDate = new Map<string, string[]>(), without: string[] = [];
+  for (const { value, label } of MUSCLE_GROUP_OPTIONS) {
+    const date = groups.find(row => row.group === value)?.lastDate;
+    if (date) byDate.set(date, [...byDate.get(date) ?? [], label]);
+    else if (value !== 'cardio') without.push(label);
+  }
+  const parts = [...byDate].sort(([a], [b]) => b.localeCompare(a)).map(([date, labels]) => `${recencyLabel(date, today)}: ${labels.join(', ')}`);
+  if (!parts.length) return 'Última vez por grupo: sin registro reciente';
+  return ['Última vez', ...parts, ...(without.length ? [`Sin registro reciente: ${without.join(', ')}`] : [])].join(' · ');
+}
+
+function MuscleRecency({ dates, today }: { dates: MobileHomeMuscleLastDates | undefined; today: string }) {
+  if (!dates) return null;
+  const text = muscleRecencyText(dates, today);
+  return <AppText accessibilityLabel={text.replace(' · ', ' de cada grupo muscular. ').replaceAll(' · ', '. ')} muted numeric testID="home-week-recency" variant="footnote">{text}</AppText>;
+}
+
+/**
+ * The carousel's pages have a fixed height, known before drawing: room for the groups' lines (three at the usual size), for
+ * the last dates and for the
  * note of a failed reading, so neither is ever cut.
  */
-export function trainingPageHeight({ failed, fontScale, groups, width }: { failed: boolean; fontScale: number; groups: Record<string, number>; width: number }): number {
+export function trainingPageHeight({ failed, fontScale, groups, recency, width }: { failed: boolean; fontScale: number; groups: Record<string, number>; recency?: string; width: number }): number {
   const line = brandTokens.typeScale.footnote.lineHeight;
   const entries = muscleEntries(groups);
   // Just over half the font size per character, wrapping included.
-  const lines = entries.length ? Math.ceil(muscleText(entries).length * brandTokens.typeScale.footnote.fontSize * 0.6 * fontScale / width) : 0;
-  return 138 + Math.max(3, lines) * line + (failed ? spacing.md + line : 0);
+  const linesOf = (text: string) => Math.ceil(text.length * brandTokens.typeScale.footnote.fontSize * 0.6 * fontScale / width);
+  const lines = entries.length ? linesOf(muscleText(entries)) : 0;
+  return 138 + Math.max(3, lines) * line + (recency ? spacing.md + linesOf(recency) * line : 0) + (failed ? spacing.md + line : 0);
 }
 
 function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week }: {
@@ -136,6 +163,7 @@ function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week
       </View>
       <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={trained} />
       <MuscleGroups groups={s.muscleGroups} />
+      <MuscleRecency dates={week.data.muscleLastDates} today={today} />
       {training.status !== 'unavailable' ? null : history ? <StaleNote confirmedAt={training.confirmedAt} now={now} subject="Días" />
         : <AppText muted variant="footnote">No pudimos cargar el detalle por día.</AppText>}
     </View>
@@ -263,7 +291,9 @@ export function HomeWeek({
   const dates = weekDates(weekStart);
   const window = useWindowDimensions();
   const firstTime = training.data !== undefined && !training.data.everTrained;
-  const height = trainingPageHeight({ failed: training.status === 'unavailable', fontScale: window.fontScale, groups: week?.status === 'ok' ? week.data.summary.muscleGroups : {},
+  // While loading, the room of a usual text is kept so the page barely moves when the week arrives.
+  const recency = !week ? ' '.repeat(125) : week.status === 'ok' && week.data.muscleLastDates ? muscleRecencyText(week.data.muscleLastDates, today) : undefined;
+  const height = trainingPageHeight({ failed: training.status === 'unavailable', fontScale: window.fontScale, groups: week?.status === 'ok' ? week.data.summary.muscleGroups : {}, recency,
     width: window.width - 2 * homeLayout.gutter });
   return (
     <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title="Esta semana">
