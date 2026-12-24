@@ -19,14 +19,12 @@ export type PostWorkoutRow = { id: string; kind: 'improvement' | 'added'; title:
 export type PostWorkoutModel = {
   /** The routine's clean name (or «Entrenamiento»); `announcement` keeps the saved confirmation for VoiceOver. */
   title: string; announcement: string; line: string; compactLine: string;
-  /** `line` in parts: what counts up (sets, volume) apart from what never does (the day and the duration). */
-  figures: { lead: string; sets: number; volumeKg: number | null }; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
+  /** `line` in parts, one per piece of the summary: the sets and the volume count up, the day and the duration never do. */
+  figures: { day: string; duration: string | null; sets: number; volumeKg: number | null }; hero: PostWorkoutHero | null; rows: PostWorkoutRow[]; feelings: RevisitFeeling[]; note: string | null;
 };
 
 const MAX_ROWS = 3;
 const number = (value: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(value);
-/** "24 series". */
-export const setsLabel = (value: number) => plural(value, 'serie', 'series');
 const plural = (value: number, one: string, many: string) => `${number(value)} ${value === 1 ? one : many}`;
 /** "A", "A y B", "A, B y C", "A, B y 2 más". */
 function list(names: string[]) {
@@ -59,7 +57,7 @@ export function postWorkoutModel(finished: SessionFinishedDto, summary?: Session
   const compactLine = [sessionDuration(finished.startedAt, finished.endedAt), plural(finished.completedSetCount, 'serie', 'series')].filter(Boolean).join(' · ');
   const line = [compactWeekdayDate(finished.logDate), compactLine, volume].filter(Boolean).join(' · ');
 
-  const figures = { lead: [compactWeekdayDate(finished.logDate), sessionDuration(finished.startedAt, finished.endedAt)].filter(Boolean).join(' · '),
+  const figures = { day: compactWeekdayDate(finished.logDate), duration: sessionDuration(finished.startedAt, finished.endedAt) || null,
     sets: finished.completedSetCount, volumeKg: volume ? data!.volumeKg : null };
 
   const records = data?.highlights.filter(item => item.kind === 'record') ?? [];

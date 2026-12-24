@@ -4,7 +4,7 @@ import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionSetDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { OwnlevelThemeProvider } from '@/design-system';
+import { OwnlevelThemeProvider, brandTokens } from '@/design-system';
 import { PostWorkoutScreen } from './post-workout-screen';
 import { postWorkoutModel } from './post-workout-model';
 import type { FinishWeek } from './finish-week';
@@ -94,7 +94,8 @@ describe('the receipt screen', () => {
     expect(view.getByText('PUSH')).toBeTruthy(); expect(view.queryByTestId(/post-workout-hero/)).toBeNull();
     expect(view.getByTestId('post-workout-line').props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series');
     // The figures count up once, from zero; the day and the duration never do.
-    await waitFor(() => expect(view.getByTestId('post-workout-line-text')).toHaveTextContent('Mié 30 sept · 1 h 04 min · 24 series'));
+    await waitFor(() => expect(view.getByTestId('post-workout-sets')).toHaveTextContent('24'));
+    expect(view.getByTestId('post-workout-duration')).toHaveTextContent('Duración1 h 04 min'); expect(view.queryByTestId('post-workout-volume')).toBeNull();
   });
   it('plays the week first (the seven days at once), then the page comes up without it; a tap skips it', async () => {
     const week: FinishWeek = { sessions: 4, days: ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04']
@@ -178,12 +179,43 @@ describe('the receipt screen', () => {
     fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 0 } } });
     expect(view.queryByTestId('post-workout-compact-title')).toBeNull();
   });
-  it('#636: the record reads on the theme band, the trophy and mark in the accent and «Antes» secondary', async () => {
+  it('pulido-07: the record and the finished workout sit on the brand gradient, with the text that reads on it; an improvement does not', async () => {
     const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
     await act(async () => {});
     const hero = StyleSheet.flatten(view.getByTestId('post-workout-hero-record').props.style);
-    expect(hero.experimental_backgroundImage).toContain('radial-gradient'); expect(hero.shadowOpacity).toBeUndefined();
-    expect(view.getByText('Antes: 17,5 kg × 8.')).toBeTruthy();
+    const { heroFrom, heroTo, onHero } = brandTokens.palette.light;
+    const gradient = `linear-gradient(150deg, ${heroFrom} 0%, ${heroTo} 100%)`;
+    expect(hero.experimental_backgroundImage).toBe(gradient); expect(hero.shadowOpacity).toBeUndefined();
+    for (const text of ['¡Récord hoy!', 'Antes: 17,5 kg × 8.']) expect(StyleSheet.flatten(view.getByText(text).props.style).color).toBe(onHero);
+    expect(StyleSheet.flatten(view.getByTestId('post-workout-mark').props.style).color).toBe(onHero);
+    expect(StyleSheet.flatten(view.getByTestId('post-workout-lead').props.style).experimental_backgroundImage).toBe(gradient);
+    for (const piece of ['duration', 'volume']) expect(StyleSheet.flatten(view.getByTestId(`post-workout-${piece}`).props.style).experimental_backgroundImage).toBeUndefined();
+    const improved = wrap({ readSummary: async () => ({ status: 'ok', data: summary(false), meta }) });
+    await act(async () => {});
+    expect(StyleSheet.flatten(improved.getByTestId('post-workout-hero-improved').props.style).experimental_backgroundImage).toContain('radial-gradient');
+  });
+  it('pulido-07: the sets lead and the rest share a row; with large text or little width, one piece per row and nothing cut', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+    const width = (view: ReturnType<typeof wrap>, piece: string) => StyleSheet.flatten(view.getByTestId(`post-workout-${piece}`).props.style).width;
+    const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
+    await act(async () => {});
+    expect(view.getByTestId('post-workout-line').props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series · 9.887 kg');
+    expect(width(view, 'lead')).toBe('100%'); expect(width(view, 'duration')).toBeUndefined(); expect(width(view, 'volume')).toBeUndefined();
+    fireEvent(view.getByTestId('post-workout-line'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 260, height: 200 } } });
+    expect(width(view, 'duration')).toBe('100%');
+    dims.mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 });
+    const large = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
+    await act(async () => {});
+    expect(width(large, 'duration')).toBe('100%'); expect(width(large, 'volume')).toBe('100%');
+    expect(large.getByText('1 h 04 min').props.numberOfLines).toBeUndefined();
+    dims.mockRestore();
+  });
+  it('pulido-07: with Reduce Motion the figures show their final value at once', async () => {
+    const motion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+    const first = wrap(); await act(async () => {}); first.unmount(); // the system answered: the next screen starts from it
+    expect(wrap().getByTestId('post-workout-sets')).toHaveTextContent('24');
+    motion.mockResolvedValue(false); wrap(); await act(async () => {}); // back to the default for the tests after this one
   });
   it('opens the facts of this session in Insights, reading nothing on the way', () => {
     mockRouter.replace.mockClear(); mockRouter.push.mockClear();

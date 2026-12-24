@@ -6,7 +6,8 @@ import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue
 import { SafeAreaView, initialWindowMetrics, useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session';
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
-import { AnimatedNumber, LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useHeroSurface, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { figuresFitInRow, useMeasuredWidth } from '@/progress/figure-layout';
 import { atmosphere, glowGradient } from '@/design-system/atmosphere';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import { FeelingDots } from './feeling-dots';
@@ -15,7 +16,7 @@ import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-f
 import type { FinishWeek } from './finish-week';
 import { FinishWeekIntro } from './finish-week-intro';
 import { volumeLabel } from './history-model';
-import { postWorkoutModel, setsLabel, type PostWorkoutHero, type PostWorkoutModel } from './post-workout-model';
+import { postWorkoutModel, type PostWorkoutHero, type PostWorkoutModel } from './post-workout-model';
 import { revisitModel } from './session-revisit-model';
 
 export type FinishWeekLoader = () => Promise<FinishWeek | null>;
@@ -45,28 +46,36 @@ function RecordMark({ from, to, unit, reps, load, color, still }: { from: number
 }
 
 /**
- * Day, duration, sets and volume. The sets and the volume count up once; the day and the duration never do. The final line is laid
- * out underneath, unseen, so the header keeps its height while the figures grow over it.
+ * The finished workout as a bento: the sets lead on the brand gradient, the duration and the volume share the row below. The sets are
+ * always known, so the lead never changes when the summary arrives with the volume: that one only takes half of a row already there.
+ * The sets and the volume count up once; VoiceOver reads the whole of it as one line.
  */
-function SummaryLine({ model, still }: { model: PostWorkoutModel; still: boolean }) {
-  const { lead, sets, volumeKg } = model.figures;
-  return <View accessible accessibilityLabel={model.line} testID="post-workout-line">
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.reserved}>
-      <AppText numeric variant="subheadline">{model.line}</AppText>
+function SummaryPieces({ model, still }: { model: PostWorkoutModel; still: boolean }) {
+  const { duration, sets, volumeKg } = model.figures;
+  const { colors } = useOwnlevelTheme(), { surface, onHero } = useHeroSurface(), { width, fontScale, onLayout } = useMeasuredWidth();
+  const volume = volumeKg === null ? null : volumeLabel(volumeKg);
+  const single = !figuresFitInRow({ texts: [duration, volume].filter(text => text !== null), width: width - 4 * brandTokens.layout.cardPadding, fontScale, variant: 'title2', gap: brandTokens.space.sm });
+  const piece = [styles.piece, single ? styles.pieceSingle : styles.pieceHalf, { backgroundColor: colors.surface }];
+  return <View accessible accessibilityLabel={model.line} onLayout={onLayout} style={styles.pieces} testID="post-workout-line">
+    <View style={[styles.piece, styles.pieceSingle, surface]} testID="post-workout-lead">
+      <AnimatedNumber value={sets} format={formatLoad} countFromZero={!still} variant="heroNumber" style={{ color: onHero }} testID="post-workout-sets" />
+      <AppText variant="headline" style={{ color: onHero }}>{sets === 1 ? 'serie' : 'series'}</AppText>
     </View>
-    <AppText muted numeric variant="subheadline" style={styles.over} testID="post-workout-line-text">
-      {lead ? `${lead} · ` : ''}<AnimatedNumber muted value={sets} format={setsLabel} countFromZero={!still} variant="subheadline" />
-      {volumeKg !== null ? <>{' · '}<AnimatedNumber muted value={volumeKg} format={value => volumeLabel(value) ?? ''} countFromZero={!still} variant="subheadline" /></> : null}
-    </AppText>
+    {duration ? <View style={piece} testID="post-workout-duration">
+      <AppText muted variant="footnote">Duración</AppText><AppText numeric variant="title2">{duration}</AppText>
+    </View> : null}
+    {volume ? <View style={piece} testID="post-workout-volume">
+      <AppText muted variant="footnote">Volumen</AppText><AnimatedNumber value={volumeKg} format={value => volumeLabel(value) ?? '0 kg'} countFromZero={!still} variant="title2" />
+    </View> : null}
   </View>;
 }
 
 /**
- * The record or improvement, only when true, on Progreso's band: the theme surface with the brand glow and a fine border.
- * The trophy and the mark carry the accent; «Antes» stays secondary. A record pops (trophy, haptic and count-up).
+ * The record or improvement, only when true. A record sits on the brand gradient and pops (trophy, haptic and count-up); its text is
+ * all `onHero`, the one color that reads on it. An improvement stays on Progreso's band, with the theme's own colors.
  */
 function HeroCard({ hero }: { hero: PostWorkoutHero }) {
-  const reduced = useReduceMotion(), { colors, isDark } = useOwnlevelTheme();
+  const reduced = useReduceMotion(), { colors, isDark } = useOwnlevelTheme(), { surface, onHero } = useHeroSurface();
   const trophy = useSharedValue(reduced ? 1 : 0);
   const record = hero.kind === 'record';
   useEffect(() => {
@@ -77,16 +86,16 @@ function HeroCard({ hero }: { hero: PostWorkoutHero }) {
   }, [record, reduced, trophy]);
   const icon = useAnimatedStyle(() => ({ transform: [{ scale: trophy.get() }] }));
   return <Animated.View entering={reduced ? FadeIn.duration(fast) : FadeInDown.delay(60).springify().damping(spring.damping).stiffness(spring.stiffness)}
-    style={[styles.hero, { backgroundColor: colors.surfaceRaised, borderColor: colors.border, experimental_backgroundImage: glowGradient(atmosphere[isDark ? 'dark' : 'light'].band) }]}
+    style={[styles.hero, record ? surface : [styles.heroBorder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border, experimental_backgroundImage: glowGradient(atmosphere[isDark ? 'dark' : 'light'].band) }]]}
     testID={`post-workout-hero-${hero.kind}`}>
     <View style={styles.heroTitle}>
-      <Animated.View style={icon}><AppIcon name={record ? 'trophy' : 'progress'} color={record ? colors.primary : colors.textMuted} size={20} /></Animated.View>
-      <AppText variant="headline">{hero.title}</AppText>
+      <Animated.View style={icon}><AppIcon name={record ? 'trophy' : 'progress'} color={record ? onHero : colors.textMuted} size={20} /></Animated.View>
+      <AppText variant="headline" style={{ color: record ? onHero : colors.text }}>{hero.title}</AppText>
     </View>
     {hero.kind === 'record' ? <>
-      <AppText variant="headline" style={styles.soft}>{hero.name}</AppText>
-      <RecordMark {...hero.count} color={colors.primary} still={reduced} />
-      <AppText muted numeric variant="footnote">{[hero.before, hero.more].filter(Boolean).join(' ')}</AppText>
+      <AppText variant="headline" style={[styles.soft, { color: onHero }]}>{hero.name}</AppText>
+      <RecordMark {...hero.count} color={onHero} still={reduced} />
+      <AppText numeric variant="footnote" style={{ color: onHero }}>{[hero.before, hero.more].filter(Boolean).join(' ')}</AppText>
     </> : <>
       <AppText muted variant="headline" style={styles.soft}>{hero.count}</AppText>
       <AppText variant="title2">{hero.names}</AppText>
@@ -168,8 +177,9 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
         contentContainerStyle={styles.content} testID="post-workout-scroll">
         <Animated.View entering={enter(0)} style={styles.header} testID="post-workout-large-header" onLayout={event => { titleBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
           <Heading>{model.title}</Heading>
-          <SummaryLine model={model} still={reduced} />
+          <AppText muted numeric variant="subheadline" accessibilityElementsHidden importantForAccessibility="no">{model.figures.day}</AppText>
         </Animated.View>
+        <Animated.View entering={enter(1)}><SummaryPieces model={model} still={reduced} /></Animated.View>
         {model.hero ? <HeroCard hero={model.hero} /> : null}
         {exercises?.length ? <View testID="post-workout-exercises">
           <Animated.View entering={enter(2)} style={styles.sectionRow}>
@@ -225,7 +235,9 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
-  reserved: { opacity: 0 }, over: { ...StyleSheet.absoluteFill },
+  pieces: { flexDirection: 'row', flexWrap: 'wrap', gap: brandTokens.space.sm },
+  piece: { borderRadius: brandTokens.radius.card, padding: brandTokens.layout.cardPadding },
+  pieceSingle: { width: '100%' }, pieceHalf: { flexBasis: '45%', flexGrow: 1 },
   screen: { flex: 1 }, flex: { flex: 1 }, italic: { fontStyle: 'italic' }, soft: { fontWeight: '500' }, strong: { fontWeight: '600' }, right: { textAlign: 'right' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.sm, paddingHorizontal: brandTokens.space.md, paddingVertical: brandTokens.space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent', zIndex: 2 },
@@ -234,7 +246,8 @@ const styles = StyleSheet.create({
   donePress: { paddingHorizontal: brandTokens.space.md },
   content: { paddingHorizontal: brandTokens.space.md, paddingTop: brandTokens.space.xs, paddingBottom: brandTokens.space.xl, gap: brandTokens.space.xl },
   header: { gap: brandTokens.space.xxs },
-  hero: { borderRadius: brandTokens.radius.card, padding: brandTokens.layout.cardPadding, gap: brandTokens.space.xxs, borderWidth: StyleSheet.hairlineWidth },
+  hero: { borderRadius: brandTokens.radius.card, padding: brandTokens.layout.cardPadding, gap: brandTokens.space.xxs },
+  heroBorder: { borderWidth: StyleSheet.hairlineWidth },
   heroTitle: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.xs, marginBottom: brandTokens.space.xxs },
   sectionRow: { flexDirection: 'row', alignItems: 'center', marginBottom: brandTokens.space.xxs },
   section: { fontWeight: '600' },

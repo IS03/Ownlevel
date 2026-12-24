@@ -6,6 +6,7 @@ import type { HistoryDay } from '@/api/history';
 import type { NutritionReport } from '@/api/nutrition-report';
 import type { ProgressHabitWeek, ProgressBody, ProgressTrainingRecords } from '@/api/progress';
 import {
+  heroGradient,
   AppIcon,
   AppText,
   Button,
@@ -71,10 +72,6 @@ export type HomeDashboardProps = MetricPresentationProps & {
   today: HomeResource<HistoryDay>;
   training: HomeResource<HomeTrainingWeek>;
 };
-
-function heroGradient(scheme: { heroFrom: string; heroTo: string }) {
-  return `linear-gradient(150deg, ${scheme.heroFrom} 0%, ${scheme.heroTo} 100%)`;
-}
 
 /** Google account photo from the session, with the name initial on a neutral circle as fallback. */
 function Avatar({ initial, url }: { initial: string | null; url: string | null }) {
