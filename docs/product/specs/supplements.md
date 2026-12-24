@@ -61,6 +61,8 @@ El contador es por tomas, no por cantidad de suplementos. Diferenciar tomas resu
 
 ### 2.2 Nutrición — apartado del día
 
+> Vigente desde el 24/12/2026 (#893): es una tarjeta con la superficie de «Tu día». Dice «2 de 4 tomados · falta X», marca cada toma pendiente con un toque y abre la hoja del día y la administración. Sin suplementos, la misma tarjeta lleva a agregarlos.
+
 Insertar un apartado reconocible dentro de la pantalla de Nutrición, junto al contenido diario existente, sin duplicar el hero de macros ni inventar una nueva barra principal. Mantener la fecha elegida por Nutrición y los flujos de regreso. Mostrar resumen, tomas del día, control de registro rápido y acceso «Ver suplementos» o equivalente. Menú de administración separado mediante ellipsis/LinkRow según patrones de la app. El primer acceso sin definiciones ofrece una acción clara para crear el primer suplemento, sin datos de ejemplo que parezcan reales.
 
 La pantalla completa muestra tomas agrupadas por momentos y contexto, historial individual, tomas ocasionales/adicionales, selector de fecha y acceso de administración. No mostrar el menú de edición completo en el día cotidiano. Reusar selector de fecha, hojas y navegación nativa existentes. Un cambio de fecha nunca debe trasladar un borrador/operación pendiente al día nuevo.

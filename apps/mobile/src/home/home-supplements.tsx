@@ -24,7 +24,7 @@ export function HomeSupplements({ surface }: { surface: SupplementSurface | unde
   const block = homeBlock(entry);
   if (!speaks(surface)) {
     // The first reading of the day: its place is held, so what is below does not move when it lands.
-    return waits(surface) ? <HomeGutter><SupplementsPlace compact /></HomeGutter> : null;
+    return waits(surface) ? <HomeGutter><SupplementsPlace /></HomeGutter> : null;
   }
   return (
     <View testID="home-supplements">

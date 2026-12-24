@@ -20,7 +20,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, Heading, LinkRow, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -129,8 +129,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura de esta fecha." onRetry={runRefresh} testID="nutrition-day-stale" /> : null}
         <NutritionDayContent data={current.data} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
-        <NutritionSupplements surface={supplements} />
-        <LinkRow label="Suplementos" onPress={() => router.push('/nutrition/supplements' as never)} testID="nutrition-supplements-link" />
+        <NutritionSupplements surface={supplements} onManage={() => router.push('/nutrition/supplements' as never)} />
       </>}
     {!current ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
     {selector ? <NutritionMonthSheet date={date} today={today} onClose={() => setSelector(false)} onSelect={onSelect} /> : null}

@@ -197,6 +197,25 @@ export function summaryView(summary: DaySummary): SummaryView {
   return { fraction: registered / scheduled, headline: `${registered} de ${scheduled} ${noun}`, details };
 }
 
+/** The takes Nutrición's card can mark: due and still open (nothing registered, or a part of the dose), in the order of the day. */
+export const openTakes = (day: SupplementDay): DayRow[] => groupByMoment(dayRows(day)).flatMap(group => group.rows)
+  .filter(({ occurrence: o }) => o.eligible && (o.state === 'unregistered' || o.state === 'partial'));
+
+/** Nutrición's card in one line: «2 de 4 tomados · falta Zinc». Partial takes are still missing; an omitted one is said, never counted as taken. */
+export function cardStatus(day: SupplementDay): string {
+  const { scheduled, registered, skipped, pendingContext, resolved } = day.summary;
+  const context = pendingContext > 0 ? [plural(pendingContext, 'toma según tu día', 'tomas según tu día')] : [];
+  if (scheduled === null || registered === null) return ['Sin tomas programadas', ...context].join(' · ');
+  const open = openTakes(day), remainderSkipped = Math.max((resolved ?? 0) - registered - (skipped ?? 0), 0);
+  return [
+    `${registered} de ${scheduled} ${scheduled === 1 ? 'tomado' : 'tomados'}`,
+    ...(open.length === 1 ? [`falta ${open[0]!.supplement.name}`] : open.length > 1 ? [`faltan ${open.length}`] : []),
+    ...(skipped ? [plural(skipped, 'omitido', 'omitidos')] : []),
+    ...(remainderSkipped > 0 ? [plural(remainderSkipped, 'parcial', 'parciales')] : []),
+    ...context,
+  ].join(' · ');
+}
+
 // ----------------------------------------------------------------------------------------------------------- Inicio
 
 export type HomeBlock =
