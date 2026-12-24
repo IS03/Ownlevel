@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, SlideInDown, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSheet, AppText, LinkRow, GlassPressTarget, PressFeedback, SheetHandle, useAppSheetDismiss, spacing, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppSheet, AppText, LinkRow, GlassPressTarget, PressFeedback, SheetHandle, pressOutset, useAppSheetDismiss, spacing, brandTokens, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { RangeCalendar, type CalendarMark } from './range-calendar';
@@ -169,7 +169,7 @@ function CompareEditor({ proposal, onApplied }: { proposal: DateRange | null; on
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
       <View style={[styles.ab, fontScale > 1.3 && styles.abStacked]} testID="compare-ab">{(['a', 'b'] as const).map(k => {
         const r = k === 'a' ? rangeA : rangeB, on = editing === k;
-        return <PressFeedback variant="card" radius={brandTokens.radius.inner} key={k} accessibilityRole="button" accessibilityState={{ expanded: on }} style={fontScale > 1.3 ? undefined : styles.abItem} testID={`compare-cell-${k}`}
+        return <PressFeedback variant="card" radius={brandTokens.radius.inner} outset={pressOutset.tight} key={k} accessibilityRole="button" accessibilityState={{ expanded: on }} style={fontScale > 1.3 ? undefined : styles.abItem} testID={`compare-cell-${k}`}
           accessibilityLabel={`${k === 'a' ? 'Período elegido' : 'Referencia'}: ${r ? `${shortRange(r, today)}, ${length(r)}` : 'elegí el último día'}`}
           onPress={() => { triggerHaptic('stepperChange'); setEditing(on ? null : k); setMonth((k === 'a' ? draftA : draftB).end ?? (k === 'a' ? draftA : draftB).start); }}>
           <ABCell label={k === 'a' ? 'Período elegido' : 'Referencia'} value={r ? shortRange(r, today) : 'Elegí el último día'} length={length(r)} on={on} />

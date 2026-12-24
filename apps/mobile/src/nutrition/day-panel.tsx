@@ -52,7 +52,7 @@ function PanelCell({ title, value, target, icon, onPress, metric, actionLabel }:
   </>;
   // The shared press response (champagne veil + a small shrink); the cell keeps its place, so the content never moves.
   return onPress ? <PressFeedback accessibilityRole="button" accessibilityLabel={`${title}: ${value}${target ? ` ${target}` : ''}. ${actionLabel ?? 'Editar actividad'}`}
-    onPress={onPress} outset={8} radius={20} style={styles.cell} testID={metric ? `nutrition-metric-${metric.id}` : undefined} variant="row">
+    onPress={onPress} style={styles.cell} testID={metric ? `nutrition-metric-${metric.id}` : undefined} variant="row">
     {content}
   </PressFeedback> : <View style={styles.cell}>{content}</View>;
 }

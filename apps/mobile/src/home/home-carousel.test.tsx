@@ -21,12 +21,13 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 }));
 jest.mock('@/design-system', () => ({ ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => mockReduced }));
 
+const PAGES = [
+  { label: 'Entrenos', content: <AppText>Resumen de entrenos</AppText> },
+  { label: 'Nutrición', content: <AppText>Promedios</AppText> },
+  { label: 'Hábitos', content: <AppText>Detalle de días</AppText> },
+];
 function carousel(theme: 'light' | 'dark' = 'light') {
-  return render(<OwnlevelThemeProvider initialMode={theme}><HomeCarousel pages={[
-    { label: 'Entrenos', content: <AppText>Resumen de entrenos</AppText> },
-    { label: 'Nutrición', content: <AppText>Promedios</AppText> },
-    { label: 'Hábitos', content: <AppText>Detalle de días</AppText> },
-  ]} /></OwnlevelThemeProvider>);
+  return render(<OwnlevelThemeProvider initialMode={theme}><HomeCarousel pages={PAGES} /></OwnlevelThemeProvider>);
 }
 
 describe('Home weekly carousel', () => {
@@ -44,36 +45,67 @@ describe('Home weekly carousel', () => {
     expect(StyleSheet.flatten(view.getByTestId('home-week-page-1').props.style).minHeight).toBe(44);
   });
 
-  it('all pages are already mounted and swipes never expand the viewport or depend on a layout measurement', () => {
+  const viewportHeight = (view: ReturnType<typeof carousel>) => {
+    view.rerender(<OwnlevelThemeProvider initialMode="light"><HomeCarousel pages={PAGES} /></OwnlevelThemeProvider>);
+    return StyleSheet.flatten(view.getByTestId('home-week-viewport').props.style).height;
+  };
+  const measured = (view: ReturnType<typeof carousel>, heights: number[]) => heights.forEach((height, index) =>
+    fireEvent(view.getByTestId(`home-week-content-${index}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { height } } }));
+
+  it('the viewport is as tall as the page on show, so the dots sit right below it (#890)', () => {
+    mockReduced = true; // no timing: the final height at once
+    const view = carousel();
+    measured(view, [156, 190, 140]);
+    expect(viewportHeight(view)).toBe(156);
+    fireEvent.press(view.getByTestId('home-week-page-1'));
+    expect(viewportHeight(view)).toBe(190);
+    // The finger lifts towards the third page: the height already follows it.
+    fireEvent(view.getByTestId('home-week-pager'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 600 }, targetContentOffset: { x: 786 } } });
+    expect(viewportHeight(view)).toBe(140);
+    // Content that arrives late (or grows) in the visible page moves it; in a hidden one it does not.
+    measured(view, [300, 190, 208]);
+    expect(viewportHeight(view)).toBe(208);
+  });
+  it('moves the height with the brand timing, and at once with Reduce Motion', () => {
+    const timing = jest.spyOn(Animated, 'timing');
+    const view = carousel(); measured(view, [156, 190, 140]);
+    expect(timing).not.toHaveBeenCalled(); // the first measurement never animates
+    fireEvent.press(view.getByTestId('home-week-page-1'));
+    expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 190, duration: 300, useNativeDriver: false }));
+    view.unmount(); timing.mockClear(); mockReduced = true;
+    const reduced = carousel(); measured(reduced, [156, 190, 140]);
+    fireEvent.press(reduced.getByTestId('home-week-page-1'));
+    expect(timing).not.toHaveBeenCalled();
+  });
+
+  it('all pages are already mounted, without nested vertical scrolls or a clip inside the gutter (#769)', () => {
     const view = carousel();
     expect(view.getByText('Promedios', { includeHiddenElements: true })).toBeTruthy();
     expect(view.getByText('Detalle de días', { includeHiddenElements: true })).toBeTruthy();
-    const initialHeight = StyleSheet.flatten(view.getByTestId('home-week-pager').props.style).height;
-    expect(initialHeight).toBe(176);
+    expect(StyleSheet.flatten(view.getByTestId('home-week-viewport').props.style)).toMatchObject({ marginLeft: -16, marginRight: -16, overflow: 'hidden' });
     fireEvent(view.getByTestId('home-week-carousel'), 'layout', { nativeEvent: { layout: { width: 360 } } });
     fireEvent(view.getByTestId('home-week-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: 725 } } });
     expect(view.getByText('Detalle de días')).toBeTruthy();
-    expect(StyleSheet.flatten(view.getByTestId('home-week-pager').props.style).height).toBe(initialHeight);
     expect(view.queryAllByTestId(/home-week-scroll-/)).toHaveLength(0);
     expect(view.UNSAFE_getAllByType(ScrollView).every(scroll => scroll.props.horizontal)).toBe(true);
     fireEvent(view.getByTestId('home-week-pager'), 'momentumScrollEnd', { nativeEvent: { contentOffset: { x: -80 } } });
     expect(view.getByText('Resumen de entrenos')).toBeTruthy();
   });
 
-  it('width changes keep the selected page without dropping the fixed height', () => {
+  it('width changes keep the selected page', () => {
     const view = carousel();
     fireEvent.press(view.getByTestId('home-week-page-2'));
     fireEvent(view.getByTestId('home-week-carousel'), 'layout', { nativeEvent: { layout: { width: 600 } } });
     expect(view.getByTestId('home-week-page-2').props.accessibilityState).toEqual({ selected: true });
     // Each page spans the gutter too (600 + 2 × 16): pages sit 32 pt apart.
     expect(StyleSheet.flatten(view.getByTestId('home-week-content-2').props.style).width).toBe(632);
-    expect(StyleSheet.flatten(view.getByTestId('home-week-pager').props.style).height).toBe(176);
   });
 
-  it('large Dynamic Type grows the bounded viewport, without introducing a vertical scroll', () => {
+  it('large Dynamic Type grows with its content, without introducing a vertical scroll', () => {
     mockFontScale = 2;
     const view = carousel();
-    expect(StyleSheet.flatten(view.getByTestId('home-week-pager').props.style).height).toBe(416);
+    fireEvent(view.getByTestId('home-week-content-0'), 'layout', { nativeEvent: { layout: { height: 520 } } });
+    expect(viewportHeight(view)).toBe(520);
     fireEvent.press(view.getByTestId('home-week-page-2'));
     expect(view.getByText('Detalle de días')).toBeTruthy();
     expect(view.queryAllByTestId(/home-week-scroll-/)).toHaveLength(0);

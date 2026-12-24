@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, pressOutset, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -284,6 +284,6 @@ const styles = StyleSheet.create({
   muscle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, minHeight: brandTokens.layout.minTouch }, muscleBars: { flex: 1, minWidth: spacing.xl, gap: spacing.xs }, previousBar: { height: 2, borderRadius: radius.full },
   review: { flexDirection: 'row', gap: spacing.sm, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   disclosure: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.sm }, disclosureButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: brandTokens.layout.minTouch, paddingVertical: spacing.sm },
-  animatedDisclosure: { gap: 0 }, reveal: { overflow: 'hidden' },
-  measureEvolution: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: spacing.sm },
+  animatedDisclosure: { gap: 0 }, reveal: { overflow: 'hidden', marginHorizontal: -pressOutset.horizontal },
+  measureEvolution: { position: 'absolute', top: 0, left: pressOutset.horizontal, right: pressOutset.horizontal, paddingTop: spacing.sm },
 });

@@ -53,3 +53,7 @@ Mientras tanto, A se puede sumar en cualquier momento; no la hice porque cambia 
 ## Decisión (tomada el 23/12/2026: sí)
 
 ¿Se autoriza el campo aditivo en `/home` (opción B), con su despliegue al integrarlo?
+
+## Estado (24/12/2026): Inicio ya no lo usa
+
+Por decisión del PO tras la QA de la build Diario ([#888](https://github.com/IS03/Ownlevel/issues/888)), la línea «Última vez» salió de Inicio › Esta semana: Progreso › Músculos ya muestra esa información. El campo `muscleLastDates` de `/home` queda en el servidor, aditivo y sin uso; Mobile lo ignora.

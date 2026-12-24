@@ -142,6 +142,7 @@ export function SegmentedControl<T extends string>({ accessibilityLabel, disable
               disabled={disabled}
               onPress={() => { if (!selected) { triggerMetricHaptic(); onChange(option.value); } }}
               feedback={!selected}
+              outset={0}
               radius={radius.pill}
               style={stacked ? styles.segmentStacked : styles.segment}
               variant="row"

@@ -5,7 +5,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import type { ProgressHabitWeek, ProgressMetricHabit } from '@/api/progress';
-import { AnimatedNumber, LinkRow, AppIcon, AppText, BlockError, PressFeedback, brandTokens, motionDurations, useOwnlevelTheme, useReduceMotion, Skeleton, SkeletonText, typography } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, BlockError, PressFeedback, brandTokens, motionDurations, pressOutset, useOwnlevelTheme, useReduceMotion, Skeleton, SkeletonText, typography } from '@/design-system';
 import { formatValue } from '@/progress/progress-format';
 
 import { homeMetricIcon } from './home-metric-icons';
@@ -60,7 +60,7 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
       const covered = isPrivateMetric(item, privacy);
       const arrow = covered ? null : habitDirection(item);
       const direction = arrow === '↗' ? '. Subió frente a la semana anterior' : arrow === '↘' ? '. Bajó frente a la semana anterior' : '';
-      return <PressFeedback variant="row" radius={brandTokens.radius.inner} accessibilityRole="button" accessibilityLabel={`${item.name}: ${covered ? HIDDEN_LABEL : value}. ${coverage}${direction}`}
+      return <PressFeedback variant="row" radius={brandTokens.radius.inner} outset={rowOutset} accessibilityRole="button" accessibilityLabel={`${item.name}: ${covered ? HIDDEN_LABEL : value}. ${coverage}${direction}`}
         accessibilityHint="Abre esta métrica en Progreso" key={item.id} onPress={() => onOpen(item.id)}
         onLayout={index === 0 ? event => { const h = Math.ceil(event.nativeEvent.layout.height); if (h !== rowHeight) setRowHeight(h); } : undefined}
         style={[styles.row, index > 0 && { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth }]}
@@ -81,6 +81,9 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
   </View>;
 }
 
+// Rows without space between them: the veil only widens, so it never covers the next one.
+const rowOutset = { horizontal: pressOutset.horizontal, vertical: 0 };
+
 function ScrollingRows({ children, height, fadeHeight, overflow }: { children: ReactNode; height: number; fadeHeight: number; overflow: boolean }) {
   return overflow ? <MaskedRows height={height} fadeHeight={fadeHeight}>{children}</MaskedRows> : <>{children}</>;
 }
@@ -91,7 +94,7 @@ function MaskedRows({ children, height, fadeHeight }: { children: ReactNode; hei
   const gradient = useId();
   const fadeIn = reduced ? undefined : FadeIn.duration(motionDurations.fast);
   const fadeOut = reduced ? undefined : FadeOut.duration(motionDurations.fast);
-  return <MaskedView style={{ height, flexGrow: 0 }} androidRenderingMode="software" testID="home-habits-mask"
+  return <MaskedView style={[styles.window, { height }]} androidRenderingMode="software" testID="home-habits-mask"
     maskElement={<View style={styles.mask} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <View style={styles.maskOpaque} />
       <View style={{ height: fadeHeight }}>
@@ -109,11 +112,14 @@ function MaskedRows({ children, height, fadeHeight }: { children: ReactNode; hei
     <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} scrollEventThrottle={16} bounces={false}
       onScroll={({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }) =>
         setAtBottom(contentSize.height - layoutMeasurement.height - contentOffset.y <= 1)}
-      style={{ height, flexGrow: 0 }} testID="home-habits-scroll">{children}</ScrollView>
+      style={{ height, flexGrow: 0 }} contentContainerStyle={styles.windowRows} testID="home-habits-scroll">{children}</ScrollView>
   </MaskedView>;
 }
 
 const styles = StyleSheet.create({
+  // The clip leaves room for the rows' veil at the sides; the content stays in place.
+  window: { flexGrow: 0, marginHorizontal: -pressOutset.horizontal },
+  windowRows: { paddingHorizontal: pressOutset.horizontal },
   mask: { flex: 1 },
   maskOpaque: { flex: 1, backgroundColor: 'black' },
   maskFill: { position: 'absolute', inset: 0, backgroundColor: 'black' },

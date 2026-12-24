@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedProps, useAnimatedRef, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useAnimatedRef, scrollTo, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
@@ -16,7 +16,7 @@ import { ActiveSessionController, sessionIntentKey } from './active-session-cont
 import { ActiveExerciseCard } from './active-session-exercise-card';
 import { SessionVerification, isLocalSessionRead } from './session-verification';
 import { SessionExerciseActions } from './session-exercise-actions';
-import { SessionScrollHeader, advanceSessionHeader, INITIAL_SESSION_HEADER } from './session-scroll-header';
+import { SessionScrollHeader, advanceSessionHeader, INITIAL_SESSION_HEADER, settleSectionTitle } from './session-scroll-header';
 import { useLastComparable } from './use-last-comparable';
 import { ExerciseNotice } from './exercise-notice';
 import { draftUsingHistory, durationLabel } from './active-session-model';
@@ -128,14 +128,26 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   const dragOwner = useSharedValue<string | null>(null);
   const scrollGesture = useMemo(() => Gesture.Native().withTestId('session-native-scroll'), []);
   const scrollProps = useAnimatedProps(() => ({ scrollEnabled: dragOwner.value === null }));
-  const onScroll = useAnimatedScrollHandler(event => {
+  const sectionTitle = useSharedValue({ top: 0, bottom: 0 });
+  // At rest, «Ejercicios» is never cut by the fixed header (#884). Not while typing, dragging or with VoiceOver's own paging.
+  const settleTitle = (y: number, maxY: number) => {
+    'worklet';
+    if (keyboard || reader || dragOwner.value !== null) return;
+    const next = settleSectionTitle(y, sectionTitle.value, headerHeight, maxY);
+    if (next !== null) scrollTo(scrollRef, 0, next, !reduceMotion);
+  };
+  const onScroll = useAnimatedScrollHandler({ onEndDrag: event => {
+    if (Math.abs(event.velocity?.y ?? 0) < 0.05) settleTitle(event.contentOffset.y, event.contentSize.height - event.layoutMeasurement.height);
+  }, onMomentumEnd: event => {
+    settleTitle(event.contentOffset.y, event.contentSize.height - event.layoutMeasurement.height);
+  }, onScroll: event => {
     scrollY.set(event.contentOffset.y);
     closeSwipeOnScroll(event.contentOffset.y);
     if (dragOwner.value !== null) return;
     const next = advanceSessionHeader(headerValue.value, event.contentOffset.y, titleBottom.value, Math.max(0, event.contentSize.height - event.layoutMeasurement.height));
     if (next.compact !== headerValue.value.compact || next.controls !== headerValue.value.controls) runOnJS(setHeader)(next);
     headerValue.set(next);
-  });
+  } });
   const dragScroll = useMemo(() => ({ ref: scrollRef, y: scrollY, contentHeight, gesture: scrollGesture, owner: dragOwner }), [scrollRef, scrollY, contentHeight, scrollGesture, dragOwner]);
   const detail = state.detail;
   const existingIds = useMemo(() => new Set(detail?.exercises.map(exercise => exercise.exerciseId) ?? []), [detail]);
@@ -285,8 +297,8 @@ export function ActiveSessionView({ controller, state, client, configurations, u
   };
   return <KeyboardAvoidingView style={[styles.screen, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
     <SafeAreaView edges={['left', 'right']} style={styles.screen} testID="active-session-ready"><SessionDragScrollContext.Provider value={dragScroll}>
-    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
-      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + Math.max(insets.bottom, restOverlayHeight) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never"
+    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} style={{ marginBottom: restOverlayHeight }} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
+      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + (restOverlayHeight ? 0 : insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never"
       refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => { setPullRefreshing(true); void controller.refresh().finally(() => setPullRefreshing(false)); }} tintColor={colors.primary} />}>
       <View style={styles.sessionHeader}>
         <ReturnToHistoryDay />
@@ -300,7 +312,7 @@ export function ActiveSessionView({ controller, state, client, configurations, u
       {intentPanel}
         {controller.feelings ? <TrainingFeelings journal={controller.feelings} phase="pre" controller={controller} disabled={!active || state.finishing || !!state.intent} /> : null}
       {state.notice && !state.intent && !state.storageError && !isLocalSessionRead(state) ? <InlineUnavailable message={state.notice} actionLabel="Comprobar sesión" onAction={() => void controller.refresh()} /> : null}
-      <View style={styles.row}><AppText style={styles.flex} variant="heading">Ejercicios</AppText>
+      <View onLayout={event => { const { y, height } = event.nativeEvent.layout; sectionTitle.set({ top: y, bottom: y + height }); }} style={styles.row} testID="session-exercises-title"><AppText style={styles.flex} variant="heading">Ejercicios</AppText>
         {active ? <Button disabled={structuralLocked || Boolean(state.interaction)} label="+ Agregar" onPress={() => { afterRemoval(() => setPickerOpen(true)); }} variant="quiet" /> : null}</View>
       {detail.exercises.length ? <NativeReorderList ids={detail.exercises.map(exercise => exercise.id)}
         onLift={() => { const accepted = !structuralLocked && controller.beginExerciseDrag(); if (accepted) Keyboard.dismiss(); return accepted; }}
@@ -315,6 +327,8 @@ export function ActiveSessionView({ controller, state, client, configurations, u
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}
     </Animated.ScrollView></GestureDetector></SessionDragScrollContext.Provider></SafeAreaView>
+    {/* The list ends above the rest capsule (#885), so nothing sits under it; its last lines fade instead of being cut. */}
+    {restOverlayHeight ? <View pointerEvents="none" style={[styles.listEnd, { bottom: restOverlayHeight, experimental_backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0%, ${colors.background} 100%)` }]} /> : null}
     <SessionScrollHeader title={detail.session.name} clock={<SessionClock session={detail.session} progress={progress} />} compact={header.compact} controls={header.controls}
       pinned={reader || reduceMotion || keyboard || dialog || pickerOpen || creatorOpen || !!historyId || !!patternId || finishOpen || Object.values(cardSheets).some(Boolean) || !!state.interaction} disabled={!canFinish} top={insets.top}
       completed={progress.completedSets} total={progress.totalSets} onBack={returnToTraining} onCancel={requestCancel} onFinish={() => { Keyboard.dismiss(); afterRemoval(() => setFinishOpen(true)); }} onHeight={setHeaderHeight} />
@@ -339,6 +353,6 @@ export function ActiveSessionView({ controller, state, client, configurations, u
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  receiptExit: { zIndex: 10 },
+  receiptExit: { zIndex: 10 }, listEnd: { position: 'absolute', left: 0, right: 0, height: spacing.lg },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });

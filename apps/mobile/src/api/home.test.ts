@@ -111,17 +111,12 @@ describe('Mobile Home runtime parser', () => {
     expect(parseMobileHomeResponse(expanded)).toEqual(expanded);
   });
 
-  it('reads the last date of each muscle group; an older server or a wrong value leaves it out and never costs the week', () => {
+  it('ignores the last date of each muscle group the server still sends (#888): Inicio does not use it and it never costs the week', () => {
     const data = home.training.week.status === 'ok' ? home.training.week.data : null;
-    const week = (muscleLastDates?: unknown) => {
-      const read = parseMobileHomeResponse({ ...home, training: { ...home.training, week: { status: 'ok', data: { ...data, ...(muscleLastDates === undefined ? {} : { muscleLastDates }) } } } })?.training.week;
-      return read?.status === 'ok' ? read.data : null;
-    };
-    const known = { since: '2026-08-03', groups: [{ group: 'pecho', lastDate: '2026-09-20' }] };
-    expect(week(known)).toEqual({ ...data, muscleLastDates: known });
-    expect(week({ since: '2026-08-03', groups: [] })?.muscleLastDates).toEqual({ since: '2026-08-03', groups: [] });
-    expect(week({ ...known, extra: 1, groups: [...known.groups, { group: 'antebrazo', lastDate: '2026-09-20' }] })?.muscleLastDates).toEqual(known);
-    for (const wrong of [undefined, null, [], {}, { groups: [] }, { since: 'ayer', groups: [] }, { since: '2026-08-03', groups: [{ group: 'pecho', lastDate: null }] }]) expect(week(wrong)).toEqual(data);
+    for (const muscleLastDates of [{ since: '2026-08-03', groups: [{ group: 'pecho', lastDate: '2026-09-20' }] }, null, 'x']) {
+      const read = parseMobileHomeResponse({ ...home, training: { ...home.training, week: { status: 'ok', data: { ...data, muscleLastDates } } } })?.training.week;
+      expect(read).toEqual({ status: 'ok', data });
+    }
   });
 
   it('preserves workout-start routines unavailable independently', () => {

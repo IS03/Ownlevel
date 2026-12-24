@@ -25,6 +25,7 @@ Hipótesis a confirmar con captura o video de Nacho: los «celeste/azul oscuro»
 
 - **Tocar** una fila, tarjeta o botón: un velo champagne entra en 120 ms y sale en 200 ms; filas y tarjetas se achican apenas (98,5 %), controles al 95 % como dice la marca. Con «Reducir movimiento», solo el fundido.
 - **Elegir** (día, ficha, segmento): el elegido lleva relleno `action` con texto `onAction` (como el botón principal) o `brandSubtle` con borde de acento (fichas, como hoy). Un tic de selección si el PO lo aprueba (D4).
+- **Aire del velo** ([#892](https://github.com/IS03/Ownlevel/issues/892), 24/12/2026): en filas y tarjetas sin fondo ni borde propios, el velo sale 12 pt a los lados y 8 pt arriba y abajo (token `pressOutset`), contando el padding que la superficie ya tiene, y el radio acompaña. No mueve el layout ni llega al borde de pantalla.
 - **Mantener apretado**: la fila tiene su fondo de marca y radio 12, la vista previa conserva esa forma y el menú nativo usa el tinte de marca. El velo oscuro detrás del menú es del sistema y se queda.
 - **Números**: cuando un valor cambia por una acción confirmada o un cambio de período, cuenta en ~450 ms con frenado suave y cifras tabulares. No al abrir la pantalla (salvo pantallas de logro). VoiceOver lee el valor final.
 - **Esperar**: precargas con la forma y la altura de lo que viene; al cambiar de período queda lo anterior atenuado hasta que llega lo nuevo; lo nuevo entra con fundido de 200 ms.

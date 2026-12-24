@@ -15,6 +15,18 @@ export function advanceSessionHeader(previous: SessionHeaderScroll, rawY: number
   const controls = Math.abs(y - anchor) >= 8 ? direction < 0 : previous.controls;
   return { y, anchor, direction, compact: true, controls };
 }
+/**
+ * Where the scroll rests when a section title was left half under the header (#884): the whole title if most of it shows, none of it
+ * otherwise. Null = nothing to correct. `y` is the raw offset; the title is measured in the scroll's content.
+ */
+export function settleSectionTitle(y: number, title: { top: number; bottom: number }, headerHeight: number, maxY: number): number | null {
+  'worklet';
+  const edge = y + headerHeight;
+  // One point of tolerance: the settled position itself must not ask for another correction.
+  if (y <= 0 || y >= maxY || edge <= title.top + 1 || edge >= title.bottom - 1) return null;
+  const shown = title.top - headerHeight, hidden = title.bottom - headerHeight;
+  return edge - title.top > title.bottom - edge && hidden <= maxY ? hidden : Math.max(0, shown);
+}
 export function SessionScrollHeader({ title, clock, compact, controls, pinned, disabled, top, completed, total, onBack, onCancel, onFinish, onHeight }: {
   title: string; clock: ReactNode; compact: boolean; controls: boolean; pinned: boolean; disabled: boolean; top: number; completed: number; total: number;
   onBack: () => void; onCancel: () => void; onFinish: () => void; onHeight: (height: number) => void;

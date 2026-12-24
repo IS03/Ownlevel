@@ -34,7 +34,7 @@ export { LinkRow, ListGroup, ListRow } from './list';
 export { SheetHandle, SheetHeader, SheetSurface } from './sheet';
 export { AppSheet, useAppSheetDismiss, type AppSheetDismiss } from './app-sheet';
 export { motionDurations, pressedStyle, pressScale, useReduceMotion } from './motion';
-export { focusRingWidth, pressedTextOpacity, pressedVeil, pressedVeilOnFill, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
+export { focusRingWidth, pressedTextOpacity, pressedVeil, pressedVeilOnFill, pressOutset, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
 export { GlassPressTarget, PressFeedback, type GlassPressTargetProps, type PressFeedbackProps } from './press-feedback';
 export { PullRefreshControl } from './pull-refresh-control';
 export { usePullRefresh } from './pull-refresh';

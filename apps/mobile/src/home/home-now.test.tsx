@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Alert, StyleSheet } from 'react-native';
 
 import type { HistoryDay } from '@/api/history';
-import type { MobileHomeDayType, MobileHomeMuscleLastDates, MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
+import type { MobileHomeDayType, MobileHomeResponse, MobileHomeTodaySession } from '@/api/home';
 import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
@@ -11,7 +11,6 @@ import { doneDetail, homeDayPlan, homeNow, HomeNowRow, type HomeNow } from './ho
 import { DEFAULT_HOME_PREFERENCES, HOME_MODULES, type HomePreferences } from './home-preferences';
 import type { HomeTrainingWeek } from './home-data';
 import type { HomeResource } from './home-resource';
-import { muscleRecencyText, trainingPageHeight } from './home-week';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true,
@@ -30,12 +29,12 @@ const done = (id: string, name: string, hour: string, minutes: number | null, co
 const active = { id: 'act', name: 'Push', logDate: TODAY, startedAt: `${TODAY}T21:00:00.000Z`, exercisesCompleted: 3, totalExercises: 6, completedSets: 9, totalSets: 18, progressPercent: 50 };
 type Nutrition = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
 
-function home({ activeSession = null as typeof active | null, date = TODAY, groups = {} as Record<string, number>, nutrition = {} as Partial<Nutrition>, sessions = [] as MobileHomeTodaySession[], muscleLastDates = undefined as MobileHomeMuscleLastDates | undefined } = {}): MobileHomeResponse {
+function home({ activeSession = null as typeof active | null, date = TODAY, groups = {} as Record<string, number>, nutrition = {} as Partial<Nutrition>, sessions = [] as MobileHomeTodaySession[] } = {}): MobileHomeResponse {
   return {
     date, profile: { status: 'ok', data: { displayName: 'Nacho' } },
     nutrition: { status: 'ok', data: { calories: 1840, calorieTarget: 2600, proteinG: 128, proteinTargetG: 160, mealCount: 3, waterL: 2.25, waterTargetL: 3, energyBalanceKcal: null, ...nutrition } },
     training: { activeSession: { status: 'ok', data: activeSession }, workoutStartRoutines: { status: 'ok', data: [] },
-      week: { status: 'ok', data: { todaySessions: sessions, ...(muscleLastDates ? { muscleLastDates } : {}), summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, muscleGroups: groups, trainingDays: [WEEK] } } } },
+      week: { status: 'ok', data: { todaySessions: sessions, summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, muscleGroups: groups, trainingDays: [WEEK] } } } },
   };
 }
 type Missing = Partial<Record<'calories' | 'proteinG' | 'carbsG' | 'fatG', number>>;
@@ -326,41 +325,14 @@ describe('Métricas and the week', () => {
     expect(show().queryByTestId('home-week-muscles')).toBeNull();
   });
 
-  const LAST: MobileHomeMuscleLastDates = { since: '2026-08-17', groups: [{ group: 'espalda', lastDate: '2026-10-09' }, { group: 'pecho', lastDate: TODAY }, { group: 'tríceps', lastDate: TODAY }, { group: 'piernas', lastDate: '2026-10-06' }] };
-  const recency = (view: ReturnType<typeof show>) => view.queryByTestId('home-week-recency');
-  it('when each group was last trained: today, N days ago and no recent record are three different things', () => {
-    const view = show({ home: ready(home({ muscleLastDates: LAST })) });
-    expect(recency(view)?.props.children).toBe('Última vez · Hoy: Pecho, Tríceps · Ayer: Espalda · Hace 4 días: Piernas · Sin registro reciente: Hombros, Bíceps, Abdomen');
-    expect(recency(view)?.props.accessibilityLabel).toMatch(/^Última vez de cada grupo muscular\. Hoy: Pecho, Tríceps\. Ayer: Espalda\./);
-  });
-  it('no date in the weeks read is said as such; cardio is only named with a date', () => {
-    expect(muscleRecencyText({ since: '2026-08-17', groups: [] }, TODAY)).toBe('Última vez por grupo: sin registro reciente');
-    expect(muscleRecencyText({ since: '2026-08-17', groups: [{ group: 'cardio', lastDate: TODAY }] }, TODAY)).toMatch(/Hoy: Cardio · Sin registro reciente: Pecho, /);
-  });
-  it('an older server, a failed week and the hidden module show nothing of it', () => {
-    expect(recency(show())).toBeNull();
-    const failedWeek = home({ muscleLastDates: LAST });
-    failedWeek.training.week = { status: 'unavailable' };
-    expect(recency(show({ home: ready(failedWeek) }))).toBeNull();
-    expect(recency(show({ home: ready(home({ muscleLastDates: LAST })), preferences: { ...DEFAULT_HOME_PREFERENCES, hidden: ['week'] } }))).toBeNull();
-  });
-  it.each(['light', 'dark'] as const)('uses the muted text color, never an alarm, in %s; the same in Compacta and private mode', theme => {
-    const view = show({ home: ready(home({ groups: { Pecho: 8 }, muscleLastDates: LAST })), preferences: { ...DEFAULT_HOME_PREFERENCES, density: 'compact', privateMode: true, privateCalories: true } }, theme);
-    expect(StyleSheet.flatten(recency(view)?.props.style).color).toBe(StyleSheet.flatten(view.getByTestId('home-week-muscles').props.style).color);
-    expect(recency(view)?.props.children).toMatch(/^Última vez · Hoy: Pecho/);
+  it('says nothing of when each group was last trained: that lives in Progreso › Músculos (#888)', () => {
+    const view = show({ home: ready(home({ groups: { Pecho: 8 } })) });
+    expect(view.queryByTestId('home-week-recency')).toBeNull();
+    expect(view.queryByText(/Última vez|Sin registro reciente/u)).toBeNull();
   });
 });
 
 describe('large text and both themes', () => {
-  it('the week reserves the lines the groups need, and the note of a failed reading', () => {
-    const many = Object.fromEntries(['Pecho', 'Espalda', 'Hombros', 'Bíceps', 'Tríceps', 'Cuádriceps', 'Isquiotibiales', 'Glúteos', 'Gemelos', 'Abdominales'].map((name, index) => [name, 20 - index]));
-    const height = (groups: Record<string, number>, fontScale = 1, failed = false) => trainingPageHeight({ failed, fontScale, groups, width: 353 });
-    expect(height({})).toBe(192);
-    expect(height(many)).toBeGreaterThanOrEqual(192);
-    expect(height(many, 3)).toBeGreaterThan(height(many));
-    expect(height({}, 1, true)).toBe(192 + 12 + 18);
-    expect(trainingPageHeight({ failed: false, fontScale: 1, groups: {}, recency: 'x'.repeat(80), width: 353 })).toBe(192 + 12 + 2 * 18);
-  });
   it.each(['light', 'dark'] as const)('nothing new is cut to a line in %s', theme => {
     mockFontScale = 3;
     const view = show({ home: ready(home({ activeSession: active, groups: { Pecho: 8, Espalda: 6 } })), today: ready(day({ missing: { calories: 1 } })) }, theme);
