@@ -13,7 +13,7 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 | P1.2a, idea 4: días desde último estímulo | Integrado en main, [#879](https://github.com/IS03/Ownlevel/pull/879), con el campo opcional de `/home` autorizado por el PO el 23/12 ([preflight](../specs/training-days-since-preflight.md)) |
 | P1.2b, idea 5: Preparar sesión | Integrado en main, [#880](https://github.com/IS03/Ownlevel/pull/880). Se abre desde cada rutina |
 | P1.2b, idea 6: calculadora de discos y calentamiento | Integrado en main, [#881](https://github.com/IS03/Ownlevel/pull/881) |
-| P2, ideas 7 + 12: rango de repeticiones y paso mínimo de carga | Estudio previo autorizado por el PO el 24/12/2026 (solo documentos); implementación sin autorizar |
+| P2, ideas 7 + 12: rango de repeticiones y paso mínimo de carga | [Estudio previo](../specs/training-p2-rep-range-load-step.md) hecho el 24/12/2026: recomienda el paso primero, local y sin servidor, y el rango después. Implementación sin autorizar |
 | Resto de P2 y P3 | Sin autorizar |
 
 P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
