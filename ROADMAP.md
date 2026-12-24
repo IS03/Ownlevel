@@ -109,6 +109,8 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 **Entrenamiento 2.0 P2, ideas 7 + 12 — etapa 1 integrada, 24/12/2026** (estudio en [#909](https://github.com/IS03/Ownlevel/pull/909)): [rango de repeticiones y paso mínimo de carga](docs/product/specs/training-p2-rep-range-load-step.md). El PO eligió la alternativa B, por etapas. **Etapa 1, hecha:** paso de carga por ejercicio para los botones − y +, guardado en el dispositivo por cuenta, sin servidor ni migración ([#914](https://github.com/IS03/Ownlevel/pull/914), issue [#912](https://github.com/IS03/Ownlevel/issues/912)); falta la QA física. **Etapa 2, sin autorizar:** rango de repeticiones por ejercicio, con migración aditiva. La decide el PO después de usar la etapa 1 en el iPhone.
 
+**Entrenamiento 2.0 P2, ideas 8 + 9 + 11 — estudio hecho, implementación sin autorizar, 24/12/2026:** [Tu semana](docs/product/specs/training-p2-tu-semana.md). Series por grupo contra el promedio propio de cuatro semanas cerradas, resumen de la semana y objetivo opcional de sesiones. Recomienda la alternativa A: ampliar Progreso › Músculos con lecturas existentes, solo Mobile, sin servidor ni migración. Espera cuatro decisiones del PO.
+
 **Historial › Día sin comidas, 24/12/2026** ([#911](https://github.com/IS03/Ownlevel/issues/911)): «Diferencia al objetivo» dice «Sin dato» cuando no hay calorías conocidas, igual que Balance. En main, [#913](https://github.com/IS03/Ownlevel/pull/913).
 
 La aceptación física de cada arreglo va a [#805](https://github.com/IS03/Ownlevel/issues/805) en la próxima build Diario. Figurar acá no autoriza builds ni producción.
