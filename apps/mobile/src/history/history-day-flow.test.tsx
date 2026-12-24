@@ -143,6 +143,25 @@ it('secondary facts are local, remain current after editing/deleting a meal and 
   expect(view.queryByText('Consumo: 300 kcal')).toBeNull(); expect(view.queryByText('Rutina 1')).toBeNull();
 });
 
+it.each<[string, { entryCount: number; missingCount: number }, string, string]>([
+  ['empty', { entryCount: 0, missingCount: 0 }, 'Sin dato', 'Sin dato'],
+  ['without any known calories', { entryCount: 2, missingCount: 2 }, 'Sin dato · parcial', 'Sin dato · parcial'],
+  ['partial', { entryCount: 2, missingCount: 1 }, '-1.600 kcal · parcial', '-2.000 kcal · parcial'],
+  ['complete', { entryCount: 1, missingCount: 0 }, '-1.600 kcal', '-2.000 kcal'],
+])('a day %s shows a difference to the target only when some calories are known', async (_name, { entryCount, missingCount }, delta, balance) => {
+  const day = historyDay(DAY), n = nutritionFixture(DAY);
+  if (n.nutrition.status !== 'ok' || n.nutrition.data.dayState !== 'recorded') throw new Error('fixture');
+  const { meals: _meals, ...data } = n.nutrition.data;
+  data.summary = { ...data.summary, entryCount, mealCount: entryCount, calories: { knownTotal: entryCount > missingCount ? 200 : 0, missingCount },
+    proteinG: { knownTotal: 0, missingCount: 0 } };
+  day.nutrition = { status: 'ok', data }; day.discovery!.days[0].nutritionEntriesCount = entryCount;
+  mockDays.set(DAY, day);
+  const view = render(wrapped(<HistoryDayScreen />)); await flush();
+  fireEvent.press(view.getByRole('button', { name: 'Objetivo y balance de esta fecha' }));
+  expect(view.getByText(`Diferencia al objetivo: ${delta}`)).toBeTruthy();
+  expect(view.getByText(`Balance: ${balance}`)).toBeTruthy();
+});
+
 it('calendar without month retains its two grouped discovery/month reads and no reads on a date tap', async () => {
   mockParams = {};
   const view = render(wrapped(<HistoryCalendarScreen />)); await flush();
