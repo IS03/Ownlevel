@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, BlockError, GlassSurface, InlineUnavailable, PressFeedback, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
+import { AppIcon, AppText, BlockError, GlassSurface, InlineUnavailable, PressFeedback, pressOutset, radius, spacing, useOwnlevelTheme, brandTokens } from '@/design-system';
 import { WEEKDAY_LETTERS } from '@/home/home-day';
 
 import { shiftHubMonth } from './training-hub-data';
@@ -26,7 +26,7 @@ export function TrainingWeekCalendarRN({ expanded, marks, month, monthCells, mon
   return (
     <GlassSurface style={styles.glass} testID="training-week-calendar">
       <View onLayout={event => { if (!expanded) onCollapsedHeight?.(event.nativeEvent.layout.height + 2 * spacing.md); }}>
-      <PressFeedback variant="card" radius={radius.inner} accessibilityHint={expanded ? 'Cierra el calendario' : 'Abre el calendario del mes'} accessibilityLabel="Semana" accessibilityRole="button"
+      <PressFeedback variant="card" radius={radius.inner} outset={{ horizontal: pressOutset.tight, vertical: pressOutset.vertical }} accessibilityHint={expanded ? 'Cierra el calendario' : 'Abre el calendario del mes'} accessibilityLabel="Semana" accessibilityRole="button"
         accessibilityState={{ expanded }} onPress={expanded ? onCollapse : onExpand} testID="training-week-strip">
         {intensity ? <View style={styles.row}>{marks.map((mark, index) => <View key={mark.date} style={styles.stripCell}>
           <AppText muted style={styles.letter}>{WEEKDAY_LETTERS[index]}</AppText>{levelDay(mark.date, mark.level, mark.isToday, mark.future, 40)}</View>)}</View>

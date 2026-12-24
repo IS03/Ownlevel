@@ -3,8 +3,8 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { StyleSheet, Text } from 'react-native';
 import { withTiming } from 'react-native-reanimated';
 
-import { pressScaleByVariant, pressTiming, pressedVeil, pressedVeilOnFill } from './interaction';
-import { motion, palette } from './brand';
+import { pressOutset, pressScaleByVariant, pressTiming, pressedVeil, pressedVeilOnFill } from './interaction';
+import { layout, motion, palette, space } from './brand';
 import { GlassPressTarget, PressFeedback } from './press-feedback';
 import * as haptics from '@/platform/haptics';
 
@@ -85,6 +85,39 @@ describe('PressFeedback', () => {
   it('keeps role, label and state intact', () => {
     const view = setup({ accessibilityState: { selected: true } });
     expect(view.getByRole('button', { name: 'Fila' }).props.accessibilityState).toMatchObject({ selected: true });
+  });
+});
+
+describe('air around the content (#892)', () => {
+  const box = (props: Parameters<typeof setup>[0]) => {
+    const view = setup(props);
+    const { top, right, bottom, left, borderRadius } = StyleSheet.flatten(view.getByTestId('press-veil', { includeHiddenElements: true }).props.style);
+    view.unmount();
+    return { top, right, bottom, left, borderRadius };
+  };
+  const out = (horizontal: number, vertical: number, borderRadius: number) => ({ top: -vertical, bottom: -vertical, left: -horizontal, right: -horizontal, borderRadius });
+  it('comes from brand space and stays inside the 16 pt screen margin', () => {
+    expect(pressOutset).toEqual({ horizontal: space.sm, vertical: space.xs, tight: space.xxs });
+    expect(pressOutset.horizontal).toBeLessThan(layout.screenPadding);
+  });
+  it('rows and cards without a surface get it by default, with a radius that follows', () => {
+    expect(box({})).toEqual(out(12, 8, 20));
+    expect(box({ variant: 'card' })).toEqual(out(12, 8, 20));
+  });
+  it("counts the surface's own padding, so stacked rows do not cover each other", () => {
+    expect(box({ style: { paddingVertical: 12 } })).toEqual(out(12, 0, 12));
+    expect(box({ style: { padding: 4, paddingHorizontal: 18 } })).toEqual(out(0, 4, 12));
+  });
+  it('follows the shape of a surface with its own fill or border, and controls stay as they were', () => {
+    expect(box({ style: { backgroundColor: '#fff' } })).toEqual(out(0, 0, 12));
+    expect(box({ style: { borderWidth: 1 } })).toEqual(out(0, 0, 12));
+    expect(box({ variant: 'control' })).toEqual(out(0, 0, 12));
+  });
+  it('an explicit outset keeps the given radius, and the layout of the row never changes', () => {
+    expect(box({ outset: pressOutset.tight })).toEqual(out(4, 4, 12));
+    expect(box({ outset: { horizontal: 12, vertical: 0 }, radius: 10 })).toEqual(out(12, 0, 10));
+    const view = setup({ style: { minHeight: 44 } });
+    expect(StyleSheet.flatten(view.getByTestId('row').props.style)).toEqual({ minHeight: 44, transform: [{ scale: 1 }] });
   });
 });
 

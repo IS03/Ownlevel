@@ -14,6 +14,7 @@ import { AppIcon, GlassSurface, OwnlevelThemeProvider, spacing } from '@/design-
 import { ActiveSessionController, type ActiveSessionApi } from './active-session-controller';
 import { SessionDraftRepository } from './active-session-storage';
 import { PostWorkoutScreen } from './post-workout-screen';
+import { SessionRestClock } from './session-rest-clock';
 import { ActiveSessionView } from './active-session-screen';
 import { EXERCISE_ID, NEXT_VERSION, SECOND_ID, SESSION_ID, testDetail, testExercise, testFinished } from './active-session-test-fixtures';
 import { DRAG_DELAY, LIFT_SCALE, PRESS_SCALE } from './session-native-interactions';
@@ -959,6 +960,11 @@ describe('native active session screen', () => {
     const scroll = view.UNSAFE_getByType(Animated.ScrollView);
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(spacing.xl + 83);
     expect(scroll.props.contentInsetAdjustmentBehavior).toBe('never');
+    // #885: the list ends above the rest capsule (which already includes the tab bar), so no exercise sits under it.
+    act(() => view.UNSAFE_getByType(SessionRestClock).props.onHeightChange(140));
+    const above = view.UNSAFE_getByType(Animated.ScrollView);
+    expect(StyleSheet.flatten(above.props.style).marginBottom).toBe(140);
+    expect(StyleSheet.flatten(above.props.contentContainerStyle).paddingBottom).toBe(spacing.xl);
     expect(view.getByRole('button', { name: 'Cancelar entrenamiento' })).toBeEnabled(); controller.dispose();
   });
 });

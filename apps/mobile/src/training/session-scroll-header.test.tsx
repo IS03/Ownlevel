@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { AccessibilityInfo, Text, View } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
-import { advanceSessionHeader, INITIAL_SESSION_HEADER, SessionScrollHeader } from './session-scroll-header';
+import { advanceSessionHeader, INITIAL_SESSION_HEADER, SessionScrollHeader, settleSectionTitle } from './session-scroll-header';
 
 describe('session scroll header', () => {
   it('hides on descent, returns after a small accumulated ascent anywhere, then hides on descent', () => {
@@ -40,5 +40,22 @@ describe('session scroll header', () => {
     const view = render(<OwnlevelThemeProvider><SessionScrollHeader title="PUSH" clock={<Text>11 min</Text>} compact controls={false} pinned={false} disabled={false} top={47} completed={3} total={24} onBack={jest.fn()} onCancel={jest.fn()} onFinish={jest.fn()} onHeight={jest.fn()} /></OwnlevelThemeProvider>);
     await act(async () => {}); expect(view.getByLabelText('Finalizar entrenamiento')).toBeVisible(); expect(view.getByText('11 min')).toBeVisible();
     reduce.mockRestore();
+  });
+});
+
+describe('«Ejercicios» at rest (#884)', () => {
+  const title = { top: 400, bottom: 450 }, header = 120; // cut while 280 < y < 330
+  const at = (y: number, maxY = 2000) => settleSectionTitle(y, title, header, maxY);
+  it('is whole when most of it shows and gone when most of it is covered', () => {
+    expect(at(290)).toBe(280);
+    expect(at(320)).toBe(330);
+  });
+  it('is left alone when it is not cut, at the settled positions and past the ends', () => {
+    for (const y of [-40, 0, 100, 280, 330, 900]) expect(at(y)).toBeNull();
+    expect(at(300, 300)).toBeNull();
+  });
+  it('never scrolls past the end, nor above the top', () => {
+    expect(at(320, 325)).toBe(280);
+    expect(settleSectionTitle(5, { top: 100, bottom: 150 }, header, 2000)).toBe(0);
   });
 });

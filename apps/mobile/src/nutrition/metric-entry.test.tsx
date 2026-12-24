@@ -216,7 +216,7 @@ it('gives Nutrition panel presses the shared champagne veil without moving the c
   const { view } = await open();
   const cell = view.getByTestId(`nutrition-metric-${metricId}`);
   const veil = within(cell).getByTestId('press-veil', { includeHiddenElements: true });
-  expect(StyleSheet.flatten(veil.props.style)).toMatchObject({ top: -8, bottom: -8, left: -8, right: -8, opacity: 0 });
+  expect(StyleSheet.flatten(veil.props.style)).toMatchObject({ top: -8, bottom: -8, left: -12, right: -12, borderRadius: 20, opacity: 0 });
   expect(veil.props.pointerEvents).toBe('none');
   expect(veil.props.accessibilityElementsHidden).toBe(true);
   expect(StyleSheet.flatten(cell.props.style).backgroundColor).toBeUndefined();

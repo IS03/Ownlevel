@@ -3,7 +3,7 @@
  * recibir foco. Todos los valores se derivan de la marca (`brand.ts` → packages/brand): ningún color ni duración nuevos.
  * Los consume `PressFeedback`; las pantallas no usan estos números sueltos.
  */
-import { motion, palette } from './brand';
+import { motion, palette, space } from './brand';
 import { useOwnlevelTheme } from './theme';
 
 function rgb(hex: string): [number, number, number] {
@@ -41,6 +41,12 @@ export const pressScaleByVariant = { row: 0.985, card: 0.985, control: motion.pr
 
 /** Con «texto» (enlaces como «Ver todo») no hay velo: baja la opacidad del contenido con fundido. */
 export const pressedTextOpacity = 0.6;
+
+/**
+ * Aire del velo alrededor del contenido en filas y tarjetas (#892). Es un mínimo: el padding propio de la superficie descuenta.
+ * `horizontal` es menor que el margen de pantalla (16 pt): el velo nunca llega al borde. `tight` es para celdas pegadas entre sí.
+ */
+export const pressOutset = { horizontal: space.sm, vertical: space.xs, tight: space.xxs } as const;
 
 /** Anillo de foco para teclado externo: 2 pt, mismo color que el texto de acento. Listo; solo se usa si hay foco. */
 export const focusRingWidth = 2;

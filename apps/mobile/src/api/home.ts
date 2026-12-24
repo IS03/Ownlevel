@@ -1,4 +1,3 @@
-import type { MobileTrainingMuscleGroup } from './exercises';
 import { parseRoutineColor } from './routine-color';
 import type { MobileApiClient } from './client';
 import type { MobileApiReadResult } from './results';
@@ -48,9 +47,6 @@ export type MobileHomeDayType = {
   work: { state: 'work' | 'off' | 'unknown'; source: 'schedule' | 'override' | null };
 };
 
-/** Last date of each main muscle group since `since`, the first day the server read. A group left out has no record in that time. */
-export type MobileHomeMuscleLastDates = { since: string; groups: { group: MobileTrainingMuscleGroup; lastDate: string }[] };
-
 export type MobileHomeResponse = {
   date: string;
   /** Absent from an older server: unknown. */
@@ -93,8 +89,6 @@ export type MobileHomeResponse = {
         trainingDays: string[];
       };
       todaySessions: MobileHomeTodaySession[];
-      /** Absent from an older server or unreadable: unknown, which is not «sin registro». */
-      muscleLastDates?: MobileHomeMuscleLastDates;
     }>;
   };
 };
@@ -343,19 +337,6 @@ function parseDayType(value: unknown): MobileHomeDayType {
   return { training: parseDeclared(day.training, TRAINING_SOURCES), work: parseDeclared(day.work, WORK_SOURCES) };
 }
 
-const MUSCLE_GROUPS: readonly string[] = ['pecho', 'espalda', 'piernas', 'hombros', 'bíceps', 'tríceps', 'abdomen', 'cardio'] satisfies MobileTrainingMuscleGroup[];
-
-/** One date that cannot be read drops the whole field: leaving out only its group would say it has no record. It never costs the week. */
-function parseMuscleLastDates(value: unknown): MobileHomeMuscleLastDates | undefined {
-  if (!isRecord(value) || !isIsoDate(value.since) || !Array.isArray(value.groups)) return undefined;
-  const groups: MobileHomeMuscleLastDates['groups'] = [];
-  for (const row of value.groups) {
-    if (!isRecord(row) || typeof row.group !== 'string' || !isIsoDate(row.lastDate)) return undefined;
-    if (MUSCLE_GROUPS.includes(row.group)) groups.push({ group: row.group as MobileTrainingMuscleGroup, lastDate: row.lastDate });
-  }
-  return { since: value.since, groups };
-}
-
 function parseWeek(value: unknown) {
   if (!isRecord(value) || !Array.isArray(value.todaySessions)) {
     return undefined;
@@ -367,10 +348,8 @@ function parseWeek(value: unknown) {
     return undefined;
   }
 
-  const muscleLastDates = parseMuscleLastDates(value.muscleLastDates);
   return {
     summary,
-    ...(muscleLastDates ? { muscleLastDates } : {}),
     todaySessions: todaySessions.filter(
       (session): session is NonNullable<typeof session> => session !== null,
     ),

@@ -25,6 +25,7 @@ import {
   useOwnlevelTheme,
   useReduceMotion,
   brandTokens,
+  pressOutset,
 } from "@/design-system";
 import { NutritionGlassButton } from "@/nutrition/day-controls";
 import {
@@ -92,6 +93,7 @@ function DayColumn({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
+      outset={pressOutset.tight}
       style={{ flex: 1, minWidth: largeText ? 128 : 44, alignItems: "center", gap: 8 }}
     >
       <PlanNumber value={value} suggested={suggested} />
