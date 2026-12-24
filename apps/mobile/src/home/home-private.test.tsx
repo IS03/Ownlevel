@@ -35,7 +35,7 @@ const home: MobileHomeResponse = {
   date: TODAY, profile: { status: 'ok', data: { displayName: 'Nacho' } },
   nutrition: { status: 'ok', data: { calories: 1847, calorieTarget: 2613, proteinG: 127, proteinTargetG: 163, mealCount: 3, waterL: 2.25, waterTargetL: 3, energyBalanceKcal: -739, missingMeals: { calories: 0, proteinG: 0 } } },
   training: { activeSession: { status: 'ok', data: null }, workoutStartRoutines: { status: 'ok', data: [] },
-    week: { status: 'ok', data: { todaySessions: [], summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, muscleGroups: {}, trainingDays: [WEEK] } } } },
+    week: { status: 'ok', data: { todaySessions: [], summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, trainingDays: [WEEK] } } } },
 };
 const total = (knownTotal: number) => ({ knownTotal, missingCount: 0 });
 const metric = (id: string, label: string, unit: string, value: number, target: number | null = null) => ({ id, systemKey: null, label, unit, valueType: 'decimal', target, value, isActive: true, updatedAt: null });

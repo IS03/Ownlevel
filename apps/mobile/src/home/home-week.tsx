@@ -5,7 +5,7 @@ import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
 import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
 
-import { entriesByCount, formatInteger, formatTrainingMinutes, plural } from './format';
+import { formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
 import { HomeCarousel } from './home-carousel';
 import type { HomeTrainingWeek } from './home-data';
@@ -84,22 +84,6 @@ export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; un
   );
 }
 
-/** Completed work sets per muscle group, as /home counts them: a count, never a verdict on volume or recovery. */
-const muscleEntries = (groups: Record<string, number>) => entriesByCount(groups).filter(([, sets]) => sets > 0);
-// The name and its count never split across lines.
-const muscleText = (entries: [string, number][]) => `Series por grupo: ${entries.map(([name, sets]) => `${name}\u00a0${formatInteger(sets)}`).join(' · ')}`;
-
-function MuscleGroups({ groups }: { groups: Record<string, number> }) {
-  const entries = muscleEntries(groups);
-  if (!entries.length) return null;
-  return (
-    <AppText accessibilityLabel={`Series por grupo muscular esta semana: ${entries.map(([name, sets]) => `${name} ${formatInteger(sets)}`).join(', ')}`}
-      muted numeric testID="home-week-muscles" variant="footnote">
-      {muscleText(entries)}
-    </AppText>
-  );
-}
-
 function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week }: {
   dates: string[]; now?: number; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<HomeTrainingWeek>;
   week: MobileHomeResponse['training']['week'] | undefined;
@@ -122,7 +106,6 @@ function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week
         <AppText muted numeric variant="subheadline">{detail}</AppText>
       </View>
       <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={trained} />
-      <MuscleGroups groups={s.muscleGroups} />
       {training.status !== 'unavailable' ? null : history ? <StaleNote confirmedAt={training.confirmedAt} now={now} subject="Días" />
         : <AppText muted variant="footnote">No pudimos cargar el detalle por día.</AppText>}
     </View>

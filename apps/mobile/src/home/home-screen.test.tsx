@@ -131,7 +131,7 @@ function homeData(): MobileHomeResponse {
       activeSession: { status: 'ok', data: null },
       workoutStartRoutines: { status: 'ok', data: [{ id: 'r1', name: 'Push', color: null, exerciseCount: 6, setCount: 18 }] },
       week: { status: 'ok', data: {
-        summary: { weekStart: '2026-10-05', weekEnd: '2026-10-11', sessions: 1, sets: 18, minutes: 55, routines: {}, muscleGroups: {}, trainingDays: ['2026-10-06'] },
+        summary: { weekStart: '2026-10-05', weekEnd: '2026-10-11', sessions: 1, sets: 18, minutes: 55, routines: {}, trainingDays: ['2026-10-06'] },
         todaySessions: [{ id: 'done-1', name: 'Push', startedAt: '2026-10-10T12:00:00.000Z', endedAt: '2026-10-10T12:55:00.000Z',
           durationMilliseconds: 55 * 60_000, exercisesCompleted: 6, completedSets: 18, status: 'completed' }],
       } },

@@ -28,12 +28,12 @@ const done = (id: string, name: string, hour: string, minutes: number | null, co
 const active = { id: 'act', name: 'Push', logDate: TODAY, startedAt: `${TODAY}T21:00:00.000Z`, exercisesCompleted: 3, totalExercises: 6, completedSets: 9, totalSets: 18, progressPercent: 50 };
 type Nutrition = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>['data'];
 
-function home({ activeSession = null as typeof active | null, date = TODAY, groups = {} as Record<string, number>, nutrition = {} as Partial<Nutrition>, sessions = [] as MobileHomeTodaySession[] } = {}): MobileHomeResponse {
+function home({ activeSession = null as typeof active | null, date = TODAY, nutrition = {} as Partial<Nutrition>, sessions = [] as MobileHomeTodaySession[] } = {}): MobileHomeResponse {
   return {
     date, profile: { status: 'ok', data: { displayName: 'Nacho' } },
     nutrition: { status: 'ok', data: { calories: 1840, calorieTarget: 2600, proteinG: 128, proteinTargetG: 160, mealCount: 3, waterL: 2.25, waterTargetL: 3, energyBalanceKcal: null, ...nutrition } },
     training: { activeSession: { status: 'ok', data: activeSession }, workoutStartRoutines: { status: 'ok', data: [] },
-      week: { status: 'ok', data: { todaySessions: sessions, summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, muscleGroups: groups, trainingDays: [WEEK] } } } },
+      week: { status: 'ok', data: { todaySessions: sessions, summary: { weekStart: WEEK, weekEnd: '2026-10-11', sessions: 3, sets: 54, minutes: 157, routines: {}, trainingDays: [WEEK] } } } },
   };
 }
 type Missing = Partial<Record<'calories' | 'proteinG' | 'carbsG' | 'fatG', number>>;
@@ -249,24 +249,20 @@ describe('Métricas and the week', () => {
     expect(empty.queryByTestId('home-register-error')).toBeNull();
     expect(empty.queryByText(/Sin actualizar/)).toBeNull();
   });
-  it('every muscle group with its sets, most first; nothing without groups', () => {
-    const view = show({ home: ready(home({ groups: { Espalda: 6, Pecho: 8, 'Sin grupo': 1, Bíceps: 0 } })) });
-    expect(view.getByLabelText('Series por grupo muscular esta semana: Pecho 8, Espalda 6, Sin grupo 1')).toBeTruthy(); view.unmount();
-    expect(show().queryByTestId('home-week-muscles')).toBeNull();
-  });
-
-  it('says nothing of when each group was last trained: that lives in Progreso › Músculos (#888)', () => {
-    const view = show({ home: ready(home({ groups: { Pecho: 8 } })) });
-    expect(view.queryByTestId('home-week-recency')).toBeNull();
-    expect(view.queryByText(/Última vez|Sin registro reciente/u)).toBeNull();
+  it('says nothing per muscle group, even if the server sends it: that lives in Progreso › Músculos (#888)', () => {
+    const sent = home();
+    if (sent.training.week.status === 'ok') Object.assign(sent.training.week.data.summary, { muscleGroups: { Pecho: 8 } });
+    const view = show({ home: ready(sent) });
+    expect(view.getByTestId('home-week-summary')).toBeTruthy();
+    expect(view.queryByText(/Pecho|por grupo|Última vez/u)).toBeNull();
   });
 });
 
 describe('large text and both themes', () => {
   it.each(['light', 'dark'] as const)('nothing new is cut to a line in %s', theme => {
     mockFontScale = 3;
-    const view = show({ home: ready(home({ activeSession: active, groups: { Pecho: 8, Espalda: 6 } })), today: ready(day({ missing: { calories: 1 } })) }, theme);
-    for (const id of ['home-now', 'home-week-muscles', 'home-nutrition-partial']) {
+    const view = show({ home: ready(home({ activeSession: active })), today: ready(day({ missing: { calories: 1 } })) }, theme);
+    for (const id of ['home-now', 'home-week-training', 'home-nutrition-partial']) {
       const block = view.getByTestId(id);
       expect(block.findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
     }

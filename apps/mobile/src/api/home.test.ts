@@ -42,7 +42,6 @@ const home: MobileHomeResponse = {
           sets: 0,
           minutes: 0,
           routines: {},
-          muscleGroups: {},
           trainingDays: [],
         },
         todaySessions: [],
@@ -101,7 +100,6 @@ describe('Mobile Home runtime parser', () => {
                 ? home.training.week.data.summary
                 : {}),
               routines: { Push: 2, Pull: 1 },
-              muscleGroups: { Pecho: 18, Tríceps: 12 },
             },
           },
         },
@@ -111,10 +109,11 @@ describe('Mobile Home runtime parser', () => {
     expect(parseMobileHomeResponse(expanded)).toEqual(expanded);
   });
 
-  it('ignores the last date of each muscle group the server still sends (#888): Inicio does not use it and it never costs the week', () => {
+  it('ignores what the server still sends per muscle group (#888): Inicio does not use it and it never costs the week', () => {
     const data = home.training.week.status === 'ok' ? home.training.week.data : null;
-    for (const muscleLastDates of [{ since: '2026-08-03', groups: [{ group: 'pecho', lastDate: '2026-09-20' }] }, null, 'x']) {
-      const read = parseMobileHomeResponse({ ...home, training: { ...home.training, week: { status: 'ok', data: { ...data, muscleLastDates } } } })?.training.week;
+    for (const perGroup of [{ since: '2026-08-03', groups: [{ group: 'pecho', lastDate: '2026-09-20' }] }, { Pecho: 18 }, null, 'x']) {
+      const read = parseMobileHomeResponse({ ...home, training: { ...home.training, week: { status: 'ok',
+        data: { ...data, summary: { ...data?.summary, muscleGroups: perGroup }, muscleLastDates: perGroup } } } })?.training.week;
       expect(read).toEqual({ status: 'ok', data });
     }
   });
