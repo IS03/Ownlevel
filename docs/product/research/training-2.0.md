@@ -14,6 +14,7 @@ El PO adelantó Entrenamiento 2.0 mientras F2, F3 y F4.3 esperan el iPhone. Este
 | P1.2b, idea 5: Preparar sesión | Integrado en main, [#880](https://github.com/IS03/Ownlevel/pull/880). Se abre desde cada rutina |
 | P1.2b, idea 6: calculadora de discos y calentamiento | Integrado en main, [#881](https://github.com/IS03/Ownlevel/pull/881) |
 | P2, ideas 7 + 12: rango de repeticiones y paso mínimo de carga | [Estudio previo](../specs/training-p2-rep-range-load-step.md) del 24/12/2026; el PO eligió la alternativa B. Etapa 1 (paso por ejercicio, en el dispositivo) en main, [#914](https://github.com/IS03/Ownlevel/pull/914), sin QA física. Etapa 2 (rango) espera su decisión tras usar la etapa 1 |
+| P2, ideas 8 + 9 + 11: series por grupo, Tu semana y objetivo semanal | **Estudio hecho, implementación sin autorizar** ([estudio](../specs/training-p2-tu-semana.md)). Recomienda ampliar Progreso › Músculos, solo Mobile y sin migración. Espera cuatro decisiones del PO |
 | Resto de P2 y P3 | Sin autorizar |
 
 P1 queda implementado. Sin migraciones, build ni QA física; el único cambio de servidor es el campo de #879. Qué mirar en el iPhone está en [#805](https://github.com/IS03/Ownlevel/issues/805).
