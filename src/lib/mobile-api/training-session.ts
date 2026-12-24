@@ -3,6 +3,7 @@ import { validateCompletedSessionCorrection, validateSessionMetadata, validateWo
 import { MobileApiValidationError } from "./auth";
 import type { MobileReadResult, MobileRoutineColorKey, MobileTrainingMuscleGroup } from "./contracts";
 import type { SessionLoadPatterns } from "./training-load-pattern-contract";
+import type { SessionRecordReference } from "./training-record-reference";
 import { parseMobileIdempotencyKey, parseMobileTrainingExerciseMutation, parseMobileTrainingId } from "./training";
 
 export type SessionSetDto = {
@@ -80,6 +81,8 @@ export type SessionDetailDto = {
   quickHistory: MobileReadResult<Record<string, QuickSessionHistoryDto[]>>;
   /** #537 · Only with `loadPatterns=1`: older clients validate exact keys and never receive it. */
   loadPatterns?: SessionLoadPatterns;
+  /** #931 · Only with `recordReference=1`, for the same reason. */
+  recordReference?: SessionRecordReference;
 };
 export type SessionExerciseSyncDto =
   | { status: "active"; updatedAt: string; payload: SessionExercisePayloadDto }
@@ -238,7 +241,7 @@ export function sessionExerciseDto(exercise: WorkoutSessionExerciseDetail, routi
   };
 }
 export function sessionDetailDto(detail: WorkoutSessionDetail, quickHistory: SessionDetailDto["quickHistory"], routineAdditions = false,
-  loadPatterns?: SessionLoadPatterns, setKinds = false): SessionDetailDto {
+  loadPatterns?: SessionLoadPatterns, setKinds = false, recordReference?: SessionRecordReference): SessionDetailDto {
   const s = detail.session;
   return {
     session: {
@@ -254,6 +257,7 @@ export function sessionDetailDto(detail: WorkoutSessionDetail, quickHistory: Ses
     },
     exercises: detail.exercises.map(exercise => sessionExerciseDto(exercise, routineAdditions, setKinds)), quickHistory,
     ...(loadPatterns ? { loadPatterns } : {}),
+    ...(recordReference ? { recordReference } : {}),
   };
 }
 

@@ -13,7 +13,7 @@ export async function GET(request: NextRequest, { params }: Context) {
   const { sessionId } = await params;
   return sessionReadResponse(request, route, (context, performance) => readMobileSession(sessionId, context, performance,
     request.nextUrl.searchParams.get("routineAdditions") === "1", request.nextUrl.searchParams.get("loadPatterns") === "1",
-    request.nextUrl.searchParams.get("setKinds") === "1"));
+    request.nextUrl.searchParams.get("setKinds") === "1", request.nextUrl.searchParams.get("recordReference") === "1"));
 }
 export async function DELETE(request: NextRequest, { params }: Context) {
   const { sessionId } = await params;

@@ -2,10 +2,12 @@ import "server-only";
 import {
   getTrainingHistoryDirectory, getWorkoutSessionDetail, listCompletedSessionHistory, listRecentRobustExerciseHistoryByExercise,
   listRobustExerciseHistory, listCompleteRobustExerciseHistory, listCompletedSetsByDay, listCompletedSessionsOnDays, listLoadPatternHistory,
+  listTrainingRecordHistory,
   type RobustExerciseHistoryItem,
 } from "../phase2/training-robust";
 import { detectLoadPattern, RECENT_DAYS } from "../training/load-pattern";
 import type { SessionLoadPatterns } from "./training-load-pattern-contract";
+import { recordReferenceData, type SessionRecordReference } from "./training-record-reference";
 import { listExercises } from "../phase2/training";
 import { buildTrainingHistoryExerciseDetail, sortTrainingHistoryExercises, type TrainingHistoryExerciseSession } from "../phase2/training-history";
 import type { ExerciseReportSession } from "../phase2/exercise-insights";
@@ -60,10 +62,12 @@ function mutationError(error: { code?: string; message?: string }): never {
   throw new Error("Active session database operation unavailable", { cause: error });
 }
 export async function readMobileSession(id: unknown, context: MobileSupabaseAuthenticatedContext, performance: RequestPerformanceContext, routineAdditions = false, loadPatterns = false,
-  setKinds = false) {
+  setKinds = false, recordReference = false) {
   const sessionId = parseMobileTrainingId(id, "La sesión");
   const detail = await getWorkoutSessionDetail(sessionId, auth(context, performance));
   if (!detail) throw new MobileApiNotFoundError();
+  // Next to the quick history, never after it.
+  const reference = recordReference ? readRecordReference(detail, context, performance) : undefined;
   const history = detail.session.status === "in_progress" ? await resilientRead({
     route: "/api/mobile/v1/training/sessions/[sessionId]", operation: "mobile.training.session.quick-history", layer: "database", ...performance,
   }, async () => {
@@ -80,7 +84,26 @@ export async function readMobileSession(id: unknown, context: MobileSupabaseAuth
   // #537: only clients that ask for it (`loadPatterns=1`) get the key; installed parsers validate exact keys.
   const patterns = loadPatterns ? await readLoadPatterns(detail, context, performance) : undefined;
   // #537: `setKinds=1` adds each set's kind (warm-up or working set); the sets were read with it, in the same query.
-  return sessionDetailDto(detail, history, routineAdditions, patterns, setKinds);
+  return sessionDetailDto(detail, history, routineAdditions, patterns, setKinds, await reference);
+}
+
+/** The trophy is an extra: past this, the session opens without it. */
+export const RECORD_REFERENCE_TIMEOUT_MS = 2_000;
+/**
+ * #931 · What the exercises of an active session compare against for a record: everything completed up to its day, this
+ * session left out because it is not completed. Its own resilient read with a time limit, so it never holds the session.
+ */
+async function readRecordReference(detail: NonNullable<Awaited<ReturnType<typeof getWorkoutSessionDetail>>>, context: MobileSupabaseAuthenticatedContext,
+  performance: RequestPerformanceContext): Promise<SessionRecordReference> {
+  const ids = detail.exercises.map(exercise => exercise.exercise_id);
+  if (detail.session.status !== "in_progress" || !ids.length) return { status: "ok", data: {} };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error("Record reference timed out")), RECORD_REFERENCE_TIMEOUT_MS); });
+  const read = await resilientRead({
+    route: "/api/mobile/v1/training/sessions/[sessionId]", operation: "mobile.training.session.record-reference", layer: "database", ...performance,
+  }, async () => recordReferenceData(ids, await Promise.race([listTrainingRecordHistory(auth(context, performance), daysBefore(detail.logDate, -1)), limit])));
+  clearTimeout(timer);
+  return read;
 }
 
 const daysBefore = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);

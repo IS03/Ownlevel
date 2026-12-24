@@ -381,7 +381,9 @@ export class ActiveSessionController {
     }
     this.networkReady = true;
     this.orderNeedsCheck = false;
-    const detail = result.data;
+    // The earlier marks do not change while training: a refresh that could not read them keeps the ones already here.
+    const marks = this.snapshot.detail?.recordReference;
+    const detail = marks?.status === 'ok' && result.data.recordReference?.status !== 'ok' ? { ...result.data, recordReference: marks } : result.data;
     if (!this.snapshot.summaryReady) {
       try { this.update({ summary: (await this.repository.readSummary()) ?? { energyLevel: detail.session.metadata.energyLevel,
         performanceLevel: detail.session.metadata.performanceLevel, painLevel: detail.session.metadata.painLevel, notes: detail.session.metadata.notes ?? '' }, summaryReady: true }); }
