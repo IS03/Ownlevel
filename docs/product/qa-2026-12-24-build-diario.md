@@ -19,16 +19,35 @@ Build OWNLEVEL Diario (Release) instalada en el iPhone del PO con main `58be1af`
 | 13 | [#895](https://github.com/IS03/Ownlevel/issues/895) | Gusto fuerte | Ajustes › Inicio | «Muy compleja de entender». | «Dale así»: nombre + interruptor y «Ordenar» con arrastre; «Ahora» dentro de Entrenamiento; Métricas con nombres; un interruptor de Modo privado; «Balance estimado» a Ajustes › Nutrición; ayudas de una línea; «Restablecer Inicio» al final. |
 | 14 | [#896](https://github.com/IS03/Ownlevel/issues/896) | Gusto fuerte | Ajustes › Integraciones | «Muy fea y poco intuitiva». | «Dale así»: grupos por área con ícono + nombre, tocar copia el enlace, una línea de aviso arriba, «Cómo usarlo en Atajos» en hoja, seguridad en una nota al pie; mismos deep links. |
 
+## Estado — 24/12/2026
+
+**Los 14 puntos están en main**, solo Mobile, sin migraciones ni cambios de servidor. Falta la aceptación física de todos: qué probar está en [#805](https://github.com/IS03/Ownlevel/issues/805), para la próxima build Diario.
+
+| PR | Puntos | main |
+| --- | --- | --- |
+| [#899](https://github.com/IS03/Ownlevel/pull/899) | 2, 3, 6, 8, 10 | `05120f90` |
+| [#900](https://github.com/IS03/Ownlevel/pull/900) | 12 | `9682d0ff` |
+| [#901](https://github.com/IS03/Ownlevel/pull/901) | 1 | `24ba69c2` |
+| [#902](https://github.com/IS03/Ownlevel/pull/902) | 4, 5, 7 | `7d75c732` |
+| [#903](https://github.com/IS03/Ownlevel/pull/903) | 9 | `aa060c19` |
+| [#904](https://github.com/IS03/Ownlevel/pull/904) | 11 | `789efc86` |
+| [#905](https://github.com/IS03/Ownlevel/pull/905) | 13 | `fd445d5e` |
+| [#906](https://github.com/IS03/Ownlevel/pull/906) | 14 | `f9d8488a` |
+
+El mismo día, por decisión del PO, salieron también «Te toca», la rotación y la progresión automática ([#907](https://github.com/IS03/Ownlevel/issues/907), [#908](https://github.com/IS03/Ownlevel/pull/908), main `e5caa39f`).
+
+Queda anotado, fuera de estos puntos: en Historial › Día, «Diferencia al objetivo» tiene el mismo problema que tenía Balance cuando no hay comidas.
+
 ## Orden de ejecución
 
 1. Bugs visuales: 2, 3, 6, 8, 10, 12.
 2. Ajustes de pantallas: 1, 4, 5 + 7 (juntos), 9, 11.
 3. Ajustes: 13, 14.
 
-Todo es Mobile, sin migraciones. El 12 puede tocar el servidor si el balance sale de ahí (cambio aditivo, sin romper la Web). El 6 no toca el servidor.
+Todo es Mobile, sin migraciones. El 12 se resolvió solo en Mobile. El 6 no toca el servidor.
 
 ## Efectos sobre decisiones anteriores
 
-- D1 de P1.1 («Para hoy» unificado, [#872](https://github.com/IS03/Ownlevel/pull/872)) queda revertida por el punto 1; anotarlo en [training-2.0.md](research/training-2.0.md) al implementarlo.
-- La idea 1 de Inicio 2.0 (agua bajo proteína, [#862](https://github.com/IS03/Ownlevel/pull/862)) se retira por los puntos 5 y 7; anotarlo en [home-2.0.md](research/home-2.0.md) al implementarlo.
+- D1 de P1.1 («Para hoy» unificado, [#872](https://github.com/IS03/Ownlevel/pull/872)) queda revertida por el punto 1; anotado en [training-2.0.md](research/training-2.0.md).
+- La idea 1 de Inicio 2.0 (agua bajo proteína, [#862](https://github.com/IS03/Ownlevel/pull/862)) se retira por los puntos 5 y 7; anotado en [home-2.0.md](research/home-2.0.md).
 - Días desde el último estímulo ([#879](https://github.com/IS03/Ownlevel/pull/879)) deja de mostrarse en Inicio; el campo de `/home` sigue en producción sin uso.
