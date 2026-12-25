@@ -2,9 +2,9 @@
 
 14/12/2026. Base del informe b1e20b0; revisión de Dirección en 63e2f78 (cambio documental respecto de la base). Estado: **dirección de producto futura aprobada por el PO el 14/12/2026; sin prioridad, fase asignada ni implementación autorizada**.
 
-## Estado al 24/12/2026
+## Estado al 25/12/2026
 
-Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10) y el buscador común del bloque 2 (idea 2) están integrados en main, con QA física pendiente. «Para vos» (1, 17), buscar en el historial (18) y los bloques 3 y 4 siguen sin autorizar.**
+Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10), el buscador común del bloque 2 (idea 2) y copiar un momento o un día (idea 4) están integrados en main, con QA física pendiente. «Para vos» (1, 17), buscar en el historial (18), el bloque 3 y el plan del día (8) siguen sin autorizar.**
 
 El estudio leyó el código y corrige estas notas del 14/12, que quedan abajo como antecedente:
 

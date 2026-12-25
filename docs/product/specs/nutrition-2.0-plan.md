@@ -1,6 +1,6 @@
 # Nutrición 2.0: plan en cuatro bloques
 
-Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1 y buscador común del bloque 2 integrados el 24/12/2026, falta su QA física; «Para vos» y los bloques 3 y 4, sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
+Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1, buscador común del bloque 2 y «Copiar momento o día» del bloque 4 integrados el 24/12 y el 25/12/2026, falta su QA física; «Para vos», el bloque 3 y el plan del día, sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
 
 Lo que se afirma sobre el estado actual se leyó en el código y en las migraciones del repo. No se consultaron datos de producción ni se probó en el dispositivo. Los ejemplos son ficticios.
 
@@ -200,6 +200,13 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 ## Bloque 4. Plan del día y copiar (8, 4; 9 después)
 
+**Estado al 25/12/2026: entrega 1 integrada, entrega 2 pendiente de autorización.** El PO eligió B4-1 a (primero copiar) el 24/12.
+
+- **Servidor** ([#952](https://github.com/IS03/Ownlevel/issues/952), [PR #953](https://github.com/IS03/Ownlevel/pull/953), `4ee5ee1d`): `mobile_copy_meals` y `mobile_undo_meal_copy`, todo o nada, idempotentes y con recibo. Migración `nutrition_meal_copy_expand` aplicada en producción (historial de 94 a 95, sin cambiar datos). Reversión: `supabase/rollbacks/nutrition_meal_copy_expand.sql`.
+- **Mobile** ([#954](https://github.com/IS03/Ownlevel/issues/954), [PR #955](https://github.com/IS03/Ownlevel/pull/955), `f6fb514a`): «Copiar a…» en cada momento y en el menú del día, con un solo Deshacer.
+- **Se definió al construir:** hasta 50 comidas por copia. Una comida sin calorías no se copia y se avisa, porque la base exige calorías mayores a cero. En un día pasado la hora se elige por momento. Copiar al mismo día se aclara, sin bloquear. Una comida nacida de un suplemento se copia como comida, sin registrar otra toma.
+- **Sin empezar:** el plan del día (B4-2, B4-3 y B4-4). No hay tabla ni migración preparadas.
+
 **Problema.** Quien repite comidas carga lo mismo todos los días, de a una. Y no hay forma de anotar lo que piensa comer sin que cuente como comido.
 
 **Valor.** Repetir un almuerzo o un día en pocos toques, y ver cómo cerraría el día antes de comer.
@@ -226,8 +233,8 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 | Existe | Falta |
 |---|---|
-| «Repetir» una comida en Mobile y copiar una a hoy en Web | Copiar varias en una sola operación |
-| Suplementos registra de 1 a 20 tomas juntas, con Deshacer grupal: buen modelo | Lo mismo para comidas |
+| «Repetir» una comida en Mobile, copiar una a hoy en Web y copiar varias en una sola operación | — |
+| Suplementos y comidas registran en grupo, con un solo Deshacer | Lo mismo para «Lo comí» |
 | `nutrition_events.planned`, que es contexto importado | Una entidad de plan. No conviene reusar esa |
 
 **Por qué un plan aparte (D3).** Casi todas las lecturas de comidas filtran solo por «no borrada»: totales, Inicio, informes, calendario, Insights, sugerencias, recordatorios y ChatGPT. Un estado «prevista» dentro de `meal_entries` exigiría cambiarlas todas, y una app vieja lo sumaría como comido. El repo ya tuvo una columna de estado ahí y la quitó.
@@ -272,8 +279,8 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 | 3 | Porciones en guardadas | Sí |
 | 4 | Peso cocido | Sí, junto con la 3 |
 | 5 | Medidas caseras | Sí |
-| 6 | Copiar momento o día | Sí |
-| 7 | Plan del día y «Lo comí» | Sí |
+| 6 | Copiar momento o día (integrada) | Sí, aplicada |
+| 7 | Plan del día y «Lo comí» (sin autorizar) | Sí |
 | Aparte | «Para vos»; guardar varias como una; días tipo | Sí; a definir; sí |
 
 Cada una lleva su propio encargo, issue y PR. Las que migran siguen EXPAND → ADOPT → OBSERVE → CONTRACT y necesitan autorización para producción.
