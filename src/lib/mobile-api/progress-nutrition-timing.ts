@@ -46,7 +46,7 @@ export async function readMealRows(context: MobileSupabaseAuthenticatedContext, 
     for (const meal of data as unknown as Meal[]) {
       if (meal.user_id !== context.userId || meal.day_logs?.user_id !== context.userId || meal.day_logs.log_date < range.start || meal.day_logs.log_date > range.end) throw new Error("Invalid nutrition timing ownership/range");
       if (meal.deleted_at !== null || meal.entry_kind === "legacy_daily_summary") continue;
-      rows.push({ logDate: meal.day_logs.log_date, mealLabel: meal.meal_label ?? null, band: nutritionMealTimed(meal) ? bandOf(meal.consumed_at!) : null,
+      rows.push({ logDate: meal.day_logs.log_date, mealLabel: meal.meal_label ?? null, band: nutritionMealTimed(meal, meal.day_logs.log_date) ? bandOf(meal.consumed_at!) : null,
         kcal: nutrient(meal.final_calories), proteinG: nutrient(meal.final_protein_g), carbsG: nutrient(meal.final_carbs_g), fatG: nutrient(meal.final_fat_g) });
     }
   }

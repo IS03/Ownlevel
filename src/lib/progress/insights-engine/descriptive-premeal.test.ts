@@ -28,12 +28,12 @@ it('crosses midnight using real Córdoba dates, preserves legacy carbs scope, ex
  const old=unknown.snapshot.days.flatMap(d=>d.sessions).find(r=>r.sessionId===session.id)!;
  expect(old.context.carbsPre3h).toEqual({value:0,state:'recorded'});expect(old.context.preStart!.lastExplicitMeal).toMatchObject({hours:2,untimedInScope:true});
 });
-it('takes the loading time of a meal loaded «now» as its time (product decision 18/11)',()=>{
- const s=descriptivePreMealFixture();s.meals[1]!.consumedAtSource='registration_now';s.meals[1]!.rawInput=null;
+it.each(['registration_now','default_clock'])('takes the loading time of a meal loaded that day (%s) as its time (product decision 18/11)',source=>{
+ const s=descriptivePreMealFixture();s.meals[1]!.consumedAtSource=source;s.meals[1]!.rawInput=null;
  const row=run(s).full.sessionRows.find(r=>r.id===s.sessions[1]!.id)!;expect(row.preMeal.calories.value).not.toBeNull();expect(row.preMeal.lastMeal.value).not.toBeNull();
 });
-it.each(['default_clock',null])('never substitutes %s provenance for an explicit consumption time',source=>{
- const s=descriptivePreMealFixture();s.meals[1]!.consumedAtSource=source;s.meals[1]!.rawInput=source===null?'{}':null;
+it.each(['default_clock',null])('never substitutes %s provenance (loaded another day, or nobody said) for an explicit consumption time',source=>{
+ const s=descriptivePreMealFixture();s.meals[1]!.consumedAtSource=source;s.meals[1]!.rawInput=source===null?'{}':null;if(source)s.meals[1]!.consumedAt=new Date(Date.parse(s.meals[1]!.consumedAt!)+86_400_000).toISOString();
  const row=run(s).full.sessionRows.find(r=>r.id===s.sessions[1]!.id)!;expect(row.preMeal.calories.value).toBeNull();expect(row.preMeal.carbs.value).toBeNull();expect(row.preMeal.lastMeal.value).toBeNull();
 });
 it('keeps explicit zero, missing nutrients, constant exposures and no known last meal different',()=>{

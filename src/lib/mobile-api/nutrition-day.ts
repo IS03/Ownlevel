@@ -28,8 +28,8 @@ function nutritionData(raw: unknown, date: string): NutritionDayData | undefined
     id: m.id, title: m.title, description: m.description,
     calories: m.final_calories, proteinG: m.final_protein_g, carbsG: m.final_carbs_g, fatG: m.final_fat_g,
     consumedAt: m.consumed_at, updatedAt: m.updated_at,
-    timeKnown: nutritionMealTimeSource(m) === "explicit", timeSource: nutritionMealTimeSource(m),
-    automaticMealLabel: m.source_type === 'chatgpt' ? nutritionAutomaticMealLabel(m) : null,
+    timeKnown: nutritionMealTimeSource(m, date) === "explicit", timeSource: nutritionMealTimeSource(m, date),
+    automaticMealLabel: m.source_type === 'chatgpt' ? nutritionAutomaticMealLabel(m, date) : null,
     entryKind: m.entry_kind,
     sourceType: m.source_type, precision: m.precision_level, mealLabel: m.meal_label,
   }));

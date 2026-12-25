@@ -2,7 +2,11 @@
  * The one rule for a meal's time, for Insights, the nutrition day, «Cuándo comés», Explorar and the Web history.
  * Pure: no server, Supabase or React.
  */
+import { cordobaDateOf } from "../phase2/cordoba-date";
+
 export type MealTimeFacts = {
+  /** The day the meal belongs to (its day log), YYYY-MM-DD. */
+  date: string | null;
   consumedAt: string | null;
   /** Who set the time, recorded when it was written. Null: nobody can tell. */
   consumedAtSource: string | null;
@@ -25,12 +29,15 @@ export const instantMs = (value: string | null | undefined): number | null => {
  *
  * Product decision (18/11/2026): a meal loaded «now» (ChatGPT or any client that stamps the loading time) was eaten when it was
  * loaded. That time is the meal's time, the same as a declared one: a person who loads when they eat must not lose the meal from
- * «3 h antes» or «última comida». A time the clock filled in without that statement (`default_clock`) stays unknown.
+ * «3 h antes» or «última comida».
+ *
+ * The same holds without that statement (`default_clock`: Web, or an app that sent no time) while the clock falls on the meal's own
+ * day (24/12/2026). A meal loaded for another day has the time of loading it, not of eating it: only that one has no time.
  */
 export function mealTimeEvidence(meal: MealTimeFacts): MealTimeEvidence {
   if (meal.entryKind !== "meal" || instantMs(meal.consumedAt) === null) return "unknown";
   if (meal.consumedAtSource === "user_declared" || meal.consumedAtSource === "imported" || meal.consumedAtSource === "registration_now") return "explicit";
-  if (meal.consumedAtSource === "default_clock") return "unknown";
+  if (meal.consumedAtSource === "default_clock") return cordobaDateOf(instantMs(meal.consumedAt)!) === meal.date ? "explicit" : "unknown";
   if (typeof meal.rawInput !== "string") return "unverified";
   let facts: unknown;
   try { facts = JSON.parse(meal.rawInput); } catch { return "unverified"; }
@@ -50,11 +57,11 @@ const text = (value: unknown) => typeof value === "string" ? value : null;
 /**
  * How a stored meal's time is shown (#308): stated or unproven (`explicit`), the instant of a meal registered as eaten now
  * (`registration`) or no time (`unknown`). Insights demands proof before computing with a time; a screen does not hide a time a
- * client sent without saying who chose it (a time picked on the Web). A time the clock filled in is no time for anybody.
+ * client sent without saying who chose it (a time picked on the Web). `date` is the day the meal belongs to.
  */
 export type NutritionMealTimeSource = "explicit" | "registration" | "unknown";
-export function nutritionMealTimeSource(row: MealTimeRow): NutritionMealTimeSource {
-  const evidence = mealTimeEvidence({ consumedAt: text(row.consumed_at), consumedAtSource: text(row.consumed_at_source), rawInput: row.raw_input,
+export function nutritionMealTimeSource(row: MealTimeRow, date: string | null): NutritionMealTimeSource {
+  const evidence = mealTimeEvidence({ date, consumedAt: text(row.consumed_at), consumedAtSource: text(row.consumed_at_source), rawInput: row.raw_input,
     entryKind: text(row.entry_kind), sourceType: text(row.source_type), importRunId: text(row.import_run_id) });
   if (evidence === "unknown") return "unknown";
   if (evidence === "explicit" && row.consumed_at_source !== "user_declared" && typeof row.raw_input === "string") {
@@ -63,12 +70,12 @@ export function nutritionMealTimeSource(row: MealTimeRow): NutritionMealTimeSour
   return "explicit";
 }
 /** The meal has a usable time: a registration instant is the meal's time (product decision 18/11/2026). */
-export const nutritionMealTimed = (row: MealTimeRow): boolean => nutritionMealTimeSource(row) !== "unknown";
+export const nutritionMealTimed = (row: MealTimeRow, date: string | null): boolean => nutritionMealTimeSource(row, date) !== "unknown";
 
 /** A derived server reading, separate from the user's declared meal_label. Unknown times stay unknown. */
-export function nutritionAutomaticMealLabel(row: MealTimeRow & { meal_label?: unknown }) {
+export function nutritionAutomaticMealLabel(row: MealTimeRow & { meal_label?: unknown }, date: string | null) {
   const instant = instantMs(text(row.consumed_at));
-  if (row.meal_label != null || instant === null || !nutritionMealTimed(row)) return null;
+  if (row.meal_label != null || instant === null || !nutritionMealTimed(row, date)) return null;
   // Córdoba's effective clock, including UTC/local midnight. No dependency on the reader's clock or timezone.
   const hour = new Date(instant - 3 * 3_600_000).getUTCHours();
   return hour >= 5 && hour < 11 ? 'breakfast' : hour >= 11 && hour < 15 ? 'lunch'

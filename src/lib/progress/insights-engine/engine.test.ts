@@ -123,14 +123,14 @@ describe("contexto y exposiciones", () => {
     expect(carbs.values.get(dateAt(3))).toBe(0); expect(carbs.values.has(dateAt(2))).toBe(false); expect(carbs.exclusions.no_active_meals).toBeGreaterThan(0);
   });
   it("admits a meal time only with a positive marker: distinct timestamps prove nothing", () => {
-    const base = { consumedAtSource: null, consumedAt: "2026-01-02T16:00:00.000Z", createdAt: "2026-01-02T20:00:00.000Z", rawInput: null as unknown, entryKind: "meal", sourceType: "sheet_import", importRunId: "run" };
+    const base = { date: "2026-01-02", consumedAtSource: null, consumedAt: "2026-01-02T16:00:00.000Z", createdAt: "2026-01-02T20:00:00.000Z", rawInput: null as unknown, entryKind: "meal", sourceType: "sheet_import", importRunId: "run" };
     expect(mealTimeEvidence(base)).toBe("unverified");
     expect(mealTimeEvidence({ ...base, rawInput: PROVEN })).toBe("explicit");
     for (const rawInput of ["not json", "{}", "[1]", '"x"', "null", '{"timeSource":"registration"}', '{"originalTimeKnown":"true"}', '{"originalTimeKnown":true,"timeSource":"registration"}', { originalTimeKnown: true }]) {
       expect(mealTimeEvidence({ ...base, rawInput }), JSON.stringify(rawInput)).toBe("unverified");
     }
     // A screen still shows a time nobody vouched for; the engine does not compute with it.
-    expect(nutritionMealTimeSource({ consumed_at: base.consumedAt, consumed_at_source: null, raw_input: null, entry_kind: "meal" })).toBe("explicit");
+    expect(nutritionMealTimeSource({ consumed_at: base.consumedAt, consumed_at_source: null, raw_input: null, entry_kind: "meal" }, base.date)).toBe("explicit");
     // A loading time is the meal's time (product decision 18/11/2026).
     expect(mealTimeEvidence({ ...base, rawInput: REGISTRATION })).toBe("explicit");
     expect(mealTimeEvidence({ ...base, rawInput: '{"originalTimeKnown":false}' })).toBe("unknown");
@@ -139,30 +139,32 @@ describe("contexto y exposiciones", () => {
   });
   it("reads the recorded source first: only a statement or an import counts as a known time", () => {
     const fromImport = { sourceType: "sheet_import", importRunId: "run" };
-    const row = (consumedAtSource: string | null, rawInput: unknown = null, origin: { sourceType: string; importRunId: string | null } = fromImport) => mealTimeEvidence({ consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource, rawInput, entryKind: "meal", ...origin });
+    const row = (consumedAtSource: string | null, rawInput: unknown = null, origin: { sourceType: string; importRunId: string | null } = fromImport, date = "2026-01-02") => mealTimeEvidence({ date, consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource, rawInput, entryKind: "meal", ...origin });
     expect(row("user_declared")).toBe("explicit");
     expect(row("imported")).toBe("explicit");
     expect(row("registration_now")).toBe("explicit");
-    expect(row("default_clock")).toBe("unknown");
-    // A clock stays a clock, whatever an old marker says; an older row falls back to its marker.
-    expect(row("default_clock", PROVEN)).toBe("unknown");
+    // The clock on the meal's own day is its time; loaded for another day it is not, whatever an old marker says.
+    expect(row("default_clock")).toBe("explicit");
+    expect(row("default_clock", null, fromImport, "2026-01-01")).toBe("unknown");
+    expect(row("default_clock", PROVEN, fromImport, "2026-01-01")).toBe("unknown");
     expect(row(null)).toBe("unverified");
     expect(row(null, PROVEN)).toBe("explicit");
     expect(row(null, PROVEN, { sourceType: "manual", importRunId: null })).toBe("unverified");
     expect(row(null, REGISTRATION)).toBe("explicit");
-    expect(mealTimeEvidence({ consumedAt: "not a time", consumedAtSource: "user_declared", rawInput: null, entryKind: "meal", ...fromImport })).toBe("unknown");
-    expect(mealTimeEvidence({ consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource: "user_declared", rawInput: null, entryKind: "legacy_daily_summary", ...fromImport })).toBe("unknown");
+    expect(mealTimeEvidence({ date: "2026-01-02", consumedAt: "not a time", consumedAtSource: "user_declared", rawInput: null, entryKind: "meal", ...fromImport })).toBe("unknown");
+    expect(mealTimeEvidence({ date: "2026-01-02", consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource: "user_declared", rawInput: null, entryKind: "legacy_daily_summary", ...fromImport })).toBe("unknown");
   });
-  it("counts a declared meal in the window and keeps a clock meal out of it, without zero", () => {
+  it("counts a declared meal and one loaded that day; a clock from another day stays out of the window, without zero", () => {
     const d = dateAt(1);
     const carbs = (over: Partial<InsightsSource["meals"][number]>) => buildInsightsReadModel(history(oscillating(3), { meals: [meal({ id: "m", date: d, rawInput: null, carbsG: 70, ...over })] }), { today: "2027-01-01", permutations: 19 })
       .facts.days.find(day => day.date === d)!.sessions[0]!.context.carbsPre3h;
     expect(carbs({ consumedAtSource: "user_declared" })).toEqual({ value: 70, state: "recorded" });
-    expect(carbs({ consumedAtSource: "default_clock" })).toEqual({ value: null, state: "untimed_meal_in_scope" });
+    expect(carbs({ consumedAtSource: "default_clock" })).toEqual({ value: 70, state: "recorded" });
+    expect(carbs({ consumedAtSource: "default_clock", consumedAt: `${dateAt(2)}T16:00:00.000Z` })).toEqual({ value: null, state: "untimed_meal_in_scope" });
     expect(carbs({ consumedAtSource: null })).toEqual({ value: null, state: "unverified_meal_time_in_scope" });
   });
   it("believes the positive marker only on a row an import run wrote: a token can write that text on its own rows", () => {
-    const row = { consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource: null, rawInput: PROVEN, entryKind: "meal" };
+    const row = { date: "2026-01-02", consumedAt: "2026-01-02T16:00:00.000Z", consumedAtSource: null, rawInput: PROVEN, entryKind: "meal" };
     expect(mealTimeEvidence({ ...row, sourceType: "sheet_import", importRunId: "run" })).toBe("explicit");
     expect(mealTimeEvidence({ ...row, sourceType: "manual", importRunId: null })).toBe("unverified");
     expect(mealTimeEvidence({ ...row, sourceType: "chatgpt", importRunId: null })).toBe("unverified");
