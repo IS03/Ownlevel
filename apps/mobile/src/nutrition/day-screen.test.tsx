@@ -972,16 +972,19 @@ describe('Native Nutrition day', () => {
       expect(mockRequest).not.toHaveBeenCalled();
       view.unmount();
     });
-    it('food.log without saved opens the add choices, back on today', async () => {
+    it('food.log without saved opens «Agregar», back on today', async () => {
       mockParams = { date: '2026-09-28' };
       const view = render(element());
       await waitFor(() => expect(mockRead.mock.calls.some(([o]) => o.path === '/api/mobile/v1/nutrition/days/2026-09-28')).toBe(true));
       food();
-      await waitFor(() => expect(choices).toHaveBeenCalledTimes(1));
+      const sheet = await view.findByTestId('add-search');
       await completed();
-      expect(await view.findByText('Hoy')).toBeTruthy();
-      // «A mano» from those choices is a new meal for today, not for the day that was on screen.
-      act(() => choices.mock.calls[0][1](1));
+      expect(within(sheet).getByLabelText('Destino: Hoy')).toBeTruthy();
+      expect(choices).not.toHaveBeenCalled();
+      // «A mano» from there is a new meal for today, not for the day that was on screen, and waits for the sheet to leave.
+      fireEvent.press(within(sheet).getByText('A mano'));
+      expect(view.queryByLabelText('Calorías')).toBeNull();
+      act(() => { fireEvent(view.UNSAFE_getAllByType(Modal).find(m => m.props.testID === 'add-search-modal')!, 'dismiss'); });
       expect(await view.findByLabelText('Calorías')).toBeTruthy();
       expect(mockRequest).not.toHaveBeenCalled();
     });

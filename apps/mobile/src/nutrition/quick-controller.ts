@@ -61,6 +61,12 @@ export class QuickController {
     this.update({ optionsLoading: false, optionsError: false, optionsReused: reused || this.fromDevice, open: true, date, draft: null, previousDraft: null, preview: null, previewLoading: false, message: null, errors: {}, truth: null, added: {}, inlineKey: null });
     if (option) this.choose(option); else if (!reused) void this.loadOptions();
   }
+  /** «Agregar» searches these options without opening Rápido: the same read, and the same rule to reuse a recent one. */
+  prepare() {
+    if (this.disposed || this.state.open || this.state.phase !== 'idle' || this.state.intent || this.busy) return;
+    this.previewGeneration++; this.update({ draft: null, previousDraft: null, preview: null, previewLoading: false, message: null });
+    if (!this.canReuseOptions()) void this.loadOptions();
+  }
   /** An inline "+" add the user closed the sheet on: it finishes in the background (the day shows it running). */
   private backgroundInline: string | null = null;
   close() {

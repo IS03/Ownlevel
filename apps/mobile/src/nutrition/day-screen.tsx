@@ -1,5 +1,6 @@
 import type { DayContextAction, DayContextField } from './day-details';
-import { NutritionAddMenu, showNutritionAddMenu } from './add-menu';
+import { NutritionAddMenu } from './add-menu';
+import { AddSearchSheet, type AddSearch } from './add-search-sheet';
 import { useMealNotice } from './use-meal-notice';
 import { NutritionToast, TodayPill } from './nutrition-toast';
 import { MealAddedNotice } from './meal-notice';
@@ -7,7 +8,7 @@ import { MealRecoveryPanel } from './meal-recovery-panel';
 import {useNutritionConfiguration} from './config-provider';
 import {useSavedController} from './use-saved-controller';
 import {SavedEditor} from './saved-editor';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { NutritionSupplements } from '@/supplements/nutrition-section';
@@ -41,6 +42,7 @@ import {subscribeMetricDefinitionsChanged} from '@/metrics/presentation-resource
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import { MealEditor } from './meal-editor';
 import { useQuickController } from './use-quick-controller';
+import { visibleQuickPins } from './quick-pins-controller';
 import { useQuickPinsController } from './use-quick-pins-controller';
 import { useFoodController } from './use-food-controller';
 import { FoodEditor } from './food-editor';
@@ -182,13 +184,23 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   const showToday = useCallback(() => { updateToday(); setSelected(null); }, [setSelected, updateToday]);
   const unfinished = useUnfinishedMeals({ userId, plate, meals, today });
   const { resume: resumeUnfinished } = unfinished;
+  const [search, setSearch] = useState<AddSearch | null>(null);
+  // The confirmation ended (registered, or closed keeping its attempt): the sheet that held it goes with it.
+  if (search?.confirming && !quick?.state.open) setSearch(null);
+  const pinsState = pins?.state;
+  const pinnedIds = useMemo(() => (pinsState ? visibleQuickPins(pinsState)?.ids : null) ?? [], [pinsState]);
+  const openSearch = useCallback((day: string) => {
+    if (!quick || !foods) return;
+    quick.controller.prepare(); void foods.controller.load();
+    setSearch({ date: day, confirming: false, leaving: null });
+  }, [foods, quick]);
   const openAdd = useCallback((entry: AddEntry) => {
     if (entry === 'resume') resumeUnfinished();
     else if (entry === 'manual') meals?.controller.open(today);
     else if (entry === 'food') foods?.controller.open(today);
     else if (entry === 'plate') plate?.controller.open(today);
-    else showNutritionAddMenu({ onManual: () => meals?.controller.open(today), onQuick: () => quick?.controller.open(today), onFood: () => foods?.controller.open(today), onPlate: () => plate?.controller.open(today) });
-  }, [foods, meals, plate, quick, resumeUnfinished, today]);
+    else openSearch(today);
+  }, [foods, meals, openSearch, plate, resumeUnfinished, today]);
   useNutritionHomeEntry({ add: params.add, editable: !!editable, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
   useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], (request, stillOn) => {
     if (!stillOn(date, today)) return 'done';
@@ -201,7 +213,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     const owners = [meals, writes, quick, foods, saved, config, plate];
     if (owners.some(owner => !owner || owner.state.phase === 'loading')) return 'wait';
     // A pending attempt keeps the day as it is, with its recovery visible; an open form is never replaced.
-    if (!editable || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
+    if (!editable || search || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
     // It waited past midnight: land on the day it was asked for and let the person add from there.
     if (request.date !== today) { setSelected(request.date); return 'done'; }
     showToday();
@@ -236,7 +248,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     <NutritionDayView key={`${userId}:${date}`} revision={revision} date={date} today={today}
       bottomClearance={showTodayControl ? todayPillHeight + spacing.sm : 0}
       onSelect={setSelected} onServerToday={setToday}
-      addControl={<NutritionAddMenu onManual={editable ? () => meals.controller.open(date) : undefined} onQuick={editable ? () => quick.controller.open(date) : undefined} onFood={editable ? () => foods.controller.open(date) : undefined} onPlate={editable ? () => plate.controller.open(date) : undefined} />}
+      addControl={<NutritionAddMenu onSearch={editable ? () => openSearch(date) : undefined} onManual={editable ? () => meals.controller.open(date) : undefined} onQuick={editable ? () => quick.controller.open(date) : undefined} onFood={editable ? () => foods.controller.open(date) : undefined} onPlate={editable ? () => plate.controller.open(date) : undefined} />}
       addChoices={statusBanners}
       highlightedMeal={mealNotice.notice?.meal.id} removal={{ removing: mealNotice.removing, removed: mealNotice.removed }}
       onConfigure={()=>router.push('/settings/stages')}
@@ -253,8 +265,11 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
       onMetric={editable ? metricEntry.open : undefined}
       onActivity={editable ? data => writes.controller.open('metrics', data) : undefined}
       onContext={editable ? (data, field) => { setContextField(field); writes.controller.open('context', data); } : undefined} />
-    {quick && !(foods?.state.open && foods.state.mode === 'register') ? <QuickEditor controller={quick.controller} state={quick.state} pins={pins ? { controller: pins.controller, state: pins.state } : null} externalLocked={!editable} onSaved={() => { quick.controller.close(); saved?.controller.open(); }}
+    {quick && !search?.confirming && !(foods?.state.open && foods.state.mode === 'register') ? <QuickEditor controller={quick.controller} state={quick.state} pins={pins ? { controller: pins.controller, state: pins.state } : null} externalLocked={!editable} onSaved={() => { quick.controller.close(); saved?.controller.open(); }}
       onEdit={option => { quick.controller.close(); void saved?.controller.openEdit(option.source.id); }} /> : null}
+    {search && quick && foods && meals && plate ? <AddSearchSheet search={search} onChange={setSearch} quick={quick} foods={foods} pinnedIds={pinnedIds}
+      methods={{ onManual: () => meals.controller.open(search.date), onQuick: () => quick.controller.open(search.date), onFood: () => foods.controller.open(search.date), onPlate: () => plate.controller.open(search.date) }}
+      onManual={title => meals.controller.openTitled(search.date, title)} /> : null}
     {foods && quick ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
     {plate ? <PlateEditor controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
     {saved?<SavedEditor controller={saved.controller} state={saved.state}/>:null}
