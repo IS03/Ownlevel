@@ -505,7 +505,7 @@ describe('Exercise charts read EXPAND', () => {
 
 describe('Progress nutrition timing read', () => {
   const path = 'progress/nutrition/timing?period=custom&from=2026-10-01&to=2026-10-05';
-  type Meal = { id: string; user_id: string; consumed_at: string | null; raw_input: string | null; entry_kind: string; deleted_at: string | null; final_calories: number | null; final_protein_g: number | null; day_logs: { user_id: string; log_date: string } };
+  type Meal = { id: string; user_id: string; consumed_at: string | null; raw_input: string | null; consumed_at_source?: string | null; entry_kind: string; deleted_at: string | null; final_calories: number | null; final_protein_g: number | null; day_logs: { user_id: string; log_date: string } };
   const meal = (id: string, time: string | null, kcal: number | null, protein: number | null, extra: Partial<Meal> = {}): Meal => ({ id, user_id: 'owner', consumed_at: time ? `2026-10-05T${time}:00-03:00` : null, raw_input: null, entry_kind: 'meal', deleted_at: null, final_calories: kcal, final_protein_g: protein, day_logs: { user_id: 'owner', log_date: '2026-10-05' }, ...extra });
   const get = async (suffix = '') => (await import('@/app/api/mobile/v1/progress/nutrition/timing/route')).GET(request(path + suffix));
   function repository(rows: Meal[], failed = false, owner = 'owner') {
@@ -544,6 +544,14 @@ describe('Progress nutrition timing read', () => {
       { ...dto.current, mealsWithTime: 99 }, { ...dto.current, kcal: 1 }, { ...dto.current, bands: [...dto.current.bands].reverse() },
       { ...dto.current, bands: dto.current.bands.map(b => ({ ...b, kcalShare: 1.2 })) },
     ]) expect(parseProgressNutritionTiming({ ...dto, current })).toBeUndefined();
+  });
+  it('leaves a time the clock filled in out of every band and keeps the registration instant', async () => {
+    repository([meal('a', '09:00', 100, 10, { consumed_at_source: 'user_declared' }), meal('b', '09:00', 200, 20, { consumed_at_source: 'default_clock' }),
+      meal('c', '20:00', 300, 30, { consumed_at_source: 'registration_now', raw_input: '{"originalTimeKnown":false,"timeSource":"registration"}' })]);
+    const { parseProgressNutritionTiming } = await import('./progress-contract');
+    const dto = await json(await get(), parseProgressNutritionTiming);
+    expect(dto.current).toMatchObject({ meals: 3, mealsWithTime: 2, kcal: 400, proteinG: 40 });
+    expect(dto.current.bands.map(b => b.kcal)).toEqual([100, 0, 0, 300]);
   });
   it('zero/unknown totals have null shares, and a failed read is unavailable rather than empty', async () => {
     repository([meal('a', '05:00', 0, null), meal('b', '20:00', null, 0)]);

@@ -18,7 +18,7 @@ import {
   parseDailyHistoryOrigin,
 } from "@/lib/history/daily-history-navigation";
 import type { MealEntry } from "@/lib/phase1/types";
-import { nutritionMealTimeSource } from "@/lib/mobile-api/nutrition-meal-time";
+import { nutritionMealTimeSource } from "@/lib/nutrition/meal-time";
 import { todayInCordoba } from "@/lib/phase2/cordoba-date";
 import { getVerifiedRequestContext } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
@@ -86,7 +86,7 @@ function energyBalanceLabel(value: number) {
 
 function historyMeal(meal: MealEntry): TodayMeal {
   const legacy = meal.entry_kind === "legacy_daily_summary";
-  const timeSource = nutritionMealTimeSource(meal.raw_input, meal.entry_kind);
+  const timeSource = nutritionMealTimeSource(meal);
   const context = [
     !legacy && timeSource === "explicit" ? formatTime(meal.consumed_at) : null,
     // A meal registered as eaten now keeps its registration time as approximate (#308).

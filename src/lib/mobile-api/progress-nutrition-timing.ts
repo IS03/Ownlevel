@@ -1,10 +1,10 @@
 import "server-only";
 import { TIMING_BANDS, type NutritionTiming, type TimingBandKey } from "./progress-contract";
-import { nutritionMealTimeKnown } from "./nutrition-meal-time";
+import { MEAL_TIME_COLUMNS, nutritionMealTimed } from "@/lib/nutrition/meal-time";
 import type { MobileSupabaseAuthenticatedContext } from "./supabase";
 
 type Meal = {
-  id: string; user_id: string; consumed_at: string | null; entry_kind: string | null; deleted_at: string | null; raw_input: unknown; meal_label: string | null;
+  id: string; user_id: string; consumed_at: string | null; consumed_at_source: string | null; source_type: string | null; import_run_id: string | null; entry_kind: string | null; deleted_at: string | null; raw_input: unknown; meal_label: string | null;
   final_calories: number | string | null; final_protein_g: number | string | null; final_carbs_g: number | string | null; final_fat_g: number | string | null;
   day_logs: { user_id: string; log_date: string };
 };
@@ -35,7 +35,7 @@ export async function readMealRows(context: MobileSupabaseAuthenticatedContext, 
   for (let page = 0; ; page++) {
     if (page >= 1000) throw new Error("Too many nutrition timing pages");
     const { data, error } = await context.supabase.from("meal_entries")
-      .select("id,user_id,consumed_at,raw_input,entry_kind,deleted_at,meal_label,final_calories,final_protein_g,final_carbs_g,final_fat_g,day_logs!inner(log_date,user_id)")
+      .select(`id,user_id,${MEAL_TIME_COLUMNS},deleted_at,meal_label,final_calories,final_protein_g,final_carbs_g,final_fat_g,day_logs!inner(log_date,user_id)`)
       .eq("user_id", context.userId).eq("day_logs.user_id", context.userId)
       .is("deleted_at", null).gte("day_logs.log_date", range.start).lte("day_logs.log_date", range.end)
       .order("id", { ascending: true }).range(offset, offset + 999);
@@ -46,8 +46,7 @@ export async function readMealRows(context: MobileSupabaseAuthenticatedContext, 
     for (const meal of data as unknown as Meal[]) {
       if (meal.user_id !== context.userId || meal.day_logs?.user_id !== context.userId || meal.day_logs.log_date < range.start || meal.day_logs.log_date > range.end) throw new Error("Invalid nutrition timing ownership/range");
       if (meal.deleted_at !== null || meal.entry_kind === "legacy_daily_summary") continue;
-      const timed = !!meal.consumed_at && nutritionMealTimeKnown(meal.raw_input, meal.entry_kind);
-      rows.push({ logDate: meal.day_logs.log_date, mealLabel: meal.meal_label ?? null, band: timed ? bandOf(meal.consumed_at!) : null,
+      rows.push({ logDate: meal.day_logs.log_date, mealLabel: meal.meal_label ?? null, band: nutritionMealTimed(meal) ? bandOf(meal.consumed_at!) : null,
         kcal: nutrient(meal.final_calories), proteinG: nutrient(meal.final_protein_g), carbsG: nutrient(meal.final_carbs_g), fatG: nutrient(meal.final_fat_g) });
     }
   }

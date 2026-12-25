@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nutritionMealTimeSource } from "../../mobile-api/nutrition-meal-time";
+import { nutritionMealTimeSource } from "../../nutrition/meal-time";
 import { parseCompleteInsights } from "../../mobile-api/performance-insights-contract";
 import { buildPerformanceInsightsV1 } from "../performance-insights";
 import { descriptiveGroups, evaluateAssociations } from "./associations";
@@ -129,8 +129,8 @@ describe("contexto y exposiciones", () => {
     for (const rawInput of ["not json", "{}", "[1]", '"x"', "null", '{"timeSource":"registration"}', '{"originalTimeKnown":"true"}', '{"originalTimeKnown":true,"timeSource":"registration"}', { originalTimeKnown: true }]) {
       expect(mealTimeEvidence({ ...base, rawInput }), JSON.stringify(rawInput)).toBe("unverified");
     }
-    // The legacy helper and its consumers keep their reading.
-    expect(nutritionMealTimeSource(null, "meal")).toBe("explicit");
+    // A screen still shows a time nobody vouched for; the engine does not compute with it.
+    expect(nutritionMealTimeSource({ consumed_at: base.consumedAt, consumed_at_source: null, raw_input: null, entry_kind: "meal" })).toBe("explicit");
     // A loading time is the meal's time (product decision 18/11/2026).
     expect(mealTimeEvidence({ ...base, rawInput: REGISTRATION })).toBe("explicit");
     expect(mealTimeEvidence({ ...base, rawInput: '{"originalTimeKnown":false}' })).toBe("unknown");

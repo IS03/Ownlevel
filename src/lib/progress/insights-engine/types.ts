@@ -1,6 +1,7 @@
 import type { INSIGHTS_PERFORMANCE_PARTIAL_METHOD, PARTIAL_CONTEXT, PartialCounts, PartialReading } from "../performance-insights/partial";
 import type { DirectEvidence, ExclusionReason, PerformanceChange, PerformanceCounts, PerformanceStatus, PerformanceUnit, RecordFact } from "../performance-insights/types";
 import type { LastShown, RecentChanges, RecentTimes, SessionChange } from "./performance-change";
+import type { MealTimeEvidence } from "../../nutrition/meal-time";
 
 /** Versioned, opt-in method. Facts, context and associations stay in separate lanes of the read model. */
 export const INSIGHTS_ENGINE_METHOD = "insights-engine/1" as const;
@@ -56,8 +57,7 @@ export type InsightsSource = {
   }[];
 };
 
-/** `explicit` needs a positive marker. `unverified` has an instant but no proof of who set it, or why. */
-export type MealTimeEvidence = "explicit" | "registration" | "unverified" | "unknown";
+export type { MealTimeEvidence } from "../../nutrition/meal-time";
 /** declared: the night that ended the morning of its date, for this exact version of the value. stale: declared for an older one. */
 export type SleepNightEvidence = "declared" | "undeclared" | "stale_declaration";
 export type FeelingKey = "energyPre" | "fatiguePre" | "energyPost" | "fatiguePost";

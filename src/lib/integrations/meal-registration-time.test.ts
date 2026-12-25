@@ -3,7 +3,10 @@ vi.mock("server-only", () => ({}));
 import { parseChatgptMealInput } from "./chatgpt-contract";
 import { callMealRpc } from "./meal-rpc";
 import { forwardOAuthMeal, registerMealTool } from "./mcp-meals";
-import { nutritionAutomaticMealLabel, nutritionMealTimeKnown, nutritionMealTimeSource } from "../mobile-api/nutrition-meal-time";
+import { nutritionAutomaticMealLabel, nutritionMealTimed, nutritionMealTimeSource } from "../nutrition/meal-time";
+
+const row = (raw_input: string | null, entry_kind = "meal", consumed_at = "2026-10-31T16:42:00.000Z", meal_label: string | null = null) =>
+  ({ raw_input, entry_kind, consumed_at, meal_label, consumed_at_source: null, source_type: "chatgpt", import_run_id: null });
 import { parseNutritionDayData } from "../mobile-api/nutrition-day-contract";
 
 // 31/10/2026 13:42 in Córdoba (UTC-3).
@@ -66,14 +69,14 @@ describe("server-resolved automatic moments (#308)", () => {
     ['14:59', 'lunch'], ['15:00', 'snack'], ['18:59', 'snack'], ['19:00', 'dinner'],
     ['22:59', 'dinner'], ['23:00', 'extra'], ['00:00', 'extra'],
   ])("resolves Córdoba %s from the effective instant to %s", (clock, label) => {
-    expect(nutritionAutomaticMealLabel(registration, 'meal', `2026-10-31T${clock}:00-03:00`, null)).toBe(label);
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', `2026-10-31T${clock}:00-03:00`, null))).toBe(label);
   });
   it("uses an explicit effective time, preserves declared types, and never guesses an unknown same-day time", () => {
-    expect(nutritionAutomaticMealLabel(null, 'meal', '2026-10-30T13:15:00-03:00', null)).toBe('lunch');
-    expect(nutritionAutomaticMealLabel(registration, 'meal', NOW.toISOString(), 'dinner')).toBeNull();
-    expect(nutritionAutomaticMealLabel('{"originalTimeKnown":false}', 'meal', NOW.toISOString(), null)).toBeNull();
-    expect(nutritionAutomaticMealLabel(registration, 'legacy_daily_summary', NOW.toISOString(), null)).toBeNull();
-    expect(nutritionAutomaticMealLabel(registration, 'meal', 'invalid', null)).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(null, 'meal', '2026-10-30T13:15:00-03:00', null))).toBe('lunch');
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', NOW.toISOString(), 'dinner'))).toBeNull();
+    expect(nutritionAutomaticMealLabel(row('{"originalTimeKnown":false}', 'meal', NOW.toISOString(), null))).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(registration, 'legacy_daily_summary', NOW.toISOString(), null))).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', 'invalid', null))).toBeNull();
   });
 });
 
@@ -105,13 +108,14 @@ describe("registration time persistence routing (#308)", () => {
 });
 
 describe("time provenance readers (#308)", () => {
-  it("distinguishes explicit, registration and unknown, and only explicit counts as a known time", () => {
+  it("distinguishes explicit, registration and unknown; a registration instant is a usable time", () => {
     const registration = '{"originalTimeKnown":false,"timeSource":"registration"}';
-    expect(nutritionMealTimeSource(null, "meal")).toBe("explicit");
-    expect(nutritionMealTimeSource('{"originalTimeKnown":false}', "meal")).toBe("unknown");
-    expect(nutritionMealTimeSource(registration, "meal")).toBe("registration");
-    expect(nutritionMealTimeSource(registration, "legacy_daily_summary")).toBe("unknown");
-    expect(nutritionMealTimeKnown(registration, "meal")).toBe(false);
+    expect(nutritionMealTimeSource(row(null, "meal"))).toBe("explicit");
+    expect(nutritionMealTimeSource(row('{"originalTimeKnown":false}', "meal"))).toBe("unknown");
+    expect(nutritionMealTimeSource(row(registration, "meal"))).toBe("registration");
+    expect(nutritionMealTimeSource(row(registration, "legacy_daily_summary"))).toBe("unknown");
+    expect(nutritionMealTimed(row(registration))).toBe(true);
+    expect(nutritionMealTimed(row('{"originalTimeKnown":false}'))).toBe(false);
   });
   it("parses timeSource when present and stays compatible when an older server omits it", () => {
     const base = { id: "41200000-0000-4000-8000-000000000001", title: "Tostado", description: null, calories: 380, proteinG: null, carbsG: null, fatG: null,
