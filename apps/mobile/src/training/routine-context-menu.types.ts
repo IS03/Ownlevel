@@ -14,7 +14,7 @@ export type RoutineContextMenuProps = {
   onStatus: () => void;
 };
 
-export type TrainingMenuAction = { label: string; symbol?: 'play.fill' | 'pencil' | 'doc.on.doc' | 'paintpalette' | 'archivebox' | 'archivebox.fill' | 'plus' | 'arrow.2.squarepath' | 'bookmark' | 'trash'; onPress: () => void; separated?: boolean; destructive?: boolean };
+export type TrainingMenuAction = { label: string; symbol?: 'play.fill' | 'pencil' | 'doc.on.doc' | 'paintpalette' | 'archivebox' | 'archivebox.fill' | 'plus' | 'arrow.2.squarepath' | 'bookmark' | 'trash' | 'checkmark'; onPress: () => void; separated?: boolean; destructive?: boolean };
 export type TrainingContextMenuProps = Pick<RoutineContextMenuProps, 'children' | 'disabled' | 'width'> & { name: string; openOnTap?: boolean; onOpen: () => void; actions: TrainingMenuAction[];
   /**
    * Relleno de la fila dentro del menú, para que al levantarla iOS no la muestre transparente sobre su placa (pulido-03).

@@ -1,4 +1,4 @@
-import { parseInputNutritionDate } from './day-format';
+import { inputNutritionDate, loadableDay, parseInputNutritionDate } from './day-format';
 import type { MobileApiRequestResult, MobileApiReadResult } from '@/api/results';
 import type { MealMutationIntent, MealMutationResponse } from '@/api/nutrition-meal';
 import type { MobileNutritionDayResponse, NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
@@ -33,8 +33,9 @@ export class MealController {
       } else this.update({ phase: 'idle', intent: null, message: null });
     } catch { this.update({ phase: 'blocked', message: 'No pudimos leer el intento local. Revisá el almacenamiento antes de continuar.' }); }
   }
-  open(date: string, meal?: NutritionDayMeal) {
+  open(day: string, meal?: NutritionDayMeal) {
     if (this.state.phase !== 'idle' || this.state.intent || (meal && !mealEditable(meal))) return;
+    const date = meal ? day : loadableDay(day);
     const draft = mealDraft(date, meal);
     const timingReference = meal ? { date, consumedAt: meal.consumedAt, timeKnown: meal.timeKnown,
       timeSource: meal.timeSource, automaticMealLabel: meal.automaticMealLabel } : undefined;
@@ -50,10 +51,12 @@ export class MealController {
     this.update({ editor: { ...editor, draft, original: draft } });
   }
   /** #645 · Back to a manual meal left «para después»: a new meal, as it was left (unsaved, so it reads as changed). */
-  resume(draft: MealDraft) {
+  resume(left: MealDraft) {
     if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.editor) return false;
-    const date = parseInputNutritionDate(draft.date);
-    if (!date) return false;
+    const day = parseInputNutritionDate(left.date);
+    if (!day) return false;
+    const date = loadableDay(day), { consumedAt: _time, consumedAtSource: _source, ...rest } = left;
+    const draft: MealDraft = date === day ? left : { ...rest, date: inputNutritionDate(date) };
     this.update({ editor: { sourceDate: date, mealId: null, expectedUpdatedAt: null, draft, original: mealDraft(date) }, errors: {}, message: null, truth: null, truthDate: null });
     return true;
   }
@@ -98,6 +101,9 @@ export class MealController {
     const validation = validateMealDraft(e.draft);
     if (!deleting && !validation.fields) { this.update({ errors: validation.errors }); return; }
     // A new meal lives where the Día chip points (the server requires create's destination to be its source).
+    const day = validation.fields?.date;
+    // B4-4: neither a new meal nor a move lands on a day that has not come yet.
+    if (!deleting && day && day !== loadableDay(day) && (!e.mealId || day !== e.sourceDate)) { this.update({ errors: { date: 'Elegí hoy o un día pasado.' } }); return; }
     const sourceDate = !e.mealId && !deleting && validation.fields ? validation.fields.date : e.sourceDate;
     const intent: MealMutationIntent = { operation: deleting ? 'delete' : e.mealId ? 'edit' : 'create', sourceDate,
       mealId: e.mealId, expectedUpdatedAt: e.expectedUpdatedAt, idempotencyKey: this.newKey(), fields: deleting ? null : validation.fields!, forceDuplicate };

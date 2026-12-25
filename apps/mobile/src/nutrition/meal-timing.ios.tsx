@@ -6,7 +6,7 @@ import { accessibilityLabel, disabled as nativeDisabled, font, foregroundStyle, 
 import { AppText, GlassSurface, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import { MealClockModal } from './meal-clock-modal';
 import { mealMoments, mealTimingPresentation, type MealTimingProps } from './meal-timing-model';
-export function MealTiming({ date, value, reference, disabled, onChange }: MealTimingProps) {
+export function MealTiming({ date, value, reference, disabled, onClear, onChange }: MealTimingProps) {
   const { colors } = useOwnlevelTheme();
   const [clockOpen, setClockOpen] = useState(false);
   const [clock, setClock] = useState('12:00');
@@ -39,7 +39,7 @@ export function MealTiming({ date, value, reference, disabled, onChange }: MealT
         </GlassSurface>
       </View>
     </View>
-    {clockOpen ? <MealClockModal initial={clock} onClose={() => setClockOpen(false)}
+    {clockOpen ? <MealClockModal initial={clock} onClear={shown ? onClear : undefined} onClose={() => setClockOpen(false)}
       onPick={time => onChange(value.mealLabel ?? null, `${date}T${time}:00-03:00`, true)} /> : null}
   </View>;
 }

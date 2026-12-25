@@ -5,6 +5,7 @@ import type { MobileNutritionDayResponse, NutritionDayMeal } from '@/api/nutriti
 import { plateDraft, plateable, selectionFromPlate, sourceId, sourceName, stepped, withSource, PLATE_TITLE_MAX, type PlateDraft, type PlateSource } from './plate-model';
 import type { PlateIntentRepository, StoredPlateIntent } from './plate-storage';
 import type { DeviceCopy } from './device-copy';
+import { loadableDay } from './day-format';
 
 export type PlateApi = {
   foods: () => Promise<MobileApiReadResult<FoodsResponse>>;
@@ -66,8 +67,9 @@ export class PlateController {
     this.update({ ...(foods && !this.state.foods ? { foods: foods.filter(food => food.isActive) } : {}), ...(saved && !this.state.saved ? { saved } : {}) });
   }
   /** Opens on the plate kept from before (moved to `date`), or a new one; with foods already in it, on its review. */
-  open(date: string) {
+  open(day: string) {
     if (!this.editable) return;
+    const date = loadableDay(day);
     this.previewGeneration++;
     const kept = this.state.draft, draft = kept ? this.moved(kept, date) : plateDraft(date);
     this.update({ open: true, date, draft, view: draft.items.length ? 'review' : 'pick', search: '', preview: null, previewLoading: false, message: null, errors: {} });
@@ -142,7 +144,7 @@ export class PlateController {
     const d = this.state.draft;
     if (d && this.editable) this.edit({ ...d, mealLabel, ...(consumedAt ? { consumedAt } : {}), ...(declared ? { consumedAtSource: 'user_declared' as const } : {}) });
   }
-  changeDate(date: string) { const d = this.state.draft; if (d && this.editable) this.edit(this.moved(d, date), { date }); }
+  changeDate(day: string) { const d = this.state.draft, date = loadableDay(day); if (d && this.editable) this.edit(this.moved(d, date), { date }); }
   /** Same wall-clock time on the new day (Córdoba, −03:00), like Rápido. */
   private moved(d: PlateDraft, date: string): PlateDraft {
     if (d.date === date) return d;

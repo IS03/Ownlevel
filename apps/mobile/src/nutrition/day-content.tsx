@@ -11,7 +11,9 @@ import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
 import { amount, number, nutrientAmount } from './day-format';
-import { mealGroups } from './meal-groups';
+import { dayGroups, plannable, withPlanned } from './plan-model';
+import { PlannedRow, type PlannedActions } from './planned-row';
+import type { PlannedMeal } from '@/api/nutrition-plan';
 import { copyable } from './copy-model';
 import { proteinSum } from './protein-day-model';
 import { ProteinDaySheet } from './protein-day-sheet';
@@ -141,8 +143,10 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
   </Animated.View>;
 }
 
-export function NutritionDayContent({ data, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, onCopy, onActivity, onContext, onMetric }: {
+export function NutritionDayContent({ data, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, planned, plannedActions, onCopy, onActivity, onContext, onMetric }: {
   data: MobileNutritionDayResponse; onAdd?: () => void; addChoices?: ReactNode; addControl?: ReactNode; highlightedMeal?: string; removal?: MealRemoval; mealActions?: MealActions;
+  /** What is planned and was not eaten; undefined while it has not been read. Never part of any total. */
+  planned?: PlannedMeal[]; plannedActions?: PlannedActions;
   /** «Copiar a…» of one moment. */
   onCopy?: (meals: NutritionDayMeal[], moment: string) => void;
   onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
@@ -156,26 +160,33 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   const [openMeal, setOpenMeal] = useState<string | null>(null);
   const nutrition = data.nutrition.status === 'ok' ? data.nutrition.data : null;
   const recorded = nutrition?.dayState === 'recorded' ? nutrition : null;
+  const eaten = recorded?.meals.filter(m => !(m.id === gone && (m.id === removal?.removing || m.id === removal?.removed))) ?? [];
+  const plan = planned ?? [], groups = dayGroups(eaten, plan), projected = withPlanned(recorded?.summary.calories ?? null, plan);
+  const ahead = data.date > data.today && plannable(data.date, data.today);
   return <>
     <NutritionDaySummary data={data} />
     {addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}
     {addChoices}
     {!nutrition ? <AppText accessibilityRole="alert">Nutrición no disponible. No pudimos consultar el resumen ni las comidas de esta fecha. Deslizá para reintentar.</AppText>
-      : !recorded ? <View style={styles.section}><AppText variant="headline">Sin día registrado</AppText><AppText muted>Esta fecha todavía no tiene un registro nutricional. No hay resumen ni objetivos guardados.</AppText></View> : null}
+      : recorded || plan.length ? null : ahead ? planned ? <AppText muted>Todavía no previste nada para este día.</AppText> : null
+      : <View style={styles.section}><AppText variant="headline">Sin día registrado</AppText><AppText muted>Esta fecha todavía no tiene un registro nutricional. No hay resumen ni objetivos guardados.</AppText></View>}
     <NutritionDayPanel data={data} onDetail={() => setDetail(true)} onMetric={onMetric} />
-    {recorded ? <View style={styles.section}>
+    {recorded || plan.length ? <View style={styles.section}>
       <View style={styles.heading}><NutritionSectionHeading>Comidas</NutritionSectionHeading>
-        <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText>
+        {recorded ? <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText> : null}
       </View>
-      {recorded.meals.length ? <LinkRow label="Proteína del día" numeric value={nutrientAmount(recorded.summary.proteinG, recorded.summary.entryCount, 'g')}
+      {nutrition && plan.length ? <AppText muted numeric variant="footnote" testID="nutrition-with-planned">{`Con lo previsto: ${number(projected.calories)} kcal${projected.partial ? ' · parcial' : ''}`}</AppText> : null}
+      {recorded?.meals.length ? <LinkRow label="Proteína del día" numeric value={nutrientAmount(recorded.summary.proteinG, recorded.summary.entryCount, 'g')}
         onPress={() => setProtein(true)} testID="protein-day-open" /> : null}
-      {recorded.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : mealGroups(recorded.meals.filter(m => !(m.id === gone && (m.id === removal?.removing || m.id === removal?.removed)))).map(group => <View key={group.key} style={styles.group}>
+      {recorded?.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : null}
+      {groups.map(group => <View key={group.key} style={styles.group}>
         {group.label ? <View style={styles.groupHeading}>
-          <AppText muted variant="footnote" numeric style={styles.groupLabel}>{groupHeading(group.label, group.meals)}</AppText>
+          <AppText muted variant="footnote" numeric style={styles.groupLabel}>{group.meals.length ? groupHeading(group.label, group.meals) : group.label}</AppText>
           {onCopy && copyable(group.meals).length ? <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Copiar ${group.label} a…`} hitSlop={8}
             onPress={() => onCopy(group.meals, group.label!)} style={styles.copy} testID={`nutrition-copy-${group.key}`}><AppIcon name="copy" color={colors.textMuted} size={17} /></PressFeedback> : null}
         </View> : null}
-        {group.meals.map((meal, index) => <MealRow key={meal.id} meal={meal} target={recorded.context.calorieTarget} divider={index > 0} highlighted={meal.id === highlightedMeal} removing={meal.id === removal?.removing} removed={meal.id === removal?.removed} actions={mealActions} onOpen={m => setOpenMeal(m.id)} onShaken={hide} />)}
+        {group.meals.map((meal, index) => <MealRow key={meal.id} meal={meal} target={recorded?.context.calorieTarget ?? null} divider={index > 0} highlighted={meal.id === highlightedMeal} removing={meal.id === removal?.removing} removed={meal.id === removal?.removed} actions={mealActions} onOpen={m => setOpenMeal(m.id)} onShaken={hide} />)}
+        {group.planned.map((meal, index) => <PlannedRow key={meal.id} meal={meal} divider={group.meals.length + index > 0} actions={plannedActions} />)}
       </View>)}
     </View> : null}
     {protein && recorded ? <ProteinDaySheet day={recorded} date={data.date} today={data.today} onClose={() => setProtein(false)} /> : null}

@@ -13,6 +13,8 @@ export function shiftNutritionDate(date: string, offset: number): string | undef
   const value = result.toISOString().slice(0, 10);
   return isNutritionDate(value) ? value : undefined;
 }
+/** B4-4: a real meal is never loaded on a day that has not come yet; what would land there lands today. */
+export const loadableDay = (date: string, today = nutritionToday()) => date > today ? today : date;
 export function displayNutritionDate(date: string): string {
   return new Intl.DateTimeFormat('es-AR', {
     timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
