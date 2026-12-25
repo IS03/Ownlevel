@@ -1,6 +1,7 @@
 const { assertPublicEnv } = require('./src/config/public-env-policy');
 const { iosVariant } = require('./src/config/ios-variant');
 const { withEntitlementsPlist } = require('expo/config-plugins');
+const withAppIntents = require('./native/app-intents/with-app-intents');
 
 // expo-widgets 57 writes `aps-environment` even with enablePushNotifications: false. The Live Activity is updated by the
 // app, never by push (#639 decides push apart), and a personal signing team cannot sign that entitlement: remove it.
@@ -24,7 +25,7 @@ module.exports = ({ config }) => {
     enablePushNotifications: false,
     widgets: [],
   }];
-  const plugins = [...(config.plugins ?? []), withoutWidgetPush, widgets];
+  const plugins = [...(config.plugins ?? []), withAppIntents, withoutWidgetPush, widgets];
   if (!daily) return { ...config, plugins };
   return {
     ...config,
