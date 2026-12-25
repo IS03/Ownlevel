@@ -40,6 +40,15 @@ export class MealController {
       timeSource: meal.timeSource, automaticMealLabel: meal.automaticMealLabel } : undefined;
     this.update({ editor: { sourceDate: date, mealId: meal?.id ?? null, expectedUpdatedAt: meal?.updatedAt ?? null, draft, original: draft, timingReference }, errors: {}, message: null, truth: null, truthDate: null });
   }
+  /** «Cargar a mano» from a search: a new meal with that text as its title. */
+  openTitled(date: string, title: string) {
+    const before = this.state.editor;
+    this.open(date);
+    const editor = this.state.editor;
+    if (!editor || editor === before) return;
+    const draft = { ...editor.draft, title };
+    this.update({ editor: { ...editor, draft, original: draft } });
+  }
   /** #645 · Back to a manual meal left «para después»: a new meal, as it was left (unsaved, so it reads as changed). */
   resume(draft: MealDraft) {
     if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.editor) return false;
