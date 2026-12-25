@@ -237,7 +237,7 @@ describe.runIf(!!statusFile && !!container)("Suplementos F1.1a contra Postgres l
     // Sesión real gana sobre el descanso manual; descartarla devuelve el manual. El snapshot no cambia.
     const session = randomUUID();
     sql(`select set_config('request.jwt.claims','{"sub":"${ownerId}","role":"authenticated"}',false);
-      insert into public.workout_sessions(id,user_id,day_log_id,status) select '${session}','${ownerId}',id,'completed' from public.day_logs where user_id='${ownerId}' and log_date='${d1}';`);
+      insert into public.workout_sessions(id,user_id,day_log_id,status,ended_at) select '${session}','${ownerId}',id,'completed',now() from public.day_logs where user_id='${ownerId}' and log_date='${d1}';`);
     expect((await day(d1)).context).toMatchObject({ value: "training", source: "session", manual: { } });
     sql(`select set_config('request.jwt.claims','{"sub":"${ownerId}","role":"authenticated"}',false); update public.workout_sessions set status='discarded' where id='${session}';`);
     expect((await day(d1)).context).toMatchObject({ value: "rest", source: "manual" });
