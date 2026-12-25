@@ -1,6 +1,6 @@
 # Nutrición 2.0: plan en cuatro bloques
 
-Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1 integrado el 24/12/2026, falta su QA física; bloques 2 a 4 sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
+Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1 y buscador común del bloque 2 integrados el 24/12/2026, falta su QA física; «Para vos» y los bloques 3 y 4, sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
 
 Lo que se afirma sobre el estado actual se leyó en el código y en las migraciones del repo. No se consultaron datos de producción ni se probó en el dispositivo. Los ejemplos son ficticios.
 
@@ -32,7 +32,8 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 | Paso | Issue | PR | Qué quedó |
 |---|---|---|---|
-| Hora de una comida | [#940](https://github.com/IS03/Ownlevel/issues/940) | [#941](https://github.com/IS03/Ownlevel/pull/941) | Una sola regla en `src/lib/nutrition/meal-time.ts`: `default_clock` es «Sin hora» en el día, «Cuándo comés», Explorar por franja y el historial Web |
+| Hora de una comida | [#940](https://github.com/IS03/Ownlevel/issues/940) | [#941](https://github.com/IS03/Ownlevel/pull/941) | Una sola regla en `src/lib/nutrition/meal-time.ts`: la usan el día, «Cuándo comés», Explorar por franja, el historial Web e Insights |
+| Cargas de hoy | [#947](https://github.com/IS03/Ownlevel/issues/947) | [#948](https://github.com/IS03/Ownlevel/pull/948) | Una comida sin hora elegida (`default_clock`) vale con la hora de carga si cae en su mismo día, venga de Mobile, Web o ChatGPT. Solo queda «Sin hora» la cargada en otro día (decisión del 18/11/2026) |
 | Proteína que falta | [#942](https://github.com/IS03/Ownlevel/issues/942) | [#943](https://github.com/IS03/Ownlevel/pull/943) | Explorar y Mis vistas la dejan afuera y dicen «parcial»; «Cuándo comés» avisa en cuántas comidas falta |
 | Hoja «Proteína del día» | [#944](https://github.com/IS03/Ownlevel/issues/944) | [#945](https://github.com/IS03/Ownlevel/pull/945) | Fila en el día, hoja con curva y filas por momento |
 
@@ -86,6 +87,13 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 ---
 
 ## Bloque 2. Agregar más rápido (1, 2, 17, 3)
+
+**Estado al 24/12/2026: buscador común integrado en main ([#949](https://github.com/IS03/Ownlevel/issues/949), [#950](https://github.com/IS03/Ownlevel/pull/950)), solo Mobile, sin migración ni lecturas nuevas. QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** El PO aprobó B2-1 a y B2-2 a, sin registro directo por ahora. El resto de esta sección es el estudio previo.
+
+- La confirmación se abre dentro de la misma hoja, y volver conserva el texto buscado.
+- Tocar «Agregar comida» abre el buscador; mantenerlo apretado abre el menú con los cuatro métodos. El «+ Comida» de Inicio no cambió.
+- **«Para vos» (B2-3, B2-4) y buscar en el historial (18): pendientes de autorización.** No hay código ni migración preparada.
+- Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró. Queda anotada en [#949](https://github.com/IS03/Ownlevel/issues/949).
 
 **Problema.** Para cargar hay que elegir primero el método y después buscar adentro. Lo mismo puede estar en Rápido o en Por cantidad, y cada uno tiene su propia búsqueda.
 
