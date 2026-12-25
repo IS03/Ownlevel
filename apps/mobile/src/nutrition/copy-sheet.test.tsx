@@ -5,6 +5,7 @@ import * as ReactNative from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
 import { MealCopyController, type CopyApi } from './copy-controller';
+import { PlanController, type PlanApi } from './plan-controller';
 import type { StoredCopy } from './copy-storage';
 import type { CopyRequest } from './copy-model';
 import { CopySheet } from './copy-sheet';
@@ -20,7 +21,7 @@ jest.mock('./day-resource', () => ({ useNutritionDayResource: (_client: unknown,
 // The calendar has its own tests (future days are disabled there); here it only hands back a day.
 jest.mock('./day-calendar', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { NutritionMonthSheet: ({ onSelect }: { onSelect: (d: string) => void }) => <Text onPress={() => onSelect('2026-09-28')}>elegir 28</Text> };
+  return { NutritionMonthSheet: ({ onSelect }: { onSelect: (d: string) => void }) => <><Text onPress={() => onSelect('2026-09-28')}>elegir 28</Text><Text onPress={() => onSelect('2026-10-05')}>elegir 5</Text></> };
 });
 jest.mock('@expo/ui/swift-ui', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -37,17 +38,29 @@ async function setup(copyRequest = request) {
   const copy = jest.fn<CopyApi['copy']>(async sent => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' }, data: { status: 'copied', operationId: '41100000-0000-4000-8000-000000000099', sourceDate: sent.sourceDate, date: sent.date, meals: sent.meals.map(m => ({ id: m.id, updatedAt: m.updatedAt })) } }));
   const controller = new MealCopyController({ copy, undo: jest.fn<CopyApi['undo']>(async sent => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' }, data: { status: 'undone', operationId: sent.operationId, date: mockToday, removedMealIds: [] } })) },
     { read: async () => stored, write: async row => { stored = row; }, clear: async () => { stored = null; } }, () => {}, () => 'key');
-  await controller.initialize();
+  const create = jest.fn<PlanApi['create']>(async sent => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' }, data: { status: 'planned', operationId: '41100000-0000-4000-8000-000000000098', date: sent.date, meals: sent.copy!.meals.map(m => ({ id: m.id, updatedAt: m.updatedAt })) } }));
+  const plans = new PlanController({ create, change: jest.fn<PlanApi['change']>(), eat: jest.fn<PlanApi['eat']>(), undo: jest.fn<PlanApi['undo']>() }, { read: async () => null, write: async () => {}, clear: async () => {} }, () => {}, () => 'plan');
+  await controller.initialize(); await plans.initialize();
   const onClose = jest.fn();
-  const element = () => <OwnlevelThemeProvider initialMode="light"><CopySheet request={copyRequest} controller={controller} state={controller.getSnapshot()} onClose={onClose} /></OwnlevelThemeProvider>;
-  const view = render(element()); controller.subscribe(() => view.rerender(element()));
-  return { copy, controller, onClose };
+  const element = () => <OwnlevelThemeProvider initialMode="light"><CopySheet plans={{ controller: plans, state: plans.getSnapshot() }} request={copyRequest} controller={controller} state={controller.getSnapshot()} onClose={onClose} /></OwnlevelThemeProvider>;
+  const view = render(element()); controller.subscribe(() => view.rerender(element())); plans.subscribe(() => view.rerender(element()));
+  return { copy, create, controller, onClose };
 }
 const pickPast = () => { fireEvent.press(screen.getByLabelText('Destino: Hoy')); fireEvent.press(screen.getByText('elegir 28')); };
 beforeEach(() => { mockDay = date => nutritionFixture(date); });
 afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
 
 describe('«Copiar a…» sheet', () => {
+  it('to a day ahead they only go as planned: no real meal, no time', async () => {
+    const { copy, create } = await setup();
+    fireEvent.press(screen.getByLabelText('Destino: Hoy')); fireEvent.press(screen.getByText('elegir 5'));
+    expect(screen.getByText(/Quedan como previstas/)).toBeTruthy(); expect(screen.queryByText('Sin hora')).toBeNull();
+    fireEvent.press(screen.getByLabelText(/^Prever 2 comidas para lun 5/));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    expect(create.mock.calls[0][0]).toEqual({ idempotencyKey: 'plan', date: '2026-10-05', selection: null, copy: { sourceDate: '2026-10-01', meals: [1, 2].map(n => ({ id: meal(n).id, updatedAt: meal(n).updatedAt, mealLabel: 'lunch' })) } });
+    expect(copy).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.UNSAFE_getAllByType(Modal)[0].props.visible).toBe(false));
+  });
   it('defaults to today without a time, lists what goes with honest totals and says what stays out', async () => {
     const { copy, onClose } = await setup();
     expect(screen.getByText('Comida 1')).toBeTruthy(); expect(screen.queryByText('Comida 3')).toBeNull();

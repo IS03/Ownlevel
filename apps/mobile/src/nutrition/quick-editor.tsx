@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { AppText, Button, PressFeedback, Surface, useOwnlevelTheme, brandTokens, useFieldSurface, Skeleton, SkeletonRows, DoneTextInput } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { QuickNutrients, QuickOption } from '@/api/nutrition-quick';
-import { displayNutritionDate } from './day-format';
+import { displayNutritionDate, nutritionToday } from './day-format';
 import type { QuickController, QuickState } from './quick-controller';
 import { MealSheet, mealShown as shown, mealSheetStyles as shared } from './meal-sheet';
 import { MealTiming } from './meal-timing';
@@ -12,6 +12,14 @@ import { multipliable, QUICK_TIMES_MAX, quickEstimate, timesTitle } from './quic
 import { QuickLibrary, type QuickPins } from './quick-library';
 import { MealDateControl } from './meal-date-control';
 import { SaveButton } from './save-button';
+import { SettingsSegmented } from '@/settings/native-segmented';
+import { shortDay } from './copy-model';
+import { loadTime } from './meal-timing-model';
+import type { PlanController, PlanState } from './plan-controller';
+import { planFromDraft, planRange } from './plan-model';
+/** «Registrar» or «Prever» in the same confirmation. Planned, it writes no meal. */
+export type QuickPlan = { on: boolean; onChange: (on: boolean) => void; controller: PlanController; state: PlanState };
+const MODES = [{ value: 'register', label: 'Registrar' }, { value: 'plan', label: 'Prever' }] as const;
 /** `pending`: an instant estimate the server is still confirming (muted, with the native spinner). */
 export function MealNutrients({ value, pending = false }: { value: QuickNutrients; pending?: boolean }) {
   const { colors } = useOwnlevelTheme();
@@ -23,13 +31,15 @@ export function MealNutrients({ value, pending = false }: { value: QuickNutrient
  * `suggestions`: "Para vos" is hidden for now (Rápido shows only the saved meals); the code stays for later.
  * `pins` (#479): the account's pinned saved meals, from the same quick-options answer; null where pins do not apply.
  */
-export function QuickEditor({ controller, state, embedded = false, onBack, onSaved, onEdit, externalLocked = false, suggestions = false, pins = null }: { controller: QuickController; state: QuickState; embedded?: boolean; onBack?: () => void; onSaved?: () => void; onEdit?: (option: QuickOption) => void; externalLocked?: boolean; suggestions?: boolean; pins?: QuickPins }) {
+export function QuickEditor({ controller, state, embedded = false, onBack, onSaved, onEdit, externalLocked = false, suggestions = false, pins = null, plan }: { controller: QuickController; state: QuickState; embedded?: boolean; onBack?: () => void; onSaved?: () => void; onEdit?: (option: QuickOption) => void; externalLocked?: boolean; suggestions?: boolean; pins?: QuickPins; plan?: QuickPlan }) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
   const draft = state.inlineKey ? null : state.draft;
   const estimate = draft ? quickEstimate(draft) : null;
-  const locked = externalLocked || !!state.intent || state.phase !== 'idle' || !!state.inlineKey;
-  const running = state.phase === 'pending' || state.phase === 'loading';
+  const planning = !!plan?.on, [planTime, setPlanTime] = useState<string | null>(null);
+  const planRunning = plan?.state.phase === 'pending', planKept = !!plan && !planRunning && (!!plan.state.intent || plan.state.phase === 'blocked');
+  const locked = planRunning || planKept || externalLocked || !!state.intent || state.phase !== 'idle' || !!state.inlineKey;
+  const running = planRunning || state.phase === 'pending' || state.phase === 'loading';
   // Sent and confirmed while the day is re-read: still "saving" (no recovery choices flashing by).
   const saving = state.phase === 'pending' || (state.phase === 'confirmed' && !state.message);
   // Preview only: debounce quantity edits, cancel stale work in the controller.
@@ -43,15 +53,26 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
     // A "+" add in flight never holds the sheet: closing lets it finish in the background.
     if (state.inlineKey) { controller.close(); return; }
     if (running) return;
-    if (!state.intent && controller.dirty()) Alert.alert('¿Descartar ajustes?', 'Estas cantidades todavía no se registraron.', [
+    if (!state.intent && !planKept && controller.dirty()) Alert.alert('¿Descartar ajustes?', 'Estas cantidades todavía no se registraron.', [
       { text: 'Seguir revisando', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: () => controller.close() },
     ]); else controller.close();
   };
   const back = () => {
     const action = onBack ?? (() => controller.back());
-    if (controller.dirty()) Alert.alert('¿Descartar ajustes?', 'Podés volver a elegir otra opción.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: action }]);
+    if (running) return;
+    if (controller.dirty() && !planKept) Alert.alert('¿Descartar ajustes?', 'Podés volver a elegir otra opción.', [{ text: 'Cancelar', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: action }]);
     else action();
   };
+  // A real meal is of today or before; a planned one, of today or ahead. Changing the mode keeps the day when it fits both.
+  const today = nutritionToday(), range = planRange(today);
+  const switchMode = (mode: 'register' | 'plan') => {
+    const on = mode === 'plan', date = state.date!;
+    plan?.controller.clearMessage();
+    if (on ? date < range.from : date > today) controller.changeDate(today);
+    if (!on && draft && !draft.consumedAt && date >= today) controller.timing(draft.mealLabel, loadTime(today), true);
+    plan?.onChange(on);
+  };
+  const kcal = state.preview ? ` · ${shown(state.preview.snapshot.calories)} kcal` : estimate && !state.message ? ` · ${shown(estimate.calories)} kcal` : '';
   // The quick-registration outcome and recovery (unchanged content). Under the review; in the library, at the top of the list
   // (not its footer): with 200 saved meals the footer is ~200 rows away, while every + is locked waiting for this very answer.
   const status = <>
@@ -67,8 +88,9 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
   return <MealSheet list={library} listHidden={!!draft} title={draft?.option.name ?? 'Rápido'} subtitle={draft ? draft.option.source.kind === 'food' ? `Alimento · ${shown(draft.option.items[0].quantity, 3)} ${draft.option.items[0].unit} = ${shown(draft.option.calories)} kcal` : draft.option.templateType === 'composite' ? `Guardada · ${draft.option.items.length} ingredientes` : 'Ajustar comida' : undefined}
     onClose={draft && !state.intent ? back : close} onDismiss={close} dismissable={!!state.inlineKey || (!state.intent && !controller.dirty())}
     back={!!draft && !state.intent} running={running && !state.inlineKey} embedded={embedded} testID="quick-meal-editor"
-    right={<MealDateControl date={state.date} disabled={locked} onChange={date => controller.changeDate(date)} />}>
+    right={<MealDateControl date={state.date} range={planning ? range : undefined} disabled={locked} onChange={date => controller.changeDate(date)} />}>
     {draft ? <>
+      {plan ? <SettingsSegmented accessibilityLabel="Registrar o prever" options={MODES} value={planning ? 'plan' : 'register'} disabled={locked} onChange={switchMode} /> : null}
       {draft.option.items.map(item => {
         const value = draft.quantities[item.id], numeric = Number(value?.replace(',', '.')), step = draft.option.source.kind === 'food' ? item.quantity : ['g', 'ml'].includes(item.unit.toLowerCase()) ? 10 : Math.min(item.quantity, 1);
         const change = (delta: number) => { if (!locked && Number.isFinite(numeric)) { triggerHaptic('stepperChange'); controller.change(item.id, String(Math.max(draft.option.source.kind === 'food' ? 0.001 : 0.01, Math.round((numeric + delta * step) * 1000) / 1000)).replace('.', ',')); } };
@@ -95,13 +117,19 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
           <PressFeedback variant="control" radius={brandTokens.radius.button} accessibilityRole="button" accessibilityLabel="Una porción más" disabled={locked || (draft.times ?? 1) >= QUICK_TIMES_MAX} onPress={() => { triggerHaptic('stepperChange'); controller.portions((draft.times ?? 1) + 1); }} style={styles.step}><AppText>+</AppText></PressFeedback>
         </View>
       </View> : null}
-      <MealTiming date={state.date} value={draft} disabled={locked} onChange={(label, time, declared) => controller.timing(label, time, declared)} />
-      {state.preview ? <View testID="quick-preview"><MealProjection date={state.date} nutrients={state.preview.snapshot} /></View>
+      {planning ? <MealTiming date={state.date} value={{ mealLabel: draft.mealLabel, ...(planTime ? { consumedAt: `${state.date}T${planTime}:00-03:00` } : {}) }} disabled={locked} onClear={() => setPlanTime(null)}
+        onChange={(label, time, declared) => { if (declared && time) setPlanTime(time.slice(11, 16)); else controller.timing(label); }} />
+        : <MealTiming date={state.date} value={draft} disabled={locked} onChange={(label, time, declared) => controller.timing(label, time, declared)} />}
+      {planning ? null : state.preview ? <View testID="quick-preview"><MealProjection date={state.date} nutrients={state.preview.snapshot} /></View>
         : estimate && !state.message ? <View testID="quick-estimate"><MealProjection date={state.date} nutrients={estimate} pending /></View> : null}
-      <MomentMeals date={state.date} moment={draft.mealLabel} />
+      {planning ? null : <MomentMeals date={state.date} moment={draft.mealLabel} />}
+      {planning && plan.state.message ? <AppText accessibilityRole="alert">{plan.state.message}</AppText> : null}
       <View style={shared.footer}>
-        <SaveButton state={saving && !state.inlineKey ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Agregar al día${state.preview ? ` · ${shown(state.preview.snapshot.calories)} kcal` : estimate && !state.message ? ` · ${shown(estimate.calories)} kcal` : ''}`} onPress={() => void controller.save()} />
-        {draft.option.source.kind === 'suggestion' ? <Button disabled={locked || !state.preview || state.previewLoading} label="Guardar como habitual" onPress={() => void controller.save('saveSuggestion')} variant="quiet" /> : null}
+        {planning ? planKept ? <Button label="Comprobar" onPress={() => void plan.controller.recover()} />
+          : <SaveButton state={planRunning ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Prever para ${shortDay(state.date, today)}${kcal}`}
+            onPress={() => { const intent = planFromDraft(draft, planTime); if (intent) void plan.controller.create(intent); }} />
+        : <SaveButton state={saving && !state.inlineKey ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Agregar al día${kcal}`} onPress={() => void controller.save()} />}
+        {draft.option.source.kind === 'suggestion' && !planning ? <Button disabled={locked || !state.preview || state.previewLoading} label="Guardar como habitual" onPress={() => void controller.save('saveSuggestion')} variant="quiet" /> : null}
       </View>
     </> : null}
     {draft ? status : null}

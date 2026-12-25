@@ -3,6 +3,7 @@ import type { MobileApiReadResult, MobileApiRequestResult } from '@/api/results'
 import { sameQuickSelection, type QuickOptions, type QuickOption, type QuickPreview, type QuickResponse, type QuickIntent, type QuickSelection } from '@/api/nutrition-quick';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
 import { QuickIntentRepository, type StoredQuickIntent } from './quick-storage';
+import { loadableDay } from './day-format';
 import type { QuickOptionsSnapshot } from './quick-options-storage';
 import { multipliable, QUICK_TIMES_MAX, quickDraft, selectionFromDraft, type QuickDraft } from './quick-model';
 export type QuickApi = { food?: (id: string) => Promise<MobileApiReadResult<FoodDetail>>; options: () => Promise<MobileApiReadResult<QuickOptions>>; preview: (s: QuickSelection) => Promise<MobileApiRequestResult<QuickPreview>>;
@@ -181,6 +182,8 @@ export class QuickController {
     if (this.disposed || this.busy || this.state.phase !== 'idle' || this.state.intent || !draft || !preview) return;
     const selection = selectionFromDraft(draft).selection;
     if (!selection || !sameQuickSelection(preview.selection, selection) || operation === 'saveSuggestion' && selection.source.kind !== 'suggestion') return;
+    // B4-4: a day that has not come yet only takes what is planned, which is not written here.
+    if (operation === 'register' && draft.date !== loadableDay(draft.date)) { this.update({ message: 'Elegí hoy o un día pasado.' }); return; }
     const stored: StoredQuickIntent = { version: 1, intent: { ...selection, operation, idempotencyKey: this.newKey() }, draft };
     this.busy = true; this.previewGeneration++; this.update({ phase: 'pending', message: null });
     try { await this.repository.write(stored); this.update({ intent: stored }); await this.send(stored); }

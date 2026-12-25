@@ -27,7 +27,10 @@ let mockParams: Record<string, string> = {};
 const mockRead = jest.fn<MobileApiClient['read']>();
 const mockRequest = jest.fn<MobileApiClient['request']>();
 const mockBackgroundRead = jest.fn<MobileApiClient['read']>(async options => ({ status: 'ok', data: nutritionFixture(options.path.split('/').at(-1)!), meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' } }) as never);
-const screenClient = () => ({ read: ((options: Parameters<MobileApiClient['read']>[0]) => options.background ? mockBackgroundRead(options) : mockRead(options)) as MobileApiClient['read'], request: mockRequest });
+let mockPlanned: unknown[] = [];
+// What is planned has its own route: every other test runs with nothing planned.
+const mockPlanRead = jest.fn<MobileApiClient['read']>(async options => ({ status: 'ok', data: { date: options.path.split('/').at(-2)!, today: mockToday, meals: mockPlanned }, meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' } }) as never);
+const screenClient = () => ({ read: ((options: Parameters<MobileApiClient['read']>[0]) => options.path.endsWith('/planned-meals') ? mockPlanRead(options) : options.background ? mockBackgroundRead(options) : mockRead(options)) as MobileApiClient['read'], request: mockRequest });
 let mockClient = screenClient();
 let mockUser = 'owner';
 let mockToday = '2026-10-02';
@@ -93,7 +96,7 @@ function finishDetailDismissal(view: ReturnType<typeof render>) {
 const appStateListeners: ((state: AppStateStatus) => void)[] = [];
 describe('Native Nutrition day', () => {
   beforeEach(async () => {
-    mockParams = {}; mockNavigate.mockReset();
+    mockParams = {}; mockNavigate.mockReset(); mockPlanned = [];
     clearConfirmedReads(mockClient as unknown as MobileApiClient);
     await AsyncStorage.clear(); mockRequest.mockReset();
     mockRead.mockReset(); mockBackgroundRead.mockReset();
@@ -129,6 +132,49 @@ describe('Native Nutrition day', () => {
     fireEvent.press(view.getByRole('button', { name: 'Volver a las comidas del período' }));
     expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/insights/period-nutrition', params: { asOf: '2026-11-07', revision: 'r1' } });
     expect(mockRequest).not.toHaveBeenCalled();
+  });
+  describe('Plan del día (#961)', () => {
+    holdNotice();
+    const row = (patch = {}) => ({ id: '41100000-0000-4000-8000-0000000000d1', updatedAt: '2026-10-01T12:00:00.000000Z', mealLabel: 'dinner', time: '21:00', title: 'Tarta', description: null, quantity: 1, unit: null,
+      precision: 'label', calories: 520, proteinG: 30, carbsG: null, fatG: 20, base: { quantity: 1, calories: 520, proteinG: 30, carbsG: null, fatG: 20 }, source: 'same', ...patch });
+    const reply = (data: object) => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' }, data }) as never;
+    beforeEach(() => { mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never); });
+
+    it('shows it muted and named, outside the total, and «Lo comí» is one operation with one «Deshacer»', async () => {
+      mockPlanned = [row()];
+      const view = render(element()); const planned = await view.findByTestId(`planned-meal-${row().id}`);
+      expect(within(planned).getByText(/^Previsto · (21:00 · )?520 kcal$/)).toBeTruthy();
+      const day = nutritionFixture('2026-10-02').nutrition; if (day.status !== 'ok' || day.data.dayState !== 'recorded') throw new Error('fixture');
+      const eaten = day.data.summary.calories.knownTotal, shown = (n: number) => new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(n);
+      expect(view.getByTestId('nutrition-with-planned')).toHaveTextContent(new RegExp(`^Con lo previsto: ${shown(eaten + 520).replace('.', '\\.')} kcal`));
+      expect(view.getByText(new RegExp(`· ${shown(eaten).replace('.', '\\.')} kcal`))).toBeTruthy();
+      mockRequest.mockImplementation(async options => { mockPlanned = options.path.endsWith('/undo') ? [row({ updatedAt: '2026-10-02T12:00:00.000000Z' })] : [];
+        return reply(options.path.endsWith('/undo') ? { status: 'undone', operationId: '41100000-0000-4000-8000-0000000000d9', date: '2026-10-02' }
+          : { status: 'eaten', operationId: '41100000-0000-4000-8000-0000000000d9', date: '2026-10-02', id: row().id, meal: { id: '41100000-0000-4000-8000-0000000000d2', updatedAt: '2026-10-02T12:00:00.000000Z' } }); });
+      fireEvent.press(view.getByTestId(`planned-eat-${row().id}`));
+      fireEvent.press(await view.findByLabelText('Registrar · 520 kcal'));
+      const sheet = () => view.UNSAFE_getAllByType(Modal).find(m => m.props.presentationStyle === 'pageSheet' && m.props.visible === false);
+      await waitFor(() => expect(sheet()).toBeTruthy()); fireEvent(sheet()!, 'dismiss');
+      expect(await view.findByText('Comida registrada')).toBeTruthy();
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      expect(mockRequest.mock.calls[0][0]).toMatchObject({ path: `/api/mobile/v1/nutrition/planned-meals/${row().id}/eat`, body: { updatedAt: row().updatedAt, quantity: 1, mealLabel: 'dinner' } });
+      await waitFor(() => expect(view.queryByTestId(`planned-meal-${row().id}`)).toBeNull());
+      fireEvent.press(await view.findByLabelText('Deshacer lo previsto'));
+      expect(await view.findByTestId(`planned-meal-${row().id}`)).toBeTruthy();
+      expect(mockRequest).toHaveBeenCalledTimes(2); expect(mockRequest.mock.calls[1][0].path).toBe('/api/mobile/v1/nutrition/meal-plans/41100000-0000-4000-8000-0000000000d9/undo');
+    });
+    it('a day ahead offers planning only, never «Lo comí» nor a way to load a meal', async () => {
+      mockParams = { date: '2026-10-04' }; mockPlanned = [row()];
+      mockRead.mockImplementation(async options => { const date = options.path.split('/').pop()!; return ok(date, { ...nutritionFixture(date), today: '2026-10-02' }) as never; });
+      const view = render(element()); await view.findByTestId(`planned-meal-${row().id}`);
+      expect(view.getByLabelText('Prever comida')).toBeTruthy(); expect(view.queryByLabelText('Agregar comida')).toBeNull(); expect(view.queryByText('A mano')).toBeNull();
+      expect(view.queryByTestId(`planned-eat-${row().id}`)).toBeNull();
+    });
+    it('failing to read it says so and leaves the day whole', async () => {
+      mockPlanRead.mockResolvedValueOnce(failure as never);
+      const view = render(element());
+      expect(await view.findByText('No pudimos leer lo previsto de este día.')).toBeTruthy(); expect(view.queryByTestId('nutrition-with-planned')).toBeNull(); expect(view.getByText('Comidas')).toBeTruthy();
+    });
   });
   it('«Copiar a…» of a moment and of the day: one request for the group and one «Deshacer» for all of it (#954)', async () => {
     mockHeldNotice = true;

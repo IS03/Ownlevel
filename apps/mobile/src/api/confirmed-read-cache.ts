@@ -2,7 +2,7 @@ import type { MobileApiClient } from './client';
 import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult } from './results';
 import { ApiResourceController, type ResourceRefreshTrigger } from './resource';
 
-export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'progress-extra' | 'supplements';
+export type ReadFamily = 'home' | 'overview' | 'body' | 'training' | 'metrics' | 'nutrition-report' | 'nutrition-day' | 'nutrition-week' | 'nutrition-plan' | 'progress-extra' | 'supplements';
 export type WriteDomain = 'body' | 'training' | 'metrics' | 'nutrition' | 'views' | 'insight' | 'supplements';
 type Domain = WriteDomain;
 type Loader<T> = (signal: AbortSignal, background?: boolean) => Promise<MobileApiReadResult<T>>;
@@ -23,6 +23,8 @@ const domains: Record<ReadFamily, readonly Domain[]> = {
   // also lists the configured daily metrics, so definition changes invalidate it.
   'nutrition-report': ['nutrition', 'body', 'training'], 'nutrition-day': ['nutrition', 'body', 'training', 'metrics'],
   'nutrition-week': ['nutrition', 'body', 'training', 'metrics'],
+  // What is planned for a day: its own writes and the saved meals and foods it came from, all under Nutrición.
+  'nutrition-plan': ['nutrition'],
   // Views, connections, insight, Explorar, meal times, stages, influence and exercise detail: any data domain moves them.
   'progress-extra': ['body', 'training', 'metrics', 'nutrition', 'views', 'insight'],
   // Supplement history, its catalogue for pickers and the supplement measures of Explorar: their own writes, plus what decides a

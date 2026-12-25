@@ -341,6 +341,9 @@ export function createMobileApiClient({
             conflictCode === 'MEAL_WITHOUT_CALORIES' ||
             conflictCode === 'HISTORICAL_SUMMARY_NOT_COPYABLE' ||
             conflictCode === 'COPY_CHANGED' ||
+            conflictCode === 'PLAN_CHANGED' ||
+            conflictCode === 'PLAN_ALREADY_EATEN' ||
+            conflictCode === 'PLAN_SOURCE_UNAVAILABLE' ||
             conflictCode === 'ACTIVE_SESSION_EXISTS' ||
             conflictCode === 'ROUTINE_LIST_CHANGED' ||
             conflictCode === 'PROGRESS_VIEW_CHANGED' ||

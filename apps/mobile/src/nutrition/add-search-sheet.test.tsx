@@ -9,6 +9,7 @@ import type { QuickIntent, QuickOptions, QuickSelection } from '@/api/nutrition-
 import { AddSearchSheet, type AddSearch } from './add-search-sheet';
 import { FoodController, type FoodApi } from './food-controller';
 import { QuickController, type QuickApi } from './quick-controller';
+import { PlanController, type PlanApi } from './plan-controller';
 import { personalFood } from './food-fixture.test-helper';
 import { nutritionFixture } from './day-fixture.test-helper';
 import { quickDate, quickId, quickOption, quickOptions, quickPreview, quickReceipt } from './quick-fixture.test-helper';
@@ -16,6 +17,13 @@ import { quickDate, quickId, quickOption, quickOptions, quickPreview, quickRecei
 jest.mock('./meal-timing', () => ({ MealTiming: () => null }));
 jest.mock('./meal-projection', () => ({ MealProjection: () => null, MomentMeals: () => null }));
 jest.mock('./meal-date-control', () => ({ MealDateControl: () => null }));
+let mockToday = '2026-12-31';
+jest.mock('./day-format', () => ({ ...jest.requireActual<typeof import('./day-format')>('./day-format'), nutritionToday: () => mockToday, loadableDay: (date: string) => date > mockToday ? mockToday : date }));
+// The native segmented picker, as plain options.
+jest.mock('@/settings/native-segmented', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { SettingsSegmented: ({ options, onChange }: { options: { value: string; label: string }[]; onChange: (value: string) => void }) => options.map(o => <Text key={o.value} onPress={() => onChange(o.value)}>{o.label}</Text>) };
+});
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 
 const meta = { durationMs: 1, httpStatus: 200, outcome: 'ok' } as const;
@@ -25,21 +33,24 @@ const readOptions = jest.fn<QuickApi['options']>(), readFoods = jest.fn<FoodApi[
 const options = (change: Partial<QuickOptions> = {}) => ({ status: 'ok', data: { ...quickOptions(), ...change }, meta }) as MobileApiReadResult<QuickOptions>;
 const foodsOk = (foods: PersonalFood[] = [personalFood]) => ({ status: 'ok', data: { status: 'ok', foods }, meta }) as MobileApiReadResult<FoodsResponse>;
 
-async function setup(pinnedIds: string[] = []) {
+const createPlan = jest.fn<PlanApi['create']>();
+async function setup(pinnedIds: string[] = [], date = quickDate) {
+  const plans = new PlanController({ create: createPlan, change: jest.fn<PlanApi['change']>(), eat: jest.fn<PlanApi['eat']>(), undo: jest.fn<PlanApi['undo']>() }, store() as never, () => {}, () => 'plan-key');
+  await plans.initialize();
   const quick = new QuickController({ options: readOptions, preview: async (s: QuickSelection) => ({ status: 'ok', data: quickPreview(s), meta }) as never, confirm, read: readDay }, store() as never, () => {});
   const foods = new FoodController({ list: readFoods, detail: async () => down as never, write: async () => down as never }, store() as never);
   const methods = { onManual: jest.fn(), onQuick: jest.fn(), onFood: jest.fn(), onPlate: jest.fn() }, onManual = jest.fn();
   await quick.initialize(); await foods.initialize();
   function Harness() {
-    const quickState = useSyncExternalStore(quick.subscribe, quick.getSnapshot), foodState = useSyncExternalStore(foods.subscribe, foods.getSnapshot);
-    const [search, setSearch] = useState<AddSearch | null>({ date: quickDate, confirming: false, leaving: null });
+    const quickState = useSyncExternalStore(quick.subscribe, quick.getSnapshot), foodState = useSyncExternalStore(foods.subscribe, foods.getSnapshot), planState = useSyncExternalStore(plans.subscribe, plans.getSnapshot);
+    const [search, setSearch] = useState<AddSearch | null>({ date, confirming: false, leaving: null });
     if (search?.confirming && !quickState.open) setSearch(null);
-    return <OwnlevelThemeProvider initialMode="light">{search ? <AddSearchSheet search={search} onChange={setSearch} quick={{ controller: quick, state: quickState }} foods={{ controller: foods, state: foodState }} pinnedIds={pinnedIds} methods={methods} onManual={onManual} /> : null}</OwnlevelThemeProvider>;
+    return <OwnlevelThemeProvider initialMode="light">{search ? <AddSearchSheet plans={{ controller: plans, state: planState }} search={search} onChange={setSearch} quick={{ controller: quick, state: quickState }} foods={{ controller: foods, state: foodState }} pinnedIds={pinnedIds} methods={methods} onManual={onManual} /> : null}</OwnlevelThemeProvider>;
   }
   quick.prepare(); void foods.load();
   const view = render(<Harness />); await act(async () => {});
   const type = (text: string) => fireEvent.changeText(view.getByLabelText('Buscar comida o alimento'), text);
-  return { view, quick, foods, methods, onManual, type };
+  return { view, plans, quick, foods, methods, onManual, type };
 }
 
 describe('Hoja «Agregar» (#949)', () => {
@@ -124,5 +135,41 @@ describe('Hoja «Agregar» (#949)', () => {
     const { view, type, quick } = await setup();
     type('cafe'); expect(view.getByText('Completá calorías para poder agregarlo.')).toBeTruthy();
     fireEvent.press(view.getByTestId(`add-result-food:${personalFood.id}`)); expect(quick.getSnapshot().open).toBe(false);
+  });
+  it('«Prever» plans the option with its version and no time, and registers nothing', async () => {
+    mockToday = quickDate;
+    const { view, quick, type } = await setup();
+    createPlan.mockImplementation(async intent => ({ status: 'ok', meta, data: { status: 'planned', operationId: quickId, date: intent.date, meals: [{ id: quickId, updatedAt: '2026-10-01T12:00:00.000000Z' }] } }));
+    type('cafe'); await act(async () => { fireEvent.press(view.getByTestId(`add-result-food:${personalFood.id}`)); });
+    expect(view.getByLabelText(/^Agregar al día/)).toBeTruthy();
+    fireEvent.press(view.getByText('Prever'));
+    await act(async () => { fireEvent.press(view.getByLabelText(/^Prever para hoy · /)); });
+    expect(createPlan).toHaveBeenCalledTimes(1);
+    expect(createPlan.mock.calls[0][0]).toMatchObject({ idempotencyKey: 'plan-key', date: quickDate, copy: null, selection: { source: { kind: 'food', id: personalFood.id, version: personalFood.version }, time: null } });
+    expect(confirm).not.toHaveBeenCalled(); expect(quick.getSnapshot()).toMatchObject({ open: false, intent: null }); expect(view.queryByTestId('add-search-modal')).toBeNull();
+    mockToday = '2026-12-31';
+  });
+  it('on a day ahead only planning is offered; back to «Registrar» it lands today (B4-4)', async () => {
+    mockToday = '2026-09-30';
+    const { view, quick, type } = await setup([quickId], quickDate);
+    expect(view.queryByTestId('add-search-methods')).toBeNull();
+    type('nada de esto'); expect(view.queryByTestId('add-search-manual')).toBeNull();
+    type('cafe'); await act(async () => { fireEvent.press(view.getByTestId(`add-result-food:${personalFood.id}`)); });
+    expect(view.queryByLabelText(/^Agregar al día/)).toBeNull(); expect(view.getByLabelText(/^Prever para /)).toBeTruthy();
+    await act(async () => { await quick.save(); });
+    expect(confirm).not.toHaveBeenCalled(); expect(quick.getSnapshot().message).toBe('Elegí hoy o un día pasado.');
+    await act(async () => { fireEvent.press(view.getByText('Registrar')); });
+    expect(quick.getSnapshot().date).toBe(mockToday); expect(quick.getSnapshot().draft?.date).toBe(mockToday);
+    mockToday = '2026-12-31';
+  });
+  it('a lost answer keeps the attempt and checks it with the same key', async () => {
+    mockToday = quickDate;
+    const { view, plans, type } = await setup(); createPlan.mockReset().mockResolvedValue(down as never);
+    type('cafe'); await act(async () => { fireEvent.press(view.getByTestId(`add-result-food:${personalFood.id}`)); });
+    fireEvent.press(view.getByText('Prever')); await act(async () => { fireEvent.press(view.getByLabelText(/^Prever para hoy/)); });
+    expect(plans.getSnapshot().phase).toBe('uncertain'); expect(view.queryByLabelText(/^Prever para hoy/)).toBeNull();
+    await act(async () => { fireEvent.press(view.getByText('Comprobar')); });
+    expect(createPlan.mock.calls.map(([i]) => i.idempotencyKey)).toEqual(['plan-key', 'plan-key']);
+    mockToday = '2026-12-31';
   });
 });

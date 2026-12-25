@@ -12,6 +12,7 @@ import { MonthWheel } from './month-wheel';
 import { readingLabel } from './day-summary';
 import { prefetchNutritionReport, useNutritionReportResource } from './report-resource';
 
+export type DayRange = { from?: string; to: string };
 // Six compact rows, weekday label and six 8-point gaps: same body for every month and the wheels.
 const MONTH_BODY_HEIGHT = 6 * 44 + 16 + 6 * 8;
 
@@ -38,7 +39,9 @@ const monthName = (month: string, style: 'long' | 'short' = 'long') => new Intl.
  * picker for far dates; all months and the month/year wheels share the six-week grid's height.
  */
 /** Just the month (compact): the averages and the report live in Progreso. */
-export function NutritionMonthSheet({ date, today, onClose, onSelect }: {
+export function NutritionMonthSheet({ date, today, range, onClose, onSelect }: {
+  /** What can be chosen; without it, any day up to today. Days after today never have a reading. */
+  range?: DayRange;
   date: string; today: string; onClose: () => void; onSelect: (date: string) => void;
 }) {
   // The sheet is presented above the tab bar, so only the window's home indicator is below it (#358): the
@@ -50,11 +53,11 @@ export function NutritionMonthSheet({ date, today, onClose, onSelect }: {
   const [picking, setPicking] = useState(false);
   return <AppSheet onClose={onClose} closeLabel="Cerrar calendario" dragFromContent={!picking} testID="nutrition-month-sheet"
     style={{ backgroundColor: colors.background, paddingBottom: Math.max(bottom, 16) }}>
-    <MonthBody date={date} today={today} onSelect={onSelect} picking={picking} setPicking={setPicking} />
+    <MonthBody date={date} today={today} range={range} onSelect={onSelect} picking={picking} setPicking={setPicking} />
   </AppSheet>;
 }
-function MonthBody({ date, today, onSelect, picking, setPicking }: {
-  date: string; today: string; onSelect: (date: string) => void;
+function MonthBody({ date, today, range, onSelect, picking, setPicking }: {
+  range?: DayRange; date: string; today: string; onSelect: (date: string) => void;
   picking: boolean; setPicking: (next: boolean | ((v: boolean) => boolean)) => void;
 }) {
   const { colors } = useOwnlevelTheme();
@@ -81,13 +84,13 @@ function MonthBody({ date, today, onSelect, picking, setPicking }: {
       {picking ? <View style={styles.arrow} /> : <PressFeedback variant="control" radius={radius.full} accessibilityLabel="Mes siguiente" accessibilityRole="button" onPress={() => move(1)} style={styles.arrow}><AppIcon name="chevronRight" size={20} color={colors.primary} /></PressFeedback>}
     </View>
     <View style={[styles.body, styles.viewport, picking && styles.wheels]} testID="nutrition-month-body">
-      {picking ? <MonthWheel month={month} today={today} onChange={setMonth} onDone={next => { setMonth(next); setPicking(false); }} />
-        : month > today ? <MonthGrid month={month} selected={date} today={today} onSelect={select} />
-        : <ReadMonth key={month} month={month} selected={date} today={today} onSelect={select} />}
+      {picking ? <MonthWheel month={month} today={range?.to ?? today} onChange={setMonth} onDone={next => { setMonth(next); setPicking(false); }} />
+        : month > today ? <MonthGrid month={month} selected={date} today={today} range={range} onSelect={select} />
+        : <ReadMonth key={month} month={month} selected={date} today={today} range={range} onSelect={select} />}
     </View>
   </View>;
 }
-function ReadMonth({ month, today, ...props }: { month: string; today: string; selected: string; onSelect: (date: string) => void }) {
+function ReadMonth({ month, today, ...props }: { month: string; today: string; range?: DayRange; selected: string; onSelect: (date: string) => void }) {
   const { client } = useMobileApi();
   const { state, refresh } = useNutritionReportResource(client, monthReportQuery(month, today));
   const report = state.status === 'ready' ? state.current.data : state.status === 'unavailable' ? state.previous?.data : undefined;
@@ -111,8 +114,8 @@ function ReadMonth({ month, today, ...props }: { month: string; today: string; s
       <Button variant="quiet" label="Reintentar mes" onPress={() => void refresh()} /></View> : null}
   </Animated.View>;
 }
-function MonthGrid({ month, selected, today, onSelect, report, loading, unavailable }: {
-  month: string; selected: string; today: string; onSelect: (date: string) => void; report?: NutritionReport; loading?: boolean; unavailable?: boolean;
+function MonthGrid({ month, selected, today, range, onSelect, report, loading, unavailable }: {
+  month: string; selected: string; today: string; range?: DayRange; onSelect: (date: string) => void; report?: NutritionReport; loading?: boolean; unavailable?: boolean;
 }) {
   const { colors } = useOwnlevelTheme();
   const { days, offset } = nutritionMonth(month);
@@ -123,10 +126,10 @@ function MonthGrid({ month, selected, today, onSelect, report, loading, unavaila
     {Array.from({ length: cells.length / 7 }, (_, week) => <View key={week} style={styles.week}>
       {cells.slice(week * 7, week * 7 + 7).map((day, i) => {
         if (!day) return <View key={i} style={styles.cell} />;
-        const future = day > today, row = rows.get(day), reading = reportRings(row).calories;
+        const future = day > today, closed = day > (range?.to ?? today) || !!range?.from && day < range.from, row = rows.get(day), reading = reportRings(row).calories;
         const status = future ? 'Fecha futura' : unavailable ? 'No disponible' : loading ? 'Cargando' : !row?.hasNutrition ? 'Sin día registrado' : `Calorías ${readingLabel(reading, 'kcal')}${reading.target === null ? ', sin objetivo' : ` de ${number(reading.target)} kcal`}`;
-        return <PressFeedback variant="control" radius={radius.inner} accessibilityRole="button" accessibilityState={{ disabled: future, selected: day === selected }} accessibilityLabel={`${displayNutritionDate(day)}. ${status}`}
-          key={day} disabled={future} onPress={() => onSelect(day)} style={[styles.cell, { opacity: future ? 0.4 : 1 }]} testID={`nutrition-month-${day}`}>
+        return <PressFeedback variant="control" radius={radius.inner} accessibilityRole="button" accessibilityState={{ disabled: closed, selected: day === selected }} accessibilityLabel={`${displayNutritionDate(day)}. ${status}`}
+          key={day} disabled={closed} onPress={() => onSelect(day)} style={[styles.cell, { opacity: closed ? 0.4 : 1 }]} testID={`nutrition-month-${day}`}>
           {row?.hasNutrition ? <View style={styles.cellRing}><NutritionCalorieRing reading={reading} testID={`nutrition-month-ring-${day}`} /></View> : null}
           <AppText numeric variant="footnote" style={{ fontWeight: day === selected ? '700' : '400' }}>{Number(day.slice(8))}</AppText>
           {day === selected ? <View style={[styles.selection, { backgroundColor: colors.action }]} /> : null}
