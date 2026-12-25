@@ -9,7 +9,7 @@ Para reinstalar desde GitHub o renovar firma, seguir primero la [política perma
 - Todo lo que está en main sale en la build Diario. Las funciones se prueban en Diario.
 - Dev queda solo para depurar con Metro, nunca para probar funciones.
 - No se hacen más spikes «solo Dev»: lo nativo se integra a main y `ios:daily prepare` lo lleva a Diario, como hoy lleva la Live Activity.
-- **Pendiente para la próxima build:** el App Intent «Registrar comida» y el menú del ícono, que hoy siguen en [#800](https://github.com/IS03/Ownlevel/pull/800) y no están en main ni en Diario. Ver «Unificación nativa» en [ROADMAP.md](../../ROADMAP.md).
+- El App Intent «Registrar comida» y la acción del menú del ícono van en todas las builds desde [#965](https://github.com/IS03/Ownlevel/pull/965) ([detalle](../../apps/mobile/native/app-intents/README.md)). `prepare` se niega a preparar Diario si `apps/mobile/ios` no tiene esos `.swift` iguales: hay que regenerarlo con `ios:prepare-locked` ([reproducibilidad](ios-reproducibility.md)). `verify` comprueba la acción y los metadatos del intent.
 
 Las dos apps pueden seguir instaladas a la vez; esta regla no pide borrar Dev.
 
@@ -106,7 +106,7 @@ Antes de la fecha que imprime `verify`:
 
 1. Conectar/desbloquear el mismo iPhone y mantener el mismo Apple Account, Team y bundle ID.
 2. Ejecutar `build`, `verify` e `install` con su UDID. Confirmar que la expiración impresa cubre la próxima semana: reinstalar un `.app` con el perfil anterior no renueva nada.
-3. Si Xcode reutiliza un perfil cercano a vencer, abrir Signing & Capabilities del **proyecto Diario**, resolver el provisioning con la cuenta conectada y recompilar. No revocar certificados/perfiles de otras apps, cambiar de bundle ID ni desinstalar como atajo.
+3. Si Xcode reutiliza un perfil que no cubre la semana: con la cuenta iniciada en Xcode → Settings → Accounts, mover a `.local/` **solo** los perfiles de `fit.ownlevel.app.daily` y `.daily.live` (`~/Library/Developer/Xcode/UserData/Provisioning Profiles/`) y repetir `build`, que emite perfiles nuevos. Si contesta «No Accounts», devolverlos a su lugar e iniciar sesión. No revocar certificados/perfiles de otras apps, cambiar de bundle ID ni desinstalar como atajo.
 4. Abrir desde el ícono y comprobar restore/una lectura real. La actualización sobre la misma app preserva su contenedor; no se garantiza persistencia si se cambia de team/identidad o se desinstala.
 
 Si ya venció, la app puede dejar de abrir hasta volver a firmar e instalar. Eso no elimina datos de Supabase ni exige modificar la base. Una renovación no necesita Metro; sólo herramientas locales, Internet para Apple y el iPhone conectado.
@@ -154,3 +154,10 @@ Evidencia para [#805](https://github.com/IS03/Ownlevel/issues/805). Sin identifi
 - `verify`: OK.
 - Expiración del perfil, app y extensión: 23/12 23:31 de Córdoba (2026-12-24 02:31 UTC). Pasada esa fecha hay que volver a compilar; reinstalar este producto no la renueva.
 - **Instalada: no.** El owner decidió acumular varias tandas antes de la próxima instalación. La QA física de #805 está pendiente.
+
+## Build instalada `ca270201` (25/12/2026)
+
+- Fuente: `main` en `ca270201`, variante **Diario** Release, con JavaScript embebido. Instalada encima de la anterior; Dev no se tocó.
+- Incluye la extensión de la Live Activity, y en la app el App Intent «Registrar comida» y la acción del menú del ícono.
+- `verify`: OK. Perfil de app y extensión hasta el 01/01/2027, 14:56 de Córdoba (17:56 UTC).
+- Comprobado: instaló y abrió. La QA física está pendiente: [lista](../product/qa-2026-12-25-build-diario.md).
