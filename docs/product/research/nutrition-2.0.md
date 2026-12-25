@@ -4,12 +4,12 @@
 
 ## Estado al 24/12/2026
 
-Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10) está integrado en main, con QA física pendiente. Los bloques 2 a 4 siguen sin autorizar.**
+Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10) y el buscador común del bloque 2 (idea 2) están integrados en main, con QA física pendiente. «Para vos» (1, 17), buscar en el historial (18) y los bloques 3 y 4 siguen sin autorizar.**
 
 El estudio leyó el código y corrige estas notas del 14/12, que quedan abajo como antecedente:
 
 - **3:** Plato ya registra directo, sin guardar plantilla.
-- **10 y 11:** «Cuándo comés» existe en Progreso › Nutrición, con proteína. La hora declarada no alcanza: hay que excluir también la que puso el reloj del servidor (`default_clock`).
+- **10 y 11:** «Cuándo comés» existe en Progreso › Nutrición, con proteína. La hora declarada no alcanza: la que puso el reloj (`default_clock`) vale solo si cae en el mismo día que la comida.
 - **13:** queda afuera. No hay plan de entrenamiento por fecha.
 - **Simplificaciones C y D:** Rápido ya multiplica una guardada simple (×2 a ×20). Mobile oculta las sugerencias; Web las muestra.
 - **Comprobaciones:** la comida registrada no conserva de qué guardada o alimento salió. Los escritores finales aceptan fechas futuras según las migraciones; no se probó de punta a punta.
