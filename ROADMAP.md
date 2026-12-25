@@ -78,14 +78,14 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 **Una sola app — decisión del PO, 24/12/2026:** OWNLEVEL Diario es la única app para probar. Todo lo que está en main sale en Diario; Dev queda solo para depurar con Metro; no hay más spikes «solo Dev». Reemplaza el gate anterior, que pedía probar #800 en Dev antes de avanzar con F2.2b.
 
-**Frente «Unificación nativa» — junto con la próxima build Diario, no antes:**
+**Frente «Unificación nativa» — hecho el 25/12/2026; falta su QA física.** App Intent «Registrar comida» y menú del ícono integrados en [#965](https://github.com/IS03/Ownlevel/pull/965) (`ca270201`), que reemplaza a #800; OWNLEVEL Diario instalada con ese main, perfil hasta el 01/01/2027. Qué probar: [QA del 25/12](docs/product/qa-2026-12-25-build-diario.md). Alcance original:
 
 - Integrar a main el atajo nativo de [#800](https://github.com/IS03/Ownlevel/pull/800): App Intent «Registrar comida» y acción en el menú del ícono.
 - Adaptarlo a Diario: scheme y bundle ID de la variante (`ownlevel-daily://` en Diario, `ownlevel-dev://` en Dev), sin variable de entorno para prenderlo.
 - Que `ios:daily prepare` lo incluya igual que la Live Activity. Pide regenerar `apps/mobile/ios` por el flujo de [ios-reproducibility.md](docs/mobile/ios-reproducibility.md), sin `prebuild --clean`.
 - Conservar las garantías del spike: sin red, tokens, escrituras, entitlements ni App Groups nuevos; la URL entra por el router de F2.1 con su allowlist.
 - Baseline de Xcode 27.3: ya está en main por [#799](https://github.com/IS03/Ownlevel/pull/799). Revalidar la versión instalada al armar la build.
-- Prueba en el iPhone, ya con Diario: Atajos y menú del ícono, con la app cerrada, abierta y el teléfono bloqueado. #800 queda abierto y en espera de este frente.
+- Prueba en el iPhone, ya con Diario: Atajos y menú del ícono, con la app cerrada, abierta y el teléfono bloqueado. #800 quedó cerrado como reemplazado.
 
 **Frente QA build Diario — 24/12/2026:** primera build Diario con Entrenamiento 2.0 P1 e Inicio 2.0, main `58be1af`. Nacho (PO) anotó 14 hallazgos con su decisión; registro en [qa-2026-12-24-build-diario.md](docs/product/qa-2026-12-24-build-diario.md). **Los 14 están en main desde el 24/12**, solo Mobile, sin migraciones ni cambios de servidor; falta la QA física. Revierte D1 de P1.1 (#872) y la barra de agua de Inicio 2.0 tramo 1 (#862); el campo de `/home` de #879 queda en el servidor sin uso. Orden:
 
