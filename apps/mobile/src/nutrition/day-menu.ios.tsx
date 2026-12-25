@@ -5,7 +5,7 @@ import { accessibilityLabel, buttonStyle, contentShape, disabled, frame, menuInd
 import { AppIcon, GlassSurface, useOwnlevelTheme } from '@/design-system';
 import type { NutritionDayMenuProps } from './day-menu';
 
-export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysical }: NutritionDayMenuProps) {
+export function NutritionDayMenu({ onCopy, onSaved, onFoods, onPlan, onEnergy, onPhysical }: NutritionDayMenuProps) {
   const { colors } = useOwnlevelTheme();
   // Glass and glyph are React Native, like the calendar button: a SwiftUI host inside a scroll trails the page, so
   // the native menu sits over the glass (beside it, not inside) and its empty label only takes the tap.
@@ -18,6 +18,7 @@ export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysica
     <BrandHost style={StyleSheet.absoluteFill} testID="nutrition-day-menu">
       <Menu label={<HStack modifiers={[frame({ width: 44, height: 44 }), contentShape(shapes.rectangle())]}><Spacer minLength={0} /></HStack>}
         modifiers={[menuStyle('button'), buttonStyle('plain'), menuIndicator('hidden'), accessibilityLabel('Más opciones de nutrición')]}>
+        <Button label="Copiar día a…" systemImage="doc.on.doc" onPress={onCopy} modifiers={[disabled(!onCopy)]} />
         <Button label="Comidas guardadas" systemImage="bookmark" onPress={onSaved} modifiers={[disabled(!onSaved)]} />
         <Button label="Alimentos" systemImage="carrot" onPress={onFoods} modifiers={[disabled(!onFoods)]} />
         <Button label="Plan nutricional" systemImage="slider.horizontal.3" onPress={onPlan} modifiers={[disabled(!onPlan)]} />

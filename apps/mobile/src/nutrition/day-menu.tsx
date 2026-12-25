@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppIcon, AppText, PressFeedback, radius, type AppIconName, useOwnlevelTheme } from '@/design-system';
 import { NutritionGlassButton } from './day-controls';
 
-export type NutritionDayMenuProps = { onSaved?: () => void; onFoods?: () => void; onPlan?: () => void; onEnergy?: () => void; onPhysical?: () => void; onSupplements?: () => void };
+export type NutritionDayMenuProps = { onCopy?: () => void; onSaved?: () => void; onFoods?: () => void; onPlan?: () => void; onEnergy?: () => void; onPhysical?: () => void; onSupplements?: () => void };
 /** Native Menu on iOS; a labelled dismissible menu on other platforms. */
-export function NutritionDayMenu({ onSaved, onFoods, onPlan, onEnergy, onPhysical, onSupplements }: NutritionDayMenuProps) {
+export function NutritionDayMenu({ onCopy, onSaved, onFoods, onPlan, onEnergy, onPhysical, onSupplements }: NutritionDayMenuProps) {
   const [open, setOpen] = useState(false);
   const { colors } = useOwnlevelTheme();
   const items: { label: string; icon: AppIconName; action?: () => void }[] = [
+    { label: 'Copiar día a…', icon: 'copy', action: onCopy },
     { label: 'Comidas guardadas', icon: 'book', action: onSaved }, { label: 'Alimentos', icon: 'nutrition', action: onFoods },
     { label: 'Suplementos', icon: 'pill', action: onSupplements }, { label: 'Plan nutricional', icon: 'settings', action: onPlan },
     { label: 'Energía', icon: 'settings', action: onEnergy }, { label: 'Datos físicos', icon: 'settings', action: onPhysical },

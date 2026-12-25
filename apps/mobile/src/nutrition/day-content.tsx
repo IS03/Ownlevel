@@ -12,6 +12,7 @@ import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
 import { amount, number, nutrientAmount } from './day-format';
 import { mealGroups } from './meal-groups';
+import { copyable } from './copy-model';
 import { proteinSum } from './protein-day-model';
 import { ProteinDaySheet } from './protein-day-sheet';
 import { NutritionDaySummary } from './day-summary';
@@ -140,11 +141,14 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
   </Animated.View>;
 }
 
-export function NutritionDayContent({ data, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, onActivity, onContext, onMetric }: {
+export function NutritionDayContent({ data, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, onCopy, onActivity, onContext, onMetric }: {
   data: MobileNutritionDayResponse; onAdd?: () => void; addChoices?: ReactNode; addControl?: ReactNode; highlightedMeal?: string; removal?: MealRemoval; mealActions?: MealActions;
+  /** «Copiar a…» of one moment. */
+  onCopy?: (meals: NutritionDayMeal[], moment: string) => void;
   onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
   onActivity?: (data: MobileNutritionDayResponse) => void; onContext?: DayContextAction;
 }) {
+  const { colors } = useOwnlevelTheme();
   const [detail, setDetail] = useState(false), [protein, setProtein] = useState(false);
   // A row hidden on trust while its delete runs; it comes back only if that delete does not go through.
   const [gone, setGone] = useState<string | null>(null);
@@ -166,7 +170,11 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
       {recorded.meals.length ? <LinkRow label="Proteína del día" numeric value={nutrientAmount(recorded.summary.proteinG, recorded.summary.entryCount, 'g')}
         onPress={() => setProtein(true)} testID="protein-day-open" /> : null}
       {recorded.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : mealGroups(recorded.meals.filter(m => !(m.id === gone && (m.id === removal?.removing || m.id === removal?.removed)))).map(group => <View key={group.key} style={styles.group}>
-        {group.label ? <AppText muted variant="footnote" numeric style={styles.groupLabel}>{groupHeading(group.label, group.meals)}</AppText> : null}
+        {group.label ? <View style={styles.groupHeading}>
+          <AppText muted variant="footnote" numeric style={styles.groupLabel}>{groupHeading(group.label, group.meals)}</AppText>
+          {onCopy && copyable(group.meals).length ? <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Copiar ${group.label} a…`} hitSlop={8}
+            onPress={() => onCopy(group.meals, group.label!)} style={styles.copy} testID={`nutrition-copy-${group.key}`}><AppIcon name="copy" color={colors.textMuted} size={17} /></PressFeedback> : null}
+        </View> : null}
         {group.meals.map((meal, index) => <MealRow key={meal.id} meal={meal} target={recorded.context.calorieTarget} divider={index > 0} highlighted={meal.id === highlightedMeal} removing={meal.id === removal?.removing} removed={meal.id === removal?.removed} actions={mealActions} onOpen={m => setOpenMeal(m.id)} onShaken={hide} />)}
       </View>)}
     </View> : null}
@@ -182,7 +190,9 @@ const styles = StyleSheet.create({
   // Quiet on purpose: a thin line, no track, half-strength accent. Read at a glance, never the main thing on the row.
   share: { height: 2, marginTop: 4, borderRadius: 1, overflow: 'hidden' }, shareFill: { height: 2, borderRadius: 1, opacity: 0.5 },
   section: { gap: 12 }, heading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  group: { gap: 0 }, groupLabel: { fontWeight: '600', paddingTop: 4 },
+  group: { gap: 0 }, groupHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }, groupLabel: { flexShrink: 1, fontWeight: '600', paddingTop: 4 },
+  // 28 pt on the line, 44 to the touch.
+  copy: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
   // The row bleeds 12 pt past the gutter so its flash has room; the content keeps the gutter's alignment.
   bleed: { marginHorizontal: -12 },
   meal: { minHeight: 64, flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 12, paddingHorizontal: 12 }, mealText: { flex: 1, gap: 4 },

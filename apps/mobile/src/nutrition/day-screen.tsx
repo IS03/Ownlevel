@@ -21,7 +21,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, TransientNotice, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -52,6 +52,10 @@ import { useNutritionHomeEntry, type AddEntry } from './home-entry';
 import { usePlateController } from './use-plate-controller';
 import { UnfinishedMealContext, useUnfinishedMeals } from './use-unfinished-meals';
 import { PlateEditor } from './plate-editor';
+import { useCopyController } from './use-copy-controller';
+import { useCopyNotice } from './use-copy-notice';
+import { CopySheet } from './copy-sheet';
+import { copyable, type CopyRequest } from './copy-model';
 
 function NutritionDaySkeleton() {
   return <Skeleton testID="nutrition-day-skeleton" label="Cargando día nutricional">
@@ -63,12 +67,12 @@ function NutritionDaySkeleton() {
   </Skeleton>;
 }
 
-function NutritionDayView({ revision, date, today, bottomClearance, onSelect, onServerToday, onAdd, addChoices, addControl, highlightedMeal, removal, onManageFoods, onManageSaved, onConfigure, mealActions, onActivity, onContext, onMetric }: {
+function NutritionDayView({ revision, date, today, bottomClearance, onSelect, onServerToday, onAdd, addChoices, addControl, highlightedMeal, removal, onManageFoods, onManageSaved, onConfigure, mealActions, onCopy, onActivity, onContext, onMetric }: {
   /** Bumped after a confirmed write: the day re-reads in place, so its numbers can move to the new values. */
   revision: number;
   date: string; today: string; onSelect: (date: string) => void; onServerToday: (date: string) => void;
   bottomClearance: number;
-  onAdd?: () => void; mealActions?: MealActions;
+  onAdd?: () => void; mealActions?: MealActions; onCopy?: (request: CopyRequest) => void;
   onConfigure?: () => void; addChoices?: ReactNode; addControl?: ReactNode; highlightedMeal?: string; removal?: MealRemoval; onManageFoods?: () => void; onManageSaved?: () => void;
   onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
   onActivity?: (data: MobileNutritionDayResponse) => void; onContext?: DayContextAction;
@@ -87,6 +91,8 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
   const serverToday = current?.data.today;
   useEffect(() => { if (serverToday) onServerToday(serverToday); }, [serverToday, onServerToday]);
   const selectedLabel = `${headerDate(date)}${date.slice(0, 4) !== today.slice(0, 4) ? ` de ${date.slice(0, 4)}` : ''}`;
+  // Only what is confirmed on screen now is copied, with its versions.
+  const day = state.status === 'ready' && state.current.data.nutrition.status === 'ok' && state.current.data.nutrition.data.dayState === 'recorded' ? state.current.data.nutrition.data.meals : [];
   const runRefresh = useCallback(() => { setRefreshRevision(v => v + 1); return refresh(); }, [refresh]);
   useEffect(() => { if (revision > 0) void reload(); }, [reload, revision]);
   // The calendar's month is read ahead, once this day has loaded (it never competes with it).
@@ -118,7 +124,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
         <View style={styles.controls} testID="nutrition-day-controls">
           <NutritionGlassButton icon="calendar" label="Elegir fecha" onPress={() => setSelector(true)} />
-          <NutritionDayMenu onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
+          <NutritionDayMenu onCopy={onCopy && copyable(day).length ? () => onCopy({ sourceDate: date, title: 'Copiar día', meals: day }) : undefined} onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
         </View>
       </View>
     </View>
@@ -130,6 +136,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
       : <>
         {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura de esta fecha." onRetry={runRefresh} testID="nutrition-day-stale" /> : null}
         <NutritionDayContent data={current.data} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
+          onCopy={onCopy && state.status === 'ready' ? (meals, moment) => onCopy({ sourceDate: date, title: `Copiar ${moment.toLocaleLowerCase('es-AR')}`, meals }) : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
         <NutritionSupplements surface={supplements} onManage={() => router.push('/nutrition/supplements' as never)} />
       </>}
@@ -159,6 +166,9 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   const pins = useQuickPinsController(client, userId, quick?.state ?? null);
   const foods = useFoodController(client, userId);
   const plate = usePlateController(client, userId, invalidate);
+  const copies = useCopyController(client, userId, invalidate);
+  const copyNotice = useCopyNotice(copies?.controller);
+  const [copying, setCopying] = useState<CopyRequest | null>(null);
   const quickController=quick?.controller;
   const invalidateQuick=useCallback(()=>{if(quickController)void quickController.loadOptions();},[quickController]);
   const saved=useSavedController(client,userId,invalidateQuick);
@@ -180,7 +190,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   const mealNotice = useMealNotice(meals?.controller, quick?.controller, date, plate?.controller);
   const editable = meals?.state.phase === 'idle' && !meals.state.intent && writes?.state.phase === 'idle' && !writes.state.intent
     && quick?.state.phase === 'idle' && !quick.state.intent && foods?.state.phase === 'idle' && !foods.state.intent && saved?.state.phase==='idle' && !saved.state.intent && config?.state.phase==='idle' && !config.state.intent
-    && plate?.state.phase === 'idle' && !plate.state.intent;
+    && plate?.state.phase === 'idle' && !plate.state.intent && copies?.state.phase === 'idle' && !copies.state.intent;
   const showToday = useCallback(() => { updateToday(); setSelected(null); }, [setSelected, updateToday]);
   const unfinished = useUnfinishedMeals({ userId, plate, meals, today });
   const { resume: resumeUnfinished } = unfinished;
@@ -210,10 +220,10 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
       // Suplementos opens its own sheet once that day is the one on screen (`NutritionSupplements`).
       return request.action === 'nutrition.show' ? 'done' : 'wait';
     }
-    const owners = [meals, writes, quick, foods, saved, config, plate];
+    const owners = [meals, writes, quick, foods, saved, config, plate, copies];
     if (owners.some(owner => !owner || owner.state.phase === 'loading')) return 'wait';
     // A pending attempt keeps the day as it is, with its recovery visible; an open form is never replaced.
-    if (!editable || search || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
+    if (!editable || search || copying || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
     // It waited past midnight: land on the day it was asked for and let the person add from there.
     if (request.date !== today) { setSelected(request.date); return 'done'; }
     showToday();
@@ -240,10 +250,12 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     {plate?.state.message && !plate.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{plate.state.message}</AppText>
       {plate.state.intent ? <Button label="Revisar el plato guardado" onPress={() => plate.controller.showRecovery()} /> : null}
       {plate.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento del plato" onPress={() => void plate.controller.recover()} /> : null}</View> : null}
+    {copies?.state.message && !copying ? <View style={styles.header}><AppText accessibilityRole="alert">{copies.state.message}</AppText>
+      {copies.state.phase !== 'idle' ? <Button label="Comprobar copia" onPress={() => void copies.controller.recover()} /> : null}</View> : null}
     {saved?.state.message&&!saved.state.open?<View style={styles.header}><AppText accessibilityRole="alert">{saved.state.message}</AppText>{saved.state.intent?<Button label="Revisar intento de guardadas" onPress={()=>saved.controller.showRecovery()}/>:null}{saved.state.phase==='blocked'?<Button label="Comprobar almacenamiento de guardadas" onPress={()=>void saved.controller.recover()}/>:null}</View>:null}
     {config?.state.message && !config.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{config.state.message}</AppText>{config.state.intent ? <Button label="Comprobar cambio guardado" onPress={()=>config.controller.showRecovery()} /> : null}{config.state.phase==='blocked'?<Button label="Comprobar cambio" onPress={()=>void config.controller.recover()}/>:null}</View>:null}
   </>;
-  const showTodayControl = date !== today && !(quick?.state.inlineKey && !quick.state.open) && !mealNotice.undoing && !mealNotice.result && !mealNotice.notice && !metricEntry.notice && !metricEntry.undoing;
+  const showTodayControl = date !== today && !(quick?.state.inlineKey && !quick.state.open) && !mealNotice.undoing && !mealNotice.result && !mealNotice.notice && !metricEntry.notice && !metricEntry.undoing && !copyNotice.notice && copies?.state.phase !== 'pending';
   return <>
     <NutritionDayView key={`${userId}:${date}`} revision={revision} date={date} today={today}
       bottomClearance={showTodayControl ? todayPillHeight + spacing.sm : 0}
@@ -262,6 +274,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
           calories: meal.calories == null ? '' : String(Math.round(meal.calories)), ...Object.fromEntries((['proteinG', 'carbsG', 'fatG'] as const).map(k => [k, meal[k] == null ? '' : String(meal[k]).replace('.', ',')])) as Record<'proteinG' | 'carbsG' | 'fatG', string> }),
         remove: meal => void mealNotice.undo(meal, date),
       } : undefined}
+      onCopy={editable ? setCopying : undefined}
       onMetric={editable ? metricEntry.open : undefined}
       onActivity={editable ? data => writes.controller.open('metrics', data) : undefined}
       onContext={editable ? (data, field) => { setContextField(field); writes.controller.open('context', data); } : undefined} />
@@ -273,6 +286,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     {foods && quick ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
     {plate ? <PlateEditor controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
     {saved?<SavedEditor controller={saved.controller} state={saved.state}/>:null}
+    {copying && copies ? <CopySheet request={copying} controller={copies.controller} state={copies.state} onClose={() => setCopying(null)} /> : null}
     {writes && metricEntry.entry && writes.state.draft ? <MetricEntrySheet id={metricEntry.entry.id} controller={writes.controller} state={writes.state} onClose={metricEntry.close} /> : null}
     {/* An undo from the notice never shows the full metrics editor; only a write that really needs recovery does. */}
     {writes && !metricEntry.entry && !(metricEntry.undoing && dayWriteInFlight(writes.state)) ? <DayWriteEditor controller={writes.controller} state={writes.state} contextField={contextField} /> : null}
@@ -288,7 +302,10 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
         : mealNotice.undoing ? <NutritionToast testID="nutrition-meal-pending" state="pending" message={mealNotice.undoing === 'undo' ? 'Deshaciendo…' : 'Eliminando…'} />
         : mealNotice.result ? <NutritionToast testID="nutrition-meal-result" state="done" message={mealNotice.result.message} />
         : mealNotice.notice ? <MealAddedNotice key={mealNotice.notice.id} notice={mealNotice.notice} disabled={!editable || !!meals?.state.editor} pending={false}
-          onUndo={() => { if (mealNotice.notice) void mealNotice.undoNotice(mealNotice.notice.id); }} onClose={() => mealNotice.dismiss(mealNotice.notice?.id)} /> : null}
+          onUndo={() => { if (mealNotice.notice) void mealNotice.undoNotice(mealNotice.notice.id); }} onClose={() => mealNotice.dismiss(mealNotice.notice?.id)} />
+        : copies?.state.phase === 'pending' && !copying ? <NutritionToast testID="nutrition-copy-pending" state="pending" message={copies.state.intent?.kind === 'undo' ? 'Deshaciendo…' : 'Comprobando…'} />
+        : copyNotice.notice && !copying ? <TransientNotice key={copyNotice.notice.id} testID="nutrition-copy-notice" placement="tab" state="done" message={copyNotice.notice.message}
+          action={copyNotice.notice.operationId ? { label: 'Deshacer', accessibilityLabel: 'Deshacer copia', disabled: !editable, onPress: copyNotice.undo } : undefined} onDismiss={copyNotice.dismiss} dismissLabel="Descartar aviso de copia" /> : null}
     </NoticeOutlet>
     {meals ? <UnfinishedMealContext.Provider value={unfinished}><MealEditor controller={meals.controller} state={meals.state} /></UnfinishedMealContext.Provider> : null}
   </>;

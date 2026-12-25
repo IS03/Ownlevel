@@ -130,6 +130,33 @@ describe('Native Nutrition day', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith({ pathname: '/(tabs)/train/insights/period-nutrition', params: { asOf: '2026-11-07', revision: 'r1' } });
     expect(mockRequest).not.toHaveBeenCalled();
   });
+  it('«Copiar a…» of a moment and of the day: one request for the group and one «Deshacer» for all of it (#954)', async () => {
+    mockHeldNotice = true;
+    try {
+      const day = (date: string) => { const data = nutritionFixture(date); if (data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded') {
+        const [first] = data.nutrition.data.meals;
+        data.nutrition.data.meals = [{ ...first, mealLabel: 'lunch' }, { ...first, id: '41100000-0000-4000-8000-0000000000c2', mealLabel: 'dinner' }]; } return data; };
+      mockRead.mockImplementation(async options => { const date = options.path.split('/').pop()!; return ok(date, day(date)) as never; });
+      mockRequest.mockImplementation(async options => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' }, data: options.path.endsWith('/undo')
+        ? { status: 'undone', operationId: '41100000-0000-4000-8000-0000000000d1', date: '2026-10-02', removedMealIds: [] }
+        : { status: 'copied', operationId: '41100000-0000-4000-8000-0000000000d1', sourceDate: '2026-10-02', date: '2026-10-02', meals: (options.body as { meals: { id: string; updatedAt: string }[] }).meals.map(m => ({ id: m.id, updatedAt: m.updatedAt })) } }) as never);
+      const view = render(element());
+      fireEvent.press(await view.findByLabelText('Copiar Almuerzo a…'));
+      expect(await view.findByLabelText('Copiar 1 comida a hoy')).toBeTruthy();
+      const sheet = () => view.UNSAFE_getAllByType(Modal).find(m => m.props.presentationStyle === 'pageSheet' && m.props.visible === false);
+      fireEvent.press(view.getByLabelText('Cerrar Copiar almuerzo')); fireEvent(sheet()!, 'dismiss');
+      expect(view.queryByTestId('meal-copy-sheet')).toBeNull(); expect(mockRequest).not.toHaveBeenCalled();
+      fireEvent.press(view.getByText('Copiar día a…'));
+      fireEvent.press(await view.findByLabelText('Copiar 2 comidas a hoy'));
+      await waitFor(() => expect(sheet()).toBeTruthy()); fireEvent(sheet()!, 'dismiss');
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      expect(mockRequest.mock.calls[0][0]).toMatchObject({ path: '/api/mobile/v1/nutrition/days/2026-10-02/meal-copies' });
+      expect(await view.findByText('2 comidas copiadas a hoy')).toBeTruthy();
+      fireEvent.press(view.getByLabelText('Deshacer copia'));
+      expect(await view.findByText('Copia deshecha')).toBeTruthy();
+      expect(mockRequest.mock.calls[1][0]).toMatchObject({ path: '/api/mobile/v1/nutrition/meal-copies/41100000-0000-4000-8000-0000000000d1/undo' });
+    } finally { mockHeldNotice = false; }
+  });
   it('the calendar is just the month: no average and no report shortcut', async () => {
     mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
     const view = render(element()); await view.findByText('Hoy');
