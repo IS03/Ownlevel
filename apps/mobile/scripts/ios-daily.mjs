@@ -12,6 +12,7 @@ const xcode = require('xcode');
 const { iosVariant } = require('../src/config/ios-variant');
 const { assertPublicEnv } = require('../src/config/public-env-policy');
 const { F4_CATALOG_ENABLED } = require('../src/config/catalog-feature');
+const { sources: appIntentSources } = require('../native/app-intents/with-app-intents');
 const { catalogBuildDecision, readCatalogMeta } = require('./catalog/catalog-build-check');
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const ios = join(root, 'ios');
@@ -77,6 +78,14 @@ function prepare() {
   if (existsSync(dailyProject) || existsSync(dailyWorkspace) || existsSync(generated)) {
     assert(existsSync(marker) && JSON.parse(readFileSync(marker, 'utf8')).generator === 'ios-daily-v1', 'Daily paths exist without our marker; refusing to overwrite.');
   }
+  // F2.2b: the App Intent and the icon quick action come with ios/, like the Live Activity. A project generated before them,
+  // or with other Swift, would build an app that silently lacks them.
+  const originalSource = readFileSync(join(originalProject, 'project.pbxproj'), 'utf8');
+  for (const file of appIntentSources) {
+    const copy = join(ios, 'OWNLEVELDev', file);
+    assert(originalSource.includes(file) && existsSync(copy) && readFileSync(copy).equals(readFileSync(join(root, 'native', 'app-intents', file))),
+      `ios/ does not match native/app-intents/${file}. Regenerate it as docs/mobile/ios-reproducibility.md explains.`);
+  }
   const project = xcode.project(join(originalProject, 'project.pbxproj'));
   project.parseSync();
   project.getFirstProject().firstProject.projectDirPath = JSON.stringify(ios);
@@ -95,7 +104,8 @@ function prepare() {
   const targetConfigurations = configurationList.buildConfigurations.map(ref => configurations[ref.value]);
   const release = targetConfigurations.find(config => config.name === 'Release');
   assert(release, 'Release configuration is missing.');
-  const team = values.team ?? release.buildSettings.DEVELOPMENT_TEAM?.replaceAll('"', '');
+  // A regenerated ios/ carries no team: keep the one Daily was last prepared with.
+  const team = values.team ?? release.buildSettings.DEVELOPMENT_TEAM?.replaceAll('"', '') ?? (existsSync(marker) ? JSON.parse(readFileSync(marker, 'utf8')).team : undefined);
   assert(team && /^[A-Z0-9]{10}$/.test(team), 'Pass --team with your Xcode Personal Team ID.');
   const devId = targetConfigurations.find(config => config.name === 'Debug')?.buildSettings.PRODUCT_BUNDLE_IDENTIFIER?.replaceAll('"', '');
   assert(devId === 'fit.ownlevel.app.dev', 'Development identity differs from the audited baseline.');
@@ -175,6 +185,10 @@ function verify() {
   assert(info.CFBundleDisplayName === variant.name, 'Unexpected Daily display name.');
   assert(JSON.stringify(info.CFBundleURLTypes) === JSON.stringify([{ CFBundleURLSchemes: [variant.scheme, variant.bundleIdentifier] }]), 'Daily URL schemes are incorrect.');
   assert(!info.NSBonjourServices && !info.NSLocalNetworkUsageDescription && !info.RCTMetroPort, 'Development discovery settings leaked into Daily.');
+  // F2.2b: the icon action and the extracted App Intent metadata must be in the product.
+  assert(info.UIApplicationShortcutItems?.length === 1 && info.UIApplicationShortcutItems[0].UIApplicationShortcutItemType === `${variant.bundleIdentifier}.food-log`, 'The icon quick action is missing or belongs to another variant.');
+  const intents = join(app, 'Metadata.appintents', 'extract.actionsdata');
+  assert(existsSync(intents) && readFileSync(intents, 'utf8').includes('FoodLogIntent'), 'The App Intent metadata is missing.');
   const live = join(app, 'PlugIns', 'ExpoWidgetsTarget.appex');
   if (existsSync(live)) {
     const extensionInfo = plist.parse(output('plutil', ['-convert', 'xml1', '-o', '-', join(live, 'Info.plist')]));
