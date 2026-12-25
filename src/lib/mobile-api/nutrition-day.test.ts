@@ -63,13 +63,16 @@ describe("Nutrition day exact-date contract", () => {
       }
     }
   });
-  it("a time the clock filled in is no time; the same day's registration keeps it (B1-2)", () => {
+  it("the clock is the meal's time on its own day and no time when loaded for another day", () => {
     const raw = snapshot(), base = { ...raw.nutrition.data.meals[0], raw_input: null, source_type: "manual" };
-    for (const [consumed_at_source, timeKnown, timeSource] of [["user_declared", true, "explicit"], ["registration_now", true, "explicit"], ["default_clock", false, "unknown"]] as const) {
+    for (const [consumed_at_source, timeKnown, timeSource] of [["user_declared", true, "explicit"], ["registration_now", true, "explicit"], ["default_clock", true, "explicit"]] as const) {
       const result = buildMobileNutritionDayResponse(date, { ...raw, nutrition: { status: "ok", data: { ...raw.nutrition.data, meals: [{ ...base, consumed_at_source }] } } });
       expect(result.nutrition).toMatchObject({ data: { meals: [{ timeKnown, timeSource, consumedAt: timestamp }] } });
       expect(parseMobileNutritionDayResponse(result)).toEqual(result);
     }
+    const later = new Date(Date.parse(timestamp) + 86_400_000).toISOString();
+    const result = buildMobileNutritionDayResponse(date, { ...raw, nutrition: { status: "ok", data: { ...raw.nutrition.data, meals: [{ ...base, consumed_at: later, consumed_at_source: "default_clock" }] } } });
+    expect(result.nutrition).toMatchObject({ data: { meals: [{ timeKnown: false, timeSource: "unknown" }] } });
   });
   it("preserves persisted snapshots, distinct balances, unknown and explicit zero", () => {
     const result = buildMobileNutritionDayResponse(date, snapshot());

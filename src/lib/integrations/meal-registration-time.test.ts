@@ -10,6 +10,7 @@ const row = (raw_input: string | null, entry_kind = "meal", consumed_at = "2026-
 import { parseNutritionDayData } from "../mobile-api/nutrition-day-contract";
 
 // 31/10/2026 13:42 in Córdoba (UTC-3).
+const DAY = "2026-10-31";
 const NOW = new Date("2026-10-31T16:42:00Z");
 const meal = { date: "2026-10-31", title: "Tostado", description: "", calories: 380, protein_g: null, carbs_g: null, fat_g: null, idempotency_key: "synthetic-308-1" };
 
@@ -69,14 +70,14 @@ describe("server-resolved automatic moments (#308)", () => {
     ['14:59', 'lunch'], ['15:00', 'snack'], ['18:59', 'snack'], ['19:00', 'dinner'],
     ['22:59', 'dinner'], ['23:00', 'extra'], ['00:00', 'extra'],
   ])("resolves Córdoba %s from the effective instant to %s", (clock, label) => {
-    expect(nutritionAutomaticMealLabel(row(registration, 'meal', `2026-10-31T${clock}:00-03:00`, null))).toBe(label);
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', `2026-10-31T${clock}:00-03:00`, null), DAY)).toBe(label);
   });
   it("uses an explicit effective time, preserves declared types, and never guesses an unknown same-day time", () => {
-    expect(nutritionAutomaticMealLabel(row(null, 'meal', '2026-10-30T13:15:00-03:00', null))).toBe('lunch');
-    expect(nutritionAutomaticMealLabel(row(registration, 'meal', NOW.toISOString(), 'dinner'))).toBeNull();
-    expect(nutritionAutomaticMealLabel(row('{"originalTimeKnown":false}', 'meal', NOW.toISOString(), null))).toBeNull();
-    expect(nutritionAutomaticMealLabel(row(registration, 'legacy_daily_summary', NOW.toISOString(), null))).toBeNull();
-    expect(nutritionAutomaticMealLabel(row(registration, 'meal', 'invalid', null))).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(null, 'meal', '2026-10-30T13:15:00-03:00', null), DAY)).toBe('lunch');
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', NOW.toISOString(), 'dinner'), DAY)).toBeNull();
+    expect(nutritionAutomaticMealLabel(row('{"originalTimeKnown":false}', 'meal', NOW.toISOString(), null), DAY)).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(registration, 'legacy_daily_summary', NOW.toISOString(), null), DAY)).toBeNull();
+    expect(nutritionAutomaticMealLabel(row(registration, 'meal', 'invalid', null), DAY)).toBeNull();
   });
 });
 
@@ -110,12 +111,12 @@ describe("registration time persistence routing (#308)", () => {
 describe("time provenance readers (#308)", () => {
   it("distinguishes explicit, registration and unknown; a registration instant is a usable time", () => {
     const registration = '{"originalTimeKnown":false,"timeSource":"registration"}';
-    expect(nutritionMealTimeSource(row(null, "meal"))).toBe("explicit");
-    expect(nutritionMealTimeSource(row('{"originalTimeKnown":false}', "meal"))).toBe("unknown");
-    expect(nutritionMealTimeSource(row(registration, "meal"))).toBe("registration");
-    expect(nutritionMealTimeSource(row(registration, "legacy_daily_summary"))).toBe("unknown");
-    expect(nutritionMealTimed(row(registration))).toBe(true);
-    expect(nutritionMealTimed(row('{"originalTimeKnown":false}'))).toBe(false);
+    expect(nutritionMealTimeSource(row(null, "meal"), DAY)).toBe("explicit");
+    expect(nutritionMealTimeSource(row('{"originalTimeKnown":false}', "meal"), DAY)).toBe("unknown");
+    expect(nutritionMealTimeSource(row(registration, "meal"), DAY)).toBe("registration");
+    expect(nutritionMealTimeSource(row(registration, "legacy_daily_summary"), DAY)).toBe("unknown");
+    expect(nutritionMealTimed(row(registration), DAY)).toBe(true);
+    expect(nutritionMealTimed(row('{"originalTimeKnown":false}'), DAY)).toBe(false);
   });
   it("parses timeSource when present and stays compatible when an older server omits it", () => {
     const base = { id: "41200000-0000-4000-8000-000000000001", title: "Tostado", description: null, calories: 380, proteinG: null, carbsG: null, fatG: null,

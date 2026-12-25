@@ -228,7 +228,7 @@ describe.runIf(!!statusFile && !!container)("loader contra PostgREST local desca
     check(cases[6]!, await chatgpt("create_chatgpt_meal_for_integration_v4", cases[6]!, { p_consumed_at: at(cases[6]!), p_time_source: "user_declared" }), "user_declared", recorded);
     check(cases[7]!, await chatgpt("create_chatgpt_meal_for_integration_v2", cases[7]!, { p_consumed_at: at(cases[7]!) }), "NULL", unverified);
     check(cases[8]!, await chatgpt("create_chatgpt_meal_for_integration_v2", cases[8]!, {}), "default_clock", untimed);
-    const web = await owner.client.from("meal_entries").insert({ user_id: id, day_log_id: sql(`select id from public.day_logs where user_id='${id}' and log_date='${cases[9]!}';`), title: "WEB", final_calories: 500, final_protein_g: 30, final_carbs_g: 60, final_fat_g: 10, source_type: "manual", entry_kind: "meal", consumed_at: `${cases[9]!}T16:00:00Z`, consumed_at_source: "default_clock" }).select("id").single();
+    const web = await owner.client.from("meal_entries").insert({ user_id: id, day_log_id: sql(`select id from public.day_logs where user_id='${id}' and log_date='${cases[9]!}';`), title: "WEB", final_calories: 500, final_protein_g: 30, final_carbs_g: 60, final_fat_g: 10, source_type: "manual", entry_kind: "meal", consumed_at: new Date().toISOString(), consumed_at_source: "default_clock" }).select("id").single();
     expect(web.error).toBeNull();
     check(cases[9]!, web.data!.id, "default_clock", untimed);
     // An import, as the importer writes it, outside any session: no column, only its marker and its run.

@@ -84,9 +84,9 @@ function energyBalanceLabel(value: number) {
   return "0 kcal · balance estimado";
 }
 
-function historyMeal(meal: MealEntry): TodayMeal {
+function historyMeal(meal: MealEntry, date: string): TodayMeal {
   const legacy = meal.entry_kind === "legacy_daily_summary";
-  const timeSource = nutritionMealTimeSource(meal);
+  const timeSource = nutritionMealTimeSource(meal, date);
   const context = [
     !legacy && timeSource === "explicit" ? formatTime(meal.consumed_at) : null,
     // A meal registered as eaten now keeps its registration time as approximate (#308).
@@ -292,7 +292,7 @@ export default async function HistoryPage({
       ? { label: "Medidas", value: `${measurementCount} ${measurementCount === 1 ? "registro" : "registros"}` }
       : null,
   ].filter((value): value is { label: string; value: string } => value !== null);
-  const mealItems = nutrition.meals.map(historyMeal);
+  const mealItems = nutrition.meals.map((meal) => historyMeal(meal, requestedDate));
 
   return (
     <div className="space-y-6 pb-2">

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const clock = vi.hoisted(() => ({ today: "2026-10-05" }));
 vi.mock("server-only", () => ({}));
-vi.mock("../phase2/cordoba-date", () => ({ todayInCordoba: () => clock.today }));
-vi.mock("@/lib/phase2/cordoba-date", () => ({ todayInCordoba: () => clock.today }));
+vi.mock("../phase2/cordoba-date", async importOriginal => ({ ...await importOriginal<object>(), todayInCordoba: () => clock.today }));
+vi.mock("@/lib/phase2/cordoba-date", async importOriginal => ({ ...await importOriginal<object>(), todayInCordoba: () => clock.today }));
 vi.mock("./supabase", () => ({ authenticateMobileAccessToken: vi.fn() }));
 vi.mock("@/lib/phase1/profile", () => ({ getMyProfile: vi.fn() }));
 vi.mock("@/lib/phase1/day-log", () => ({ listAllWeightHistory: vi.fn() }));
@@ -545,13 +545,14 @@ describe('Progress nutrition timing read', () => {
       { ...dto.current, bands: dto.current.bands.map(b => ({ ...b, kcalShare: 1.2 })) },
     ]) expect(parseProgressNutritionTiming({ ...dto, current })).toBeUndefined();
   });
-  it('leaves a time the clock filled in out of every band and keeps the registration instant', async () => {
-    repository([meal('a', '09:00', 100, 10, { consumed_at_source: 'user_declared' }), meal('b', '09:00', 200, 20, { consumed_at_source: 'default_clock' }),
+  it('counts a meal loaded that day in its band, and leaves out the clock of one loaded for another day', async () => {
+    repository([meal('a', '09:00', 100, 10, { consumed_at_source: 'user_declared' }), meal('b', '12:00', 200, 20, { consumed_at_source: 'default_clock' }),
+      meal('d', '12:00', 999, 99, { consumed_at_source: 'default_clock', day_logs: { user_id: 'owner', log_date: '2026-10-04' } }),
       meal('c', '20:00', 300, 30, { consumed_at_source: 'registration_now', raw_input: '{"originalTimeKnown":false,"timeSource":"registration"}' })]);
     const { parseProgressNutritionTiming } = await import('./progress-contract');
     const dto = await json(await get(), parseProgressNutritionTiming);
-    expect(dto.current).toMatchObject({ meals: 3, mealsWithTime: 2, kcal: 400, proteinG: 40 });
-    expect(dto.current.bands.map(b => b.kcal)).toEqual([100, 0, 0, 300]);
+    expect(dto.current).toMatchObject({ meals: 4, mealsWithTime: 3, kcal: 600, proteinG: 60 });
+    expect(dto.current.bands.map(b => b.kcal)).toEqual([100, 200, 0, 300]);
   });
   it('counts the meals without a value only for apps that ask: all known, some missing, all missing', async () => {
     repository([meal('a', '09:00', 100, 10), meal('b', '12:00', 200, 20), meal('c', '12:00', 200, null), meal('d', '20:00', 300, null), meal('e', null, 300, null)]);
