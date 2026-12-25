@@ -1,7 +1,9 @@
 import { normalizeWeightMode, weightModeStrategy } from "../../mobile-api/weight-modes";
 import type { PerformanceSession, PerformanceUnit } from "../performance-insights/types";
 import { cordobaDateOf } from "../../phase2/cordoba-date";
-import type { FeelingKey, FeelingTimingBasis, InsightsSource, MealTimeEvidence, SessionFeeling } from "./types";
+import { instantMs } from "../../nutrition/meal-time";
+import type { FeelingKey, FeelingTimingBasis, InsightsSource, SessionFeeling } from "./types";
+export { instantMs, mealTimeEvidence } from "../../nutrition/meal-time";
 
 const UNIT_BY_STRATEGY = { load_reps: "kg", unit_reps: "lingotes", bodyweight_reps: "reps", time: "seconds" } as const;
 
@@ -10,12 +12,6 @@ export function unitOfHistoricalMode(mode: string | null): PerformanceUnit | nul
   const strategy = weightModeStrategy(normalizeWeightMode(mode));
   return strategy === "unsupported" ? null : UNIT_BY_STRATEGY[strategy];
 }
-
-export const instantMs = (value: string | null | undefined): number | null => {
-  if (!value || !/(?:Z|[+-]\d{2}(?::?\d{2})?)$/.test(value)) return null;
-  const time = Date.parse(value);
-  return Number.isFinite(time) ? time : null;
-};
 
 export function toPerformanceSessions(source: InsightsSource): { sessions: PerformanceSession[]; orphanRows: number } {
   const setsByExercise = new Map<string, InsightsSource["sets"][number][]>();
@@ -47,30 +43,6 @@ export function toPerformanceSessions(source: InsightsSource): { sessions: Perfo
     exercises: blocksBySession.get(session.id) ?? [],
   }));
   return { sessions, orphanRows: orphanBlocks + observedSets - attachedSets };
-}
-
-/**
- * Strict provenance for a meal's time, separate from the legacy helper, which reads a missing marker as known. Web, Mobile
- * and ChatGPT leave raw_input null both when a time was declared and when the clock filled it in, and timestamps cannot
- * tell them apart: Web stamps its own clock. Only a positive marker proves a time: the recorded source, or the sheet import's flag
- * on a row an import run wrote, older than that column. A token can write raw_input on its own rows, so anywhere else the flag is
- * just text. Nothing is backfilled or inferred, so a time sent without a statement stays unverified.
- *
- * Product decision (18/11/2026): a meal loaded «now» (ChatGPT or any client that stamps the loading time) was eaten when it was
- * loaded. That time is the meal's time, the same as a declared one: a person who loads when they eat must not lose the meal from
- * «3 h antes» or «última comida». A time the clock filled in without that statement (`default_clock`) stays unknown.
- */
-export function mealTimeEvidence(meal: Pick<InsightsSource["meals"][number], "consumedAt" | "consumedAtSource" | "rawInput" | "entryKind" | "sourceType" | "importRunId">): MealTimeEvidence {
-  if (meal.entryKind !== "meal" || instantMs(meal.consumedAt) === null) return "unknown";
-  if (meal.consumedAtSource === "user_declared" || meal.consumedAtSource === "imported" || meal.consumedAtSource === "registration_now") return "explicit";
-  if (meal.consumedAtSource === "default_clock") return "unknown";
-  if (typeof meal.rawInput !== "string") return "unverified";
-  let facts: unknown;
-  try { facts = JSON.parse(meal.rawInput); } catch { return "unverified"; }
-  if (!facts || typeof facts !== "object" || Array.isArray(facts)) return "unverified";
-  const { originalTimeKnown, timeSource } = facts as { originalTimeKnown?: unknown; timeSource?: unknown };
-  if (originalTimeKnown === false) return timeSource === "registration" ? "explicit" : "unknown";
-  return originalTimeKnown === true && timeSource === undefined && meal.sourceType === "sheet_import" && !!meal.importRunId ? "explicit" : "unverified";
 }
 
 const FEELING_KEYS: readonly FeelingKey[] = ["energyPre", "fatiguePre", "energyPost", "fatiguePost"];
