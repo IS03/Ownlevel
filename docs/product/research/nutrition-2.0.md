@@ -4,7 +4,7 @@
 
 ## Estado al 24/12/2026
 
-Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **La implementación sigue sin autorizar.**
+Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10) está integrado en main, con QA física pendiente. Los bloques 2 a 4 siguen sin autorizar.**
 
 El estudio leyó el código y corrige estas notas del 14/12, que quedan abajo como antecedente:
 

@@ -1,6 +1,6 @@
 # Nutrición 2.0: plan en cuatro bloques
 
-Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **estudio previo, sin implementación autorizada**. No habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
+Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1 integrado el 24/12/2026, falta su QA física; bloques 2 a 4 sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
 
 Lo que se afirma sobre el estado actual se leyó en el código y en las migraciones del repo. No se consultaron datos de producción ni se probó en el dispositivo. Los ejemplos son ficticios.
 
@@ -27,6 +27,18 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 ---
 
 ## Bloque 1. Proteína a lo largo del día (10)
+
+**Estado al 24/12/2026: integrado en main, sin migración. QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** El PO aprobó B1-1, B1-2 y B1-3 como se recomendaban. El resto de esta sección es el estudio previo.
+
+| Paso | Issue | PR | Qué quedó |
+|---|---|---|---|
+| Hora de una comida | [#940](https://github.com/IS03/Ownlevel/issues/940) | [#941](https://github.com/IS03/Ownlevel/pull/941) | Una sola regla en `src/lib/nutrition/meal-time.ts`: `default_clock` es «Sin hora» en el día, «Cuándo comés», Explorar por franja y el historial Web |
+| Proteína que falta | [#942](https://github.com/IS03/Ownlevel/issues/942) | [#943](https://github.com/IS03/Ownlevel/pull/943) | Explorar y Mis vistas la dejan afuera y dicen «parcial»; «Cuándo comés» avisa en cuántas comidas falta |
+| Hoja «Proteína del día» | [#944](https://github.com/IS03/Ownlevel/issues/944) | [#945](https://github.com/IS03/Ownlevel/pull/945) | Fila en el día, hoja con curva y filas por momento |
+
+- El subtotal en los encabezados está hecho y apagado (`PROTEIN_SUBTOTALS_ENABLED`). Se decide en la QA.
+- La hoja usa los mismos grupos que la lista del día: el momento declarado y, si falta, el automático que ya se muestra.
+- Los conteos de comidas sin dato viajan solo si la app los pide (`missing=1`), porque las apps instaladas rechazan claves nuevas.
 
 **Problema.** El día muestra el total de proteína contra el objetivo. No muestra cómo se repartió: hay que abrir comida por comida y sumar.
 
