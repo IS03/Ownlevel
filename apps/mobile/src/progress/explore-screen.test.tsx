@@ -69,6 +69,17 @@ describe('Explorar', () => {
     expect(mockExplore).toHaveBeenLastCalledWith(mockClient, MONTH, { measure: 'training.sets', breakdown: 'muscle', days: null, series: false }, null);
     expect(view.getByTestId('explore-group-piernas').props.accessibilityLabel).toBe('Piernas: 7 series');
   });
+  it('leaves a meal without the value out: the total and its moment are partial, and an unknown moment is never 0', async () => {
+    mockParams = { measure: 'nutrition.protein', breakdown: 'meal_moment' };
+    const data = explore({ measure: 'nutrition.protein', breakdown: 'meal_moment', days: null, series: false });
+    data.current = { ...data.current, missing: 3, groups: [{ ...data.current.groups[0], missing: 1 }, { ...data.current.groups[1], value: null, missing: 2 }] };
+    expect(parseProgressExplore(JSON.parse(JSON.stringify(data)))).toEqual(data);
+    mockExplore.mockResolvedValue(ok(data));
+    const view = wrap(); await flush();
+    expect(view.getByTestId('explore-missing')).toHaveTextContent('Parcial: falta el dato en 3 comidas.');
+    expect(view.getByTestId('explore-group-breakfast').props.accessibilityLabel).toBe('Desayuno: 20 g · parcial');
+    expect(view.getByTestId('explore-group-snack').props.accessibilityLabel).toBe('Merienda: sin dato');
+  });
   it('a saved view opens as itself: no second pin until the query changes, and its name is known before the read', async () => {
     mockParams = { measure: 'training.sets', breakdown: 'muscle', view: 'Series por músculo' };
     const view = wrap();

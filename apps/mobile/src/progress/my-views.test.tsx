@@ -61,7 +61,14 @@ describe('Mis vistas', () => {
   it('the API client opts into influence definitions', () => {
     const api = jest.requireActual<typeof import('@/api/progress-views')>('@/api/progress-views');
     void api.fetchProgressViews(mockClient as never, { period: 'custom', from: period.start, to: period.end });
-    expect(mockClient.read).toHaveBeenCalledWith(expect.objectContaining({ path: '/api/mobile/v1/progress/views?period=custom&from=2026-10-01&to=2026-10-05&kinds=influence' }));
+    expect(mockClient.read).toHaveBeenCalledWith(expect.objectContaining({ path: '/api/mobile/v1/progress/views?period=custom&from=2026-10-01&to=2026-10-05&kinds=influence&missing=1' }));
+  });
+  it('a view missing the value in some meals says it is partial', async () => {
+    const data = read('two'); const first = data.views[0];
+    if (first.result.status === 'ok' && first.result.kind !== 'influence') first.result = { status: 'ok', data: { ...explore, current: { ...explore.current, missing: 2 } } };
+    mockViews.mockResolvedValue(ok(data));
+    const view = wrap(<MyViews />); await flush();
+    expect(view.getByTestId(`my-view-${A}`).props.accessibilityLabel).toMatch(/: 230 series, parcial\./);
   });
   it('shows influence differences or coverage, navigates to the answer, and describes the view in Editar', async () => {
     const definition: InfluenceViewDefinition = { kind: 'influence', measure: 'training.sets', split: 'nutrition.carbs', cut: 'median', lag: 0 };

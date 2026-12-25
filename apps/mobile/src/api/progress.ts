@@ -71,7 +71,7 @@ export const fetchProgressHabitWeek = (client: MobileApiClient, weekStart: strin
   } });
 
 export const fetchProgressNutritionTiming = (client: MobileApiClient, query: ProgressQuery, signal?: AbortSignal, compare: ProgressCompareRange = null) =>
-  client.read({ path: `${BASE}/nutrition/timing?${qs(query, compare)}`, signal, parse: (raw: unknown) => {
+  client.read({ path: `${BASE}/nutrition/timing?${qs(query, compare)}&missing=1`, signal, parse: (raw: unknown) => {
     const data = parseProgressNutritionTiming(raw);
     return data && samePeriod(data.period, query, compare) && (compare ? data.reference !== null : data.reference === null) ? data : undefined;
   } });
@@ -80,7 +80,7 @@ export const fetchProgressNutritionTiming = (client: MobileApiClient, query: Pro
 export type ExploreRequest = { measure: string; breakdown: ExploreBreakdown | null; days: ExploreDays | null; series: boolean };
 export const exploreRequestKey = (r: ExploreRequest) => `${r.measure}|${r.breakdown ?? ''}|${r.days ?? ''}|${r.series ? 's' : ''}`;
 export const fetchProgressExplore = (client: MobileApiClient, query: ProgressQuery, request: ExploreRequest, signal?: AbortSignal, compare: ProgressCompareRange = null) =>
-  client.read({ path: `${BASE}/explore?${qs(query, compare)}&measure=${encodeURIComponent(request.measure)}${request.breakdown ? `&breakdown=${request.breakdown}` : ''}${request.days ? `&days=${request.days}` : ''}${request.series ? '&series=1' : ''}`,
+  client.read({ path: `${BASE}/explore?${qs(query, compare)}&measure=${encodeURIComponent(request.measure)}${request.breakdown ? `&breakdown=${request.breakdown}` : ''}${request.days ? `&days=${request.days}` : ''}${request.series ? '&series=1' : ''}&missing=1`,
     signal, parse: (raw: unknown) => {
       const data = parseProgressExplore(raw);
       // A response for another measure, breakdown or period is invalid, never shown.

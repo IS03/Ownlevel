@@ -64,3 +64,7 @@ export function coverageLine(e: ProgressExplore, c: { days: number; eligible: nu
   if (a === 'average') return `${c.days} de ${c.eligible} días con dato`;
   return `${c.days} ${a === 'latest' ? (c.days === 1 ? 'registro' : 'registros') : (c.days === 1 ? 'sesión' : 'sesiones')}`;
 }
+
+/** Meals without the nutrient are out of the figure, which is then a partial sum. Null when nothing is missing or nobody counted. */
+export const missingLine = ({ value, missing }: { value: number | null; missing?: number }) => !missing ? null
+  : `${value === null ? 'Falta' : 'Parcial: falta'} el dato en ${missing} ${missing === 1 ? 'comida' : 'comidas'}.`;

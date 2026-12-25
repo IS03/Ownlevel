@@ -58,12 +58,16 @@ export const exploreAggregation = (m: ExploreMeasure): ExploreAggregation =>
 export type ExploreBucket = { start: string; end: string; value: number | null };
 /** `days` that had data among `eligible` days (after the day filter). */
 export type ExploreCoverage = { days: number; eligible: number };
-export type ExploreGroup = { key: string; label: string; value: number | null; coverage: ExploreCoverage; series: ExploreBucket[] | null };
+export type ExploreGroup = { key: string; label: string; value: number | null; coverage: ExploreCoverage; series: ExploreBucket[] | null;
+  /** Nutrition by moment or band, only when asked for (`missing=1`): its meals without this nutrient. They are out of `value`, never 0 in it. */
+  missing?: number };
 export type ExploreResult = {
   value: number | null; change: number | null; coverage: ExploreCoverage;
   /** Meals without moment (or without a known time) that could not enter the breakdown. */
   unassigned: number;
   groups: ExploreGroup[]; series: ExploreBucket[] | null;
+  /** Nutrition, only when asked for (`missing=1`): meals of the period without this nutrient. Above 0, `value` is partial. */
+  missing?: number;
   /** Solo en medidas de suplemento (la clave no existe en las demás): numeradores, denominadores y unidades exactos. */
   supplement?: SupplementExploreDetail;
 };
@@ -99,6 +103,8 @@ const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v ===
 const keys = (v: Record<string, unknown>, names: readonly string[]) => Object.keys(v).length === names.length && names.every(n => n in v);
 const num = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+/** Optional EXPAND field: absent unless the client asked for it. */
+const withMissing = (v: Record<string, unknown>, names: readonly string[]) => "missing" in v ? count(v.missing) && keys(v, [...names, "missing"]) : keys(v, names);
 const list = <T>(v: unknown, item: (x: unknown) => T | undefined): T[] | undefined => {
   if (!Array.isArray(v)) return;
   const out: T[] = [];
@@ -145,7 +151,7 @@ function parseSupplementDetail(v: unknown, range: { start: string; end: string }
   return { supplementId, through: v.through as string | null, includesToday: v.includesToday, metrics, versions: versions as SupplementExploreVersion[], units: units as SupplementExploreUnit[], comparison };
 }
 function parseResult(v: unknown, range: { start: string; end: string }, withSeries: boolean, breakdown: ExploreBreakdown | null, supplementId: string | null = null): ExploreResult | undefined {
-  if (!record(v) || !keys(v, supplementId ? ["value", "change", "coverage", "unassigned", "groups", "series", "supplement"] : ["value", "change", "coverage", "unassigned", "groups", "series"])) return;
+  if (!record(v) || !(supplementId ? keys(v, ["value", "change", "coverage", "unassigned", "groups", "series", "supplement"]) : withMissing(v, ["value", "change", "coverage", "unassigned", "groups", "series"]))) return;
   const supplement = supplementId ? parseSupplementDetail(v.supplement, range, withSeries, supplementId) : undefined;
   if (supplementId && !supplement) return;
   if (!(v.value === null || num(v.value)) || !(v.change === null || num(v.change)) || !count(v.unassigned)) return;
@@ -153,13 +159,13 @@ function parseResult(v: unknown, range: { start: string; end: string }, withSeri
   const series = v.series === null ? null : buckets(v.series, range);
   if (!cov || series === undefined || (series !== null) !== withSeries) return;
   const groups = list(v.groups, g => {
-    if (!record(g) || !keys(g, ["key", "label", "value", "coverage", "series"]) || typeof g.key !== "string" || typeof g.label !== "string" || !(g.value === null || num(g.value))) return;
+    if (!record(g) || !withMissing(g, ["key", "label", "value", "coverage", "series"]) || typeof g.key !== "string" || typeof g.label !== "string" || !(g.value === null || num(g.value))) return;
     const gc = coverage(g.coverage), gs = g.series === null ? null : buckets(g.series, range);
     if (!gc || gs === undefined || (gs !== null) !== withSeries) return;
-    return { key: g.key, label: g.label, value: g.value as number | null, coverage: gc, series: gs };
+    return { key: g.key, label: g.label, value: g.value as number | null, coverage: gc, series: gs, ...("missing" in g ? { missing: g.missing as number } : {}) };
   });
   if (!groups || (breakdown === null && groups.length > 0) || new Set(groups.map(g => g.key)).size !== groups.length) return;
-  return { value: v.value as number | null, change: v.change as number | null, coverage: cov, unassigned: v.unassigned, groups, series, ...(supplement ? { supplement } : {}) };
+  return { value: v.value as number | null, change: v.change as number | null, coverage: cov, unassigned: v.unassigned, groups, series, ...("missing" in v ? { missing: v.missing as number } : {}), ...(supplement ? { supplement } : {}) };
 }
 export function parseProgressExplore(v: unknown): ProgressExplore | undefined {
   if (!record(v) || !keys(v, ["today", "period", "measure", "breakdown", "days", "series", "current", "reference"]) || !isNutritionDate(v.today) || typeof v.series !== "boolean") return;

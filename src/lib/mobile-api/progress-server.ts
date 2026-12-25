@@ -386,11 +386,17 @@ export const progressTrainingExerciseResponse = (request: Request, exerciseId: s
   return buildMobileProgressTrainingExercise(context, query, today, exerciseId.toLowerCase(), charts === "1");
 }, parseProgressTrainingExercise);
 
+/** EXPAND: how many meals lack the value, only for apps that ask; installed ones validate exact keys. */
+const missingParam = (params: URLSearchParams) => {
+  const missing = params.get("missing");
+  if (missing !== null && missing !== "1") throw new MobileApiValidationError("Parámetro no válido.");
+  return missing === "1";
+};
 export const progressNutritionTimingResponse = (request: Request) => progressReadResponse(request, "nutrition.timing", async (context, params, today): Promise<ProgressNutritionTiming> => {
-  const query = progressQueryFromParams(params), { period } = resolveMobileProgressPeriod(query, today);
+  const query = progressQueryFromParams(params, ["missing"]), { period } = resolveMobileProgressPeriod(query, today), missing = missingParam(params);
   const [current, reference] = await Promise.all([
-    readNutritionTiming(context, { start: period.start, end: period.end }),
-    query.compare ? readNutritionTiming(context, query.compare) : Promise.resolve(null),
+    readNutritionTiming(context, { start: period.start, end: period.end }, missing),
+    query.compare ? readNutritionTiming(context, query.compare, missing) : Promise.resolve(null),
   ]);
   const after = todayInCordoba();
   if (after !== today) throw new NutritionReportDayChangedError(after);
@@ -399,7 +405,7 @@ export const progressNutritionTimingResponse = (request: Request) => progressRea
 
 /** Explorar (stage 2): measure × optional breakdown × optional day filter, inside the chosen period. Invalid combinations are 400. */
 export const progressExploreResponse = (request: Request) => progressReadResponse(request, "explore", (context, params, today) => {
-  const query = progressQueryFromParams(params, ["measure", "breakdown", "days", "series"]);
+  const query = progressQueryFromParams(params, ["measure", "breakdown", "days", "series", "missing"]);
   const key = params.get("measure");
   if (!key) throw new MobileApiValidationError("Elegí una medida.");
   const measure = parseExploreMeasure(key);
@@ -410,16 +416,16 @@ export const progressExploreResponse = (request: Request) => progressReadRespons
   if (series !== null && series !== "1") throw new MobileApiValidationError("Parámetro no válido.");
   if (series === "1" && breakdown === "weekday") throw new MobileApiValidationError("El desglose por día de la semana no se muestra en el tiempo.");
   const { range, period } = resolveMobileProgressPeriod(query, today);
-  return buildMobileProgressExplore(context, { measure, breakdown: breakdown as ExploreBreakdown | null, days: days as ExploreDays | null, series: series === "1" }, range, period, !!query.compare, today);
+  return buildMobileProgressExplore(context, { measure, breakdown: breakdown as ExploreBreakdown | null, days: days as ExploreDays | null, series: series === "1", missing: missingParam(params) }, range, period, !!query.compare, today);
 }, parseProgressExplore);
 
 /** Mis vistas (stage 2): every saved view with its result in the shared period and comparison. */
 export const progressViewsResponse = (request: Request) => progressReadResponse(request, "views", (context, params, today) => {
-  const query = progressQueryFromParams(params, ["kinds"]);
+  const query = progressQueryFromParams(params, ["kinds", "missing"]);
   const kinds = params.get("kinds");
   if (kinds !== null && kinds !== "influence") throw new MobileApiValidationError("Tipo de vista no válido.");
   const { range, period } = resolveMobileProgressPeriod(query, today);
-  return buildMobileProgressViews(context, range, period, !!query.compare, today, kinds === "influence");
+  return buildMobileProgressViews(context, range, period, !!query.compare, today, kinds === "influence", missingParam(params));
 }, parseProgressViewsRead);
 
 /** Stage 3 EXPAND: two new reads; existing Progress endpoints and response shapes are unchanged. */

@@ -1,6 +1,6 @@
 import "server-only";
 import { readAllDailyMetricValues } from "@/lib/daily-metrics/reports";
-import { buildNutritionReportDays, type NutritionReportDay, type NutritionReportRange } from "@/lib/nutrition/reports-core";
+import { buildNutritionReportDays, isNutritionReportMeal, type NutritionReportDay, type NutritionReportRange } from "@/lib/nutrition/reports-core";
 import { buildSessionRecords, type SessionRecord } from "@/lib/phase2/training-analysis";
 import { loadCompletedTrainingData } from "@/lib/phase2/training-robust";
 import { addProgressIsoDays, bucketProgressRange, progressBucketForDays, progressRangeDays } from "@/lib/progress/analytics";
@@ -20,16 +20,18 @@ import { registeredNutritionDays } from "./progress-nutrition-days";
 
 type Context = MobileSupabaseAuthenticatedContext;
 type Range = { start: string; end: string };
-export type ExploreInput = { measure: ExploreMeasure; breakdown: ExploreBreakdown | null; days: ExploreDays | null; series: boolean };
+export type ExploreInput = { measure: ExploreMeasure; breakdown: ExploreBreakdown | null; days: ExploreDays | null; series: boolean;
+  /** The client reads the `missing` counts (EXPAND: installed apps reject keys they do not know). */ missing?: boolean };
 
 const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 const MOMENTS: [string, string][] = [["breakfast", "Desayuno"], ["lunch", "Almuerzo"], ["snack", "Merienda"], ["dinner", "Cena"], ["extra", "Extra"]];
 const BANDS: [string, string][] = [["morning", "Mañana · 5–11"], ["midday", "Mediodía · 11–15"], ["afternoon", "Tarde · 15–20"], ["night", "Noche · 20–5"]];
-export const NUTRITION: Record<string, { label: string; unit: string; valueType: MetricValueType; day: (d: NutritionReportDay) => number | null; meal: (m: MealRow) => number | null }> = {
-  "nutrition.kcal": { label: "Calorías", unit: "kcal", valueType: "integer", day: d => d.calories, meal: m => m.kcal },
-  "nutrition.protein": { label: "Proteína", unit: "g", valueType: "decimal", day: d => d.proteinG, meal: m => m.proteinG },
-  "nutrition.carbs": { label: "Carbohidratos", unit: "g", valueType: "decimal", day: d => d.carbsG, meal: m => m.carbsG },
-  "nutrition.fat": { label: "Grasas", unit: "g", valueType: "decimal", day: d => d.fatG, meal: m => m.fatG },
+export const NUTRITION: Record<string, { label: string; unit: string; valueType: MetricValueType; day: (d: NutritionReportDay) => number | null; meal: (m: MealRow) => number | null;
+  fact: "final_calories" | "final_protein_g" | "final_carbs_g" | "final_fat_g" }> = {
+  "nutrition.kcal": { label: "Calorías", unit: "kcal", valueType: "integer", day: d => d.calories, meal: m => m.kcal, fact: "final_calories" },
+  "nutrition.protein": { label: "Proteína", unit: "g", valueType: "decimal", day: d => d.proteinG, meal: m => m.proteinG, fact: "final_protein_g" },
+  "nutrition.carbs": { label: "Carbohidratos", unit: "g", valueType: "decimal", day: d => d.carbsG, meal: m => m.carbsG, fact: "final_carbs_g" },
+  "nutrition.fat": { label: "Grasas", unit: "g", valueType: "decimal", day: d => d.fatG, meal: m => m.fatG, fact: "final_fat_g" },
 };
 export const TRAINING: Record<string, { label: string; unit: string; valueType: MetricValueType }> = {
   "training.sets": { label: "Series", unit: "series", valueType: "integer" },
@@ -94,11 +96,18 @@ function trainingResult(records: SessionRecord[], input: ExploreInput, eligible:
     unassigned: 0, groups, series: seriesOf(r => amount(r)) };
 }
 
-/** Averages per day with data (nutrition, metrics). By moment or time band: per data day, a missing moment counts 0 (that meal did not exist). */
-function averageResult(value: Map<string, number>, input: ExploreInput, eligible: string[], range: Range, meals?: MealRow[], mealValue?: (m: MealRow) => number | null): ExploreResult {
+/**
+ * Averages per day with data (nutrition, metrics). By moment or time band, per data day: a moment without meals counts 0 (that meal did
+ * not exist); one whose meals all lack the nutrient is unknown, so the day stays out of its average, and so does a day that only has an
+ * imported daily summary. A meal without the nutrient never adds 0: it is left out and counted in `missing`.
+ */
+function averageResult(value: Map<string, number>, input: ExploreInput, eligible: string[], range: Range,
+  nutrition?: { missing: Map<string, number>; meals?: MealRow[]; mealValue: (m: MealRow) => number | null }): ExploreResult {
+  const { meals, mealValue } = nutrition ?? {};
   const data = eligible.filter(d => value.has(d));
   const buckets = bucketsOf(range);
-  const avgSeries = (pick: (d: string) => number) => input.series ? buckets.map(b => { const ds = data.filter(d => inBucket(b, d)); return { ...b, value: ds.length ? mean(ds.map(pick)) : null }; }) : null;
+  const known = (xs: (number | null)[]) => xs.filter((x): x is number => x !== null);
+  const avgSeries = (pick: (d: string) => number | null) => input.series ? buckets.map(b => { const ds = data.filter(d => inBucket(b, d)); return { ...b, value: mean(known(ds.map(pick))) }; }) : null;
   let groups: ExploreGroup[] = [], unassigned = 0;
   if (input.breakdown === "weekday") {
     groups = WEEKDAYS.map((label, w) => {
@@ -109,14 +118,23 @@ function averageResult(value: Map<string, number>, input: ExploreInput, eligible
     const dataSet = new Set(data), keyOf = (m: MealRow) => input.breakdown === "meal_moment" ? m.mealLabel : m.band;
     const onData = meals.filter(m => dataSet.has(m.logDate));
     unassigned = onData.filter(m => !keyOf(m)).length;
-    const sumOn = (k: string, d: string) => total(onData.filter(m => m.logDate === d && keyOf(m) === k).map(m => mealValue(m) ?? 0));
-    groups = (input.breakdown === "meal_moment" ? MOMENTS : BANDS).map(([k, label]) => ({
-      key: k, label, value: data.length ? total(data.map(d => sumOn(k, d))) / data.length : null,
-      coverage: { days: new Set(onData.filter(m => keyOf(m) === k).map(m => m.logDate)).size, eligible: data.length },
-      series: avgSeries(d => sumOn(k, d)),
-    }));
+    const withMeals = new Set(onData.map(m => m.logDate)), asked = new Set(eligible);
+    const sumOn = (rows: MealRow[]) => (d: string) => {
+      if (!withMeals.has(d)) return null;
+      const mine = rows.filter(m => m.logDate === d), values = known(mine.map(mealValue));
+      return mine.length && !values.length ? null : total(values);
+    };
+    groups = (input.breakdown === "meal_moment" ? MOMENTS : BANDS).map(([k, label]) => {
+      const mine = meals.filter(m => asked.has(m.logDate) && keyOf(m) === k), withValue = mine.filter(m => mealValue(m) !== null);
+      // Its only meals lack the nutrient: unknown, not the 0 of the days without that meal.
+      const unknown = mine.length > 0 && !withValue.length, day = sumOn(onData.filter(m => keyOf(m) === k));
+      return { key: k, label, value: unknown ? null : mean(known(data.map(day))),
+        coverage: { days: new Set(withValue.filter(m => dataSet.has(m.logDate)).map(m => m.logDate)).size, eligible: data.length },
+        series: avgSeries(d => unknown ? null : day(d)), ...(input.missing ? { missing: mine.length - withValue.length } : {}) };
+    });
   }
-  return { value: mean(data.map(d => value.get(d)!)), change: null, coverage: { days: data.length, eligible: eligible.length }, unassigned, groups, series: avgSeries(d => value.get(d)!) };
+  return { value: mean(data.map(d => value.get(d)!)), change: null, coverage: { days: data.length, eligible: eligible.length }, unassigned, groups, series: avgSeries(d => value.get(d)!),
+    ...(input.missing && nutrition ? { missing: total(eligible.map(d => nutrition.missing.get(d) ?? 0)) } : {}) };
 }
 
 /** Records in time (body points, exercise sessions): latest (body) or best (exercise) per bucket; never interpolated. */
@@ -160,10 +178,11 @@ export async function buildMobileProgressExplore(context: Context, input: Explor
   const needTraining = m.kind === "training" || input.days === "training" || input.days === "rest";
   const needDays = m.kind === "nutrition" || input.days === "work" || input.days === "off";
   const auth = webAuth(context);
-  const [source, nutritionDays] = await Promise.all([
+  const [source, nutritionFacts] = await Promise.all([
     needTraining ? loadCompletedTrainingData(auth) : Promise.resolve(null),
-    needDays ? Promise.all(ranges.map(async r => buildNutritionReportDays({ range: r, today, ...(await readMobileNutritionFacts(context, r, today)) }))) : Promise.resolve(null),
+    needDays ? Promise.all(ranges.map(r => readMobileNutritionFacts(context, r, today))) : Promise.resolve(null),
   ]);
+  const nutritionDays = nutritionFacts?.map((facts, i) => buildNutritionReportDays({ range: ranges[i], today, ...facts })) ?? null;
   const records = ranges.map(r => source ? buildSessionRecords(source, r) : []);
   const flags = (i: number): Flags => ({
     training: new Set(records[i].map(r => r.logDate)),
@@ -188,7 +207,13 @@ export async function buildMobileProgressExplore(context: Context, input: Explor
     const meals = input.breakdown === "meal_moment" || input.breakdown === "time_band" ? await Promise.all(ranges.map(r => readMealRows(context, r))) : null;
     return done(head(meta.label, meta.unit, meta.valueType), ranges.map((r, i) => {
       const value = new Map(registeredNutritionDays(nutritionDays![i], meta.day).map(d => [d.date, meta.day(d)!]));
-      return averageResult(value, input, eligibleOf(i, true), r, meals?.[i], meta.meal);
+      // The same facts the day totals come from say which of its meals lack the nutrient: no extra read.
+      const dateOf = new Map(nutritionFacts![i].dayLogs.map(d => [d.id, d.log_date])), missing = new Map<string, number>();
+      for (const meal of nutritionFacts![i].meals) {
+        const date = dateOf.get(meal.day_log_id);
+        if (date && isNutritionReportMeal(meal) && meal[meta.fact] === null) missing.set(date, (missing.get(date) ?? 0) + 1);
+      }
+      return averageResult(value, input, eligibleOf(i, true), r, { missing, meals: meals?.[i], mealValue: meta.meal });
     }));
   }
   // Metric: average per day with a value; a recorded 0 counts.
