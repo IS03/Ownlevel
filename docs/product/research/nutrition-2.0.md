@@ -4,7 +4,7 @@
 
 ## Estado al 25/12/2026
 
-Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10), el buscador común del bloque 2 (idea 2) y copiar un momento o un día (idea 4) están integrados en main, con QA física pendiente. «Para vos» (1, 17), buscar en el historial (18), el bloque 3 y el plan del día (8) siguen sin autorizar.**
+Estudio previo en [nutrition-2.0-plan.md](../specs/nutrition-2.0-plan.md): ordena las ideas en cuatro bloques y lista las decisiones que faltan. D1–D7 siguen vigentes. **El bloque 1 (idea 10), el buscador común del bloque 2 (idea 2) y el bloque 4 (copiar un momento o un día, idea 4, y el plan del día, idea 8) están integrados en main, con QA física pendiente. «Para vos» (1, 17), buscar en el historial (18) y el bloque 3 siguen sin autorizar; los días tipo (9) quedan para después.**
 
 El estudio leyó el código y corrige estas notas del 14/12, que quedan abajo como antecedente:
 

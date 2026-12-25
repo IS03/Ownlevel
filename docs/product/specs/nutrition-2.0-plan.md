@@ -1,6 +1,6 @@
 # Nutrición 2.0: plan en cuatro bloques
 
-Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1, buscador común del bloque 2 y «Copiar momento o día» del bloque 4 integrados el 24/12 y el 25/12/2026, falta su QA física; «Para vos», el bloque 3 y el plan del día, sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
+Fecha: 24/12/2026. Base: `c07c1b71`. Estado: **bloque 1, buscador común del bloque 2 y bloque 4 completo (copiar y plan del día) integrados el 24/12 y el 25/12/2026, falta su QA física; «Para vos» y el bloque 3, sin autorizar**. Este plan no habilita código, migraciones, cambios de servidor ni builds. Origen: las 22 ideas y las decisiones D1–D7 de [nutrition-2.0.md](../research/nutrition-2.0.md), que siguen vigentes. Los números entre paréntesis son los de esas ideas.
 
 Lo que se afirma sobre el estado actual se leyó en el código y en las migraciones del repo. No se consultaron datos de producción ni se probó en el dispositivo. Los ejemplos son ficticios.
 
@@ -200,12 +200,20 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 ## Bloque 4. Plan del día y copiar (8, 4; 9 después)
 
-**Estado al 25/12/2026: entrega 1 integrada, entrega 2 pendiente de autorización.** El PO eligió B4-1 a (primero copiar) el 24/12.
+**Estado al 25/12/2026: bloque completo en main, sin build ni QA física** ([#805](https://github.com/IS03/Ownlevel/issues/805)). El PO eligió B4-1 a el 24/12, y B4-2 a, B4-3 a y B4-4 a el 25/12. Los días tipo (9) siguen para después.
+
+**Entrega 1, copiar**
 
 - **Servidor** ([#952](https://github.com/IS03/Ownlevel/issues/952), [PR #953](https://github.com/IS03/Ownlevel/pull/953), `4ee5ee1d`): `mobile_copy_meals` y `mobile_undo_meal_copy`, todo o nada, idempotentes y con recibo. Migración `nutrition_meal_copy_expand` aplicada en producción (historial de 94 a 95, sin cambiar datos). Reversión: `supabase/rollbacks/nutrition_meal_copy_expand.sql`.
 - **Mobile** ([#954](https://github.com/IS03/Ownlevel/issues/954), [PR #955](https://github.com/IS03/Ownlevel/pull/955), `f6fb514a`): «Copiar a…» en cada momento y en el menú del día, con un solo Deshacer.
 - **Se definió al construir:** hasta 50 comidas por copia. Una comida sin calorías no se copia y se avisa, porque la base exige calorías mayores a cero. En un día pasado la hora se elige por momento. Copiar al mismo día se aclara, sin bloquear. Una comida nacida de un suplemento se copia como comida, sin registrar otra toma.
-- **Sin empezar:** el plan del día (B4-2, B4-3 y B4-4). No hay tabla ni migración preparadas.
+
+**Entrega 2, plan del día**
+
+- **Servidor** ([#959](https://github.com/IS03/Ownlevel/issues/959), [PR #960](https://github.com/IS03/Ownlevel/pull/960), `e396989a`): tabla `planned_meals` con RLS, separada de `meal_entries`, y operaciones para prever, editar, quitar, «Lo comí» y Deshacer, idempotentes y con recibo. Migración `nutrition_day_plan_expand` aplicada en producción (historial de 95 a 96, sin cambiar datos). Reversión: `supabase/rollbacks/nutrition_day_plan_expand.sql`.
+- **Mobile** ([#961](https://github.com/IS03/Ownlevel/issues/961), [PR #962](https://github.com/IS03/Ownlevel/pull/962), `b9c42bba`): lo previsto en cada momento, «Lo comí», «Prever» en el buscador de Agregar y «Copiar a…» a días futuros. Ninguna entrada registra comidas reales en un día futuro (B4-4); el servidor no lo impide.
+- **Se definió al construir:** «Lo comí» se ofrece hasta 7 días atrás. Lo copiado a un día futuro queda sin hora prevista. Quitar pide confirmación y no tiene Deshacer. Si se borra a mano la comida que creó «Lo comí», el previsto no vuelve; con Deshacer, sí. En un día futuro solo se prevé una comida guardada, un habitual o un alimento.
+- **Exportación:** el repo no tiene una exportación de datos personales, así que no hay dónde sumar los previstos. El borrado de cuenta los incluye.
 
 **Problema.** Quien repite comidas carga lo mismo todos los días, de a una. Y no hay forma de anotar lo que piensa comer sin que cuente como comido.
 
@@ -280,7 +288,7 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 | 4 | Peso cocido | Sí, junto con la 3 |
 | 5 | Medidas caseras | Sí |
 | 6 | Copiar momento o día (integrada) | Sí, aplicada |
-| 7 | Plan del día y «Lo comí» (sin autorizar) | Sí |
+| 7 | Plan del día y «Lo comí» (integrada) | Sí, aplicada |
 | Aparte | «Para vos»; guardar varias como una; días tipo | Sí; a definir; sí |
 
 Cada una lleva su propio encargo, issue y PR. Las que migran siguen EXPAND → ADOPT → OBSERVE → CONTRACT y necesitan autorización para producción.
