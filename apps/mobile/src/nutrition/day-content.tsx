@@ -5,40 +5,33 @@ import Swipeable, { type SwipeableMethods } from 'react-native-gesture-handler/R
 import Animated, { FadeOut, Keyframe, LinearTransition, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
-import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { PROTEIN_SUBTOTALS_ENABLED } from '@/config/protein-subtotals-feature';
+import { AppIcon, AppText, LinkRow, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
-import { amount, number } from './day-format';
+import { amount, number, nutrientAmount } from './day-format';
+import { mealGroups } from './meal-groups';
+import { proteinSum } from './protein-day-model';
+import { ProteinDaySheet } from './protein-day-sheet';
 import { NutritionDaySummary } from './day-summary';
 import { NutritionGlassButton, NutritionSectionHeading } from './day-controls';
 import { NutritionDayPanel, NutritionDayDetailSheet } from './day-panel';
 
 export { metricValue } from './day-details';
-const mealLabels = { breakfast: 'Desayuno', lunch: 'Almuerzo', snack: 'Merienda', dinner: 'Cena', extra: 'Extra' };
+export { byTime, mealGroups } from './meal-groups';
 const time = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Cordoba', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 /** List precision: whole grams, one decimal under 10 g (0,3 g never reads as 0); a missing macro is "—", never 0. */
 export function rowGrams(value: number | null) {
   return value === null ? '—' : `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} g`;
 }
 
-/** Group by the effective moment; provenance stays on the original DTO. */
-/** When a meal is shown at a time: a known time, or the registration instant (approximate). Otherwise null. */
-const shownInstant = (meal: NutritionDayMeal) => meal.timeKnown || (meal.timeSource === 'registration') ? Date.parse(meal.consumedAt) : NaN;
-/** By time, earliest first; meals without a time keep their order after the timed ones. */
-export function byTime(meals: NutritionDayMeal[]) {
-  return meals.map((meal, index) => ({ meal, index, at: shownInstant(meal) }))
-    .sort((a, b) => (Number.isFinite(a.at) ? Number.isFinite(b.at) ? a.at - b.at : -1 : Number.isFinite(b.at) ? 1 : 0) || a.index - b.index)
-    .map(entry => entry.meal);
-}
-export function mealGroups(unsorted: NutritionDayMeal[]) {
-  const meals = byTime(unsorted);
-  if (!meals.some(meal => meal.mealLabel || meal.automaticMealLabel)) return [{ key: 'all', label: null as string | null, meals }];
-  const groups = Object.entries(mealLabels).map(([key, label]) => (
-    { key, label, meals: meals.filter(meal => (meal.mealLabel ?? meal.automaticMealLabel) === key) }
-  ));
-  return [...groups, { key: 'none', label: 'Sin momento', meals: meals.filter(meal => !meal.mealLabel && !meal.automaticMealLabel) }]
-    .filter(group => group.meals.length > 0);
+/** «Almuerzo · P 42 g», behind a switch until the QA decides. Off, the heading is only the moment. */
+function groupHeading(label: string, meals: NutritionDayMeal[]) {
+  const enabled: boolean = PROTEIN_SUBTOTALS_ENABLED;
+  if (!enabled) return label;
+  const { value, missing } = proteinSum(meals);
+  return `${label} · P ${rowGrams(value)}${value !== null && missing > 0 ? ' · parcial' : ''}`;
 }
 /** The meal being deleted and the last one confirmed gone (see useMealNotice). */
 export type MealRemoval = { removing: string | null; removed: string | null };
@@ -152,7 +145,7 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
   onActivity?: (data: MobileNutritionDayResponse) => void; onContext?: DayContextAction;
 }) {
-  const [detail, setDetail] = useState(false);
+  const [detail, setDetail] = useState(false), [protein, setProtein] = useState(false);
   // A row hidden on trust while its delete runs; it comes back only if that delete does not go through.
   const [gone, setGone] = useState<string | null>(null);
   const hide = useCallback((id: string) => setGone(id), []);
@@ -170,11 +163,14 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
       <View style={styles.heading}><NutritionSectionHeading>Comidas</NutritionSectionHeading>
         <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText>
       </View>
+      {recorded.meals.length ? <LinkRow label="Proteína del día" numeric value={nutrientAmount(recorded.summary.proteinG, recorded.summary.entryCount, 'g')}
+        onPress={() => setProtein(true)} testID="protein-day-open" /> : null}
       {recorded.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : mealGroups(recorded.meals.filter(m => !(m.id === gone && (m.id === removal?.removing || m.id === removal?.removed)))).map(group => <View key={group.key} style={styles.group}>
-        {group.label ? <AppText muted variant="footnote" style={styles.groupLabel}>{group.label}</AppText> : null}
+        {group.label ? <AppText muted variant="footnote" numeric style={styles.groupLabel}>{groupHeading(group.label, group.meals)}</AppText> : null}
         {group.meals.map((meal, index) => <MealRow key={meal.id} meal={meal} target={recorded.context.calorieTarget} divider={index > 0} highlighted={meal.id === highlightedMeal} removing={meal.id === removal?.removing} removed={meal.id === removal?.removed} actions={mealActions} onOpen={m => setOpenMeal(m.id)} onShaken={hide} />)}
       </View>)}
     </View> : null}
+    {protein && recorded ? <ProteinDaySheet day={recorded} date={data.date} today={data.today} onClose={() => setProtein(false)} /> : null}
     {(meal => meal && recorded ? <MealDetailSheet meal={meal} calories={recorded.summary.calories} protein={recorded.summary.proteinG} entries={recorded.summary.entryCount}
       onClose={() => setOpenMeal(null)} actions={(menu => ({ onEdit: menu.edit && (() => menu.edit!(meal)), onRepeat: menu.repeat && (() => menu.repeat!(meal)),
         onSave: menu.save && (() => menu.save!(meal)), onDelete: menu.remove && (() => { setOpenMeal(null); menu.remove!(meal); }) }))(mealMenu(meal, mealActions))} /> : null)(recorded?.meals.find(m => m.id === openMeal))}
