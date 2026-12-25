@@ -337,6 +337,10 @@ export function createMobileApiClient({
             conflictCode === 'MEAL_CHANGED' ||
             conflictCode === 'MEAL_UNAVAILABLE' ||
             conflictCode === 'DAY_HAS_HISTORICAL_SUMMARY' ||
+            conflictCode === 'MEALS_CHANGED' ||
+            conflictCode === 'MEAL_WITHOUT_CALORIES' ||
+            conflictCode === 'HISTORICAL_SUMMARY_NOT_COPYABLE' ||
+            conflictCode === 'COPY_CHANGED' ||
             conflictCode === 'ACTIVE_SESSION_EXISTS' ||
             conflictCode === 'ROUTINE_LIST_CHANGED' ||
             conflictCode === 'PROGRESS_VIEW_CHANGED' ||

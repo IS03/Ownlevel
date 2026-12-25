@@ -15,6 +15,7 @@ export type AppIconName =
   | 'eyeOff'
   | 'archive'
   | 'bookmark'
+  | 'copy'
   // Favorite (F4.2b): outline at rest, filled when marked.
   | 'star'
   | 'starFilled'
@@ -97,6 +98,7 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   dragHandle: 'line.3.horizontal',
   archive: 'archivebox',
   bookmark: 'bookmark',
+  copy: 'doc.on.doc',
   star: 'star',
   starFilled: 'star.fill',
   pin: 'pin',
