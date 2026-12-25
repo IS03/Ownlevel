@@ -10,7 +10,7 @@ import {
   type ExploreBreakdown, type ExploreBucket, type ExploreDays, type ExploreGroup, type ExploreRequest, type ProgressExplore,
 } from '@/api/progress';
 import { AnimatedNumber, LinkRow, AppIcon, AppText, BlockError, Button, Heading, SegmentedControl, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
-import { BREAKDOWN_LABELS, DAYS_LABELS, IDEAS, STATIC_MEASURES, aggregationText, coverageLine, type ExploreChoice } from './explore-model';
+import { BREAKDOWN_LABELS, DAYS_LABELS, IDEAS, STATIC_MEASURES, aggregationText, coverageLine, missingLine, type ExploreChoice } from './explore-model';
 import { MeasureSheet, OptionSheet } from './explore-sheets';
 import { PinViewSheet } from './pin-view-sheet';
 import { PeriodChart } from './period-chart';
@@ -52,6 +52,10 @@ const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('es-AR') +
 export const valueText = (e: ProgressExplore, v: number | null, averaged = false) =>
   formatValue(v, e.measure.valueType === 'duration' ? null : e.measure.unit, averaged && e.measure.valueType === 'integer' ? 'decimal' : e.measure.valueType);
 
+/** A group's figure: a partial sum says so next to the number. */
+const groupText = (e: ProgressExplore, g: ExploreGroup, averaged = false) =>
+  g.value === null ? 'sin dato' : `${valueText(e, g.value, averaged)}${g.missing ? ' · parcial' : ''}`;
+
 function Bars({ e, groups, reference }: { e: ProgressExplore; groups: ExploreGroup[]; reference: ExploreGroup[] | null }) {
   const { colors } = useOwnlevelTheme();
   const { compareText } = useProgressRange();
@@ -63,16 +67,16 @@ function Bars({ e, groups, reference }: { e: ProgressExplore; groups: ExploreGro
       const ref = reference?.find(r => r.key === g.key);
       // With a comparison each side says its own coverage: equal calendar days are not equal samples.
       const coverage = ref ? `Este período: ${groupCoverage(g.coverage)}` : null;
-      return <View key={g.key} testID={`explore-group-${g.key}`} accessible accessibilityLabel={`${g.label}: ${g.value === null ? 'sin dato' : valueText(e, g.value, averaged)}${ref ? `, ${groupCoverage(g.coverage)}. ${compareText}: ${ref.value === null ? 'sin dato' : valueText(e, ref.value, averaged)}, ${groupCoverage(ref.coverage)}` : ''}`}>
+      return <View key={g.key} testID={`explore-group-${g.key}`} accessible accessibilityLabel={`${g.label}: ${groupText(e, g, averaged)}${ref ? `, ${groupCoverage(g.coverage)}. ${compareText}: ${groupText(e, ref, averaged)}, ${groupCoverage(ref.coverage)}` : ''}`}>
         {/* Name and value on their own line (both wrap, nothing cut), the bar under them across the full width. */}
         <View style={styles.barHead}>
           <AppText variant="subheadline" style={styles.barLabel}>{g.label}</AppText>
-          <AppText numeric variant="subheadline">{g.value === null ? 'sin dato' : valueText(e, g.value, averaged)}</AppText>
+          <AppText numeric variant="subheadline">{groupText(e, g, averaged)}</AppText>
         </View>
         <View style={styles.track}>{g.value !== null && g.value > 0 && max > 0
           ? <View style={{ width: `${(g.value / max) * 100}%`, height: 10, borderRadius: 5, backgroundColor: colors.primary, opacity: g.key === top ? 1 : 0.4 }} /> : null}</View>
         {coverage ? <AppText muted numeric variant="footnote">{coverage}</AppText> : null}
-        {ref ? <AppText muted numeric variant="footnote">{compareText}: {ref.value === null ? 'sin dato' : valueText(e, ref.value, averaged)} · {groupCoverage(ref.coverage)}</AppText> : null}
+        {ref ? <AppText muted numeric variant="footnote">{compareText}: {groupText(e, ref, averaged)} · {groupCoverage(ref.coverage)}</AppText> : null}
       </View>;
     })}
   </View>;
@@ -90,7 +94,7 @@ function SmallMultiples({ e, groups }: { e: ProgressExplore; groups: ExploreGrou
     {shown.map((g, i) => <View key={g.key} style={[styles.multiple, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]} testID={`explore-multiple-${g.key}`}>
       <View style={styles.multipleHead}>
         <AppText variant="subheadline" style={styles.grow}>{g.label}</AppText>
-        <AppText muted numeric variant="caption">{valueText(e, g.value)}</AppText>
+        <AppText muted numeric variant="caption">{groupText(e, g)}</AppText>
       </View>
       <View style={styles.mini} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {(g.series ?? []).map((b: ExploreBucket) => <View key={b.start} style={styles.miniSlot}>
@@ -143,9 +147,10 @@ function Result({ request, onLoaded, onDenied }: { request: ExploreRequest; onLo
       </View>
       <AppText muted variant="footnote">{namedByValue(e, c.value) ? '' : `${e.measure.label} · `}{aggregationText(e)}{e.days ? ` · días ${DAYS_LABELS[e.days].toLocaleLowerCase('es-AR')}` : ''}</AppText>
       <AppText muted numeric variant="footnote" testID="explore-coverage">{r && compareText ? `Este período: ${lowerFirst(coverageLine(e, c.coverage))}` : coverageLine(e, c.coverage)}{c.change !== null ? ` · ${arrowDelta(c.change, e.measure.unit)} en el período` : ''}</AppText>
+      {c.missing ? <AppText muted numeric variant="footnote" testID="explore-missing">{missingLine(c)}</AppText> : null}
       {r && compareText ? <AppText numeric variant="footnote" testID="explore-reference">{compareText} {r.value === null ? 'sin dato'
         : `${valueText(e, r.value)}${c.value !== null ? ` · ${arrowDelta(c.value - r.value, e.measure.valueType === 'duration' ? null : e.measure.unit, e.measure.valueType)}` : ''}`}</AppText> : null}
-      {r && compareText ? <AppText muted numeric variant="footnote" testID="explore-reference-coverage">{compareText}: {lowerFirst(coverageLine(e, r.coverage))}</AppText> : null}
+      {r && compareText ? <AppText muted numeric variant="footnote" testID="explore-reference-coverage">{compareText}: {lowerFirst(coverageLine(e, r.coverage))}{r.missing ? ` · ${lowerFirst(missingLine(r)!)}` : ''}</AppText> : null}
       {r && compareText && e.measure.aggregation === 'sum' && e.period.days !== daysBetween(e.period.previousStart, e.period.previousEnd)
         ? <AppText muted numeric variant="footnote" testID="explore-length-note">Este período dura {e.period.days} días y {compareText}, {daysBetween(e.period.previousStart, e.period.previousEnd)}: la diferencia de totales no es una comparación por día.</AppText> : null}
     </View>

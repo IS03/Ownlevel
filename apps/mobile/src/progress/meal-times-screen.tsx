@@ -11,8 +11,9 @@ import { ProgressScroll } from './progress-scroll';
 import { useProgressRange } from './progress-range-context';
 import { ProgressRow } from './progress-row';
 import { useProgressResource } from './use-progress-resource';
-import { TIMING_META, shareText, timingHeadline } from './meal-times-model';
+import { TIMING_META, bandShare, missingValueLine, shareText, timingHeadline } from './meal-times-model';
 
+const spokenShare = (share: number | null) => share === null ? 'sin dato' : shareText(share);
 function TimingContent({ data }: { data: ProgressNutritionTiming }) {
   const { colors } = useOwnlevelTheme(),
     { compareOn, compareText } = useProgressRange();
@@ -21,7 +22,8 @@ function TimingContent({ data }: { data: ProgressNutritionTiming }) {
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
   const router = useRouter();
   const t = data.current,
-    headline = timingHeadline(t);
+    headline = timingHeadline(t),
+    missing = missingValueLine(t);
   return (
     <>
       <View style={styles.headline} testID="timing-headline">
@@ -46,9 +48,9 @@ function TimingContent({ data }: { data: ProgressNutritionTiming }) {
             const meta = TIMING_META[band.key],
               ref = compareOn ? data.reference?.bands[index] : null;
             const referenceText = ref
-              ? `${compareText}: ${data.reference!.mealsWithTime < 10 ? `pocas comidas con hora (${data.reference!.mealsWithTime})` : `${shareText(ref.kcalShare)} · ${shareText(ref.proteinShare)}`}`
+              ? `${compareText}: ${data.reference!.mealsWithTime < 10 ? `pocas comidas con hora (${data.reference!.mealsWithTime})` : `${shareText(bandShare(ref, 'calories'))} · ${shareText(bandShare(ref, 'protein'))}`}`
               : null;
-            const label = `${meta.name}, ${meta.hours} h, calorías ${shareText(band.kcalShare)}, proteína ${shareText(band.proteinShare)}${referenceText ? `, ${referenceText}` : ''}`;
+            const label = `${meta.name}, ${meta.hours} h, calorías ${spokenShare(bandShare(band, 'calories'))}, proteína ${spokenShare(bandShare(band, 'protein'))}${referenceText ? `, ${referenceText}` : ''}`;
             return (
               <ProgressRow key={band.key} label={label} testID={`timing-${band.key}`}>
                 <AppIcon name={meta.icon} color={colors.textMuted} />
@@ -57,7 +59,7 @@ function TimingContent({ data }: { data: ProgressNutritionTiming }) {
                     {meta.name} · {meta.hours} h
                   </AppText>
                   {/* Each share sits next to its own bar, so the pair never needs decoding. */}
-                  {[{ value: nutrient === 'protein' ? band.proteinShare : band.kcalShare, color: colors.primary, opacity: 1 }].map((bar, i) => (
+                  {[{ value: bandShare(band, nutrient), color: colors.primary, opacity: 1 }].map((bar, i) => (
                     <View key={i} style={[styles.barRow, fontScale > 1.3 && { flexDirection: 'column', alignItems: 'stretch' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                       <View style={[styles.track, { backgroundColor: colors.border }]}>
                         {bar.value !== null ? (
@@ -85,11 +87,12 @@ function TimingContent({ data }: { data: ProgressNutritionTiming }) {
               </ProgressRow>
             );
           })}
-          {t.proteinG === 0 ? (
+          {t.proteinG === 0 && !missing ? (
             <AppText muted variant="caption">
               Sin proteína conocida en las comidas con hora de este período.
             </AppText>
           ) : null}
+          {missing ? <AppText numeric muted variant="caption" testID="timing-missing">{missing}</AppText> : null}
         </View>
       ) : null}
       <LinkRow label="Ver días del período" onPress={() => router.push({ pathname: '/(tabs)/progress/trends/nutrition', params: { section: 'days' } })} />

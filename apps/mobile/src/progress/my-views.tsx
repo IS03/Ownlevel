@@ -49,11 +49,12 @@ function Tile({ view, onPress, wide }: { view: ProgressViewsRead['views'][number
   const dots = e.measure.aggregation === 'latest' || e.measure.aggregation === 'best';
   const top = e.breakdown ? [...c.groups].filter(g => g.value !== null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))[0] : undefined;
   const value = c.value === null ? '—' : valueText(e, c.value);
+  const partial = c.value !== null && !!c.missing;
   const topText = top ? `${top.label} · ${valueText(e, top.value, e.breakdown === 'weekday' && e.measure.aggregation === 'sum')}` : null;
   const chart = c.series && !e.breakdown ? <MiniChart current={c.series} reference={e.reference?.series ?? null} mode={dots ? 'level' : 'bars'} /> : null;
-  return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
+  return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityLabel={`${view.name}: ${value}${partial ? ', parcial' : ''}${topText ? `. El más alto, ${topText}` : ''}`} accessibilityHint="Abre la vista en Explorar" onPress={onPress}
     testID={`my-view-${view.id}`} style={tile}>
-    <AppText muted variant="footnote">{view.name}</AppText>
+    <AppText muted variant="footnote">{view.name}{partial ? ' · parcial' : ''}</AppText>
     {wide ? <View style={styles.lead}><AppText numeric variant="title1" style={styles.figure}>{value}</AppText>{chart}</View> : <AppText numeric variant="title2">{value}</AppText>}
     {chart ? wide ? null : chart
       : top ? <View style={styles.breakdown}>

@@ -53,14 +53,16 @@ export async function readMealRows(context: MobileSupabaseAuthenticatedContext, 
   return rows;
 }
 
-export async function readNutritionTiming(context: MobileSupabaseAuthenticatedContext, range: { start: string; end: string }): Promise<NutritionTiming> {
-  const bands = TIMING_BANDS.map(key => ({ key, kcal: 0, proteinG: 0, kcalShare: null as number | null, proteinShare: null as number | null }));
+export async function readNutritionTiming(context: MobileSupabaseAuthenticatedContext, range: { start: string; end: string }, missing = false): Promise<NutritionTiming> {
+  const bands = TIMING_BANDS.map(key => ({ key, kcal: 0, proteinG: 0, kcalShare: null as number | null, proteinShare: null as number | null,
+    ...(missing ? { known: { meals: 0, missingKcal: 0, missingProtein: 0 } } : {}) }));
   const rows = await readMealRows(context, range);
   let mealsWithTime = 0;
   for (const meal of rows) {
     if (!meal.band) continue;
     mealsWithTime++;
     const band = bands[TIMING_BANDS.indexOf(meal.band)];
+    if (band.known) { band.known.meals++; if (meal.kcal === null) band.known.missingKcal++; if (meal.proteinG === null) band.known.missingProtein++; }
     if (meal.kcal !== null) band.kcal += meal.kcal;
     if (meal.proteinG !== null) band.proteinG += meal.proteinG;
   }

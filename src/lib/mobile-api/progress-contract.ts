@@ -19,7 +19,9 @@ export const TIMING_BANDS = ["morning", "midday", "afternoon", "night"] as const
 export type TimingBandKey = typeof TIMING_BANDS[number];
 export type NutritionTiming = {
   meals: number; mealsWithTime: number; kcal: number; proteinG: number;
-  bands: { key: TimingBandKey; kcal: number; proteinG: number; kcalShare: number | null; proteinShare: number | null }[];
+  bands: { key: TimingBandKey; kcal: number; proteinG: number; kcalShare: number | null; proteinShare: number | null;
+    /** Only when asked for (`missing=1`): meals of the band, and how many lack each value. They are out of the sums. */
+    known?: { meals: number; missingKcal: number; missingProtein: number } }[];
 };
 export type ProgressNutritionTiming = { today: string; period: ProgressPeriod; current: NutritionTiming; reference: NutritionTiming | null };
 export type ProgressComparisonStatus = "comparable" | "not_comparable" | "insufficient_data";
@@ -601,13 +603,18 @@ function parseNutritionTiming(v: unknown): NutritionTiming | undefined {
   if (!record(v) || !keys(v, ["meals", "mealsWithTime", "kcal", "proteinG", "bands"]) || !count(v.meals) || !count(v.mealsWithTime) || v.mealsWithTime > v.meals
     || !num(v.kcal) || v.kcal < 0 || !num(v.proteinG) || v.proteinG < 0 || !Array.isArray(v.bands) || v.bands.length !== 4) return;
   const bands = list(v.bands, (b) => {
-    if (!record(b) || !keys(b, ["key", "kcal", "proteinG", "kcalShare", "proteinShare"]) || !num(b.kcal) || b.kcal < 0 || !num(b.proteinG) || b.proteinG < 0) return;
+    if (!record(b) || !keys(b, ["key", "kcal", "proteinG", "kcalShare", "proteinShare", ...("known" in b ? ["known"] : [])]) || !num(b.kcal) || b.kcal < 0 || !num(b.proteinG) || b.proteinG < 0) return;
     const share = (value: unknown, amount: number, total: number) => total === 0 ? value === null : num(value) && value >= 0 && value <= 1 && closeTimingNumber(value, amount / total);
     if (!share(b.kcalShare, b.kcal, v.kcal as number) || !share(b.proteinShare, b.proteinG, v.proteinG as number)) return;
+    const k = b.known;
+    if (k !== undefined && (!record(k) || !keys(k, ["meals", "missingKcal", "missingProtein"]) || !count(k.meals) || !count(k.missingKcal) || !count(k.missingProtein)
+      || k.missingKcal > k.meals || k.missingProtein > k.meals || (k.missingKcal === k.meals && b.kcal !== 0) || (k.missingProtein === k.meals && b.proteinG !== 0))) return;
     return b as NutritionTiming["bands"][number];
   });
   if (!bands || bands.some((b, i) => b.key !== TIMING_BANDS[i]) || !closeTimingNumber(bands.reduce((sum, b) => sum + b.kcal, 0), v.kcal)
     || !closeTimingNumber(bands.reduce((sum, b) => sum + b.proteinG, 0), v.proteinG) || (v.mealsWithTime === 0 && (v.kcal !== 0 || v.proteinG !== 0))) return;
+  const counted = bands.filter(b => b.known);
+  if (counted.length && (counted.length !== bands.length || counted.reduce((sum, b) => sum + b.known!.meals, 0) !== v.mealsWithTime)) return;
   return { meals: v.meals, mealsWithTime: v.mealsWithTime, kcal: v.kcal, proteinG: v.proteinG, bands };
 }
 export function parseProgressNutritionTiming(v: unknown): ProgressNutritionTiming | undefined {

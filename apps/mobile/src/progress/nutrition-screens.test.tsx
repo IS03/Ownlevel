@@ -528,6 +528,18 @@ describe('Cuándo comés', () => {
     expect(view.getAllByText(/1–4 sep: /)).toHaveLength(4);
     expect(view.getByTestId('timing-night')).toBeTruthy();
   });
+  it('says in one line how many meals lack protein, and a band without any known one is unknown, not 0 %', async () => {
+    const t = timing(), c = t.current;
+    const share = [0.375, 0.2625, 0.3625, 0];
+    t.current = { ...c, proteinG: 800, bands: c.bands.map((b, i) => ({ ...b, proteinG: [300, 210, 290, 0][i], proteinShare: share[i],
+      known: { meals: [20, 20, 20, 26][i], missingKcal: 0, missingProtein: [0, 1, 0, 26][i] } })) };
+    expect(parseProgressNutritionTiming(JSON.parse(JSON.stringify(t)))).toEqual(t);
+    mockTiming.mockResolvedValue(ok(t));
+    const view = wrap(<MealTimesScreen />); await flush();
+    expect(view.getByText('De 20 a 5 h comés el 41 % de tus calorías.')).toBeTruthy();
+    expect(view.getByTestId('timing-missing')).toHaveTextContent('Falta el dato de proteína en 27 comidas.');
+    expect(view.getByLabelText(/^Noche.*proteína sin dato$/)).toBeTruthy();
+  });
   it('hides all percentages below ten timed meals; unavailable never becomes a few-data state', async () => {
     const t = timing();
     t.current = { ...t.current, mealsWithTime: 9 };

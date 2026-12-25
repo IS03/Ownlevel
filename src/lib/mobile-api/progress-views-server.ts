@@ -32,7 +32,7 @@ const idempotentRow = (data: unknown) => {
 };
 
 /** Every view with its result in the shared period. One broken view never hides the others. */
-export async function buildMobileProgressViews(context: Context, range: NutritionReportRange, period: ProgressPeriod, comparing: boolean, today: string, includeInfluence = false): Promise<ProgressViewsRead> {
+export async function buildMobileProgressViews(context: Context, range: NutritionReportRange, period: ProgressPeriod, comparing: boolean, today: string, includeInfluence = false, missing = false): Promise<ProgressViewsRead> {
   const { data, error } = await context.supabase.rpc("mobile_progress_views_snapshot");
   if (error) viewError(error);
   const snapshot = parseProgressViewsSnapshot(data);
@@ -55,7 +55,7 @@ export async function buildMobileProgressViews(context: Context, range: Nutritio
       }
       const measure = parseExploreMeasure(definition.measure);
       if (!measure) return { ...view, result: { status: "unavailable", reason: "invalid_definition" } };
-      const result = await buildMobileProgressExplore(context, { measure, breakdown: definition.breakdown, days: definition.days, series: definition.series }, range, period, comparing, today);
+      const result = await buildMobileProgressExplore(context, { measure, breakdown: definition.breakdown, days: definition.days, series: definition.series, missing }, range, period, comparing, today);
       return { ...view, definition, result: { status: "ok", data: result } };
     } catch (e) {
       if (e instanceof NutritionReportDayChangedError) throw e;

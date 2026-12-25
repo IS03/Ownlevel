@@ -553,6 +553,17 @@ describe('Progress nutrition timing read', () => {
     expect(dto.current).toMatchObject({ meals: 3, mealsWithTime: 2, kcal: 400, proteinG: 40 });
     expect(dto.current.bands.map(b => b.kcal)).toEqual([100, 0, 0, 300]);
   });
+  it('counts the meals without a value only for apps that ask: all known, some missing, all missing', async () => {
+    repository([meal('a', '09:00', 100, 10), meal('b', '12:00', 200, 20), meal('c', '12:00', 200, null), meal('d', '20:00', 300, null), meal('e', null, 300, null)]);
+    const { parseProgressNutritionTiming } = await import('./progress-contract');
+    expect((await (await get()).json()).current.bands[0]).not.toHaveProperty('known');
+    const dto = await json(await get('&missing=1'), parseProgressNutritionTiming);
+    expect(dto.current.bands.map(b => b.known)).toEqual([{ meals: 1, missingKcal: 0, missingProtein: 0 }, { meals: 2, missingKcal: 0, missingProtein: 1 },
+      { meals: 0, missingKcal: 0, missingProtein: 0 }, { meals: 1, missingKcal: 0, missingProtein: 1 }]);
+    const bad = structuredClone(dto); bad.current.bands[0].known!.missingProtein = 1;
+    expect(parseProgressNutritionTiming(bad)).toBeUndefined();
+    expect((await get('&missing=yes')).status).toBe(400);
+  });
   it('zero/unknown totals have null shares, and a failed read is unavailable rather than empty', async () => {
     repository([meal('a', '05:00', 0, null), meal('b', '20:00', null, 0)]);
     const { parseProgressNutritionTiming } = await import('./progress-contract');
@@ -616,6 +627,35 @@ describe('Progress explore read (stage 2, step 1)', () => {
     expect(e.current.value).toBe(120); // (100 + 140) / 2
     expect(Object.fromEntries(e.current.groups.map(g => [g.key, g.value]))).toEqual({ breakfast: 20, lunch: 60, snack: 0, dinner: 30, extra: 0 });
     expect(e.current.unassigned).toBe(1);
+  });
+  it('nutrition by moment: a meal without protein is left out and counted, never added as 0', async () => {
+    training();
+    for (const l of dayLogs) l.total_protein_g = 100;
+    // Breakfast all known; lunch known one day and unknown the other; dinner only unknown; no snack at all.
+    const rows = [['m1', d(-4), 'breakfast', 60], ['m2', d(-4), 'lunch', 40], ['m3', d(-2), 'breakfast', 100], ['m4', d(-2), 'lunch', null], ['m5', d(-2), 'dinner', null]];
+    const base = supabase();
+    vi.mocked(authenticateMobileAccessToken).mockResolvedValue({ userId: 'owner', supabase: { ...base, from: (table: string) => table !== 'meal_entries' ? base.from(table) : (() => {
+      const b = { select: () => b, eq: () => b, is: () => b, order: () => b, gte: () => b, lte: () => b,
+        range: (from: number) => Promise.resolve({ data: from ? [] : rows.map(([id, date, label, p]) => ({ id, user_id: 'owner', consumed_at: null, raw_input: null, entry_kind: 'meal', deleted_at: null, meal_label: label,
+          final_calories: 500, final_protein_g: p, final_carbs_g: null, final_fat_g: null, day_logs: { user_id: 'owner', log_date: date } })), error: null }) };
+      return b; })() } } as never);
+    const q = 'measure=nutrition.protein&breakdown=meal_moment&days=training';
+    const plain = await (await get(q)).json();
+    expect(plain.current).not.toHaveProperty('missing'); expect(plain.current.groups[0]).not.toHaveProperty('missing');
+    const e = await read(`${q}&missing=1`);
+    expect(Object.fromEntries(e.current.groups.map(g => [g.key, [g.value, g.missing, g.coverage.days]]))).toEqual(
+      { breakfast: [80, 0, 2], lunch: [40, 1, 1], snack: [0, 0, 0], dinner: [null, 1, 0], extra: [0, 0, 0] });
+    const all = await read('measure=nutrition.carbs&breakdown=meal_moment&days=training&missing=1');
+    expect(all.current.groups.find(g => g.key === 'lunch')).toMatchObject({ value: null, missing: 2 });
+    expect((await get(`${q}&missing=2`)).status).toBe(400);
+  });
+  it('nutrition without a breakdown: the total says how many meals of the period lack the value, without another read', async () => {
+    dayLogs = [log(d(-3), { total_protein_g: 100 }), log(d(-2), { total_protein_g: 0 }), log(TODAY, { total_protein_g: 0 })];
+    unknownNutrients = { [d(-2)]: { protein: true }, [TODAY]: { protein: true } };
+    const e = await read('measure=nutrition.protein&missing=1'); // today never counts
+    expect(e.current).toMatchObject({ value: 100, missing: 1, coverage: { days: 1 } });
+    unknownNutrients = { [d(-3)]: { protein: true }, [d(-2)]: { protein: true } };
+    expect((await read('measure=nutrition.protein&missing=1')).current).toMatchObject({ value: null, missing: 2 });
   });
   it('metrics: a recorded 0 counts and a missing day does not; comparison reads the chosen range', async () => {
     values = [{ metric_id: ids.steps, metric_date: d(-4), value: 0 }, { metric_id: ids.steps, metric_date: d(-3), value: 8000 }, { metric_id: ids.steps, metric_date: d(0), value: 9999 },
