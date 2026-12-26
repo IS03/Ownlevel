@@ -7,7 +7,7 @@ import { haptics } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { GUIDE_COMMON, MEASURE_GUIDES } from './body-measure-guides';
 import { buildMeasurementLayout, referenceText, MEASURES, type MeasureReference, type PlannedMeasure } from './body-measure-layout';
-import { formatBodyDate } from './body-model';
+import { formatBodyDate, formatCm } from './body-model';
 import type { MeasurementEditor } from './body-storage';
 
 const { duration, spring } = brandTokens.motion;
@@ -28,6 +28,7 @@ function referenceDate(date: string, today?: string) {
 type FieldsContext = {
   draft: MeasurementEditor['draft']; errors: Record<string, string>;
   references: Partial<Record<BodyMeasurementField, MeasureReference>>; editable: boolean; largeText: boolean;
+  today?: string;
   onChange: (field: BodyMeasurementField, value: string) => void;
   input: (field: BodyMeasurementField, node: TextInput | null) => void;
   onFocus: (field: BodyMeasurementField) => void;
@@ -39,16 +40,16 @@ type FieldsContext = {
 function Field({ field, ctx }: { field: BodyMeasurementField; ctx: FieldsContext }) {
   const reference = ctx.references[field];
   const label = BODY_MEASUREMENT_LABELS[field];
-  const previous = reference?.value;
   const following = FIELDS[FIELDS.indexOf(field) + 1];
   // One bar per field, as in the active session (#814): iOS ties an accessory to the first input with its ID, so the fields cannot share it.
   const bar = useKeyboardDone('decimal-pad', undefined, following ? <NextField label={BODY_MEASUREMENT_LABELS[following]} onPress={() => ctx.onNext(field)} /> : undefined, true);
   return <View style={[styles.field, !ctx.largeText && styles.fieldInRow]}>
     <TextField label={label} hideLabel inputRef={node => ctx.input(field, node)} value={ctx.draft[field]} onChangeText={v => ctx.onChange(field, v)} error={ctx.errors[field]}
-      disabled={!ctx.editable} keyboardType="decimal-pad" placeholder={previous != null ? String(previous).replace('.', ',') : '—'} autoCorrect={false}
+      disabled={!ctx.editable} keyboardType="decimal-pad" placeholder="—" autoCorrect={false}
       selectTextOnFocus numeric accessibilityHint={reference ? referenceText(reference) : undefined} testID={`body-field-${field}`}
       returnKeyType={following ? 'next' : 'done'} submitBehavior="submit" onFocus={() => ctx.onFocus(field)} onBlur={() => ctx.onBlur(field)}
       onSubmitEditing={() => ctx.onNext(field)} inputAccessoryViewID={bar.id} />
+    {reference ? <AppText muted numeric variant="caption">Anterior · {referenceDate(reference.date, ctx.today)}: {formatCm(reference.value)}</AppText> : null}
     {bar.accessory}
   </View>;
 }
@@ -80,8 +81,8 @@ function MeasureGroup({ planned, ctx }: { planned: PlannedMeasure; ctx: FieldsCo
   </View>;
 }
 
-function RegionSection({ zone, open, filled, onToggle, ctx, today }: {
-  zone: (typeof ZONES)[number]; open: boolean; filled: number; onToggle: () => void; ctx: FieldsContext; today?: string;
+function RegionSection({ zone, open, filled, onToggle, ctx }: {
+  zone: (typeof ZONES)[number]; open: boolean; filled: number; onToggle: () => void; ctx: FieldsContext;
 }) {
   const { colors } = useOwnlevelTheme();
   const reduced = useReduceMotion();
@@ -95,20 +96,17 @@ function RegionSection({ zone, open, filled, onToggle, ctx, today }: {
     transform: [{ rotate: withTiming(open ? '180deg' : '0deg', { duration: reduced ? 0 : duration.fast }) }],
   }));
   const layout = reduced ? undefined : LinearTransition.springify().damping(spring.damping).stiffness(spring.stiffness).mass(spring.mass);
-  const dates = [...new Set(fields.flatMap(field => ctx.references[field]?.date ?? []))];
-  return <Animated.View layout={layout} style={[styles.zone, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+  return <Animated.View layout={layout} style={[styles.zone, !open && styles.zoneClosed, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${label}, ${filled} de ${fields.length} medidas`} accessibilityState={{ expanded: open }}
       onPress={onToggle} testID={`body-region-${key}`} style={styles.region}>
       <AppText variant="headline" style={styles.regionText}>{label}</AppText>
       <Animated.View key={filled} entering={FadeIn.duration(duration.fast)} style={styles.count} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <AppText muted={filled === 0} numeric variant="footnote" style={filled > 0 ? { color: colors.primary } : undefined}>{filled} de {fields.length}</AppText>
-        {filled > 0 ? <AppIcon name="checkmark" color={colors.primary} size={appIconSize.inline} /> : null}
+        <AppText muted numeric variant="footnote">{filled} de {fields.length}</AppText>
+        {filled === fields.length ? <AppIcon name="checkmark" color={colors.textMuted} size={appIconSize.inline} /> : null}
       </Animated.View>
       <Animated.View style={arrow}><AppIcon name="chevronDown" color={colors.textMuted} size={appIconSize.row} /></Animated.View>
     </PressFeedback>
     {open ? <Animated.View layout={layout} exiting={FadeOut.duration(duration.fast)} style={styles.regionBody}>
-      {dates.length ? <AppText muted numeric variant="caption">{dates.length === 1 ? `Anterior · ${referenceDate(dates[0], today)}`
-        : `Referencias · ${dates.map(date => referenceDate(date, today)).join(' · ')}`}</AppText> : null}
       <View style={[styles.regionBody, measures.length > 1 && !ctx.largeText && styles.grid]}>
         {measures.map((m, index) => <Animated.View key={m.measure.key} entering={FadeIn.duration(duration.fast).delay(reduced ? 0 : index * (duration.base - duration.fast) / measures.length)}
           style={measures.length > 1 && !ctx.largeText ? styles.gridCell : undefined}><MeasureGroup planned={m} ctx={ctx} /></Animated.View>)}
@@ -126,17 +124,21 @@ export function MeasurementFields({ editor, state, controller, editable, initial
   const layout = useMemo(() => buildMeasurementLayout({ history: measurements, hasMore: measurementsCursor !== null, selectedDate: draft.date, editedId, mode, today }),
     [measurements, measurementsCursor, draft.date, editedId, mode, today]);
   const hasValue = (field: BodyMeasurementField) => draft[field].trim() !== '';
-  const [initiallyFilled] = useState(() => new Set(ZONES.filter(zone => zone.fields.some(hasValue)).map(zone => zone.key)));
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [openKey, setOpenKey] = useState(() => ZONES.find(zone => initialField && zone.fields.includes(initialField))?.key
+    ?? (mode === 'edit' ? ZONES.find(zone => zone.fields.some(hasValue))?.key : undefined) ?? 'trunk');
   const [focused, setFocused] = useState<BodyMeasurementField | null>(null);
   const [requested, setRequested] = useState<BodyMeasurementField | null>(null);
   const [guide, setGuide] = useState<PlannedMeasure['measure']['key'] | null>(null);
   const inputs = useRef<Partial<Record<BodyMeasurementField, TextInput>>>({});
-  const entryZone = ZONES.find(zone => initialField && zone.fields.includes(initialField))?.key ?? 'trunk';
-  const defaultOpen = (key: string) => mode === 'edit' ? initiallyFilled.has(key) : key === entryZone;
+  useEffect(() => {
+    const invalid = ZONES.find(zone => zone.fields.some(field => state.errors[field]));
+    if (!invalid) return;
+    const frame = requestAnimationFrame(() => setOpenKey(invalid.key));
+    return () => cancelAnimationFrame(frame);
+  }, [state.errors]);
   const intoView = (field: BodyMeasurementField) => {
     const handle = findNodeHandle(inputs.current[field] ?? null);
-    if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, spacing.md, true);
+    if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, sizes.touchTarget + spacing.xl, true);
   };
   useEffect(() => {
     if (!requested || !editable) return;
@@ -150,7 +152,7 @@ export function MeasurementFields({ editor, state, controller, editable, initial
     if (!focused) return;
     const listener = Keyboard.addListener('keyboardDidShow', () => {
       const handle = findNodeHandle(inputs.current[focused] ?? null);
-      if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, spacing.md, true);
+      if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, sizes.touchTarget + spacing.xl, true);
     });
     return () => listener.remove();
   }, [focused, scrollRef]);
@@ -158,11 +160,11 @@ export function MeasurementFields({ editor, state, controller, editable, initial
     const following = FIELDS[FIELDS.indexOf(field) + 1];
     if (!following) { Keyboard.dismiss(); setFocused(null); return; }
     const zone = ZONES.find(item => item.fields.includes(following));
-    if (zone) setToggled(prev => ({ ...prev, [zone.key]: true }));
+    if (zone) setOpenKey(zone.key);
     setRequested(following);
   };
-  const ctx: FieldsContext = { draft, errors: state.errors, references: layout.references, editable, largeText: fontScale > 1.3 || width < 375,
-    onChange: (field, value) => controller.change(field, value),
+  const ctx: FieldsContext = { draft, errors: state.errors, references: layout.references, editable, today, largeText: fontScale > 1.3 || width < 375,
+    onChange: (field, value) => { setOpenKey(ZONES.find(zone => zone.fields.includes(field))?.key ?? openKey); controller.change(field, value); },
     input: (field, node) => { if (node) inputs.current[field] = node; else delete inputs.current[field]; },
     onFocus: field => { setFocused(field); intoView(field); }, onNext: next,
     onBlur: field => setFocused(current => current === field ? null : current),
@@ -170,9 +172,9 @@ export function MeasurementFields({ editor, state, controller, editable, initial
   return <View style={styles.root} testID="body-measure-fields">
     {ZONES.map(zone => {
       const filled = zone.fields.filter(hasValue).length;
-      const open = zone.fields.some(f => state.errors[f]) || (toggled[zone.key] ?? defaultOpen(zone.key));
-      return <RegionSection key={zone.key} zone={zone} open={open} filled={filled} ctx={ctx} today={today} onToggle={() => {
-        setToggled(prev => ({ ...prev, [zone.key]: !open }));
+      const open = openKey === zone.key;
+      return <RegionSection key={zone.key} zone={zone} open={open} filled={filled} ctx={ctx} onToggle={() => {
+        setOpenKey(open ? '' : zone.key);
         if (!open && editable) setRequested(zone.fields[0]);
         else if (focused && zone.fields.includes(focused)) { Keyboard.dismiss(); setFocused(null); }
       }} />;
@@ -205,6 +207,7 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   gridCell: { width: '47%', flexGrow: 1 },
   zone: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: brandTokens.layout.cardPadding },
+  zoneClosed: { paddingVertical: 0, paddingHorizontal: spacing.md },
   group: { gap: spacing.xs },
   pair: { flexDirection: 'row', gap: spacing.md },
   stacked: { flexDirection: 'column' },

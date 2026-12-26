@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Alert, Dimensions, Keyboard, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -44,10 +44,7 @@ async function mount(history: BodyMeasurement[], open: (controller: BodyControll
 }
 const region = (view: ReturnType<typeof render>, name: string) => view.getByRole('button', { name: new RegExp(`^${name},`) });
 async function save(view: ReturnType<typeof render>) {
-  act(() => fireEvent.press(view.getByRole('button', { name: 'Revisar medidas' })));
-  await flush();
-  const commit = view.queryByRole('button', { name: 'Guardar' });
-  if (commit) act(() => fireEvent.press(commit));
+  act(() => fireEvent.press(view.getByRole('button', { name: 'Guardar' })));
   await flush();
 }
 const draftOf = (controller: BodyController) => controller.getSnapshot().editor!.draft as MeasurementDraft;
@@ -105,17 +102,14 @@ describe('quick load with habits', () => {
   });
 });
 
-describe('measurement review', () => {
-  it('does not write before confirmation and preserves the draft when returning to edit', async () => {
+describe('direct measurement save', () => {
+  it('sends one write from the checkmark, without a review screen', async () => {
     const { view, api } = await mount([]);
+    api.measurement.mockResolvedValue(ok(created({ waistCm: 81.5 })));
     fireEvent.changeText(view.getByLabelText('Cintura'), '81,5');
-    fireEvent.press(view.getByRole('button', { name: 'Revisar medidas' }));
-    expect(view.getByTestId('body-measurement-review')).toBeTruthy();
-    expect(view.getByText('81,5 cm')).toBeTruthy();
-    expect(api.measurement).not.toHaveBeenCalled();
-    fireEvent.press(view.getByRole('button', { name: 'Volver a editar' }));
-    expect(view.getByLabelText('Cintura').props.value).toBe('81,5');
-    expect(api.measurement).not.toHaveBeenCalled();
+    await save(view);
+    expect(view.queryByTestId('body-measurement-review')).toBeNull();
+    expect(api.measurement).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -123,35 +117,35 @@ it('moves keyboard entry to the next zone and haptics only on a completed zone',
   const { view } = await mount([]);
   const haptic = jest.mocked(haptics.selection);
   haptic.mockClear();
-  expect(view.getByRole('button', { name: 'Revisar medidas' }).props.accessibilityState.disabled).toBe(true);
+  expect(view.getByRole('button', { name: 'Guardar' }).props.accessibilityState.disabled).toBe(true);
   for (const label of ['Cintura', 'Abdomen', 'Pecho']) fireEvent.changeText(view.getByLabelText(label), '80');
   expect(haptic).not.toHaveBeenCalled();
-  expect(view.getByRole('button', { name: 'Revisar medidas' }).props.accessibilityState.disabled).toBe(false);
+  expect(view.getByRole('button', { name: 'Guardar' }).props.accessibilityState.disabled).toBe(false);
   const hip = view.getByLabelText('Cadera');
   fireEvent.changeText(hip, '80');
   expect(haptic).toHaveBeenCalledTimes(1);
   expect(hip.props.returnKeyType).toBe('next');
   fireEvent(hip, 'submitEditing');
   expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
+  expect(region(view, 'Tronco').props.accessibilityState.expanded).toBe(false);
   expect(view.getByLabelText('Brazo derecho').props.value).toBe('');
 });
 
 // iOS ties an accessory to the first input with its ID: a shared bar shows up over one field only (#814).
 describe('bar over the numeric keyboard', () => {
-  const openAll = async () => {
-    const mounted = await mount([]);
-    for (const name of ['Brazos', 'Muslos', 'Pantorrillas']) act(() => fireEvent.press(region(mounted.view, name)));
-    await flush();
-    return mounted;
-  };
   it('every measure has its own, with «Listo»; all but the last also go on to the next one', async () => {
-    const { view } = await openAll();
-    const ids = BODY_MEASUREMENT_FIELDS.flatMap(field => view.queryByTestId(`body-field-${field}`)?.props.inputAccessoryViewID ?? []);
+    const { view } = await mount([]);
+    const ids: string[] = [];
+    let nextCount = 0;
+    for (const name of ['Tronco', 'Brazos', 'Muslos', 'Pantorrillas']) {
+      if (name !== 'Tronco') act(() => fireEvent.press(region(view, name)));
+      ids.push(...BODY_MEASUREMENT_FIELDS.flatMap(field => view.queryByTestId(`body-field-${field}`)?.props.inputAccessoryViewID ?? []));
+      nextCount += view.getAllByRole('button', { name: 'Siguiente medida' }).length;
+      expect(view.getAllByRole('button', { name: 'Cerrar teclado' })).toHaveLength(name === 'Tronco' ? 4 : 2);
+    }
     expect(ids).toHaveLength(10);
     expect(new Set(ids).size).toBe(10);
-    for (const id of ids) expect(view.UNSAFE_root.findAll(node => node.props.nativeID === id).length).toBeGreaterThan(0);
-    expect(view.getAllByRole('button', { name: 'Cerrar teclado' })).toHaveLength(10);
-    expect(view.getAllByRole('button', { name: 'Siguiente medida' })).toHaveLength(9);
+    expect(nextCount).toBe(9);
   });
   it('«Siguiente» follows its own field and «Listo» only closes the keyboard', async () => {
     const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => undefined);
@@ -172,26 +166,27 @@ describe('bar over the numeric keyboard', () => {
 describe('historical edit', () => {
   const baseline = row('2026-10-01', { waistCm: 80, armRightCm: 31 });
   const older = row('2026-09-20', { waistCm: 82, armRightCm: 30, armLeftCm: 29 });
-  it('opens the regions that hold a value, keeps the values, excludes itself from references and keeps delete', async () => {
+  it('opens one filled region at a time, keeps values, excludes itself from references and keeps delete', async () => {
     const { view } = await mount([baseline, older], c => c.openMeasurement(baseline));
     expect(region(view, 'Tronco').props.accessibilityState.expanded).toBe(true);
-    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
+    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(false);
     expect(region(view, 'Muslos').props.accessibilityState.expanded).toBe(false);
     expect(view.getByLabelText('Cintura').props.value).toBe('80');
+    expect(view.getByText('Anterior · 20 sep: 82 cm')).toBeTruthy();
+    expect(view.getByLabelText('Cintura').props.placeholder).toBe('—');
+    expect(view.queryByText(/Anterior: 80 cm/)).toBeNull();
+    fireEvent.press(region(view, 'Brazos'));
+    expect(region(view, 'Tronco').props.accessibilityState.expanded).toBe(false);
     expect(view.getByLabelText('Brazo derecho').props.value).toBe('31');
     expect(view.getByLabelText('Brazo izquierdo').props.value).toBe('');
     expect(view.queryByText('Tus medidas habituales')).toBeNull();
-    // Its own 80 is not "Anterior": only the older row (20 sep) is.
-    expect(view.getAllByText('Anterior · 20 sep')).toHaveLength(2);
-    expect(view.getByLabelText('Cintura').props.placeholder).toBe('82');
-    expect(view.queryByText(/Anterior: 80 cm/)).toBeNull();
     expect(view.getByLabelText('Brazo izquierdo').props.accessibilityHint).toBe('Anterior: 29 cm · 20 sep 2026');
     expect(view.getByRole('button', { name: 'Eliminar medición' })).toBeTruthy();
-    // The editor's current value is separate from the prior record used as a hint.
-    expect(view.getByLabelText('Brazo derecho').props.placeholder).toBe('30');
+    expect(view.getByText('Anterior · 20 sep: 30 cm')).toBeTruthy();
   });
   it('a region cleared by the user stays open (no collapse under the finger)', async () => {
     const { view } = await mount([baseline, older], c => c.openMeasurement(baseline));
+    fireEvent.press(region(view, 'Brazos'));
     fireEvent.changeText(view.getByLabelText('Brazo derecho'), '');
     expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
   });
@@ -203,9 +198,10 @@ describe('legacy record without sides', () => {
     const only = { ...legacy, waistCm: null };
     const { view, controller } = await mount([only], c => c.openMeasurement(only));
     expect(view.getByText(/Brazo \(histórico\): 33 cm · Muslo \(histórico\): 50 cm · se conserva al guardar/)).toBeTruthy();
-    for (const name of ['Tronco', 'Brazos', 'Muslos']) expect(region(view, name).props.accessibilityState.expanded).toBe(false);
+    expect(region(view, 'Tronco').props.accessibilityState.expanded).toBe(true);
     fireEvent.press(region(view, 'Brazos')); fireEvent.press(region(view, 'Muslos'));
-    for (const label of ['Brazo derecho', 'Brazo izquierdo', 'Muslo derecho', 'Muslo izquierdo']) expect(view.getByLabelText(label).props.value).toBe('');
+    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(false);
+    for (const label of ['Muslo derecho', 'Muslo izquierdo']) expect(view.getByLabelText(label).props.value).toBe('');
     expect(view.queryByText(/Anterior ·/)).toBeNull();
     expect(draftOf(controller)).toMatchObject({ armRightCm: '', armLeftCm: '', thighRightCm: '', thighLeftCm: '' });
   });
@@ -237,11 +233,11 @@ describe('date changes', () => {
   const history = [row('2026-10-03', { waistCm: 80 }), row('2026-10-01', { waistCm: 82 }), row('2026-09-20', { waistCm: 83 })];
   it('recompute the references (and habits) from the loaded history with no API call', async () => {
     const { view, controller, api } = await mount(history);
-    expect(view.getByText('Anterior · 3 oct')).toBeTruthy();
+    expect(view.getByText('Anterior · 3 oct: 80 cm')).toBeTruthy();
     const calls = () => [api.overview, api.weights, api.measurements, api.weight, api.measurement].map(m => m.mock.calls.length);
     const before = calls();
     act(() => controller.change('date', '02/10/2026'));
-    expect(view.getByText('Anterior · 1 oct')).toBeTruthy(); expect(view.queryByText(/Anterior · 3 oct/)).toBeNull();
+    expect(view.getByText('Anterior · 1 oct: 82 cm')).toBeTruthy(); expect(view.queryByText(/Anterior · 3 oct/)).toBeNull();
     act(() => controller.change('date', '01/09/2026')); // before everything the user ever recorded
     expect(view.queryByText(/Anterior ·/)).toBeNull();
     expect(view.queryByText('Tus medidas habituales')).toBeNull();
@@ -268,10 +264,13 @@ describe('close, errors and write states', () => {
     fireEvent.press(region(view, 'Brazos'));
     expect(view.queryByLabelText('Brazo derecho')).toBeNull();
     await save(view);
-    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true);
+    await waitFor(() => expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(true));
     expect(view.getByText('Brazo derecho no es un número válido.')).toBeTruthy();
     expect(view.getByLabelText('Brazo derecho').props.value).toBe('abc');
     expect(api.measurement).not.toHaveBeenCalled();
+    fireEvent.press(region(view, 'Tronco'));
+    expect(region(view, 'Tronco').props.accessibilityState.expanded).toBe(true);
+    expect(region(view, 'Brazos').props.accessibilityState.expanded).toBe(false);
   });
   it('an uncertain write keeps its status, the recovery button and the draft', async () => {
     const { view, api, controller } = await mount([]);
@@ -281,7 +280,7 @@ describe('close, errors and write states', () => {
     await flush();
     expect(view.getByText(/El resultado es incierto/)).toBeTruthy();
     expect(view.getByRole('button', { name: 'Comprobar' })).toBeTruthy();
-    expect(view.getByRole('button', { name: 'Volver a editar' }).props.accessibilityState.disabled).toBe(true);
+    expect(view.getByRole('button', { name: 'Guardar' }).props.accessibilityState.disabled).toBe(true);
     expect(draftOf(controller).waistCm).toBe('81');
   });
   it('a conflict keeps the draft, shows the message and offers the explicit review', async () => {
@@ -293,7 +292,7 @@ describe('close, errors and write states', () => {
     await flush();
     expect(view.getByText('La medición cambió desde que la abriste.')).toBeTruthy();
     expect(view.getByRole('button', { name: 'Revisar valores actuales' })).toBeTruthy();
-    expect(view.getByText('79 cm')).toBeTruthy();
+    expect(view.getByLabelText('Cintura').props.value).toBe('79');
   });
 });
 
@@ -304,6 +303,7 @@ describe('accessibility', () => {
     expect(brazos.props.accessibilityRole).toBe('button'); expect(brazos.props.accessibilityState).toMatchObject({ expanded: false });
     fireEvent.press(brazos);
     expect(region(view, 'Brazos').props.accessibilityState).toMatchObject({ expanded: true });
+    fireEvent.press(region(view, 'Tronco'));
     const before = JSON.stringify(draftOf(controller));
     const guide = view.getByRole('button', { name: 'Cómo medir cintura' });
     expect(view.queryByText(GUIDE_COMMON)).toBeNull();
@@ -317,8 +317,8 @@ describe('accessibility', () => {
     const { view } = await mount([row('2026-10-01', { waistCm: 82.5 })]);
     const field = view.getByLabelText('Cintura');
     expect(field.props.accessibilityHint).toBe('Anterior: 82,5 cm · 1 oct 2026');
-    expect(view.getByText('Anterior · 1 oct')).toBeTruthy();
-    expect(field.props.placeholder).toBe('82,5');
+    expect(view.getByText('Anterior · 1 oct: 82,5 cm')).toBeTruthy();
+    expect(field.props.placeholder).toBe('—');
     expect(view.getByLabelText('Abdomen').props.accessibilityHint).toBeUndefined(); // no value → nothing, not "0"
     expect(field.props.value).toBe('');
   });

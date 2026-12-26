@@ -91,6 +91,21 @@ describe('Home → Registrar → Peso', () => {
 });
 
 describe('Body records and sheets', () => {
+  it('shows Deshacer after a confirmed measurement and restores it from the notice', async () => {
+    const api = fakeApi(overview({ measurements: { items: [], nextBefore: null } }));
+    const saved = measurement({ waistCm: 81 });
+    api.measurement.mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'create', measurementId: saved.id, measurement: saved }))
+      .mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'delete', measurementId: saved.id, measurement: null }));
+    const { view, controller } = await mount(api);
+    act(() => controller.openMeasurement());
+    fireEvent.changeText(view.getByLabelText('Cintura'), '81');
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Guardar' })); await flush(); });
+    expect(view.getByRole('button', { name: 'Deshacer medición' })).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Deshacer medición' })); await flush(); });
+    expect(api.measurement).toHaveBeenCalledTimes(2);
+    expect(view.getByText('Medición deshecha.')).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'Deshacer medición' })).toBeNull();
+  });
   it('lists every weight with its change and each measurement with its quality/import state', async () => {
     const suspect = measurement({ imported: true, importSource: 'sheet', qualityStatus: 'suspect', qualityNote: 'Revisar', armCm: 33 });
     const { view } = await mount(fakeApi(overview({ measurements: { items: [suspect], nextBefore: null } })));
@@ -256,7 +271,7 @@ describe('Body records and sheets', () => {
     const { view } = await mount(fakeApi(overview({ measurements: { items: [suspect], nextBefore: null } })));
     fireEvent.press(view.getByLabelText('Medición del 1 oct 2026'));
     expect(view.getByText(/se marca como verificada/)).toBeTruthy(); expect(view.getByText(/Brazo \(histórico\): 33 cm/)).toBeTruthy();
-    expect(view.getByRole('button', { name: 'Revisar medidas' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Guardar y verificar' })).toBeTruthy();
   });
 });
 

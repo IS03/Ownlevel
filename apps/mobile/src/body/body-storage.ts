@@ -13,7 +13,7 @@ export type MeasurementEditor = { kind: 'measurement'; mode: 'create' | 'edit'; 
 export type BodyEditor = WeightEditor | MeasurementEditor;
 export type StoredBodyIntent =
   | { version: 1; kind: 'weight'; intent: BodyWeightIntent; editor: WeightEditor; receipt?: BodyWeightReceipt }
-  | { version: 1; kind: 'measurement'; intent: BodyMeasurementIntent; editor: MeasurementEditor; receipt?: BodyMeasurementReceipt };
+  | { version: 1; kind: 'measurement'; intent: BodyMeasurementIntent; editor: MeasurementEditor; receipt?: BodyMeasurementReceipt; undo?: true; undoWasSuspect?: true };
 
 const strings = (v: Record<string, unknown>, keys: readonly string[]) => Object.keys(v).length === keys.length && keys.every(k => typeof v[k] === 'string');
 function parseEditor(v: unknown): BodyEditor | undefined {
@@ -39,7 +39,8 @@ export function parseStoredBodyIntent(v: unknown): StoredBodyIntent {
   if (v.kind === 'measurement' && editor?.kind === 'measurement') {
     const intent = parseBodyMeasurementIntent(v.intent), receipt = v.receipt === undefined ? undefined : parseBodyMeasurementReceipt(v.receipt);
     if (intent && (v.receipt === undefined || (receipt && receipt.operation === intent.operation))) {
-      return { version: 1, kind: 'measurement', intent, editor, ...(receipt ? { receipt } : {}) };
+      return { version: 1, kind: 'measurement', intent, editor, ...(receipt ? { receipt } : {}),
+        ...(v.undo === true ? { undo: true as const } : {}), ...(v.undoWasSuspect === true ? { undoWasSuspect: true as const } : {}) };
     }
   }
   throw new Error('Invalid body intent');

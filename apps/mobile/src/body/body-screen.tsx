@@ -117,14 +117,21 @@ export function MeasurementRecords({ state, controller, editable, field }: { sta
 export function BodyStatus({ state, controller }: { state: BodyState; controller: BodyController }) {
   const { colors } = useOwnlevelTheme();
   const { read, editor } = state;
+  useEffect(() => {
+    const undo = state.measurementUndo;
+    if (!undo) return;
+    const timer = setTimeout(() => { if (controller.getSnapshot().measurementUndo === undo) controller.dismissNotice(); }, 10_000);
+    return () => clearTimeout(timer);
+  }, [controller, state.measurementUndo]);
   return <>
     {/* Only failures a retry can fix reach here: a 401/403 drops the reading, and the screen closes instead. */}
     {read.stale ? <BlockError message="No se pudo actualizar. Mostramos la última lectura confirmada." onRetry={() => void controller.load()} testID="body-stale-error" /> : null}
     {state.notice ? <View accessibilityRole="alert" style={styles.notice}>
       <AppIcon name="check" color={colors.primary} size={17} />
       <AppText numeric variant="footnote" style={styles.flex}>{state.notice}</AppText>
-      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Entendido" hitSlop={8} onPress={() => controller.dismissNotice()}>
-        <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>Entendido</AppText>
+      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={state.measurementUndo ? 'Deshacer medición' : 'Entendido'} hitSlop={8}
+        onPress={() => state.measurementUndo ? void controller.undoMeasurement() : controller.dismissNotice()}>
+        <AppText variant="footnote" style={{ color: colors.primary, fontWeight: '600' }}>{state.measurementUndo ? 'Deshacer' : 'Entendido'}</AppText>
       </PressFeedback>
     </View> : null}
     {state.intent && !editor ? <View style={styles.section}><AppText variant="footnote">{state.message ?? 'Hay un cambio pendiente de confirmar.'}</AppText>
