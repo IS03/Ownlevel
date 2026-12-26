@@ -6,11 +6,11 @@ import Animated, { FadeOut, Keyframe, LinearTransition, useAnimatedStyle, useSha
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
 import { PROTEIN_SUBTOTALS_ENABLED } from '@/config/protein-subtotals-feature';
-import { AppIcon, AppText, LinkRow, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
-import { amount, number, nutrientAmount } from './day-format';
+import { amount, number } from './day-format';
 import { dayGroups, plannable, withPlanned } from './plan-model';
 import { PlannedRow, type PlannedActions } from './planned-row';
 import type { PlannedMeal } from '@/api/nutrition-plan';
@@ -164,7 +164,7 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   const plan = planned ?? [], groups = dayGroups(eaten, plan), projected = withPlanned(recorded?.summary.calories ?? null, plan);
   const ahead = data.date > data.today && plannable(data.date, data.today);
   return <>
-    <NutritionDaySummary data={data} />
+    <NutritionDaySummary data={data} onProtein={recorded ? () => setProtein(true) : undefined} />
     {addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}
     {addChoices}
     {!nutrition ? <AppText accessibilityRole="alert">Nutrición no disponible. No pudimos consultar el resumen ni las comidas de esta fecha. Deslizá para reintentar.</AppText>
@@ -176,8 +176,6 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
         {recorded ? <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText> : null}
       </View>
       {nutrition && plan.length ? <AppText muted numeric variant="footnote" testID="nutrition-with-planned">{`Con lo previsto: ${number(projected.calories)} kcal${projected.partial ? ' · parcial' : ''}`}</AppText> : null}
-      {recorded?.meals.length ? <LinkRow label="Proteína del día" numeric value={nutrientAmount(recorded.summary.proteinG, recorded.summary.entryCount, 'g')}
-        onPress={() => setProtein(true)} testID="protein-day-open" /> : null}
       {recorded?.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : null}
       {groups.map(group => <View key={group.key} style={styles.group}>
         {group.label ? <View style={styles.groupHeading}>
