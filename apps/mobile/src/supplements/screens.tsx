@@ -3,13 +3,14 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import {
-  AppIcon, AppText, Button, EmptyState, FieldRow, FormGroup, Heading, InlineNotice, LinkRow, ListGroup, ListRow, SaveButton, ScrollScreen, SectionHeader, Separator, spacing,
+  AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, Separator, spacing,
   useOwnlevelTheme, type SaveButtonState,
 } from '@/design-system';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
+import { FixedSave } from '@/navigation/fixed-save';
 import type { Supplement, SupplementOperation } from '@/api/supplements';
 import type { SupplementController, SupplementState } from './controller';
-import { IconPicker } from './icon-picker';
+import { NameIconField } from './name-icon-field';
 import {
   activeSupplements, addDays, archivedSupplements, currentVersion, draftBaseFor, doseText, dailyTotalText, equivalenceText, formatDisplayDate, momentLabels,
   newSupplementDraft, replacedVersions, sameSchedule, scheduleSummary, supplementIcon, unitText, upcomingVersion, validateScheduleDraft,
@@ -55,7 +56,7 @@ function useSaveState(state: SupplementState, origin: string, operation: Supplem
   return { value, error: state.notice?.message, markSent: () => setSent(true) };
 }
 
-const startError = (date: string, today: string) => date === '' ? 'Escribí una fecha válida, con día/mes/año.' : date < today ? 'La pauta puede empezar hoy o más adelante.' : undefined;
+const startError = (date: string, today: string) => date === '' ? 'Elegí una fecha válida.' : date < today ? 'La pauta puede empezar hoy o más adelante.' : undefined;
 
 // ------------------------------------------------------------------ «Mis suplementos»
 
@@ -87,7 +88,7 @@ export function SupplementsListScreen() {
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {catalog && catalog.supplements.length === 0 ? (
-          <EmptyState title="Todavía no cargaste suplementos" description="Creá el primero con su pauta y después lo registrás desde el día."
+          <EmptyState title="Tus suplementos" description="Agregá uno para empezar."
             action={<Button disabled={!writable} icon="plus" label="Crear suplemento" onPress={() => router.push(`${base}/new` as never)} testID="supplement-create" />} />
         ) : catalog ? (
           <>
@@ -179,18 +180,13 @@ export function SupplementCreateScreen() {
       <CatalogGate controller={controller} state={state}>
         {draft && today ? (
           <>
-            <FormGroup>
-              <FieldRow disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} label="Nombre" maxLength={80} onChangeText={name => setDraft({ ...draft, name })} placeholder="Ej.: Creatina" value={draft.name} wide />
-            </FormGroup>
-            <View style={{ gap: spacing.sm }}>
-              <SectionHeader title="Ícono" />
-              <IconPicker disabled={fieldsBusy} onChange={iconKey => setDraft({ ...draft, iconKey })} value={draft.iconKey} />
-            </View>
+            <NameIconField disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} name={draft.name} iconKey={draft.iconKey}
+              onName={name => setDraft({ ...draft, name })} onIcon={iconKey => setDraft({ ...draft, iconKey })} />
             <Separator />
             <EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />
             <Separator />
             <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
-            <SaveButton disabled={!canSave(state)} label="Guardar suplemento" state={save.value} error={save.error} testID="supplement-save"
+            <FixedSave disabled={!canSave(state)} label="Guardar suplemento" state={save.value} error={save.error} testID="supplement-save"
               onPress={() => {
                 setSubmitted(true);
                 if (!result?.fields) return;
@@ -341,14 +337,9 @@ function EditForm({ snapshot, controller, state, blocked }: { snapshot: Suppleme
   const error = submitted && (name.length < 1 || name.length > 80) ? 'El nombre tiene que tener entre 1 y 80 caracteres.' : undefined;
   return (
     <>
-      <FormGroup>
-        <FieldRow disabled={state.write !== 'idle'} error={error} label="Nombre" maxLength={80} onChangeText={n => setForm({ ...form, name: n })} value={form.name} wide />
-      </FormGroup>
-      <View style={{ gap: spacing.sm }}>
-        <SectionHeader title="Ícono" />
-        <IconPicker disabled={state.write !== 'idle'} onChange={iconKey => setForm({ ...form, iconKey })} value={form.iconKey} />
-      </View>
-      <SaveButton disabled={!canSave(state) || blocked} label="Guardar" state={save.value} error={save.error} testID="supplement-save"
+      <NameIconField disabled={state.write !== 'idle'} error={error} name={form.name} iconKey={form.iconKey}
+        onName={n => setForm({ ...form, name: n })} onIcon={iconKey => setForm({ ...form, iconKey })} />
+      <FixedSave disabled={!canSave(state) || blocked} label="Guardar" state={save.value} error={save.error} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);
           if (name.length < 1 || name.length > 80) return;
@@ -430,7 +421,7 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
       <EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />
       <Separator />
       <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote} />
-      <SaveButton disabled={!canSave(state) || blocked} label="Guardar pauta" state={save.value} error={save.error} testID="supplement-save"
+      <FixedSave disabled={!canSave(state) || blocked} label="Guardar pauta" state={save.value} error={save.error} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);
           if (!result.schedule || dateError) return;

@@ -14,6 +14,7 @@ import {
 } from './day-model';
 import { doseText, supplementIcon, unitOptionLabel } from './model';
 import { WriteStatus } from './shared';
+import { TimeField } from './time-field';
 
 /** What a sheet starts from: the occurrence (or the supplement, for an extra take) as the user saw it. Never refreshed under their hands. */
 export type ConsumeTarget = { supplement: DaySupplement; row: DayRow | null; quantity: number };
@@ -126,8 +127,8 @@ export function ConsumeBody({ controller, state, date, dateText, origin, onBack,
       <FormGroup>
         <FieldRow disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad"
           numeric onChangeText={setQuantity} unit={unitLabelFor(unit, label, amount ?? 2)} value={quantity} />
-        <FieldRow disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint={past ? 'Este día ya pasó: sin hora queda como hora no registrada.' : 'Sin hora se guarda la del registro.'}
-          keyboardType="numbers-and-punctuation" label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+        <TimeField disabled={busy} value={time || null} onChange={next => setTime(next ?? '')} />
+        <AppText muted variant="footnote">{past ? 'Este día ya pasó: sin hora queda como hora no registrada.' : 'Sin hora se guarda la del registro.'}</AppText>
       </FormGroup>
       {link ? (
         <View style={{ gap: spacing.sm }}>
@@ -185,8 +186,8 @@ export function CorrectBody({ controller, state, date, dateText, origin, onBack,
       <FormGroup>
         <FieldRow disabled={busy} error={submitted && amount === null ? 'Poné una cantidad mayor que cero.' : undefined} keyboardType="decimal-pad" label="Cantidad" numeric
           onChangeText={setQuantity} unit={unitLabelFor(unit, event.customUnitLabel, amount ?? 2)} value={quantity} />
-        <FieldRow disabled={busy} error={submitted && declared === undefined ? 'Escribila como 08:30.' : undefined} hint="Vacío quita la hora declarada." keyboardType="numbers-and-punctuation"
-          label="Hora (opcional)" numeric onChangeText={setTime} placeholder="08:30" value={time} />
+        <TimeField disabled={busy} value={time || null} onChange={next => setTime(next ?? '')} />
+        <AppText muted variant="footnote">Sin hora se quita la hora declarada.</AppText>
       </FormGroup>
       {nutrition ? (
         <AppText muted variant="footnote">

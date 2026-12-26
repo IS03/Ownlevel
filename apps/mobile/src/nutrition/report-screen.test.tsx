@@ -9,6 +9,11 @@ import {NutritionReports} from './report-screen';
 import {reportFixture} from './report-fixture.test-helper';
 const mockRead=jest.fn<MobileApiClient['read']>();const mockClient={read:mockRead,request:jest.fn<MobileApiClient["request"]>()};
 jest.mock('@/api',()=>({useMobileApi:()=>({client:mockClient})}));jest.mock('expo-router',()=>({useFocusEffect:()=>{}}));jest.mock('expo-symbols',()=>({SymbolView:()=>null}));
+jest.mock('@/navigation/civil-date-field', () => {
+ const { TextInput } = jest.requireActual<typeof import('react-native')>('react-native');
+ return { CivilDateField: ({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) =>
+  <TextInput accessibilityLabel={`${label} (DD/MM/AAAA)`} value={value} onChangeText={onChange} /> };
+});
 const listeners:((s:AppStateStatus)=>void)[]=[];
 const query=(path:string):ReportQuery=>{const p=new URLSearchParams(path.split('?')[1]);return {period:p.get('period') as ReportQuery['period'],...(p.has('from')?{from:p.get('from')!,to:p.get('to')!}:{})};};
 const ok=(q:ReportQuery)=>({status:'ok',data:reportFixture(q),meta:{durationMs:1,httpStatus:200,outcome:'ok'}} as const);

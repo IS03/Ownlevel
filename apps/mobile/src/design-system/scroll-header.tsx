@@ -1,4 +1,4 @@
-import { cloneElement, useContext, useState, type ReactElement } from 'react';
+import { cloneElement, useContext, useState, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions, type RefreshControlProps, type ScrollViewProps } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -17,8 +17,8 @@ import { useOwnlevelTheme } from './theme';
  * component that forwards scroll props); it receives the insets, so lists stay virtualized. Presentation only: the caller decides
  * what «volver» does, and the route layout hides the native bar. Routes with a native search bar or native menus stay native.
  */
-export function ScrollHeader({ title, onBack, children, compact = false }: {
-  title: string; onBack: () => void; children: ReactElement<ScrollViewProps>; compact?: boolean;
+export function ScrollHeader({ title, onBack, children, compact = false, footer }: {
+  title: string; onBack: () => void; children: ReactElement<ScrollViewProps>; compact?: boolean; footer?: ReactNode;
 }) {
   const { colors } = useOwnlevelTheme(), insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const { fontScale } = useWindowDimensions();
@@ -40,7 +40,7 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
       contentInsetAdjustmentBehavior: 'never',
       automaticallyAdjustContentInsets: false,
       contentInset: managed ? children.props.contentInset : { ...children.props.contentInset, bottom: (children.props.contentInset?.bottom ?? 0) + insets.bottom },
-      contentContainerStyle: [children.props.contentContainerStyle, { paddingTop: headerHeight + (typeof paddingTop === 'number' ? paddingTop : layout.screenPadding) }],
+      contentContainerStyle: [children.props.contentContainerStyle, { paddingTop: headerHeight + (typeof paddingTop === 'number' ? paddingTop : layout.screenPadding), ...(footer ? { paddingBottom: layout.tabBarHeight + layout.tabBarInset + layout.buttonHeight + spacing.xl } : {}) }],
       scrollEventThrottle: 16,
       onScroll: event => {
         const next = event.nativeEvent.contentOffset.y > spacing.xs;
@@ -49,6 +49,7 @@ export function ScrollHeader({ title, onBack, children, compact = false }: {
       },
       ...(refresh ? { refreshControl: cloneElement(refresh, { progressViewOffset: headerHeight }) } : {}),
     })}
+    {footer ? <View testID="fixed-form-footer" style={[styles.footer, { bottom: layout.tabBarHeight + layout.tabBarInset + spacing.sm, backgroundColor: colors.background }]}>{footer}</View> : null}
     {/* With Reduce Transparency the whole header is solid, and the soft edge starts below it. */}
     <ScrollEdgeBlur visible={scrolled} opaque height={headerHeight + (reduceTransparency ? spacing.md : spacing.sm)} fade={spacing.md} testID="detail-scroll-edge" />
     <View testID="detail-header" pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
@@ -69,6 +70,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 }, header: { position: 'absolute', top: 0, left: 0, right: 0 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: layout.screenPadding, paddingVertical: spacing.xs },
   title: { flex: 1 },
+  footer: { position: 'absolute', left: 0, right: 0, paddingHorizontal: layout.screenPadding, paddingVertical: spacing.sm },
   back: { width: layout.minTouch, height: layout.minTouch, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   backHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -19,6 +19,11 @@ let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' | 'stale' = 'ready'
 const mockRetry = jest.fn();
 const mockManage = jest.fn();
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
+jest.mock('./time-field', () => {
+  const { TextInput } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { TimeField: ({ value, onChange }: { value: string | null; onChange: (time: string | null) => void }) =>
+    <TextInput accessibilityLabel="Hora (opcional)" value={value ?? ''} onChangeText={text => onChange(text || null)} /> };
+});
 jest.mock('expo-router', () => ({ ...jest.requireActual<object>('expo-router'), useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]) }));
 jest.mock('@/nutrition/day-resource', () => ({
   useNutritionDayResource: () => {
@@ -335,10 +340,6 @@ describe('quick registration', () => {
     fireEvent.press(view.getByTestId('supplement-consume-save'));
     expect(view.getByText('Poné una cantidad mayor que cero.')).toBeTruthy();
     fireEvent.changeText(view.getByLabelText('Cantidad'), '1,5');
-    fireEvent.changeText(view.getByLabelText('Hora (opcional)'), '25:00');
-    fireEvent.press(view.getByTestId('supplement-consume-save'));
-    expect(view.getByText('Escribila como 08:30.')).toBeTruthy();
-    expect(mockController.submit).not.toHaveBeenCalled();
     fireEvent.changeText(view.getByLabelText('Hora (opcional)'), '8:05');
     fireEvent.press(view.getByTestId('supplement-consume-save'));
     expect(mockController.submit.mock.calls[0][0]).toMatchObject({ items: [{ quantity: 1.5, declaredTime: '08:05' }] });
