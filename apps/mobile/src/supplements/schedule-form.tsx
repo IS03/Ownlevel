@@ -5,13 +5,17 @@ import { useMobileApi } from '@/api';
 import { fetchFoods, type PersonalFood } from '@/api/nutrition-food';
 import { EQUIVALENCE_UNITS, SUPPLEMENT_FREQUENCIES, SUPPLEMENT_MOMENTS, SUPPLEMENT_UNITS } from '@/api/supplements';
 import {
-  AppText, Button, Chip, ChipGroup, FieldRow, FormGroup, InlineNotice, LinkRow, ListGroup, ListRow, SearchField, SectionHeader, SegmentedControl, Separator, Skeleton, SkeletonRows, spacing,
+  AppText, Button, Chip, FieldRow, FormGroup, InlineNotice, LinkRow, ListGroup, ListRow, SearchField, SectionHeader, SegmentedControl, Separator, Skeleton, SkeletonRows, spacing,
 } from '@/design-system';
 import { chipCell } from '@/design-system/selection';
 import {
-  addDays, formatDisplayDate, parseDisplayDate, frequencyHints, frequencyLabels, momentLabels, newSlotId, toggleWeekday, unitOptionLabel, unitText, weekdayLabels,
+  addDays, frequencyLabels, momentLabels, newSlotId, toggleWeekday, unitOptionLabel, unitText, weekdayLabels,
   type NutritionDraft, type ScheduleDraft, type ScheduleErrors,
 } from './model';
+import { ChoiceMenu } from './choice-menu';
+import { NativeDate } from './native-date';
+import { TimeField } from './time-field';
+import { TakeAction } from './take-action';
 
 type Props = { draft: ScheduleDraft; errors: ScheduleErrors; disabled: boolean; onChange: (draft: ScheduleDraft) => void; replacedNote?: string | null };
 
@@ -23,16 +27,15 @@ const options = <T extends string>(list: readonly T[], label: (v: T) => string) 
  */
 export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote = null }: Props) {
   const set = (patch: Partial<ScheduleDraft>) => onChange({ ...draft, ...patch });
+  const [more, setMore] = useState(false);
   const fontScale = useWindowDimensions().fontScale;
   const stacked = fontScale > 1.3;
   const customLabel = draft.customUnitLabel.trim() || null;
   const occasional = draft.frequency === 'occasional';
   return (
     <View style={{ gap: spacing.xl }}>
-      <View style={{ gap: spacing.md }}>
-        <SectionHeader title="Frecuencia" />
-        <ChipGroup accessibilityLabel="Frecuencia" columns={2} disabled={disabled} onChange={frequency => set({ frequency })} options={options(SUPPLEMENT_FREQUENCIES, v => frequencyLabels[v])} value={draft.frequency} />
-        <AppText muted variant="footnote">{frequencyHints[draft.frequency]}</AppText>
+      <View style={{ gap: spacing.sm }}>
+        <ChoiceMenu label="Frecuencia" disabled={disabled} onChange={frequency => set({ frequency })} choices={options(SUPPLEMENT_FREQUENCIES, v => frequencyLabels[v])} value={draft.frequency} />
         {draft.frequency === 'weekdays' ? (
           <View style={{ gap: spacing.sm }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.sm }}>
@@ -48,9 +51,8 @@ export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote =
 
       <Separator />
 
-      <View style={{ gap: spacing.md }}>
-        <SectionHeader title="Unidad" subtitle="En qué se mide cada toma." />
-        <ChipGroup accessibilityLabel="Unidad" columns={3} disabled={disabled} onChange={unit => set({ unit })} options={options(SUPPLEMENT_UNITS, unitOptionLabel)} value={draft.unit} />
+      <View style={{ gap: spacing.sm }}>
+        <ChoiceMenu label="Unidad" disabled={disabled} onChange={unit => set({ unit })} choices={options(SUPPLEMENT_UNITS, unitOptionLabel)} value={draft.unit} />
         {draft.unit === 'custom' ? (
           <FormGroup>
             <FieldRow disabled={disabled} error={errors.customUnitLabel} label="Nombre de la unidad" maxLength={24} onChangeText={customUnitLabel => set({ customUnitLabel })} placeholder="Ej.: sobre, medida" value={draft.customUnitLabel} wide />
@@ -59,33 +61,39 @@ export function ScheduleForm({ draft, errors, disabled, onChange, replacedNote =
       </View>
 
       <View style={{ gap: spacing.md }}>
-        <SectionHeader title="Tomas" subtitle={occasional ? 'Opcional: podés dejarlo sin tomas fijas.' : 'Cuándo y cuánto tomás.'} />
+        <SectionHeader title="Tomas" />
         {draft.slots.map((slot, index) => (
           <View key={slot.id} style={{ gap: spacing.sm }}>
             <View style={[{ gap: spacing.xs }, !stacked && { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
               <AppText accessibilityRole="header" variant="headline">{`Toma ${index + 1}`}</AppText>
-              <Button disabled={disabled || (!occasional && draft.slots.length === 1)} label="Quitar toma" onPress={() => set({ slots: draft.slots.filter(s => s.id !== slot.id) })} variant="quiet" accessibilityLabel={`Quitar toma ${index + 1}`} />
+              <TakeAction index={index + 1} disabled={disabled || (!occasional && draft.slots.length === 1)} onRemove={() => set({ slots: draft.slots.filter(s => s.id !== slot.id) })} />
             </View>
-            <ChipGroup accessibilityLabel={`Momento de la toma ${index + 1}`} columns={2} disabled={disabled}
+            <ChoiceMenu label="Momento" disabled={disabled}
               onChange={moment => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, moment } : s) })}
-              options={options(SUPPLEMENT_MOMENTS, v => momentLabels[v])} value={slot.moment} />
+              choices={options(SUPPLEMENT_MOMENTS, v => momentLabels[v])} value={slot.moment} />
             <FormGroup>
-              <FieldRow disabled={disabled} error={errors.doses[slot.id]} keyboardType="decimal-pad" label="Cantidad" numeric
-                onChangeText={dose => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, dose } : s) })} unit={unitText(draft.unit, customLabel, 2)} value={slot.dose} />
-              <FieldRow disabled={disabled} error={errors.times[slot.id]} keyboardType="numbers-and-punctuation" label="Hora" maxLength={5} numeric placeholder="Opcional"
-                onChangeText={text => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, localTime: text.trim() === '' ? null : text.trim() } : s) })} value={slot.localTime ?? ''} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                <Button label="−" accessibilityLabel={`Restar cantidad de la toma ${index + 1}`} disabled={disabled || !(Number(slot.dose.replace(',', '.')) > 0.01)} variant="quiet" onPress={() => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, dose: String(Math.max(0.01, Math.round((Number(s.dose.replace(',', '.')) - 1) * 100) / 100)).replace('.', ',') } : s) })} />
+                <View style={{ flex: 1 }}><FieldRow disabled={disabled} error={errors.doses[slot.id]} keyboardType="decimal-pad" label="Cantidad" numeric
+                  onChangeText={dose => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, dose } : s) })} unit={unitText(draft.unit, customLabel, 2)} value={slot.dose} /></View>
+                <Button label="+" accessibilityLabel={`Sumar cantidad de la toma ${index + 1}`} disabled={disabled} variant="quiet" onPress={() => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, dose: String((Number(s.dose.replace(',', '.')) || 0) + 1).replace('.', ',') } : s) })} />
+              </View>
+              <TimeField disabled={disabled} value={slot.localTime} onChange={localTime => set({ slots: draft.slots.map(s => s.id === slot.id ? { ...s, localTime } : s) })} />
             </FormGroup>
           </View>
         ))}
         {errors.slots ? <AppText accessibilityRole="alert" variant="footnote">{errors.slots}</AppText> : null}
-        <Button disabled={disabled || draft.slots.length >= 12} icon="plus" label="Agregar toma" onPress={() => set({ slots: [...draft.slots, { id: newSlotId(), slotKey: null, moment: 'morning', localTime: null, dose: '1' }] })} variant="secondary" />
+        <LinkRow disabled={disabled || draft.slots.length >= 12} label="Agregar toma" onPress={() => set({ slots: [...draft.slots, { id: newSlotId(), slotKey: null, moment: 'morning', localTime: null, dose: '1' }] })} />
       </View>
 
       <View>
         <Separator />
-        <EquivalenceSection disabled={disabled} draft={draft} error={errors.equivalence} onChange={set} />
-        <Separator />
-        <NutritionSection disabled={disabled} draft={draft} error={errors.nutrition} note={replacedNote} onChange={nutrition => set({ nutrition })} />
+        <LinkRow expanded={more} kind="disclosure" label="Más opciones" onPress={() => setMore(!more)} />
+        {more || errors.equivalence || errors.nutrition ? <>
+          <EquivalenceSection disabled={disabled} draft={draft} error={errors.equivalence} onChange={set} />
+          <Separator />
+          <NutritionSection disabled={disabled} draft={draft} error={errors.nutrition} note={replacedNote} onChange={nutrition => set({ nutrition })} />
+        </> : null}
         <Separator />
       </View>
     </View>
@@ -123,7 +131,7 @@ function EquivalenceSection({ draft, error, disabled, onChange }: { draft: Sched
               <FormGroup>
                 <FieldRow disabled={disabled} error={error} keyboardType="decimal-pad" label={`1 ${unit} equivale a`} numeric onChangeText={equivalenceQuantity => onChange({ equivalenceQuantity })} value={draft.equivalenceQuantity} />
               </FormGroup>
-              <ChipGroup accessibilityLabel="Unidad de la equivalencia" columns={3} disabled={disabled} onChange={equivalenceUnit => onChange({ equivalenceUnit })} options={options(EQUIVALENCE_UNITS, unitOptionLabel)} value={draft.equivalenceUnit} />
+              <ChoiceMenu label="Unidad de la equivalencia" disabled={disabled} onChange={equivalenceUnit => onChange({ equivalenceUnit })} choices={options(EQUIVALENCE_UNITS, unitOptionLabel)} value={draft.equivalenceUnit} />
             </View>
           ) : null}
         </View>
@@ -220,24 +228,17 @@ const DAY_OPTIONS = [{ value: 'today' as const, label: 'Hoy' }, { value: 'tomorr
  */
 export function EffectiveDateField({ today, value, disabled, error, onChange }: { today: string; value: string; disabled: boolean; error?: string; onChange: (date: string) => void }) {
   const tomorrow = addDays(today, 1);
-  const [other, setOther] = useState(value !== today && value !== tomorrow);
-  const [text, setText] = useState(formatDisplayDate(value));
-  const mode = other ? 'other' : value === today ? 'today' : 'tomorrow';
+  const [picker, setPicker] = useState(false);
+  const mode = value === today ? 'today' : value === tomorrow ? 'tomorrow' : 'other';
   return (
     <View style={{ gap: spacing.sm }}>
-      <SectionHeader title="Empieza" subtitle="Lo ya registrado no cambia." />
-      <SegmentedControl accessibilityLabel="Empieza" disabled={disabled} options={DAY_OPTIONS} value={mode}
+      <ChoiceMenu label="Empieza" disabled={disabled} choices={DAY_OPTIONS} value={mode}
         onChange={next => {
-          setOther(next === 'other');
           if (next === 'today') onChange(today); else if (next === 'tomorrow') onChange(tomorrow);
-          else { setText(formatDisplayDate(value)); }
+          else setPicker(true);
         }} />
-      {mode === 'other' ? (
-        <FormGroup>
-          <FieldRow disabled={disabled} error={error} hint="Día/mes/año" keyboardType="numbers-and-punctuation" label="Fecha de inicio" maxLength={10} numeric placeholder="DD/MM/AAAA"
-            onChangeText={next => { setText(next); const iso = parseDisplayDate(next); if (iso) onChange(iso); else onChange(''); }} value={text} />
-        </FormGroup>
-      ) : error ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
+      {picker ? <NativeDate value={value} minimum={today} onChange={onChange} onClose={() => setPicker(false)} /> : null}
+      {error ? <AppText accessibilityRole="alert" variant="footnote">{error}</AppText> : null}
     </View>
   );
 }

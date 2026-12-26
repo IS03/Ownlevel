@@ -17,6 +17,11 @@ const mockMutate = jest.fn<(client: unknown, intent: unknown) => Promise<unknown
 const mockStore = new Map<string, string>();
 const mockFocus: (() => void)[] = [];
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
+jest.mock('@/navigation/civil-date-field', () => {
+  const { TextInput } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { CivilDateField: ({ label, value, onChange }: { label: string; value: string; onChange: (date: string) => void }) =>
+    <TextInput accessibilityLabel={`${label} DD/MM/AAAA`} value={value} onChangeText={onChange} /> };
+});
 let mockParams: Record<string, string> = {};
 const mockSetParams = jest.fn();
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ push: mockPush, setParams: mockSetParams, back: mockBack, replace: mockReplace, canGoBack: () => true }), useFocusEffect: (effect: () => void) => { mockFocus.push(effect); } }));

@@ -21,6 +21,21 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
 jest.mock('./provider', () => ({ useSupplements: () => ({ controller: mockController, state: mockState }) }));
+// ExpoUI's native menu renders outside the RN test tree. Expose its choices here so controller paths remain testable.
+jest.mock('./choice-menu', () => {
+  const { View, Text, Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { ChoiceMenu: ({ label, choices, onChange }: { label: string; choices: { value: string; label: string }[]; onChange: (value: string) => void }) =>
+    <View testID={`supplement-menu-${label}`}><Text>{label}</Text>{choices.map(choice =>
+      <Pressable key={choice.value} testID={`supplement-choice-${label}-${choice.value}`} onPress={() => onChange(choice.value)} accessibilityLabel={`${label}: ${choice.label}`}><Text>{choice.label}</Text></Pressable>)}</View> };
+});
+jest.mock('./native-date', () => {
+  const { TextInput, Pressable, Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { parseDisplayDate, formatDisplayDate } = jest.requireActual<typeof import('./model')>('./model');
+  return { NativeDate: ({ value, onChange, onClose }: { value: string; onChange: (date: string) => void; onClose: () => void }) => <>
+    <TextInput accessibilityLabel="Otra fecha" defaultValue={formatDisplayDate(value)} onChangeText={text => onChange(parseDisplayDate(text) ?? '')} />
+    <Pressable onPress={onClose}><Text>Elegir fecha</Text></Pressable>
+  </> };
+});
 jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual<object>('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -50,7 +65,7 @@ describe('Mis suplementos', () => {
   it('a real empty catalogue offers «Crear suplemento»', () => {
     mockState = ready({ catalog: { ...catalog, supplements: [] } });
     const view = show(<SupplementsListScreen />);
-    expect(view.getByText('Todavía no cargaste suplementos')).toBeTruthy();
+    expect(view.getByText('Tus suplementos')).toBeTruthy();
     fireEvent.press(view.getByText('Crear suplemento'));
     expect(mockPush).toHaveBeenCalledWith('/nutrition/supplements/new');
   });
@@ -84,6 +99,10 @@ describe('Mis suplementos', () => {
 describe('Crear suplemento', () => {
   it('does not send an invalid form and explains why', () => {
     const view = show(<SupplementCreateScreen />);
+    expect(view.getByTestId('fixed-form-footer')).toBeTruthy();
+    expect(view.queryByLabelText('Cápsula')).toBeNull();
+    fireEvent.press(view.getByLabelText('Elegir ícono'));
+    expect(view.getByLabelText('Cápsula')).toBeTruthy();
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
     expect(view.getByText(/El nombre tiene que tener entre 1 y 80/)).toBeTruthy();
@@ -91,6 +110,7 @@ describe('Crear suplemento', () => {
   it('sends one create with the schedule, starting today by default', () => {
     const view = show(<SupplementCreateScreen />);
     fireEvent.changeText(view.getByLabelText('Nombre'), '  Creatina ');
+    fireEvent.press(view.getByLabelText('Elegir ícono'));
     fireEvent.press(view.getByLabelText('Cápsula'));
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).toHaveBeenCalledTimes(1);
@@ -102,7 +122,7 @@ describe('Crear suplemento', () => {
   it('can start tomorrow and rejects a bad dose', () => {
     const view = show(<SupplementCreateScreen />);
     fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
-    fireEvent.press(view.getAllByText('Mañana')[0]);
+    fireEvent.press(view.getByTestId('supplement-choice-Empieza-tomorrow'));
     fireEvent.changeText(view.getByLabelText('Cantidad'), '0');
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
@@ -164,6 +184,8 @@ describe('guardado en el botón (#806)', () => {
 describe('secciones opcionales del formulario (#801)', () => {
   it('start closed when empty, with their summary on the row, and open on tap', () => {
     const view = show(<SupplementCreateScreen />);
+    expect(view.queryByTestId('supplement-equivalence-section')).toBeNull();
+    fireEvent.press(view.getByText('Más opciones'));
     expect(view.getByLabelText('Equivalencia, Sin equivalencia').props.accessibilityState.expanded).toBe(false);
     expect(view.getByLabelText('Alimento vinculado, Sin alimento').props.accessibilityState.expanded).toBe(false);
     expect(view.queryByText('Agregar equivalencia')).toBeNull();
@@ -175,6 +197,7 @@ describe('secciones opcionales del formulario (#801)', () => {
   });
   it('start open when they hold a value; closed again they show it and still send it', () => {
     const view = show(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     expect(view.getByLabelText('1 cápsula equivale a').props.value).toBe('500');
     fireEvent.press(view.getByTestId('supplement-equivalence-section'));
     expect(view.queryByLabelText('1 cápsula equivale a')).toBeNull();
@@ -184,12 +207,14 @@ describe('secciones opcionales del formulario (#801)', () => {
   });
   it('turning the equivalence off inside the section does not fold it under the user', () => {
     const view = show(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     fireEvent.press(view.getByText('Agregar equivalencia'));
     expect(view.getByTestId('supplement-equivalence-section').props.accessibilityState.expanded).toBe(true);
   });
   it('a validation error opens a section the user had closed', () => {
     const view = show(<SupplementCreateScreen />);
     fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');
+    fireEvent.press(view.getByText('Más opciones'));
     fireEvent.press(view.getByTestId('supplement-equivalence-section'));
     fireEvent.press(view.getByText('Agregar equivalencia'));
     fireEvent.press(view.getByTestId('supplement-equivalence-section'));
@@ -260,11 +285,12 @@ describe('Cambiar pauta', () => {
     const linked = { ...supplement, versions: [{ ...supplement.versions[0], nutrition: { food, quantityPerUnit: 1.5 } }] };
     mockState = ready({ catalog: { ...catalog, supplements: [linked] } });
     const view = show(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     expect(view.getByText('Conservar')).toBeTruthy();
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).toHaveBeenCalledWith(expect.objectContaining({ schedule: expect.objectContaining({ nutrition: { keep: true } }) }), expect.any(String));
     mockController.submit.mockClear();
-    fireEvent.press(view.getByLabelText('Comprimidos'));
+    fireEvent.press(view.getByTestId('supplement-choice-Unidad-tablet'));
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
     expect(view.getByText(/Cambiaste la unidad/)).toBeTruthy();
@@ -382,8 +408,9 @@ describe('frozen preconditions: a refresh never silently rebases a draft', () =>
 
 describe('the schedule follows the version in force on the effective date', () => {
   const pickDate = (view: ReturnType<typeof show>, date: string) => {
-    fireEvent.press(view.getByText('Otra fecha'));
-    fireEvent.changeText(view.getByLabelText('Fecha de inicio'), date);
+    fireEvent.press(view.getByTestId('supplement-choice-Empieza-other'));
+    fireEvent.changeText(view.getByLabelText('Otra fecha'), date);
+    fireEvent.press(view.getByText('Elegir fecha'));
   };
   const linked = (name: string, factor: number, patch: Partial<SupplementVersion> = {}) => ({ nutrition: { food: food(name), quantityPerUnit: factor }, ...patch });
 
@@ -391,6 +418,7 @@ describe('the schedule follows the version in force on the effective date', () =
     const s = withFuture(futureVersion({ unit: 'scoop', ...linked('Whey', 30) }), linked('Creatina', 1.5));
     mockState = ready({ catalog: { ...catalog, supplements: [s] } });
     const view = show2(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     expect(view.getByText('Creatina')).toBeTruthy();
     expect(view.getByText(/1,5 g por 1 cápsula|1.5 g por 1 cápsula/)).toBeTruthy();
     pickDate(view, '21/12/2026');
@@ -404,6 +432,7 @@ describe('the schedule follows the version in force on the effective date', () =
     const only = { ...supplement, versions: [{ ...supplement.versions[0], effectiveFrom: '2026-12-20', effectiveTo: null, ...linked('Creatina', 1.5) }] };
     mockState = ready({ catalog: { ...catalog, supplements: [only] } });
     const view = show2(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     expect(view.queryByLabelText('Conservar')).toBeNull();
     expect(view.getByText(/todavía no hay una pauta vigente/)).toBeTruthy();
     fireEvent.press(view.getByTestId('supplement-save'));
@@ -413,7 +442,8 @@ describe('the schedule follows the version in force on the effective date', () =
     const s = withFuture(futureVersion({ unit: 'scoop', ...linked('Whey', 30) }), linked('Creatina', 1.5));
     mockState = ready({ catalog: { ...catalog, supplements: [s] } });
     const view = show2(<SupplementScheduleScreen />);
-    fireEvent.press(view.getByLabelText('Comprimidos'));
+    fireEvent.press(view.getByText('Más opciones'));
+    fireEvent.press(view.getByTestId('supplement-choice-Unidad-tablet'));
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
     expect(view.getByText(/Cambiaste la unidad/)).toBeTruthy();
@@ -423,6 +453,7 @@ describe('the schedule follows the version in force on the effective date', () =
     const s = withFuture(futureVersion({ unit: 'scoop', ...linked('Whey', 30) }), linked('Creatina', 1.5));
     mockState = ready({ catalog: { ...catalog, supplements: [s] } });
     const view = show2(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     fireEvent.changeText(view.getByLabelText('Cantidad'), '7');
     pickDate(view, '22/12/2026');
     expect(alert).toHaveBeenCalledTimes(1);
@@ -448,6 +479,7 @@ describe('the schedule follows the version in force on the effective date', () =
     const s = withFuture(futureVersion(linked('Whey', 30)));
     mockState = ready({ catalog: { ...catalog, supplements: [s] } });
     const view = show2(<SupplementScheduleScreen />);
+    fireEvent.press(view.getByText('Más opciones'));
     // The default start (tomorrow) already replaces the scheduled version: it is announced from the start.
     expect(view.getByText(/La pauta programada desde el 20\/12\/2026 tiene Whey: al guardar la reemplazás/)).toBeTruthy();
     pickDate(view, '14/12/2026');
@@ -462,17 +494,17 @@ describe('the schedule follows the version in force on the effective date', () =
   it('when the server says today has takes, today stays blocked and the date is not moved silently', () => {
     mockState = ready({ notice: { kind: 'conflict', code: 'SUPPLEMENT_SCHEDULE_DAY_OBSERVED', message: 'Hoy ya tiene tomas registradas' } });
     const view = show2(<SupplementScheduleScreen />);
-    fireEvent.press(view.getByText('Hoy'));
+    fireEvent.press(view.getByTestId('supplement-choice-Empieza-today'));
     expect(view.getAllByText(/Hoy ya tiene tomas registradas/).length).toBeGreaterThan(0);
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).not.toHaveBeenCalled();
-    fireEvent.press(view.getAllByText('Mañana')[0]);
+    fireEvent.press(view.getByTestId('supplement-choice-Empieza-tomorrow'));
     fireEvent.press(view.getByTestId('supplement-save'));
     expect(mockController.submit).toHaveBeenCalledWith(expect.objectContaining({ effectiveFrom: '2026-12-16' }), expect.any(String));
   });
   it('the chosen date is absolute: midnight passing does not slide it', () => {
     const view = show2(<SupplementScheduleScreen />);
-    fireEvent.press(view.getByText('Hoy'));
+    fireEvent.press(view.getByTestId('supplement-choice-Empieza-today'));
     mockState = ready({ catalog: { ...catalog, today: '2026-12-16' } });
     view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementScheduleScreen /></OwnlevelThemeProvider>);
     expect(view.getByText(/hoy o más adelante/)).toBeTruthy();
@@ -486,6 +518,7 @@ describe('the schedule follows the version in force on the effective date', () =
     expect(detail.queryByText(/^Suma /)).toBeNull();
     expect(detail.getByText(/Al registrar una toma elegís si aporta a tu día/)).toBeTruthy();
     const form = show2(<SupplementScheduleScreen />);
+    fireEvent.press(form.getByText('Más opciones'));
     expect(form.getByText(/vas a poder elegir si aporta calorías y macros/)).toBeTruthy();
   });
 });

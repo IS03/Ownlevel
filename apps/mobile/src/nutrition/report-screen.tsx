@@ -1,6 +1,6 @@
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useState } from 'react';
-import { FlatList, Modal, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isDeniedRead } from '@/api/resource';
 import { PullRefreshControl, LinkRow, AppText, Button, Heading, Surface, UnavailableState, spacing, useOwnlevelTheme, BlockError, Skeleton, SkeletonRows, SkeletonSection } from '@/design-system';
@@ -8,6 +8,7 @@ import { useMobileApi } from '@/api';
 import { REPORT_PRESETS, type NutritionReport, type ReportDailyRow, type ReportMetric, type ReportQuery, type ReportStatistic } from '@/api/nutrition-report';
 import { tallyNutritionDays } from '@/progress/nutrition-history-model';
 import { useNutritionReportResource } from './report-resource';
+import { CivilDateField } from '@/navigation/civil-date-field';
 import { amount, displayNutritionDate, inputNutritionDate, nutritionToday, parseInputNutritionDate, shiftNutritionDate } from './day-format';
 
 const labels = {'7':'7 días','14':'14 días','30':'30 días','3m':'3 meses','6m':'6 meses','1y':'1 año',custom:'Personalizado'};
@@ -112,8 +113,8 @@ export function NutritionReportsContent({onClose,onDate,initialQuery}:{onClose?:
     }}/>)}</View>
     {custom?<Surface style={styles.section}>
       <AppText>Rango personalizado · máximo 366 días</AppText>
-      <AppText>Desde</AppText><TextInput accessibilityLabel="Desde (DD/MM/AAAA)" value={from} onChangeText={setFrom} placeholder="DD/MM/AAAA" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" maxLength={10} style={[styles.input,{color:colors.text,borderColor:colors.border}]}/>
-      <AppText>Hasta</AppText><TextInput accessibilityLabel="Hasta (DD/MM/AAAA)" value={to} onChangeText={setTo} placeholder="DD/MM/AAAA" placeholderTextColor={colors.textMuted} keyboardType="numbers-and-punctuation" maxLength={10} style={[styles.input,{color:colors.text,borderColor:colors.border}]}/>
+      <CivilDateField label="Desde" value={from} onChange={setFrom} />
+      <CivilDateField label="Hasta" value={to} onChange={setTo} />
       {error?<AppText accessibilityRole="alert">{error}</AppText>:null}
       <Button label="Consultar rango" onPress={()=>{
         const start=parseInputNutritionDate(from),end=parseInputNutritionDate(to);
@@ -141,4 +142,4 @@ export function NutritionReports({onClose,onDate}:{onClose:()=>void;onDate:(date
     </SafeAreaView>
   </Modal>;
 }
-const styles=StyleSheet.create({section:{gap:spacing.md},list:{padding:spacing.lg,gap:spacing.lg},wrap:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},stat:{gap:spacing.xs},barTrack:{height:6},input:{borderWidth:1,borderRadius:8,padding:12,minHeight:48}});
+const styles=StyleSheet.create({section:{gap:spacing.md},list:{padding:spacing.lg,gap:spacing.lg},wrap:{flexDirection:'row',flexWrap:'wrap',gap:spacing.sm},stat:{gap:spacing.xs},barTrack:{height:6}});
