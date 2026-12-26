@@ -1,4 +1,5 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { integrationStore } from '@/integrations/store';
 import type { SupplementFoodSnapshot, SupplementVersion } from '@/api/supplements';
@@ -7,7 +8,7 @@ import { HomeSupplements } from '@/home/home-supplements';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import { cardStatus } from './day-model';
 import { DayRegisterSheet } from './day-section';
-import { NutritionSupplements } from './nutrition-section';
+import { NutritionSupplements, NutritionSupplementsPill } from './nutrition-section';
 import type { SupplementSurface } from './use-day';
 import { DAY, dayOf, daySupplementOf, eventId, eventOf, foodId, mealId, occRevision, occurrenceOf, operationId, revision, slotKey, supplementId, version } from './fixture.test-helper';
 
@@ -114,6 +115,30 @@ describe('Inicio block', () => {
 });
 
 describe('Nutrición section', () => {
+  it('the header pill reuses the selected day and opens the same register sheet as the card', () => {
+    const selected = '2026-12-08';
+    const chosen = { ...surface(entryOf(twoDay())), date: selected, entry: entryOf(dayOf({ ...twoDay(), date: selected })) };
+    function Harness() {
+      const [open, setOpen] = useState(false);
+      return <><NutritionSupplementsPill surface={chosen} onPress={() => setOpen(true)} />
+        <NutritionSupplements surface={chosen} onManage={mockManage} openFromPill={open} onClosePill={() => setOpen(false)} /></>;
+    }
+    const view = show(<Harness />);
+    expect(view.getByText('0/2', { includeHiddenElements: true })).toBeTruthy();
+    fireEvent.press(view.getByTestId('nutrition-supplements-pill'));
+    expect(view.getByTestId('supplement-day-sheet')).toBeTruthy();
+    expect(mockController.watchDay).toHaveBeenCalledWith(selected);
+    fireEvent.press(view.getByLabelText('Cerrar suplementos'));
+    expect(view.queryByTestId('supplement-day-sheet')).toBeNull();
+  });
+  it('the pill shows only its icon when no active supplement or confirmed schedule exists', () => {
+    const noActive = show(<NutritionSupplementsPill surface={surface(entryOf(dayOf({ supplements: [] })))} onPress={jest.fn()} />);
+    expect(noActive.queryByText(/0\/0/)).toBeNull();
+    expect(noActive.getByTestId('nutrition-supplements-pill').props.accessibilityRole).toBe('button');
+    noActive.unmount();
+    const stale = show(<NutritionSupplementsPill surface={surface(entryOf(twoDay(), { load: 'error' }))} onPress={jest.fn()} />);
+    expect(stale.queryByText('0/2')).toBeNull();
+  });
   it('says how many are taken and what is missing; its header opens the register and the gear the administration', () => {
     const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(twoDay()))} />);
     expect(view.getByText('0 de 2 tomados · faltan 2')).toBeTruthy();
