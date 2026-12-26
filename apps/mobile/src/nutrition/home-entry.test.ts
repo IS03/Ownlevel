@@ -18,12 +18,12 @@ const options: QuickOptions = { today: '2026-10-10', saved: { status: 'ok', item
 const baseState = { phase: 'idle', open: false, date: null, options: null, optionsLoading: false, optionsError: false, draft: null, previousDraft: null,
   preview: null, previewLoading: false, intent: null, truth: null, message: null, errors: {} } as QuickState;
 
-function setup(params: { add?: string; quick?: string }, editable = true) {
+function setup(params: { add?: string; quick?: string; entry?: string }, editable = true) {
   const controller = { open: jest.fn(), choose: jest.fn() } as unknown as QuickController & { open: jest.Mock; choose: jest.Mock };
   const onAdd = jest.fn(), onShowToday = jest.fn();
-  const hook = renderHook((props: { state: QuickState; quick?: string; add?: string; editable: boolean }) => useNutritionHomeEntry({
-    add: props.add, editable: props.editable, onAdd, onShowToday, quick: { controller, state: props.state }, quickParam: props.quick, today: '2026-10-10',
-  }), { initialProps: { add: params.add, editable, quick: params.quick, state: baseState } });
+  const hook = renderHook((props: { state: QuickState; quick?: string; add?: string; entry?: string; editable: boolean }) => useNutritionHomeEntry({
+    add: props.add, editable: props.editable, onAdd, onShowToday, quick: { controller, state: props.state }, quickParam: props.quick, entryRequest: props.entry, today: '2026-10-10',
+  }), { initialProps: { add: params.add, editable, entry: params.entry, quick: params.quick, state: baseState } });
   return { controller, hook, onAdd, onShowToday };
 }
 
@@ -56,7 +56,20 @@ describe('Nutrition entry params from Home', () => {
     hook.rerender({ add: '1', editable: true, quick: undefined, state: { ...baseState } });
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd).toHaveBeenCalledWith('choose');
-    expect(mockSetParams).toHaveBeenCalledWith({ add: undefined });
+    expect(mockSetParams).toHaveBeenCalledWith({ add: undefined, entry: undefined });
+  });
+
+  it('Inicio + Comida → cerrar → otra pestaña → Nutrición does not replay the same request', () => {
+    const first = setup({ add: '1', entry: 'home-visit-a' });
+    expect(first.onAdd).toHaveBeenCalledTimes(1);
+    first.hook.unmount();
+    const returnToTab = setup({ add: '1', entry: 'home-visit-a' });
+    expect(returnToTab.onAdd).not.toHaveBeenCalled();
+    returnToTab.hook.unmount();
+    const newTap = setup({ add: '1', entry: 'home-visit-b' });
+    expect(newTap.onAdd).toHaveBeenCalledTimes(1);
+    newTap.hook.rerender({ add: '1', entry: 'home-visit-c', editable: true, quick: undefined, state: baseState });
+    expect(newTap.onAdd).toHaveBeenCalledTimes(2);
   });
 
   it('quick=kind:id opens the existing quick registration and preselects that meal (the user still confirms)', () => {
@@ -70,6 +83,16 @@ describe('Nutrition entry params from Home', () => {
     // Closing the flow never reopens it.
     hook.rerender({ editable: true, quick: `suggestion:${ID}`, state: { ...baseState } });
     expect(controller.open).toHaveBeenCalledTimes(1);
+  });
+
+  it('quick=all from Inicio also stays consumed when the tab remounts', () => {
+    const first = setup({ quick: 'all', entry: 'quick-visit-a' });
+    expect(first.controller.open).toHaveBeenCalledTimes(1);
+    first.hook.unmount();
+    const returned = setup({ quick: 'all', entry: 'quick-visit-a' });
+    expect(returned.controller.open).not.toHaveBeenCalled();
+    returned.hook.rerender({ add: undefined, quick: 'all', entry: 'quick-visit-b', editable: true, state: baseState });
+    expect(returned.controller.open).toHaveBeenCalledTimes(1);
   });
 
   it('a meal no longer offered leaves the quick list open to pick another', () => {

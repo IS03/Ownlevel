@@ -48,7 +48,7 @@ import { useFoodController } from './use-food-controller';
 import { FoodEditor } from './food-editor';
 import { foodQuickOption } from '@/api/nutrition-food';
 import { QuickEditor } from './quick-editor';
-import { useNutritionHomeEntry, type AddEntry } from './home-entry';
+import { newNutritionEntryRequest, useNutritionHomeEntry, type AddEntry } from './home-entry';
 import { usePlateController } from './use-plate-controller';
 import { UnfinishedMealContext, useUnfinishedMeals } from './use-unfinished-meals';
 import { PlateEditor } from './plate-editor';
@@ -222,7 +222,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     else if (entry === 'plate') plate?.controller.open(today);
     else openSearch(today);
   }, [foods, meals, openSearch, plate, resumeUnfinished, today]);
-  useNutritionHomeEntry({ add: params.add, editable: !!editable, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
+  useNutritionHomeEntry({ add: params.add, editable: !!editable, entryRequest: params.entry, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
   useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], (request, stillOn) => {
     if (!stillOn(date, today)) return 'done';
     if (request.action !== 'food.log') {
@@ -238,7 +238,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     // It waited past midnight: land on the day it was asked for and let the person add from there.
     if (request.date !== today) { setSelected(request.date); return 'done'; }
     showToday();
-    if (request.params.saved) router.setParams({ quick: `saved:${request.params.saved}` });
+    if (request.params.saved) router.setParams({ quick: `saved:${request.params.saved}`, entry: newNutritionEntryRequest() });
     else openAdd('choose');
     return 'done';
   });

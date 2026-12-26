@@ -1061,11 +1061,23 @@ describe('Native Nutrition day', () => {
       expect(await view.findByLabelText('Calorías')).toBeTruthy();
       expect(mockRequest).not.toHaveBeenCalled();
     });
+    it('food.log from a shortcut is consumed after closing its sheet and returning to Nutrition', async () => {
+      const view = await ready();
+      food();
+      const sheet = await view.findByTestId('add-search');
+      await completed();
+      fireEvent.press(within(sheet).getByRole('button', { name: 'Cerrar Agregar' }));
+      await waitFor(() => expect(view.queryByTestId('add-search')).toBeNull());
+      view.unmount();
+      const returned = await ready();
+      expect(returned.queryByTestId('add-search')).toBeNull();
+      returned.unmount();
+    });
     it('food.log with saved routes to the quick list with that meal', async () => {
       await ready();
       food(quickId);
       await completed();
-      expect(mockSetParams).toHaveBeenCalledWith({ quick: `saved:${quickId}` });
+      expect(mockSetParams).toHaveBeenCalledWith({ quick: `saved:${quickId}`, entry: expect.any(String) });
       expect(choices).not.toHaveBeenCalled();
       expect(mockRequest).not.toHaveBeenCalled();
     });
