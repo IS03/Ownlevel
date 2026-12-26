@@ -1,43 +1,14 @@
-import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
-import { useState } from 'react';
-import { Modal, Pressable, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
-import { ListGroup, ListRow, SheetHandle, SheetSurface, spacing } from '@/design-system';
-
+import { View, StyleSheet } from 'react-native';
+import { AppText, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { MealAddMenu } from '@/nutrition/meal-add-menu';
+import { HomeActionSurface } from './home-ui';
 import type { HomeAddMenuProps } from './home-add-menu.types';
-import { HomeActionSurface, HomeLink } from './home-ui';
 
-/** Nutrition's "+ Comida" outside iOS: the M9.2 sheet with the same entries as the native menu. */
-export function HomeAddMenu({ onFood, onManual, onPlate, onQuick }: HomeAddMenuProps) {
-  const [open, setOpen] = useState(false);
-  useBlocksExternalEntry(open);
-  const run = (action: () => void) => () => { setOpen(false); action(); };
-  return (
-    <>
-      <HomeActionSurface style={styles.control} testID="home-add-menu-glass">
-        <HomeLink accessibilityLabel="Agregar comida" label="+ Comida" onPress={() => setOpen(true)} testID="home-add-menu" />
-      </HomeActionSurface>
-      <Modal animationType="slide" onRequestClose={() => setOpen(false)} transparent visible={open}>
-        <Pressable accessibilityLabel="Cerrar" onPress={() => setOpen(false)} style={styles.backdrop} />
-        <SheetSurface>
-          <SafeAreaView edges={['bottom']} style={styles.sheet}>
-            <SheetHandle />
-            <ListGroup>
-              <ListRow onPress={run(onManual)} title="A mano" />
-              <ListRow onPress={run(onQuick)} title="Rápido" />
-              <ListRow onPress={run(onFood)} title="Alimento por cantidad" />
-              <ListRow onPress={run(onPlate)} title="Plato" />
-            </ListGroup>
-          </SafeAreaView>
-        </SheetSurface>
-      </Modal>
-    </>
-  );
+export function HomeAddMenu(props: HomeAddMenuProps) {
+  const { colors } = useOwnlevelTheme();
+  return <MealAddMenu {...props} testID="home-add-menu" face={<HomeActionSurface testID="home-add-menu-glass">
+    <View style={styles.label}><AppText style={[styles.text, { color: colors.primary }]}>+ Comida</AppText></View>
+  </HomeActionSurface>} />;
 }
-
-const styles = StyleSheet.create({
-  backdrop: { backgroundColor: 'rgba(0,0,0,0.3)', flex: 1 },
-  control: { paddingHorizontal: spacing.md },
-  sheet: { gap: spacing.lg, padding: spacing.lg },
-});
+const styles = StyleSheet.create({ label: { minHeight: 44, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center' },
+  text: { ...brandTokens.typeScale.subheadline, fontWeight: '500' } });

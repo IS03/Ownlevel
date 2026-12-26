@@ -1,9 +1,11 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
+import { Text } from 'react-native';
 
 import { OwnlevelThemeProvider } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu.ios';
+import { NutritionAddMenu } from '@/nutrition/add-menu.ios';
 
 // SwiftUI views are native; here each one renders its label/children so the menu tree can be checked.
 jest.mock('@expo/ui/swift-ui', () => {
@@ -18,7 +20,7 @@ jest.mock('@expo/ui/swift-ui', () => {
   };
 });
 jest.mock('@expo/ui/swift-ui/modifiers', () => ({
-  accessibilityLabel: (label: string) => ({ label }), font: () => ({}), foregroundStyle: () => ({}), padding: () => ({}),
+  accessibilityLabel: (label: string) => ({ label }), disabled: () => ({}), font: () => ({}), foregroundStyle: () => ({}), padding: () => ({}),
   buttonStyle: () => ({}), menuStyle: () => ({}), menuIndicator: () => ({}), frame: () => ({}), contentShape: () => ({}), shapes: { rectangle: () => ({}) },
 }));
 jest.mock('expo-glass-effect', () => {
@@ -27,12 +29,13 @@ jest.mock('expo-glass-effect', () => {
 });
 
 describe('Home "+ Comida" native menu (iOS)', () => {
-  it('has the same entries as Nutrición (a mano, rápido, alimento por cantidad, plato), each calling its flow', () => {
-    const handlers = { onFood: jest.fn(), onManual: jest.fn(), onPlate: jest.fn(), onQuick: jest.fn() };
+  it('has Buscar first and the same four methods as Nutrición, each calling its flow', () => {
+    const handlers = { onSearch: jest.fn(), onFood: jest.fn(), onManual: jest.fn(), onPlate: jest.fn(), onQuick: jest.fn() };
     const view = render(<OwnlevelThemeProvider initialMode="light"><HomeAddMenu {...handlers} /></OwnlevelThemeProvider>);
     // The visible label is React Native (hidden from VoiceOver); the native menu carries the accessible name.
     expect(view.getByText('+ Comida', { includeHiddenElements: true })).toBeTruthy();
-    expect(view.getByTestId('home-add-menu-glass').props.tintColor).toBe('rgba(201,182,138,0.32)');
+    expect(view.getByTestId('home-add-menu-glass', { includeHiddenElements: true }).props.tintColor).toBe('rgba(201,182,138,0.32)');
+    fireEvent.press(view.getByText('Buscar'));
     fireEvent.press(view.getByText('A mano'));
     fireEvent.press(view.getByText('Rápido'));
     fireEvent.press(view.getByText('Alimento por cantidad'));
@@ -41,5 +44,10 @@ describe('Home "+ Comida" native menu (iOS)', () => {
     expect(handlers.onQuick).toHaveBeenCalledTimes(1);
     expect(handlers.onFood).toHaveBeenCalledTimes(1);
     expect(handlers.onPlate).toHaveBeenCalledTimes(1);
+    expect(handlers.onSearch).toHaveBeenCalledTimes(1);
+    const nutrition = render(<OwnlevelThemeProvider initialMode="light"><NutritionAddMenu {...handlers} /></OwnlevelThemeProvider>);
+    const menuLabels = (view: ReturnType<typeof render>) => view.getAllByRole('button').map(button => button.findByType(Text).props.children);
+    expect(menuLabels(view)).toEqual(['Buscar', 'A mano', 'Rápido', 'Alimento por cantidad', 'Plato']);
+    expect(menuLabels(nutrition)).toEqual(menuLabels(view));
   });
 });

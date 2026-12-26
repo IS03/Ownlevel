@@ -7,7 +7,7 @@ import type { QuickController, QuickState } from './quick-controller';
 export type QuickEntry = { kind: 'saved' | 'suggestion'; id: string } | { kind: 'all' };
 
 /** `add=1` shows the add choices; `add=manual` / `add=food` open that existing flow directly. */
-export type AddEntry = 'choose' | 'manual' | 'food' | 'plate' | 'resume';
+export type AddEntry = 'choose' | 'search' | 'manual' | 'food' | 'plate' | 'resume';
 
 // A fresh navigation carries a fresh request, even if its method is the same as last time.
 // Expo Router may restore a tab with its previous search params after the screen remounts.
@@ -28,7 +28,7 @@ function consumeRequest(value: unknown): boolean {
 }
 
 export function parseAddEntry(value: unknown): AddEntry | null {
-  return value === '1' ? 'choose' : value === 'manual' || value === 'food' || value === 'plate' || value === 'resume' ? value : null;
+  return value === '1' ? 'choose' : value === 'search' || value === 'manual' || value === 'food' || value === 'plate' || value === 'resume' ? value : null;
 }
 
 export function parseQuickEntry(value: unknown): QuickEntry | null {

@@ -1,5 +1,6 @@
 import type { DayContextAction, DayContextField } from './day-details';
 import { NutritionAddMenu } from './add-menu';
+import { MEAL_ADD_CHOICES } from './meal-add-menu.types';
 import { AddSearchSheet, type AddSearch } from './add-search-sheet';
 import { useMealNotice } from './use-meal-notice';
 import { NutritionToast, TodayPill } from './nutrition-toast';
@@ -9,7 +10,7 @@ import {useNutritionConfiguration} from './config-provider';
 import {useSavedController} from './use-saved-controller';
 import {SavedEditor} from './saved-editor';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState, RefreshControl, StyleSheet, View } from 'react-native';
+import { ActionSheetIOS, AppState, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { NutritionSupplements } from '@/supplements/nutrition-section';
 import { useSupplementNutritionSync, useSupplementSurface } from '@/supplements/use-day';
@@ -220,8 +221,18 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     else if (entry === 'manual') meals?.controller.open(today);
     else if (entry === 'food') foods?.controller.open(today);
     else if (entry === 'plate') plate?.controller.open(today);
+    else if (entry === 'search') openSearch(today);
+    else if (Platform.OS === 'ios') ActionSheetIOS.showActionSheetWithOptions(
+      { options: [...MEAL_ADD_CHOICES, 'Cancelar'], cancelButtonIndex: MEAL_ADD_CHOICES.length },
+      index => {
+        if (index === 0) openSearch(today);
+        else if (index === 1) meals?.controller.open(today);
+        else if (index === 2) quick?.controller.open(today);
+        else if (index === 3) foods?.controller.open(today);
+        else if (index === 4) plate?.controller.open(today);
+      });
     else openSearch(today);
-  }, [foods, meals, openSearch, plate, resumeUnfinished, today]);
+  }, [foods, meals, openSearch, plate, quick, resumeUnfinished, today]);
   useNutritionHomeEntry({ add: params.add, editable: !!editable, entryRequest: params.entry, onAdd: openAdd, onShowToday: showToday, quick, quickParam: params.quick, today });
   useIntegrationRequest(['nutrition.show', 'food.log', 'supplement.log'], (request, stillOn) => {
     if (!stillOn(date, today)) return 'done';
@@ -296,7 +307,6 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     {quick && !search?.confirming && !(foods?.state.open && foods.state.mode === 'register') ? <QuickEditor controller={quick.controller} state={quick.state} pins={pins ? { controller: pins.controller, state: pins.state } : null} externalLocked={!editable} onSaved={() => { quick.controller.close(); saved?.controller.open(); }}
       onEdit={option => { quick.controller.close(); void saved?.controller.openEdit(option.source.id); }} /> : null}
     {search && quick && foods && meals && plate && plans ? <AddSearchSheet plans={plans} search={search} onChange={setSearch} quick={quick} foods={foods} pinnedIds={pinnedIds}
-      methods={{ onManual: () => meals.controller.open(search.date), onQuick: () => quick.controller.open(search.date), onFood: () => foods.controller.open(search.date), onPlate: () => plate.controller.open(search.date) }}
       onManual={title => meals.controller.openTitled(search.date, title)} /> : null}
     {foods && quick ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
     {plate ? <PlateEditor controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}

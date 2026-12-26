@@ -34,10 +34,12 @@ describe('Nutrition entry params from Home', () => {
     expect(parseQuickEntry('food:x')).toBeNull();
     expect(parseQuickEntry(undefined)).toBeNull();
     expect(parseQuickEntry('all')).toEqual({ kind: 'all' });
-    expect([parseAddEntry('1'), parseAddEntry('manual'), parseAddEntry('food'), parseAddEntry('x')]).toEqual(['choose', 'manual', 'food', null]);
+    expect([parseAddEntry('1'), parseAddEntry('search'), parseAddEntry('manual'), parseAddEntry('food'), parseAddEntry('x')]).toEqual(['choose', 'search', 'manual', 'food', null]);
   });
 
   it('add=manual / add=food open that flow directly; quick=all opens the quick list without preselecting', () => {
+    const search = setup({ add: 'search' });
+    expect(search.onAdd).toHaveBeenCalledWith('search');
     const manual = setup({ add: 'manual' });
     expect(manual.onAdd).toHaveBeenCalledWith('manual');
     const food = setup({ add: 'food' });
