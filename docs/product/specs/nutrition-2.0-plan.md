@@ -28,7 +28,7 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 ## Bloque 1. Proteína a lo largo del día (10)
 
-**Estado al 24/12/2026: integrado en main, sin migración. QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** El PO aprobó B1-1, B1-2 y B1-3 como se recomendaban. El resto de esta sección es el estudio previo.
+**Estado al 26/12/2026: integrado en main, sin migración; QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** La decisión del PO del 25/12 cambió B1-1: «Proteína del día» se abre al tocar Proteína en el resumen superior, incluso si el dato falta. La fila suelta se retiró de la lista de comidas ([#971](https://github.com/IS03/Ownlevel/issues/971), [#972](https://github.com/IS03/Ownlevel/pull/972)). B1-2 y B1-3 conservan su decisión anterior. El resto de esta sección registra el estudio previo.
 
 | Paso | Issue | PR | Qué quedó |
 |---|---|---|---|
@@ -80,7 +80,7 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 | ID | Pregunta | Alternativas | Recomendación |
 |---|---|---|---|
-| B1-1 | ¿Dónde se ve? | a) Hoja con curva desde una fila del día. b) Solo subtotales en los encabezados. c) Curva fija en la pantalla del día. | **a.** La pantalla no crece y el detalle está a un toque. El resumen de anillos ya usa el toque para «Llevás / Te falta». |
+| B1-1 | ¿Dónde se ve? | a) Hoja con curva desde una fila del día. b) Solo subtotales en los encabezados. c) Curva fija en la pantalla del día. | **Decisión revisada 25/12:** hoja desde el bloque Proteína del resumen superior, con chevron sutil y rol/etiqueta de botón «Proteína del día». Carbos y Grasas no cambian. Sin fila entre comidas. |
 | B1-2 | ¿Qué hacemos con la hora puesta por el reloj? | a) «Sin hora» en todos lados, con la regla de Insights. b) Solo en la hoja nueva. c) Mostrarla como aproximada. | **a.** Una sola verdad. Con b, la lista y la hoja se contradicen. Con c, se muestra la hora de carga como si dijera algo de la comida. |
 | B1-3 | ¿Sumamos la idea 11 ahora? | a) No: ya está en «Cuándo comés» y Explorar; solo corregir los faltantes. b) Reparto por momento en Progreso › Proteína. c) Franjas personales en «Cuándo comés». | **a.** Otra pantalla duplicaría lo que hay y tocaría N1/N2. |
 
@@ -88,10 +88,10 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 ## Bloque 2. Agregar más rápido (1, 2, 17, 3)
 
-**Estado al 24/12/2026: buscador común integrado en main ([#949](https://github.com/IS03/Ownlevel/issues/949), [#950](https://github.com/IS03/Ownlevel/pull/950)), solo Mobile, sin migración ni lecturas nuevas. QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** El PO aprobó B2-1 a y B2-2 a, sin registro directo por ahora. El resto de esta sección es el estudio previo.
+**Estado al 26/12/2026: buscador común integrado en main ([#949](https://github.com/IS03/Ownlevel/issues/949), [#950](https://github.com/IS03/Ownlevel/pull/950)), solo Mobile, sin migración ni lecturas nuevas. QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805).** El PO cambió B2-1 el 25/12: «Agregar comida» en Nutrición y «+ Comida» en Inicio abren el mismo menú, con Buscar arriba de los cuatro métodos ([#969](https://github.com/IS03/Ownlevel/issues/969), [#970](https://github.com/IS03/Ownlevel/pull/970)). B2-2 a sigue vigente; el resto registra el estudio previo.
 
 - La confirmación se abre dentro de la misma hoja, y volver conserva el texto buscado.
-- Tocar «Agregar comida» abre el buscador; mantenerlo apretado abre el menú con los cuatro métodos. El «+ Comida» de Inicio no cambió.
+- Tocar «Agregar comida» o «+ Comida» abre el mismo menú: Buscar, seguido de los cuatro métodos anteriores en el mismo orden. Buscar abre la hoja ya integrada; no hay pulsación larga ni accesos duplicados a métodos dentro de la hoja.
 - **«Para vos» (B2-3, B2-4) y buscar en el historial (18): pendientes de autorización.** No hay código ni migración preparada.
 - Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró. Queda anotada en [#949](https://github.com/IS03/Ownlevel/issues/949).
 
@@ -138,7 +138,7 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 | ID | Pregunta | Alternativas | Recomendación |
 |---|---|---|---|
-| B2-1 | ¿Cómo convive el buscador con los métodos? | a) «+» abre el buscador, con los métodos como accesos. b) El menú actual suma «Buscar» como primera opción. c) Buscador fijo en la pantalla de Nutrición. | **a.** Es lo más rápido y respeta D1. b es más segura, pero deja un toque de más. |
+| B2-1 | ¿Cómo convive el buscador con los métodos? | a) «+» abre el buscador, con los métodos como accesos. b) El menú actual suma «Buscar» como primera opción. c) Buscador fijo en la pantalla de Nutrición. | **b, decisión revisada 25/12.** Menú compartido por Inicio y Nutrición; Buscar arriba y los cuatro métodos anteriores debajo. Sin pulsación larga. |
 | B2-2 | ¿Qué hace un toque en un resultado? | a) Abre la confirmación actual. b) Registra directo con Deshacer. c) Directo solo para fijadas. | **a** ahora y **c** después de usarlo. Un alimento siempre necesita cantidad. |
 | B2-3 | ¿Con qué se arma «Para vos»? | a) Con la coincidencia exacta de hoy, tres veces como mínimo. b) Con vínculo de origen y hábitos por franja. c) No hacerlo. | **a**, en una entrega aparte. Pide solo la tabla de «No sugerir». b recién si a resulta útil. |
 | B2-4 | ¿Dónde se guarda «No sugerir»? | a) En la cuenta, con tabla nueva. b) En el teléfono. | **a.** En el teléfono, la propuesta rechazada volvería en Web o al reinstalar. |

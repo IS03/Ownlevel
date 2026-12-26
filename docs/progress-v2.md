@@ -486,6 +486,12 @@ Brazo, muslo y pantorrilla izquierda/derecha son series distintas. Los campos le
 
 Provenance normalizado: `manual`, `imported` o `profile`. `import_run_id`/`legacy_import_source` identifican importados y sus notas se conservan.
 
+## Registrar medidas en Mobile — decisión del PO 25/12/2026
+
+Integrado en main por [#979](https://github.com/IS03/Ownlevel/issues/979) / [#980](https://github.com/IS03/Ownlevel/pull/980); la comprobación en iPhone sigue pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805). El formulario muestra Tronco, Brazos, Muslos y Pantorrillas como acordeón de un grupo por vez. Cerrado, cada grupo ocupa una fila con título, cantidad completada y chevron; el ✓ aparece al completar todos sus campos. «Siguiente» del teclado abre el grupo siguiente y enfoca su primer campo. La hoja reserva espacio inferior para el accesorio numérico y desplaza el campo activo sobre el teclado. La fecha se elige con el selector nativo compacto de iOS, limitado a hoy.
+
+Cada campo muestra su valor anterior como ayuda gris, sin precargarlo. Un valor ausente permanece vacío. El ✓ guarda directamente un único registro, sin pantalla «Revisar medición»; queda desactivado si no hay ninguna medida y los valores inválidos se marcan en el campo. El aviso de una escritura confirmada ofrece Deshacer durante diez segundos: la reversión usa el recibo y CAS, con una intención durable y clave de idempotencia nueva. Un conflicto conserva los valores visibles para revisión explícita. El contrato solo permite revertir fecha, medidas, condición y notas: si se verificó una medición antes sospechosa, la marca de verificación se conserva y el aviso lo aclara. Sin cambio de datos guardados ni del contrato.
+
 ## Fallback de peso
 
 Si no existe ninguna observación histórica de peso pero `profiles.current_weight_kg` tiene valor, Body puede mostrar una observación sintética de estado `profile-current-weight`, sin fecha histórica y con provenance `profile`. Ese fallback:
