@@ -65,6 +65,9 @@ describe('Proteína del día: modelo', () => {
 describe('Proteína del día: hoja', () => {
   it('opens from the day with the total against its target, the curve and one row per moment', () => {
     const view = open(dayOf([meal('a', '08:00', 20, 'breakfast'), meal('b', '13:00', 42, 'lunch')]));
+    expect(view.getByTestId('protein-day-open').props.accessibilityRole).toBe('button');
+    expect(view.getByTestId('protein-day-open').props.accessibilityLabel).toBe('Proteína del día');
+    expect(view.getByTestId('nutrition-summary-mode')).toHaveTextContent('Llevás');
     expect(view.getByTestId('protein-day-total')).toHaveTextContent('62 gde 140 g');
     expect(view.getByTestId('protein-day-curve').props.accessibilityLabel).toBe('Proteína acumulada por hora. 08:00, 20 g. 13:00, 62 g. Objetivo del día: 140 g.');
     expect(view.getByText('Objetivo 140 g')).toBeTruthy();
@@ -104,9 +107,13 @@ describe('Proteína del día: hoja', () => {
     expect(view.queryByText('18 h')).toBeNull(); expect(view.getByText('12 h')).toBeTruthy();
     expect(view.getByTestId('protein-day-row-Desayuno')).toHaveStyle({ flexDirection: 'column' });
   });
-  it('an empty day has no row to open', () => {
-    const view = render(<OwnlevelThemeProvider initialMode="light"><NutritionDayContent data={dayOf([])} /></OwnlevelThemeProvider>);
-    expect(view.queryByTestId('protein-day-open')).toBeNull();
+  it('a recorded day with no meals still has the summary access, not a loose meal row', () => {
+    const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
+      <OwnlevelThemeProvider initialMode="light"><NutritionDayContent data={dayOf([])} /></OwnlevelThemeProvider></SafeAreaProvider>);
+    expect(view.getByTestId('protein-day-open')).toBeTruthy();
+    expect(view.queryByText('Proteína del día')).toBeNull();
+    fireEvent.press(view.getByTestId('protein-day-open'));
+    expect(view.getByTestId('protein-day-sheet')).toBeTruthy();
   });
 });
 
