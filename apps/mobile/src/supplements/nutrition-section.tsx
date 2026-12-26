@@ -2,7 +2,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useEffect, useId, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, Button, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, GlassPressTarget, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import { cardStatus, consumeItem, hasLink, nutritionBlock, openTakes, type DayRow } from './day-model';
 import { DayRegisterSheet, PendingWrite } from './day-section';
@@ -13,15 +13,34 @@ import type { SupplementSurface } from './use-day';
 const SHOWN = 4;
 type Opened = { supplementId?: string; consume?: { supplementId: string; slotKey: string; quantity: number; revision: string } };
 
+/** Compact access to the selected day's existing read and register sheet. Missing or stale is never shown as 0/0. */
+export function NutritionSupplementsPill({ surface, onPress }: { surface: SupplementSurface; onPress: () => void }) {
+  const { colors } = useOwnlevelTheme();
+  const { entry, controller } = surface;
+  const day = entry?.load === 'ready' && !entry.outdated ? entry.day : null;
+  const active = day?.supplements.some(supplement => !supplement.archivedAt) ?? false;
+  const { registered, scheduled } = day?.summary ?? {};
+  const count = active && typeof registered === 'number' && typeof scheduled === 'number' && scheduled > 0 ? `${registered}/${scheduled}` : null;
+  return <GlassPressTarget height={brandTokens.layout.chipHeight} radius={radius.full} glassStyle={styles.pill} onPress={controller ? onPress : undefined}
+    disabled={!controller} accessibilityRole="button" accessibilityLabel={count ? `Suplementos, ${registered} de ${scheduled} tomas registradas` : 'Suplementos, abrir registro del día'}
+    testID="nutrition-supplements-pill">
+    <AppIcon color={colors.textMuted} name="pill" size={17} />
+    {count ? <AppText muted numeric variant="footnote">{count}</AppText> : null}
+  </GlassPressTarget>;
+}
+
 /**
  * Nutrición's Suplementos card for the selected day (#893), on the surface of «Tu día» and over the same shared reading as Inicio. Its
  * header opens the day's sheet, each open take is marked in place with the existing write (one queue, same idempotency; Deshacer lives
  * in the sheet), and the gear opens the administration. With no supplement the card is only the way in.
  */
-export function NutritionSupplements({ surface, onManage }: { surface: SupplementSurface; onManage: () => void }) {
+export function NutritionSupplements({ surface, onManage, openFromPill = false, onClosePill }: { surface: SupplementSurface; onManage: () => void; openFromPill?: boolean; onClosePill?: () => void }) {
   const [open, setOpen] = useState<false | Opened>(false);
   const origin = useId();
   const { controller, state, entry, date } = surface;
+  const opened = open || (openFromPill ? {} : false);
+  const close = () => { setOpen(false); onClosePill?.(); };
+  const sheet = opened ? <DayRegisterSheet consume={opened.consume} controller={controller} date={date} entry={entry} onClose={close} state={state} supplementId={opened.supplementId} /> : null;
   // `supplement.log` from outside (F2.1): this day's sheet, scoped to the supplement only if the day's own reading has it.
   useIntegrationRequest(['supplement.log'], request => {
     if (!controller || request.date !== date) return 'wait';
@@ -45,11 +64,11 @@ export function NutritionSupplements({ surface, onManage }: { surface: Supplemen
   const block = nutritionBlock(entry);
   // A dated notice stays until «Entendido», even when the re-read left the day empty.
   const silent = block.kind === 'hidden' && state.write === 'idle' && !state.notice?.date;
-  if (controller && silent && (!entry || entry.load === 'loading')) return <Card><CardPlace /></Card>;
+  if (controller && silent && (!entry || entry.load === 'loading')) return <><Card><CardPlace /></Card>{sheet}</>;
   if (!controller || silent) return (
-    <Card testID="nutrition-supplements-link">
+    <><Card testID="nutrition-supplements-link">
       <Header hint="Abre tus suplementos" onPress={onManage} status="Agregá los que tomás" />
-    </Card>
+    </Card>{sheet}</>
   );
   const summary = block.kind === 'summary' ? block : null;
   // The same gate as the sheet: only a fresh reading of a day that already arrived can be written.
@@ -78,7 +97,7 @@ export function NutritionSupplements({ surface, onManage }: { surface: Supplemen
           <Button label="Reintentar" onPress={() => void controller.loadDay(date)} testID="nutrition-supplements-retry" variant="quiet" />
         </>
       ) : null}
-      {open ? <DayRegisterSheet consume={open.consume} controller={controller} date={date} entry={entry} onClose={() => setOpen(false)} state={state} supplementId={open.supplementId} /> : null}
+      {sheet}
     </Card>
   );
 }
@@ -142,6 +161,7 @@ function TakeRow({ row, disabled, onMark }: { row: DayRow; disabled: boolean; on
 }
 
 const styles = StyleSheet.create({
+  pill: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minWidth: brandTokens.layout.chipHeight, paddingHorizontal: spacing.md },
   // The surface, padding and radius of «Tu día» (`day-panel.tsx`).
   card: { borderRadius: brandTokens.radius.card, gap: spacing.md, padding: brandTokens.layout.cardPadding },
   head: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },

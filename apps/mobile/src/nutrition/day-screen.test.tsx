@@ -1154,6 +1154,7 @@ describe('Native Nutrition day', () => {
       const view = render(element());
       await view.findByTestId('nutrition-supplements-section');
       expect(view.getByText('1 de 2 tomados')).toBeTruthy();
+      expect(view.getByTestId('nutrition-supplements-pill').props.accessibilityLabel).toBe('Suplementos, 1 de 2 tomas registradas');
       expect(view.getByTestId('nutrition-supplements-manage')).toBeTruthy();
       expect(view.queryByTestId('nutrition-supplements-link')).toBeNull();
       expect(mockSupplementDates).toContain('2026-10-02');
@@ -1163,6 +1164,18 @@ describe('Native Nutrition day', () => {
       const view = render(element());
       await view.findByTestId('nutrition-supplements-link');
       expect(view.queryByTestId('nutrition-supplements-section')).toBeNull();
+      expect(mockRead.mock.calls.some(([options]) => String(options.path).includes('/supplements'))).toBe(false);
+    });
+    it('the pill follows the date picked in Nutrition', async () => {
+      const selected = '2026-09-28';
+      mockParams = { date: selected };
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      mockSupplementSurface = { controller: { loadDay: jest.fn(), watchDay: jest.fn(() => jest.fn()) }, state: { write: 'idle', notice: null, completed: null, days: {} },
+        entry: { load: 'ready', outdated: false, day: day(selected) }, date: selected };
+      const view = render(element());
+      await view.findByTestId('nutrition-supplements-pill');
+      expect(view.getByTestId('nutrition-supplements-pill').props.accessibilityLabel).toBe('Suplementos, 1 de 2 tomas registradas');
+      expect(mockSupplementDates).toContain(selected);
       expect(mockRead.mock.calls.some(([options]) => String(options.path).includes('/supplements'))).toBe(false);
     });
     it('a write of Suplementos that touched a meal makes this day read again', async () => {

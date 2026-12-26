@@ -12,7 +12,7 @@ import {SavedEditor} from './saved-editor';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ActionSheetIOS, AppState, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { NutritionSupplements } from '@/supplements/nutrition-section';
+import { NutritionSupplements, NutritionSupplementsPill } from '@/supplements/nutrition-section';
 import { useSupplementNutritionSync, useSupplementSurface } from '@/supplements/use-day';
 import { selectedRouteDate } from '@/history/navigation';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
@@ -91,6 +91,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
   const plan = usePlannedMeals(client, date), { refresh: refreshPlan, reload: reloadPlan } = plan;
   // The same controller as Inicio: one read of the day, one write queue. A write that touched a meal re-reads this day.
   const supplements = useSupplementSurface(date);
+  const [supplementsOpen, setSupplementsOpen] = useState(false);
   useSupplementNutritionSync(useCallback(() => { void reload(); }, [reload]));
   const [refreshRevision, setRefreshRevision] = useState(0);
   const [selector, setSelector] = useState(false);
@@ -131,6 +132,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         </View>
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
         <View style={styles.controls} testID="nutrition-day-controls">
+          <NutritionSupplementsPill surface={supplements} onPress={() => setSupplementsOpen(true)} />
           <NutritionGlassButton icon="calendar" label="Elegir fecha" onPress={() => setSelector(true)} />
           <NutritionDayMenu onCopy={onCopy && copyable(day).length ? () => onCopy({ sourceDate: date, title: 'Copiar día', meals: day }) : undefined} onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
         </View>
@@ -147,7 +149,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         <NutritionDayContent data={current.data} planned={plan.meals} plannedActions={plan.fresh ? plannedActions : undefined} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onCopy={onCopy && state.status === 'ready' ? (meals, moment) => onCopy({ sourceDate: date, title: `Copiar ${moment.toLocaleLowerCase('es-AR')}`, meals }) : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
-        <NutritionSupplements surface={supplements} onManage={() => router.push('/nutrition/supplements' as never)} />
+        <NutritionSupplements surface={supplements} openFromPill={supplementsOpen} onClosePill={() => setSupplementsOpen(false)} onManage={() => router.push('/nutrition/supplements' as never)} />
       </>}
     {!current ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
     {selector ? <NutritionMonthSheet date={date} today={today} range={{ to: planRange(today).to }} onClose={() => setSelector(false)} onSelect={onSelect} /> : null}
