@@ -8,6 +8,7 @@ import { WEEKLY } from '@/notices/weekly-reminder';
 
 export const noticeGroups = {
   meals: [CLOSE_DAY, ...MEAL_MOMENTS.map(mealReminderId)],
+  supplements: ['supplements'],
   training: [TRAINING_DAYS, TRAINING_RETURN],
   body: [BODY_WEIGHT, BODY_MEASURES],
   progress: [WEEKLY, MUSCLES],
@@ -15,7 +16,9 @@ export const noticeGroups = {
 const allReminders = Object.values(noticeGroups).flat();
 
 export function enabledReminders(preferences: NoticePreferences, ids: readonly string[] = allReminders) {
-  return ids.filter(id => preferences.reminders[id]?.enabled).length;
+  return ids.filter(id => id === 'supplements'
+    ? preferences.supplementRemindersEnabled && Object.values(preferences.supplementAlerts).some(Boolean)
+    : preferences.reminders[id]?.enabled).length;
 }
 
 export function enabledReminderLabel(count: number) {

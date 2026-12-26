@@ -11,6 +11,9 @@ import { noticesSummary } from '@/settings/notices-model';
 import { defaultNoticePreferences, noticePreferences, NoticePreferencesStore, parseNoticePreferences, remindersPaused, resetNoticePreferencesForTests } from './notice-preferences';
 import { applyReminders, createReminderSync, planReminders, REMINDER_LIMIT, type PlannedReminder, type ReminderCategory, type ReminderNotifications } from './reminder-engine';
 import { NoticesLifetime } from './notices-lifetime';
+import { integrationStore } from '@/integrations/store';
+import { publishSupplementReminderState } from '@/supplements/reminder-state';
+import type { SupplementState } from '@/supplements/controller';
 
 let mockOwner: string | null = 'owner';
 const mockPush = jest.fn();
@@ -42,7 +45,7 @@ describe('notice preferences (#639)', () => {
   it('defaults: both activities and names on, nothing paused; damaged values fall back one by one', () => {
     expect(parseNoticePreferences(null)).toEqual(defaultNoticePreferences);
     expect(parseNoticePreferences({ workoutActivity: false, mealActivity: 'x', pausedUntil: 'forever', reminders: { 'close-day': { enabled: true, hour: 21, minute: 30, days: [1, 1, 9] }, bad: { enabled: true, hour: 30, minute: 0 } } }))
-      .toEqual({ workoutActivity: false, mealActivity: true, lockDetail: true, pausedUntil: null, reminders: { 'close-day': { enabled: true, hour: 21, minute: 30, days: [1] } } });
+      .toEqual({ ...defaultNoticePreferences, workoutActivity: false, reminders: { 'close-day': { enabled: true, hour: 21, minute: 30, days: [1] } } });
   });
   it('a timed pause ends by itself; «sin fecha» lasts until turned off', () => {
     expect(remindersPaused({ ...defaultNoticePreferences, pausedUntil: NOW + 1 }, NOW)).toBe(true);
@@ -171,6 +174,20 @@ describe('Ajustes → Avisos (#639)', () => {
     fireEvent.press(training);
     expect(training.props.accessibilityState).toMatchObject({ expanded: false });
   });
+  it('shows Suplementos as a notice type with one general local switch', async () => {
+    const store = noticePreferences('owner');
+    await store.setSupplementAlert('52200000-0000-4000-8000-000000000001', true);
+    const view = screen([category([])]); await act(async () => {});
+    fireEvent.press(view.getByRole('button', { name: 'Suplementos' }));
+    const toggle = view.getAllByLabelText('Suplementos').find(node => typeof node.props.value === 'boolean')!;
+    expect(toggle.props.value).toBe(true);
+    expect(noticesSummary(store.getSnapshot().preferences, NOW)).toBe('1 recordatorio habilitado');
+    fireEvent(toggle, 'valueChange', false);
+    expect(store.getSnapshot().preferences.supplementRemindersEnabled).toBe(false);
+    expect(store.getSnapshot().preferences.supplementAlerts['52200000-0000-4000-8000-000000000001']).toBe(true);
+    expect(noticesSummary(store.getSnapshot().preferences, NOW)).toBe('0 recordatorios habilitados');
+    expect(mockRequestPermissions).not.toHaveBeenCalled();
+  });
 
   it('reads notification permission without requesting it on open, group expansion or foreground', async () => {
     const view = screen([category([])]);
@@ -232,6 +249,29 @@ describe('Ajustes → Avisos (#639)', () => {
 });
 
 describe('reminders follow the account (#639)', () => {
+  it('replans when the shared supplement controller confirms a new reading', async () => {
+    const planned = reminder('supplement.changed', Date.now() + 3600_000);
+    const category: ReminderCategory = { id: 'probe-supplement', plan: context => context.supplements?.load === 'ready' ? [planned] : [] };
+    const sync = jest.fn(async (_plan: readonly PlannedReminder[]) => undefined);
+    render(<NoticesLifetime categories={[category]} sync={sync} />);
+    await waitFor(() => expect(sync).toHaveBeenCalledWith([]));
+    act(() => publishSupplementReminderState('owner', { load: 'ready' } as SupplementState));
+    await waitFor(() => expect(sync).toHaveBeenLastCalledWith([planned]));
+    act(() => publishSupplementReminderState('owner', null));
+    await waitFor(() => expect(sync).toHaveBeenLastCalledWith([]));
+  });
+  it('a supplement alert requests the existing registration sheet for its scheduled day', async () => {
+    const receive = jest.spyOn(integrationStore, 'receive').mockReturnValue(true);
+    const sync = jest.fn(async (_plan: readonly PlannedReminder[]) => undefined);
+    render(<NoticesLifetime categories={[category([])]} sync={sync} />);
+    await waitFor(() => expect(mockRespond).not.toBeNull());
+    const id = '52200000-0000-4000-8000-000000000001';
+    act(() => mockRespond?.({ notification: { request: { identifier: `ownlevel.reminder.supplement.${id}.slot.2026-12-26`,
+      content: { data: { path: `/nutrition?reminderSupplement=${id}&reminderDate=2026-12-26` } } } } }));
+    expect(receive).toHaveBeenCalledWith('supplement.log', { supplement: id, date: '2026-12-26' });
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/nutrition');
+    receive.mockRestore();
+  });
   it('schedules the plan, cancels everything when the account leaves, and a tap opens where it points', async () => {
     const sync = jest.fn(async (_plan: readonly PlannedReminder[]) => undefined);
     const planned = reminder('close-day.2026-11-25', Date.now() + 3600_000);

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Switch, View } from 'react-native';
 
 import {
   AppIcon, AppText, Button, EmptyState, Heading, InlineNotice, LinkRow, ListGroup, ListRow, ScrollScreen, SectionHeader, Separator, spacing,
@@ -19,6 +19,9 @@ import {
 import { useSupplements } from './provider';
 import { EffectiveDateField, ScheduleForm } from './schedule-form';
 import { canSave, CatalogGate, useOrigin, WriteStatus } from './shared';
+import { useMobileAuth } from '@/auth';
+import { useNoticePreferences } from '@/notices/notice-preferences';
+import { useRestAlertPermission } from '@/training/session-rest-alert-option';
 
 const base = '/nutrition/supplements';
 const one = (v: string | string[] | undefined) => Array.isArray(v) ? v[0] : v;
@@ -215,6 +218,9 @@ export function SupplementDetailScreen() {
   const router = useRouter();
   const origin = useOrigin();
   const { colors } = useOwnlevelTheme();
+  const { session } = useMobileAuth();
+  const alertSettings = useNoticePreferences(session?.user.id);
+  const permission = useRestAlertPermission();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   useWhenConfirmed(state, origin, 'delete', () => router.dismissTo(base as never), id);
   const writable = canSave(state);
@@ -265,6 +271,15 @@ export function SupplementDetailScreen() {
                 {upcoming.nutrition ? <AppText muted variant="footnote">{`Alimento vinculado: ${upcoming.nutrition.food.name}.`}</AppText> : null}
               </View>
             ) : null}
+            {!archived ? <View style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+              <View style={{ flex: 1 }}><AppText variant="headline">Avisarme</AppText><AppText muted variant="footnote">Solo tomas con hora.</AppText></View>
+              <Switch accessibilityLabel="Avisarme" disabled={!alertSettings.ready || !writable} value={!!alertSettings.preferences.supplementAlerts[supplement.id]}
+                trackColor={{ true: colors.primary }} onValueChange={enabled => {
+                  const first = !Object.values(alertSettings.preferences.supplementAlerts).some(Boolean);
+                  void alertSettings.store?.setSupplementAlert(supplement.id, enabled);
+                  if (enabled && first && permission.status !== 'enabled') permission.request();
+                }} />
+            </View> : null}
             <View>
               <LinkRow disabled={!writable} label="Nombre e ícono" onPress={() => goto('/edit')} />
               {!archived ? <LinkRow disabled={!writable} label="Cambiar pauta" onPress={() => goto('/schedule')} testID="supplement-change-schedule" /> : null}

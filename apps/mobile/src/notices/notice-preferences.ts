@@ -7,7 +7,7 @@ import { writeAccountRecord } from '@/platform/account-local-data';
  *
  * - `workoutActivity` / `mealActivity`: the Live Activities of a workout in progress and of a meal left unfinished.
  * - `lockDetail`: names of routines, exercises and meals on the Lock Screen and in the Dynamic Island. Off, they read
- *   generic («Entrenamiento», «Comida»). Reminder texts are always neutral, whatever this says.
+ *   generic («Entrenamiento», «Comida»). Supplement reminders explicitly show the opted-in name and moment.
  * - `pausedUntil`: reminders paused until that moment (epoch ms); `'manual'` until they are turned back on.
  * - `reminders`: each category's own settings, added one by one (#639, step 6).
  */
@@ -22,9 +22,12 @@ export type NoticePreferences = {
   workoutActivity: boolean; mealActivity: boolean; lockDetail: boolean;
   pausedUntil: number | 'manual' | null;
   reminders: Record<string, ReminderSetting>;
+  /** Local only: a supplement must opt in, and the general switch can pause the whole type. */
+  supplementRemindersEnabled: boolean;
+  supplementAlerts: Record<string, boolean>;
   facts?: NoticeFacts;
 };
-export const defaultNoticePreferences: NoticePreferences = { workoutActivity: true, mealActivity: true, lockDetail: true, pausedUntil: null, reminders: {} };
+export const defaultNoticePreferences: NoticePreferences = { workoutActivity: true, mealActivity: true, lockDetail: true, pausedUntil: null, reminders: {}, supplementRemindersEnabled: true, supplementAlerts: {} };
 
 const bool = (value: unknown, fallback: boolean) => typeof value === 'boolean' ? value : fallback;
 function reminder(value: unknown): ReminderSetting | null {
@@ -57,7 +60,14 @@ export function parseNoticePreferences(value: unknown): NoticePreferences {
     for (const [group, value] of Object.entries(rawFacts.muscles as Record<string, unknown>)) { const known = date(value); if (known !== undefined) muscles[group] = known; }
     facts.muscles = muscles;
   }
+  const supplementAlerts: Record<string, boolean> = {};
+  if (v.supplementAlerts && typeof v.supplementAlerts === 'object' && !Array.isArray(v.supplementAlerts)) {
+    for (const [id, enabled] of Object.entries(v.supplementAlerts as Record<string, unknown>)) {
+      if (/^[0-9a-f-]{36}$/.test(id) && enabled === true) supplementAlerts[id] = true;
+    }
+  }
   return { workoutActivity: bool(v.workoutActivity, true), mealActivity: bool(v.mealActivity, true), lockDetail: bool(v.lockDetail, true), pausedUntil: paused, reminders,
+    supplementRemindersEnabled: bool(v.supplementRemindersEnabled, true), supplementAlerts,
     ...(Object.keys(facts).length ? { facts } : {}) };
 }
 /** Reminders are paused now (a timed pause that ended reads as not paused). */
@@ -107,6 +117,12 @@ export class NoticePreferencesStore {
   setReminder(id: string, setting: ReminderSetting): Promise<unknown> {
     if (!this.snapshot.ready) return this.load().then(() => this.setReminder(id, setting));
     return this.update({ reminders: { ...this.snapshot.preferences.reminders, [id]: setting } });
+  }
+  setSupplementAlert(id: string, enabled: boolean): Promise<unknown> {
+    if (!this.snapshot.ready) return this.load().then(() => this.setSupplementAlert(id, enabled));
+    const next = { ...this.snapshot.preferences.supplementAlerts };
+    if (enabled) next[id] = true; else delete next[id];
+    return this.update({ supplementAlerts: next });
   }
 }
 

@@ -12,6 +12,9 @@ import { fetchSupplementDay, writeSupplement } from '@/api/supplements-day';
 import { useMobileAuth } from '@/auth';
 import { SupplementController, type SupplementState } from './controller';
 import { SupplementIntentRepository } from './storage';
+import { homeDay } from '@/home/home-day';
+import { noticePreferences, useNoticePreferences } from '@/notices/notice-preferences';
+import { publishSupplementReminderState } from './reminder-state';
 
 const Context = createContext<SupplementController | null | undefined>(undefined);
 
@@ -26,6 +29,7 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
   const { client: appClient, config, runtime } = useMobileApi();
   const { getAccessTokenForApi, revalidateApiSession, session } = useMobileAuth();
   const userId = session?.user.id ?? null;
+  const noticeSettings = useNoticePreferences(userId);
   const currentOwner = useRef<string | null>(userId);
   useEffect(() => { currentOwner.current = userId; }, [userId]);
   // Latest auth functions without recreating the controller (and losing its state) on every auth render.
@@ -58,6 +62,7 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       () => settledWritesFor(appClient, ['training', 'nutrition']),
     );
     setCurrent({ userId, controller });
+    publishSupplementReminderState(userId, controller.getSnapshot());
     // Suplementos has two memories: this controller, and the app client's read cache (history, measures of Explorar). A
     // denial seen by either drops both. `appClient` belongs to this same account, and the link dies with the controller.
     const cache = appClient ? confirmedReads(appClient) : null;
@@ -70,6 +75,7 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
     let seen = 0;
     let write = controller.getSnapshot().write;
     const unsubscribe = controller.subscribe(() => {
+      publishSupplementReminderState(userId, controller.getSnapshot());
       // History, its calendar and the supplement measures of Explorar are presentation reads of the app client: once a write
       // stops being in flight (confirmed, refused because the truth had moved, or uncertain because it may have applied) they
       // are read again where they are shown. Nothing here sends or repeats a write.
@@ -81,6 +87,7 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       const completed = controller.getSnapshot().completed;
       if (!completed || completed.seq <= seen) return;
       seen = completed.seq;
+      if (completed.operation === 'delete' && completed.supplementId) void noticePreferences(userId).setSupplementAlert(completed.supplementId, false);
       if (completed.nutritionTouched && appClient) {
         const before = settledWritesFor(appClient, ['training', 'nutrition']);
         try { invalidateConfirmedReads(appClient, `/api/mobile/v1/nutrition/days/${completed.date ?? 'x'}`); } catch { /* a later focus read still revalidates */ }
@@ -93,9 +100,26 @@ export function SupplementsProvider({ children }: PropsWithChildren) {
       if (shouldRefreshOnForeground(previous, next)) controller.foreground();
       previous = next;
     });
-    return () => { subscription.remove(); unsubscribe(); unlinkIn?.(); unlinkOut(); controller.dispose(); reads.abort(); life.abort(); };
+    return () => { subscription.remove(); unsubscribe(); publishSupplementReminderState(userId, null); unlinkIn?.(); unlinkOut(); controller.dispose(); reads.abort(); life.abort(); };
   }, [appClient, config, runtime, userId]);
   const controller = current?.userId === userId ? current.controller : null;
+  const wantsReminders = noticeSettings.ready && noticeSettings.preferences.supplementRemindersEnabled
+    && Object.values(noticeSettings.preferences.supplementAlerts).some(Boolean);
+  useEffect(() => {
+    if (!controller || !wantsReminders) return undefined;
+    let date = homeDay().today;
+    let stop = controller.watchDay(date);
+    void controller.initialize();
+    void controller.refreshDay(date);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active') return;
+      const current = homeDay().today;
+      if (current !== date) { stop(); date = current; stop = controller.watchDay(date); }
+      void controller.refresh();
+      void controller.refreshDay(date);
+    });
+    return () => { subscription.remove(); stop(); };
+  }, [controller, wantsReminders]);
   return <Context.Provider value={controller}>{children}</Context.Provider>;
 }
 
