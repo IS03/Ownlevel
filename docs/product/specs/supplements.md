@@ -12,6 +12,14 @@ S1–S3 confirman explícitamente las tres elecciones que §1 daba por aceptadas
 
 Registro íntegro: [20 decisiones confirmadas](../decisions-2026-12-14.md). Los bloques de investigación anteriores son antecedentes; los gates técnicos siguen pendientes.
 
+## Actualización Mobile del PO — 25/12/2026
+
+Esta decisión reemplaza el diseño de formulario largo y la postergación general de recordatorios de §2.4, §10 y los cortes históricos de §14. Solo cambia Mobile; contratos, datos guardados y CAS siguen vigentes. Implementación integrada en main el 26/12, con QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805): [píldora del día #974](https://github.com/IS03/Ownlevel/pull/974), [formulario #976](https://github.com/IS03/Ownlevel/pull/976) y [avisos locales #978](https://github.com/IS03/Ownlevel/pull/978).
+
+- Nutrición conserva la tarjeta Suplementos y suma en el encabezado una píldora Liquid Glass a la izquierda del calendario: tomas registradas/programadas para la fecha elegida; sin activos, solo ícono. Ambas abren la misma hoja del día y reutilizan su lectura.
+- Crear y editar presentan filas cortas: nombre con ícono seleccionable en hoja pequeña; Empieza (Hoy, Mañana u Otra fecha con selector nativo iOS); frecuencia y unidad en menús nativos; por toma, momento en menú, cantidad con stepper y escritura directa, hora opcional con selector nativo. Días específicos usa selector compacto; equivalencia y alimento vinculado quedan bajo Más opciones. Guardar permanece visible sobre la barra flotante; el vacío de Mis suplementos ofrece la acción de crear sin datos de ejemplo. Se conservan la fecha absoluta, el día observado y el aviso al cambiar de base de §14.19, además del mismo controlador, validaciones y CAS. Nombre/ícono y pauta continúan como operaciones separadas porque el contrato existente las separa.
+- Avisarme es local por suplemento, apagado por defecto. El interruptor general Suplementos aparece en Avisos. Solo se programan tomas con hora de la pauta vigente dentro del horizonte del motor; entrenamiento/descanso requiere día confirmado. Registrar u omitir cancela la toma; editar, archivar, cambiar pauta o cerrar sesión replanifica o cancela. El permiso se pide al primer encendido. El texto lleva nombre y momento, sin dosis, y el toque abre el registro del día. Se respeta la pausa general de Avisos y el control de Focus del sistema; la app no tiene todavía un ajuste propio de horas silenciosas. Stock y reposición siguen fuera de alcance.
+
 **Revisión 1 · 2026-12-03 · Especificación de producto aprobada en conversación.**
 Estado: diseñada y documentada, pendiente de autorización de implementación y preflight técnico. No es un contrato SQL definitivo. [Roadmap](../../../ROADMAP.md) · [AGENTS.md](../../../AGENTS.md) · [Notion — idea original](https://app.notion.com/p/3fca0fc666a4815b8a9adae107ff9028).
 
@@ -92,7 +100,7 @@ Fila editorial ligera: icono simple sin pastilla oscura, nombre y dosis, estado/
 
 ### 2.4 Administración — Mis suplementos
 
-Lista editorial, búsqueda si escala y lo justifica el PM, activos ordenados por preferencia, accesos a archivados e historial. Crear, editar, duplicar configuración sin copiar tomas históricas, ordenar, archivar, restaurar. Menú nativo y alternativas accesibles; reusar patrones del editor de rutinas/comidas/métricas. No incorporar stock y recordatorios como controles que parezcan funcionales en F1; se desarrollarán posteriormente. Una definición archivada no aparece como una nueva toma programada posterior al archivo, pero no se pierde en la fecha histórica. Restaurar no rellena el intervalo archivado con pautas ficticias.
+Lista editorial, búsqueda si escala y lo justifica el PM, activos ordenados por preferencia, accesos a archivados e historial. Crear, editar, duplicar configuración sin copiar tomas históricas, ordenar, archivar, restaurar. Menú nativo y alternativas accesibles; reusar patrones del editor de rutinas/comidas/métricas. Stock sigue pendiente; recordatorios locales de tomas con hora están integrados según la actualización del 25/12. Una definición archivada no aparece como una nueva toma programada posterior al archivo, pero no se pierde en la fecha histórica. Restaurar no rellena el intervalo archivado con pautas ficticias.
 
 Eliminación permanente: separada del archivo, confirmación explícita que explique los datos afectados y consecuencias en historial/Progreso. El PM debe comprobar si se puede ofrecer una eliminación segura preservando operaciones nutricionales independientes y obligaciones de borrado de cuenta; si no, proponer un alcance seguro antes de implementar. No borrar comidas originales en cascada por eliminar suplementos. Permitir corregir/eliminar tomas individuales con las protecciones de §6.
 
@@ -238,7 +246,7 @@ Un frente de implementación coordinado cuando el PO lo autorice. El orden es or
 | F1.1 | Base funcional y seguridad: modelo de definición/pautas/eventos/contexto, operaciones, lecturas, pruebas SQL/API, EXPAND compatible. |
 | F1.2 | ADOPT iOS: Inicio B, apartado Nutrición, hoja rápida, administración, estados, retroactivo, grupos, cambios de pauta, archivo/restauración y vínculo nutricional. El vínculo puede dividirse por frontera transaccional real sin quitarlo del alcance F1. |
 | F1.3 | Historial y Explorar: datos individuales, calendario, cantidades y cobertura, período/A-B, integración con contrato existente, pruebas y rendimiento. |
-| Posterior (F1.4+) | Recordatorios configurables y stock/reposición; acceso antes/después de Entrenar; acciones nativas/Atajos y widgets (F2/F3); uso analítico en Intelligence (F5). |
+| Posterior (F1.4+) | Stock/reposición, acceso antes/después de Entrenar, acciones nativas/Atajos y widgets (F2/F3), y uso analítico en Intelligence (F5). Los recordatorios locales básicos de tomas con hora se adelantaron por decisión del PO del 25/12; ver actualización Mobile arriba. |
 
 No incluir intervalos personalizados, automatizaciones de consumo, avisos inteligentes, recomendaciones de dosis, inventario, rediseño integral de Progreso ni nuevas tabs principales en F1. Preservar compatibilidad de Web existente; no programar su adopción de Suplementos.
 
