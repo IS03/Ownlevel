@@ -565,12 +565,13 @@ describe('Home screen', () => {
     fireEvent.press(menu.getByText('Rápido'));
     fireEvent.press(menu.getByText('Alimento por cantidad'));
     expect(mockPush.mock.calls).toEqual([['/settings']]);
-    expect(mockNavigate.mock.calls).toEqual([
-      ['/(tabs)/progress'],
-      [{ pathname: '/(tabs)/nutrition', params: { add: 'manual' } }],
-      [{ pathname: '/(tabs)/nutrition', params: { quick: 'all' } }],
-      [{ pathname: '/(tabs)/nutrition', params: { add: 'food' } }],
+    expect(mockNavigate.mock.calls[0]).toEqual(['/(tabs)/progress']);
+    expect(mockNavigate.mock.calls.slice(1)).toEqual([
+      [{ pathname: '/(tabs)/nutrition', params: { add: 'manual', entry: expect.any(String) } }],
+      [{ pathname: '/(tabs)/nutrition', params: { quick: 'all', entry: expect.any(String) } }],
+      [{ pathname: '/(tabs)/nutrition', params: { add: 'food', entry: expect.any(String) } }],
     ]);
+    expect(new Set(mockNavigate.mock.calls.slice(1).map(([route]) => (route as { params: { entry: string } }).params.entry)).size).toBe(3);
   });
 
   it('a metric opens the quick sheet right here; Más opens Ajustes › Métricas; weight is not here', async () => {

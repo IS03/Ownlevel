@@ -20,6 +20,7 @@ import {
   usePullRefresh,
 } from '@/design-system';
 import { useNutritionConfiguration } from '@/nutrition/config-provider';
+import { newNutritionEntryRequest } from '@/nutrition/home-entry';
 import { haptics } from '@/platform/haptics';
 import { useNewSession } from '@/training/use-new-session';
 import { useSessionStarter } from '@/training/use-session-starter';
@@ -142,7 +143,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
     // Existing Nutrition flows, same as its "Agregar comida": a mano, rápido, alimento por cantidad.
     onMealEntry: (entry: HomeMealEntry) => {
       haptics.selection();
-      router.navigate({ pathname: '/(tabs)/nutrition', params: entry === 'quick' ? { quick: 'all' } : { add: entry } });
+      router.navigate({ pathname: '/(tabs)/nutrition', params: entry === 'quick' ? { quick: 'all', entry: newNutritionEntryRequest() } : { add: entry, entry: newNutritionEntryRequest() } });
     },
     onOpenHabit: (metricId: string) => {
       haptics.selection();
