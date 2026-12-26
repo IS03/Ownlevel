@@ -15,7 +15,7 @@ import { NutritionSwitchText } from './home-nutrition-switch';
 import { nutritionIndicatorStops } from '@/nutrition/indicator-gradient';
 
 /** Existing Nutrition flows reachable from the "+ Comida" menu. */
-export type HomeMealEntry = 'manual' | 'food' | 'quick' | 'plate';
+export type HomeMealEntry = 'search' | 'manual' | 'food' | 'quick' | 'plate';
 
 type DayNutrient = 'calories' | 'proteinG' | 'carbsG' | 'fatG';
 type DaySummary = Extract<Extract<HistoryDay['nutrition'], { status: 'ok' }>['data'], { dayState: 'recorded' }>['summary'];
@@ -111,7 +111,7 @@ export function HomeNutrition({
   return (
     <View style={gutter} testID={!nutrition && !failed ? 'home-nutrition-loading' : 'home-nutrition'}>
       <HomeSectionTitle title="Nutrición">
-        <HomeAddMenu onFood={() => onMealEntry('food')} onManual={() => onMealEntry('manual')} onPlate={() => onMealEntry('plate')} onQuick={() => onMealEntry('quick')} />
+        <HomeAddMenu onSearch={() => onMealEntry('search')} onFood={() => onMealEntry('food')} onManual={() => onMealEntry('manual')} onPlate={() => onMealEntry('plate')} onQuick={() => onMealEntry('quick')} />
       </HomeSectionTitle>
       <View style={{ marginTop: titleToContent - HEADER_SLACK }}>
         <LoadedFade loading={!nutrition && !failed} placeholder={(

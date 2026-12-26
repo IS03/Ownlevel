@@ -39,30 +39,27 @@ async function setup(pinnedIds: string[] = [], date = quickDate) {
   await plans.initialize();
   const quick = new QuickController({ options: readOptions, preview: async (s: QuickSelection) => ({ status: 'ok', data: quickPreview(s), meta }) as never, confirm, read: readDay }, store() as never, () => {});
   const foods = new FoodController({ list: readFoods, detail: async () => down as never, write: async () => down as never }, store() as never);
-  const methods = { onManual: jest.fn(), onQuick: jest.fn(), onFood: jest.fn(), onPlate: jest.fn() }, onManual = jest.fn();
+  const onManual = jest.fn();
   await quick.initialize(); await foods.initialize();
   function Harness() {
     const quickState = useSyncExternalStore(quick.subscribe, quick.getSnapshot), foodState = useSyncExternalStore(foods.subscribe, foods.getSnapshot), planState = useSyncExternalStore(plans.subscribe, plans.getSnapshot);
     const [search, setSearch] = useState<AddSearch | null>({ date, confirming: false, leaving: null });
     if (search?.confirming && !quickState.open) setSearch(null);
-    return <OwnlevelThemeProvider initialMode="light">{search ? <AddSearchSheet plans={{ controller: plans, state: planState }} search={search} onChange={setSearch} quick={{ controller: quick, state: quickState }} foods={{ controller: foods, state: foodState }} pinnedIds={pinnedIds} methods={methods} onManual={onManual} /> : null}</OwnlevelThemeProvider>;
+    return <OwnlevelThemeProvider initialMode="light">{search ? <AddSearchSheet plans={{ controller: plans, state: planState }} search={search} onChange={setSearch} quick={{ controller: quick, state: quickState }} foods={{ controller: foods, state: foodState }} pinnedIds={pinnedIds} onManual={onManual} /> : null}</OwnlevelThemeProvider>;
   }
   quick.prepare(); void foods.load();
   const view = render(<Harness />); await act(async () => {});
   const type = (text: string) => fireEvent.changeText(view.getByLabelText('Buscar comida o alimento'), text);
-  return { view, plans, quick, foods, methods, onManual, type };
+  return { view, plans, quick, foods, onManual, type };
 }
 
 describe('Hoja «Agregar» (#949)', () => {
   beforeEach(() => { readOptions.mockReset().mockResolvedValue(options()); readFoods.mockReset().mockResolvedValue(foodsOk()); confirm.mockReset(); readDay.mockReset().mockResolvedValue(down as never); });
 
-  it('empty shows the pinned meals and the four methods; a method opens only once the sheet is gone', async () => {
-    const { view, methods } = await setup([quickId]);
+  it('empty shows the pinned meals without duplicating the menu methods', async () => {
+    const { view } = await setup([quickId]);
     expect(view.getByTestId('add-search-pinned')).toBeTruthy(); expect(view.getByText('PASTA')).toBeTruthy();
-    for (const label of ['A mano', 'Rápido', 'Alimento por cantidad', 'Plato']) expect(view.getByText(label)).toBeTruthy();
-    fireEvent.press(view.getByText('Plato')); expect(methods.onPlate).not.toHaveBeenCalled();
-    act(() => { fireEvent(view.UNSAFE_getByType(Modal), 'dismiss'); });
-    expect(methods.onPlate).toHaveBeenCalledTimes(1); expect(view.queryByTestId('add-search')).toBeNull();
+    for (const label of ['A mano', 'Rápido', 'Alimento por cantidad', 'Plato']) expect(view.queryByText(label)).toBeNull();
   });
   it('typing mixes both types with their label and never reads again', async () => {
     readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: [{ ...quickOption(), name: 'Café con leche' }] } }));

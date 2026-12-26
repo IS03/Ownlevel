@@ -12,7 +12,6 @@ import { QuickEditor } from './quick-editor';
 import { nutritionToday } from './day-format';
 import type { PlanController, PlanState } from './plan-controller';
 import { planRange } from './plan-model';
-import type { NutritionAddMenuProps } from './add-menu.types';
 
 /** `confirming`: a result is open in its own confirmation. `leaving`: what opens once the sheet is gone (never sheet over sheet). */
 /** `planning`: the confirmation is on «Prever»; opened on a day ahead, nothing else fits. */
@@ -38,14 +37,14 @@ function ResultRow({ result, onOpen }: { result: AddResult; onOpen: (option: Qui
 
 /**
  * Nutrición 2.0, block 2 (#949) · What «Agregar comida» opens: one search over the saved meals and the foods, both read as
- * today and searched on the device. Empty, it is a shortcut to the pinned meals and the four methods. A result opens the
+ * today and searched on the device. Empty, it shows pinned meals. A result opens the
  * confirmation its type already has, inside this same native sheet, so going back keeps the text. Nothing is registered here.
  */
-export function AddSearchSheet({ search, onChange, quick, foods, pinnedIds, methods, onManual, plans }: {
+export function AddSearchSheet({ search, onChange, quick, foods, pinnedIds, onManual, plans }: {
   plans: { controller: PlanController; state: PlanState };
   search: AddSearch; onChange: (next: AddSearch | null) => void;
   quick: { controller: QuickController; state: QuickState }; foods: { controller: FoodController; state: FoodState };
-  pinnedIds: readonly string[]; methods: Required<NutritionAddMenuProps>;
+  pinnedIds: readonly string[];
   /** «Cargar a mano» with what was being searched as its title. */
   onManual: (title: string) => void;
 }) {
@@ -102,13 +101,7 @@ export function AddSearchSheet({ search, onChange, quick, foods, pinnedIds, meth
       </View> : null}
     </> : <>
       {pinned.length ? <View testID="add-search-pinned"><Heading level={2}>Fijadas</Heading>{pinned.map(result => <ResultRow key={result.key} result={result} onOpen={open} />)}</View> : null}
-      {/* The four methods register a meal: on a day ahead only a saved meal or a food can be planned. */}
-      {ahead ? <AppText muted>Buscá una comida guardada o un alimento.</AppText> : <View testID="add-search-methods">
-        <LinkRow label="A mano" onPress={() => leave(methods.onManual)} />
-        <LinkRow label="Rápido" onPress={() => leave(methods.onQuick)} />
-        <LinkRow label="Alimento por cantidad" onPress={() => leave(methods.onFood)} />
-        <LinkRow label="Plato" onPress={() => leave(methods.onPlate)} />
-      </View>}
+      {ahead ? <AppText muted>Buscá una comida guardada o un alimento.</AppText> : null}
     </>}
   </MealSheet>;
 

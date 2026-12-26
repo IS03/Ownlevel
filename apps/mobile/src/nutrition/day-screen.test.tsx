@@ -1045,25 +1045,25 @@ describe('Native Nutrition day', () => {
       expect(mockRequest).not.toHaveBeenCalled();
       view.unmount();
     });
-    it('food.log without saved opens «Agregar», back on today', async () => {
+    it('food.log without saved opens the five-method menu, then Buscar on today', async () => {
       mockParams = { date: '2026-09-28' };
       const view = render(element());
       await waitFor(() => expect(mockRead.mock.calls.some(([o]) => o.path === '/api/mobile/v1/nutrition/days/2026-09-28')).toBe(true));
       food();
+      await waitFor(() => expect(choices).toHaveBeenCalledTimes(1));
+      expect(choices.mock.calls[0]?.[0].options).toEqual(['Buscar', 'A mano', 'Rápido', 'Alimento por cantidad', 'Plato', 'Cancelar']);
+      act(() => { choices.mock.calls[0]?.[1](0); });
       const sheet = await view.findByTestId('add-search');
       await completed();
       expect(within(sheet).getByLabelText('Destino: Hoy')).toBeTruthy();
-      expect(choices).not.toHaveBeenCalled();
-      // «A mano» from there is a new meal for today, not for the day that was on screen, and waits for the sheet to leave.
-      fireEvent.press(within(sheet).getByText('A mano'));
-      expect(view.queryByLabelText('Calorías')).toBeNull();
-      act(() => { fireEvent(view.UNSAFE_getAllByType(Modal).find(m => m.props.testID === 'add-search-modal')!, 'dismiss'); });
-      expect(await view.findByLabelText('Calorías')).toBeTruthy();
+      expect(within(sheet).queryByText('A mano')).toBeNull();
       expect(mockRequest).not.toHaveBeenCalled();
     });
     it('food.log from a shortcut is consumed after closing its sheet and returning to Nutrition', async () => {
       const view = await ready();
       food();
+      await waitFor(() => expect(choices).toHaveBeenCalledTimes(1));
+      act(() => { choices.mock.calls[0]?.[1](0); });
       const sheet = await view.findByTestId('add-search');
       await completed();
       fireEvent.press(within(sheet).getByRole('button', { name: 'Cerrar Agregar' }));
@@ -1071,6 +1071,7 @@ describe('Native Nutrition day', () => {
       view.unmount();
       const returned = await ready();
       expect(returned.queryByTestId('add-search')).toBeNull();
+      expect(choices).toHaveBeenCalledTimes(1);
       returned.unmount();
     });
     it('food.log with saved routes to the quick list with that meal', async () => {

@@ -1,2 +1,2 @@
-/** The four ways of adding. `onSearch` is what a tap on «Agregar comida» does; the methods stay on its native menu (D1, #479). */
-export type NutritionAddMenuProps = { onManual?: () => void; onQuick?: () => void; onFood?: () => void; onPlate?: () => void };
+/** The five entries in the shared menu; Buscar opens the existing search sheet. */
+export type NutritionAddMenuProps = { onSearch?: () => void; onManual?: () => void; onQuick?: () => void; onFood?: () => void; onPlate?: () => void };
