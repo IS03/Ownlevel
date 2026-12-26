@@ -173,6 +173,10 @@ export function NoticesSettingsScreen({ categories = reminderCategories, now = D
             setting={preferences.reminders[mealReminderId(moment)] ?? defaultMealReminder(moment, bands)} onChange={set(mealReminderId(moment))}
             {...reminderProps} testID={`reminder-${mealReminderId(moment)}`} schedule="Todos los días" />)}
         </> : <AppText muted>{unavailable}</AppText>) : null}
+        {showReminders ? group('supplements', 'Suplementos', summary('supplements'), writable ?
+          <Toggle title="Suplementos" detail="Avisos de las tomas con hora que activaste en cada suplemento."
+            value={preferences.supplementRemindersEnabled} onChange={supplementRemindersEnabled => update({ supplementRemindersEnabled })} />
+          : <AppText muted>{unavailable}</AppText>) : null}
         {group('training', 'Entrenamiento', showReminders ? summary('training') : 'Avisos de descanso', <>
           <View style={styles.summary}>
             <AppText variant="headline" accessibilityRole="header">Durante el entreno</AppText>

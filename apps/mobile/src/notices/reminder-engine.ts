@@ -6,6 +6,8 @@ import { trainingRemindersCategory, type TrainingStatus } from './training-remin
 import { bodyRemindersCategory } from './body-reminders';
 import { weeklyReminderCategory } from './weekly-reminder';
 import { muscleRemindersCategory } from './muscle-reminders';
+import { supplementRemindersCategory } from './supplement-reminders';
+import type { SupplementState } from '@/supplements/controller';
 
 /**
  * #639 · Local reminders. This iPhone schedules them (no push on a personal signing team) and takes back any it learns is
@@ -21,14 +23,14 @@ export type PlannedReminder = {
   /** Stable per category and moment (e.g. «close-day.2026-11-25»): the same reminder is never scheduled twice. */
   id: string;
   at: number;
-  /** Neutral: never a name, a weight or a meal on the Lock Screen. */
+  /** Category copy for the Lock Screen; supplement alerts explicitly name the opted-in supplement and moment. */
   title: string;
   body?: string;
   /** Where tapping it opens (an app path, e.g. «/nutrition»). */
   path: string;
 };
 /** `todayStatus`: today's day closed or not, from the last confirmed reading of it (null: not known). */
-export type ReminderContext = { preferences: NoticePreferences; now: number; today: string; todayStatus?: DayStatus | null; training?: TrainingStatus | null };
+export type ReminderContext = { preferences: NoticePreferences; now: number; today: string; todayStatus?: DayStatus | null; training?: TrainingStatus | null; supplements?: SupplementState | null };
 export type ReminderCategory = { id: string; plan: (context: ReminderContext) => PlannedReminder[] };
 
 /** The reminders to have scheduled now: the categories' plans, within the horizon, unpaused, soonest first. */
@@ -99,4 +101,4 @@ export function createReminderSync(resolve: () => ReminderNotifications | null =
 }
 export const syncReminders = createReminderSync();
 /** Every category added so far (#639, step 6 adds them one by one). */
-export const reminderCategories: ReminderCategory[] = [closeDayCategory, mealRemindersCategory, trainingRemindersCategory, bodyRemindersCategory, weeklyReminderCategory, muscleRemindersCategory];
+export const reminderCategories: ReminderCategory[] = [closeDayCategory, mealRemindersCategory, trainingRemindersCategory, bodyRemindersCategory, weeklyReminderCategory, muscleRemindersCategory, supplementRemindersCategory];

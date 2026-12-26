@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { useEffect, useState, useSyncExternalStore, type PropsWithChildren } from 'react';
 import { AppState, Platform } from 'react-native';
 import { useMobileAuth } from '@/auth';
 import { homeDay } from '@/home/home-day';
@@ -15,6 +15,9 @@ import { muscleFacts } from './muscle-reminders';
 import { observeHistoryExercises } from '@/api/training-history';
 import { currentMealMomentBands } from '@/nutrition/moment-bands-store';
 import { planReminders, REMINDER_PREFIX, reminderCategories, syncReminders, type ReminderCategory } from './reminder-engine';
+import { getSupplementReminderState, subscribeSupplementReminderState } from '@/supplements/reminder-state';
+import { integrationStore } from '@/integrations/store';
+import { isDate, isUuid } from '@/api/supplements';
 
 type Response = { notification: { request: { identifier: string; content: { data?: Record<string, unknown> | null } } } };
 function listenResponses(listener: (response: Response) => void): (() => void) | null {
@@ -37,6 +40,7 @@ export function NoticesLifetime({ children, categories = reminderCategories, syn
   const { session } = useMobileAuth();
   const owner = session?.user.id ?? null;
   const { preferences, ready } = useNoticePreferences(owner);
+  const supplements = useSyncExternalStore(subscribeSupplementReminderState, () => getSupplementReminderState(owner), () => null);
   const router = useRouter();
   // Today's day as the last confirmed reading saw it (also right after a save: the day is read again), per account.
   const [status, setStatus] = useState<{ owner: string; value: DayStatus } | null>(null);
@@ -64,11 +68,11 @@ export function NoticesLifetime({ children, categories = reminderCategories, syn
   }, [owner]);
   useEffect(() => {
     if (!owner || !ready) return;
-    const apply = () => { void sync(planReminders(categories, { preferences, now: Date.now(), today: homeDay().today, todayStatus, training })); };
+    const apply = () => { void sync(planReminders(categories, { preferences, now: Date.now(), today: homeDay().today, todayStatus, training, supplements })); };
     apply();
     const subscription = AppState.addEventListener('change', state => { if (state === 'active') apply(); });
     return () => subscription.remove();
-  }, [categories, owner, preferences, ready, sync, todayStatus, training]);
+  }, [categories, owner, preferences, ready, sync, todayStatus, training, supplements]);
   // No account, no reminders: what the previous one scheduled never reaches the next.
   useEffect(() => () => { void sync([]); }, [owner, sync]);
   useEffect(() => {
@@ -76,7 +80,13 @@ export function NoticesLifetime({ children, categories = reminderCategories, syn
     return listenResponses(response => {
       const { identifier, content } = response.notification.request;
       const path = content.data?.path;
-      if (identifier.startsWith(REMINDER_PREFIX) && typeof path === 'string' && path.startsWith('/')) router.push(path as never);
+      if (!identifier.startsWith(REMINDER_PREFIX) || typeof path !== 'string' || !path.startsWith('/')) return;
+      const supplement = /^\/nutrition\?reminderSupplement=([0-9a-f-]{36})&reminderDate=(\d{4}-\d{2}-\d{2})$/.exec(path);
+      if (path.startsWith('/nutrition?reminderSupplement=')) {
+        if (!supplement || !isUuid(supplement[1]) || !isDate(supplement[2])) return;
+        integrationStore.receive('supplement.log', { supplement: supplement[1], date: supplement[2] });
+        router.push('/(tabs)/nutrition' as never);
+      } else router.push(path as never);
     }) ?? undefined;
   }, [owner, router]);
   return <>{children}</>;

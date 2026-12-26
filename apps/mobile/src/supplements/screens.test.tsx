@@ -12,6 +12,9 @@ const mockPush = jest.fn();
 const mockReplace = jest.fn();
 const mockBack = jest.fn();
 const mockDismissTo = jest.fn();
+const mockSetSupplementAlert = jest.fn();
+const mockRequestPermission = jest.fn();
+let mockSupplementAlerts: Record<string, boolean> = {};
 let mockParams: Record<string, string> = {};
 let mockState: SupplementState;
 const mockController = { submit: jest.fn(), recover: jest.fn(), load: jest.fn(), refresh: jest.fn(), dismissNotice: jest.fn() };
@@ -21,6 +24,9 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: null }) }));
 jest.mock('./provider', () => ({ useSupplements: () => ({ controller: mockController, state: mockState }) }));
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
+jest.mock('@/notices/notice-preferences', () => ({ useNoticePreferences: () => ({ ready: true, preferences: { supplementAlerts: mockSupplementAlerts }, store: { setSupplementAlert: mockSetSupplementAlert } }) }));
+jest.mock('@/training/session-rest-alert-option', () => ({ useRestAlertPermission: () => ({ request: mockRequestPermission }) }));
 // ExpoUI's native menu renders outside the RN test tree. Expose its choices here so controller paths remain testable.
 jest.mock('./choice-menu', () => {
   const { View, Text, Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -47,7 +53,7 @@ const show = (ui: React.ReactElement) => render(<OwnlevelThemeProvider initialMo
 const second = { ...supplement, id: secondId, name: 'Zinc', sortOrder: 1 };
 const archivedOne = { ...supplement, id: '52200000-0000-4000-8000-000000000003', name: 'Vieja', archivedAt: '2026-12-10T00:00:00Z' };
 
-beforeEach(() => { jest.clearAllMocks(); mockParams = { id: supplementId }; mockState = ready(); });
+beforeEach(() => { jest.clearAllMocks(); mockParams = { id: supplementId }; mockState = ready(); mockSupplementAlerts = {}; });
 
 describe('Mis suplementos', () => {
   it('shows loading, then unavailable with retry: never the empty state', () => {
@@ -235,6 +241,18 @@ describe('grilla de íconos (#801)', () => {
 });
 
 describe('Detalle', () => {
+  it('Avisarme is local, off by default, and asks permission only on the first opt-in', () => {
+    const view = show(<SupplementDetailScreen />);
+    const toggle = view.getByLabelText('Avisarme');
+    expect(toggle.props.value).toBe(false);
+    fireEvent(toggle, 'valueChange', true);
+    expect(mockSetSupplementAlert).toHaveBeenCalledWith(supplementId, true);
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+    mockSupplementAlerts = { [secondId]: true };
+    view.rerender(<OwnlevelThemeProvider initialMode="light"><SupplementDetailScreen /></OwnlevelThemeProvider>);
+    fireEvent(view.getByLabelText('Avisarme'), 'valueChange', true);
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+  });
   it('shows the schedule and archives with the revision the user saw', () => {
     const view = show(<SupplementDetailScreen />);
     expect(view.getByText('Magnesio')).toBeTruthy();
