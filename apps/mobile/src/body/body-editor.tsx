@@ -3,12 +3,12 @@ import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, Scr
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput, SheetWithConfirm } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput, SheetWithConfirm } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
 import { MeasurementFields } from './body-measurement-form';
-import { formatBodyDate, formatCm, formatKg, measurementBadges, validateMeasurementDraft } from './body-model';
+import { formatBodyDate, formatCm, formatKg, measurementBadges } from './body-model';
 import type { MeasurementEditor, WeightEditor } from './body-storage';
 import { WEIGHT_REFERENCE_TEXT, weightFieldWidth, type MeasuredReference } from './weight-field-width';
 
@@ -161,7 +161,7 @@ function LongSheetBody({ header, children, scrollRef }: { scrollRef: RefObject<S
   const dismiss = useAppSheetDismiss(), insets = useSafeAreaInsets();
   return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={styles.shrink}>
     <View style={styles.pageHeader}>{header(() => dismiss())}</View>
-    <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.shrink} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + spacing.md }]}
+    <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.shrink} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + sizes.touchTarget + spacing.xl }]}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="body-editor">{children}</ScrollView>
   </KeyboardAvoidingView>;
 }
@@ -175,45 +175,22 @@ export function MeasurementEditorSheet({ editor, state, controller, initialField
   const legacy = baseline ? (['armCm', 'thighCm'] as const).filter(f => baseline[f] !== null) : [];
   const today = state.read.overview?.today ?? '';
   const scrollRef = useRef<ScrollView>(null);
-  const [reviewDraft, setReviewDraft] = useState<MeasurementEditor['draft'] | null>(null);
-  const [validation, setValidation] = useState<{ draft: MeasurementEditor['draft']; errors: Record<string, string> } | null>(null);
   const [details, setDetails] = useState(!!editor.draft.condition || !!editor.draft.notes);
-  const reviewing = reviewDraft === editor.draft && Object.keys(state.errors).length === 0;
-  const errors = { ...state.errors, ...(validation?.draft === editor.draft ? validation.errors : {}) };
-  const parsed = validateMeasurementDraft(editor.draft, today, legacy.length > 0);
-  const review = () => {
-    if ('errors' in parsed) { setValidation({ draft: editor.draft, errors: parsed.errors }); return; }
-    Keyboard.dismiss();
-    setReviewDraft(editor.draft);
-  };
-  const saveLabel = reviewing ? suspect ? 'Guardar y verificar' : 'Guardar' : 'Revisar medidas';
-  return <LongSheet scrollRef={scrollRef} state={state} controller={controller} testID="body-measurement-sheet" header={close => <Header title={reviewing ? 'Revisar medición' : baseline ? 'Editar medición' : 'Registrar medidas'}
-    subtitle={reviewing ? 'Se guardará un solo registro' : 'Completá solo lo que mediste'} close={{ onPress: close, disabled: busy || !!state.intent }}
-    save={{ label: saveLabel, onPress: reviewing ? () => void controller.saveMeasurement() : review, disabled: !editable || (!baseline && !BODY_MEASUREMENT_FIELDS.some(field => editor.draft[field].trim())) || (!!baseline && !suspect && !controller.dirty()), pending: busy, animate: true }} />}>
+  const hasMeasurement = BODY_MEASUREMENT_FIELDS.some(field => editor.draft[field].trim()) || legacy.length > 0;
+  return <LongSheet scrollRef={scrollRef} state={state} controller={controller} testID="body-measurement-sheet" header={close => <Header title={baseline ? 'Editar medición' : 'Registrar medidas'}
+    subtitle="Completá solo lo que mediste" close={{ onPress: close, disabled: busy || !!state.intent }}
+    save={{ label: suspect ? 'Guardar y verificar' : 'Guardar', onPress: () => { Keyboard.dismiss(); void controller.saveMeasurement(); }, disabled: !editable || !hasMeasurement || (!!baseline && !suspect && !controller.dirty()), pending: busy, animate: true }} />}>
     {baseline ? measurementBadges(baseline).map(badge => <AppText key={badge.text} variant="footnote" style={{ color: badge.tone === 'warning' ? colors.text : colors.textMuted }}>{badge.text}</AppText>) : null}
     {suspect ? <AppText muted variant="footnote">Al guardar la corrección, la medición se marca como verificada y vuelve a contar en el análisis.</AppText> : null}
-    {reviewing && 'fields' in parsed ? <View style={styles.review} testID="body-measurement-review">
-      <AppText numeric variant="headline">{formatBodyDate(parsed.fields.measuredOn)}</AppText>
-      {BODY_MEASUREMENT_FIELDS.filter(field => parsed.fields[field] !== null || baseline?.[field] != null).map(field => <View key={field} style={styles.reviewRow}>
-        <AppText>{BODY_MEASUREMENT_LABELS[field]}</AppText>
-        <AppText numeric variant="headline">{parsed.fields[field] === null ? 'Se quitará este valor' : formatCm(parsed.fields[field])}</AppText>
-      </View>)}
-      {parsed.fields.condition ? <AppText muted>Condición: {parsed.fields.condition}</AppText> : null}
-      {parsed.fields.notes ? <AppText muted>Notas: {parsed.fields.notes}</AppText> : null}
-      <AppText muted variant="footnote">Las medidas que dejaste vacías no se completan con valores anteriores.</AppText>
-      <Button label="Volver a editar" variant="secondary" disabled={!editable} onPress={() => setReviewDraft(null)} />
-    </View> : <>
-      <BodyDateField value={editor.draft.date} today={today} editable={editable} onChange={v => controller.change('date', v)} error={errors.date} compactLabel />
-      <MeasurementFields scrollRef={scrollRef} initialField={initialField} editor={editor} state={{ ...state, errors }} controller={controller} editable={editable} />
+      <BodyDateField value={editor.draft.date} today={today} editable={editable} onChange={v => controller.change('date', v)} error={state.errors.date} compactLabel />
+      <MeasurementFields scrollRef={scrollRef} initialField={initialField} editor={editor} state={state} controller={controller} editable={editable} />
       <LinkRow kind="disclosure" expanded={details} label={details ? 'Ocultar condición y notas' : 'Agregar condición o notas'} onPress={() => setDetails(v => !v)} />
-      {details || errors.condition || errors.notes ? <FormGroup>
-        <FieldRow wide label="Condición" value={editor.draft.condition} onChangeText={v => controller.change('condition', v)} error={errors.condition}
+      {details || state.errors.condition || state.errors.notes ? <FormGroup>
+        <FieldRow wide label="Condición" value={editor.draft.condition} onChangeText={v => controller.change('condition', v)} error={state.errors.condition}
           disabled={!editable} placeholder="Ej.: en ayunas" autoCorrect={false} />
-        <FieldRow label="Notas" value={editor.draft.notes} onChangeText={v => controller.change('notes', v)} error={errors.notes}
+        <FieldRow label="Notas" value={editor.draft.notes} onChangeText={v => controller.change('notes', v)} error={state.errors.notes}
           disabled={!editable} placeholder="Opcional" multiline autoCorrect={false} />
       </FormGroup> : null}
-      {validation?.draft === editor.draft && errors.form ? <AppText accessibilityRole="alert" variant="footnote">{errors.form}</AppText> : null}
-    </>}
     {legacy.length ? <AppText muted variant="footnote">
       {legacy.map(f => `${BODY_MEASUREMENT_LABELS[f]} (histórico): ${formatCm(baseline![f])}`).join(' · ')} · se conserva al guardar.
     </AppText> : null}
@@ -223,8 +200,6 @@ export function MeasurementEditorSheet({ editor, state, controller, initialField
 }
 
 const styles = StyleSheet.create({
-  review: { gap: spacing.lg },
-  reviewRow: { gap: spacing.xs },
   shrink: { flexShrink: 1 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
   pageHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },

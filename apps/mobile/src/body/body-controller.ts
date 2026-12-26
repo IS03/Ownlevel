@@ -1,7 +1,5 @@
 import { isDeniedResult, type MobileApiDeniedResult, type MobileApiReadResult, type MobileApiRequestResult } from '@/api/results';
-import type {
-  BodyDay, BodyMeasurement, BodyMeasurementIntent, BodyMeasurementReceipt, BodyOverview, BodyPage, BodyWeightEntry, BodyWeightIntent, BodyWeightReceipt,
-} from '@/api/body';
+import { BODY_MEASUREMENT_FIELDS, type BodyDay, type BodyMeasurement, type BodyMeasurementIntent, type BodyMeasurementReceipt, type BodyOverview, type BodyPage, type BodyWeightEntry, type BodyWeightIntent, type BodyWeightReceipt } from '@/api/body';
 import { parseInputNutritionDate, shiftNutritionDate } from '@/nutrition/day-format';
 import {
   formatKg, measurementDraft, mergeByKey, validateMeasurementDraft, validateWeightDraft, weightAt, weightDraft,
@@ -32,13 +30,14 @@ export type BodyState = {
   read: BodyRead;
   phase: 'loading' | 'idle' | 'pending' | 'reconciling' | 'uncertain' | 'confirmed' | 'conflict' | 'blocked';
   editor: BodyEditor | null; intent: StoredBodyIntent | null; message: string | null; errors: Record<string, string>; notice: string | null;
+  measurementUndo: { previous: BodyMeasurement | null; current: BodyMeasurement } | null;
 };
 const emptyRead: BodyRead = { status: 'loading', overview: null, refreshing: false, stale: false, weights: [], weightsCursor: null,
   measurements: [], measurementsCursor: null, loadingMore: null, moreError: false };
 const sameDraft = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
 
 export class BodyController {
-  private state: BodyState = { read: emptyRead, phase: 'loading', editor: null, intent: null, message: null, errors: {}, notice: null };
+  private state: BodyState = { read: emptyRead, phase: 'loading', editor: null, intent: null, message: null, errors: {}, notice: null, measurementUndo: null };
   private busy = false; private disposed = false; private generation = 0; private listeners = new Set<() => void>();
   private selectedDate: string | null = null;
   constructor(private api: BodyApi, private repository: BodyIntentRepository,
@@ -57,7 +56,7 @@ export class BodyController {
     const read: BodyRead = { ...emptyRead, status: 'denied', deniedBy: result };
     const { phase, intent } = this.state;
     if (intent || this.busy || phase === 'loading' || phase === 'blocked') this.update({ read });
-    else this.update({ read, phase: 'idle', editor: null, errors: {}, message: null, notice: null });
+    else this.update({ read, phase: 'idle', editor: null, errors: {}, message: null, notice: null, measurementUndo: null });
   }
   dispose() { this.disposed = true; this.generation++; this.listeners.clear(); }
   setDate(date: string | null) { if (this.selectedDate !== date) { this.selectedDate = date; void this.load(); } }
@@ -133,13 +132,13 @@ export class BodyController {
     const today = this.state.read.overview?.today;
     if (!this.canEdit() || this.state.editor || !today) return;
     this.update({ editor: entry ? { kind: 'weight', mode: 'edit', baseline: entry.weightKg, draft: weightDraft(entry.date, entry.weightKg) }
-      : { kind: 'weight', mode: 'create', baseline: null, draft: weightDraft(date ?? today, null) }, errors: {}, message: null, notice: null });
+      : { kind: 'weight', mode: 'create', baseline: null, draft: weightDraft(date ?? today, null) }, errors: {}, message: null, notice: null, measurementUndo: null });
   }
   openMeasurement(measurement?: BodyMeasurement, date?: string) {
     const today = this.state.read.overview?.today;
     if (!this.canEdit() || this.state.editor || !today) return;
     this.update({ editor: { kind: 'measurement', mode: measurement ? 'edit' : 'create', baseline: measurement ?? null, draft: measurementDraft(measurement ?? null, date ?? today) },
-      errors: {}, message: null, notice: null });
+      errors: {}, message: null, notice: null, measurementUndo: null });
   }
   change(key: string, value: string) {
     const editor = this.state.editor;
@@ -227,6 +226,20 @@ export class BodyController {
       intent: { operation: 'delete', measurementId: editor.baseline.id, expectedUpdatedAt: editor.baseline.updatedAt, fields: null, idempotencyKey: this.key() } });
   }
 
+  /** Reverses only the last confirmed save, against its receipt version. A newer server write will conflict normally. */
+  async undoMeasurement() {
+    const undo = this.state.measurementUndo;
+    if (!undo || !this.canEdit() || this.state.editor) return;
+    const editor: MeasurementEditor = { kind: 'measurement', mode: 'edit', baseline: undo.current,
+      draft: measurementDraft(undo.previous ?? undo.current, undo.current.measuredOn) };
+    const fields = undo.previous ? { measuredOn: undo.previous.measuredOn, condition: undo.previous.condition, notes: undo.previous.notes,
+      ...Object.fromEntries(BODY_MEASUREMENT_FIELDS.map(field => [field, undo.previous![field]])) } as NonNullable<BodyMeasurementIntent['fields']> : null;
+    this.update({ measurementUndo: null, notice: null });
+    await this.submit({ version: 1, kind: 'measurement', editor, undo: true,
+      ...(undo.previous?.qualityStatus === 'suspect' ? { undoWasSuspect: true as const } : {}), intent: { operation: fields ? 'update' : 'delete',
+      measurementId: undo.current.id, expectedUpdatedAt: undo.current.updatedAt, fields, idempotencyKey: this.key() } });
+  }
+
   private async submit(stored: StoredBodyIntent) {
     if (this.disposed || this.busy) return;
     this.busy = true; this.update({ phase: 'pending', message: null, errors: {} });
@@ -265,7 +278,8 @@ export class BodyController {
     if (result.status === 'conflict' || result.status === 'validation' || result.status === 'not_found') {
       // Definitive outcome: nothing was applied. Keep the draft; refresh server truth.
       await this.repository.clear(stored.intent.idempotencyKey);
-      this.update({ intent: null, phase: result.status === 'validation' ? 'idle' : 'conflict', message: result.message });
+      this.update({ intent: null, editor: stored.kind === 'measurement' && stored.undo ? stored.editor : this.state.editor,
+        phase: result.status === 'validation' ? 'idle' : 'conflict', message: result.message });
       await this.load();
       return;
     }
@@ -277,7 +291,12 @@ export class BodyController {
     if (this.disposed) return;
     if (!fresh) { this.update({ phase: 'confirmed', message: 'Guardado confirmado. Falta actualizar la lectura; no vuelvas a enviarlo.' }); return; }
     await this.repository.clear(stored.intent.idempotencyKey);
-    this.update({ phase: 'idle', intent: null, editor: null, errors: {}, message: null, notice: successNotice(stored) });
+    const undo = stored.kind === 'measurement' && !stored.undo && stored.intent.operation !== 'delete' && stored.receipt?.measurement
+      ? { previous: stored.editor.baseline, current: stored.receipt.measurement } : null;
+    this.update({ phase: 'idle', intent: null, editor: null, errors: {}, message: null,
+      notice: stored.kind === 'measurement' && stored.undo
+        ? stored.undoWasSuspect ? 'Valores anteriores restaurados. La verificación se conserva.' : 'Medición deshecha.'
+        : successNotice(stored), measurementUndo: undo });
     if (this.selectedDate && this.state.read.day?.date !== this.selectedDate) await this.load();
   }
   /** After a conflict the draft stays; the user rebases it on server truth explicitly. */
@@ -304,7 +323,7 @@ export class BodyController {
     this.update({ phase: 'idle', editor: next, message: editor.baseline && !current
       ? 'Esa medición ya no existe. Si guardás, se registra como nueva.' : 'Revisá tu borrador frente a los valores actuales antes de guardar de nuevo.' });
   }
-  dismissNotice() { this.update({ notice: null }); }
+  dismissNotice() { this.update({ notice: null, measurementUndo: null }); }
 }
 
 function parseDateFromDraft(editor: WeightEditor): string | undefined {

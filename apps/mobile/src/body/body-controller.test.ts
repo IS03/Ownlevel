@@ -118,6 +118,57 @@ describe('Body controller — weight', () => {
 });
 
 describe('Body controller — measurements and reads', () => {
+  it('undoes a new measurement with the confirmed receipt version and a new durable key', async () => {
+    const { controller, api, storage } = await setup(fakeApi(overview({ measurements: { items: [], nextBefore: null } })));
+    const saved = measurement({ waistCm: 81 });
+    api.measurement.mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'create', measurementId: saved.id, measurement: saved }))
+      .mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'delete', measurementId: saved.id, measurement: null }));
+    controller.openMeasurement(); controller.change('waistCm', '81');
+    await controller.saveMeasurement();
+    expect(controller.getSnapshot().measurementUndo?.current).toEqual(saved);
+    await controller.undoMeasurement();
+    expect(api.measurement).toHaveBeenCalledTimes(2);
+    expect(api.measurement.mock.calls[1][0]).toMatchObject({ operation: 'delete', measurementId: saved.id,
+      expectedUpdatedAt: saved.updatedAt, fields: null, idempotencyKey: 'body:2' });
+    expect(controller.getSnapshot()).toMatchObject({ phase: 'idle', notice: 'Medición deshecha.', measurementUndo: null });
+    expect(storage.store.size).toBe(0);
+  });
+  it('undoes an edit by restoring the previous fields with CAS, then offers no recursive undo', async () => {
+    const before = measurement({ waistCm: 80, condition: 'antes' });
+    const after = { ...before, waistCm: 81, updatedAt: '2026-10-04T10:00:00.000Z' };
+    const { controller, api } = await setup(fakeApi(overview({ measurements: { items: [before], nextBefore: null } })));
+    api.measurement.mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'update', measurementId: before.id, measurement: after }))
+      .mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'update', measurementId: before.id, measurement: before }));
+    controller.openMeasurement(before); controller.change('waistCm', '81');
+    await controller.saveMeasurement(); await controller.undoMeasurement();
+    expect(api.measurement.mock.calls[1][0]).toMatchObject({ operation: 'update', measurementId: before.id,
+      expectedUpdatedAt: after.updatedAt, fields: expect.objectContaining({ waistCm: 80, condition: 'antes' }) });
+    expect(controller.getSnapshot()).toMatchObject({ notice: 'Medición deshecha.', measurementUndo: null });
+  });
+  it('states that undo of a suspect correction cannot restore the server verification mark', async () => {
+    const before = measurement({ qualityStatus: 'suspect', qualityNote: 'Revisar', waistCm: 80 });
+    const verified = { ...before, qualityStatus: 'verified' as const, qualityNote: null, waistCm: 81,
+      updatedAt: '2026-10-04T10:00:00.000Z' };
+    const { controller, api } = await setup(fakeApi(overview({ measurements: { items: [before], nextBefore: null } })));
+    api.measurement.mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'update', measurementId: before.id, measurement: verified }))
+      .mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'update', measurementId: before.id, measurement: { ...verified, waistCm: 80 } }));
+    controller.openMeasurement(before); controller.change('waistCm', '81');
+    await controller.saveMeasurement(); await controller.undoMeasurement();
+    expect(controller.getSnapshot().notice).toBe('Valores anteriores restaurados. La verificación se conserva.');
+  });
+  it('keeps the restoration draft when an undo conflicts with a newer measurement', async () => {
+    const saved = measurement({ waistCm: 81 });
+    const { controller, api } = await setup(fakeApi(overview({ measurements: { items: [], nextBefore: null } })));
+    api.measurement.mockResolvedValueOnce(ok({ status: 'confirmed', operation: 'create', measurementId: saved.id, measurement: saved }))
+      .mockResolvedValueOnce(conflict('MEASUREMENT_CHANGED', 'La medición cambió desde que la guardaste.'));
+    controller.openMeasurement(); controller.change('waistCm', '81'); await controller.saveMeasurement();
+    api.overview.mockResolvedValue(ok(overview({ measurements: { items: [saved], nextBefore: null } })));
+    await controller.undoMeasurement();
+    expect(controller.getSnapshot()).toMatchObject({ phase: 'conflict', measurementUndo: null,
+      editor: { kind: 'measurement', baseline: saved, draft: { waistCm: '81' } }, message: 'La medición cambió desde que la guardaste.' });
+    controller.reviewTruth();
+    expect(controller.getSnapshot()).toMatchObject({ phase: 'idle', editor: { draft: { waistCm: '81' } } });
+  });
   it('blocks a known date collision locally and sends update with CAS; a suspect correction verifies it', async () => {
     const suspect = measurement({ id: MID, qualityStatus: 'suspect', qualityNote: 'Revisar', imported: true, importSource: 'sheet', armCm: 33 });
     const other = measurement({ id: '51000000-0000-4000-8000-000000000002', measuredOn: '2026-09-01' });
