@@ -4,7 +4,7 @@ Lista viva de lo que sacamos de una pantalla para llevarlo a otra, y de los camb
 
 ## QA de Diario · navegación y sesión activa (28/12/2026)
 
-Implementado en [PR #992](https://github.com/IS03/Ownlevel/pull/992), pendiente de revisión y QA física.
+Integrado en `main` por [PR #992](https://github.com/IS03/Ownlevel/pull/992) (`bd3aab4f`). Los seis issues de implementación están cerrados; queda la QA física.
 
 - [x] [#986](https://github.com/IS03/Ownlevel/issues/986): acceso a sesión activa en el accesorio nativo de la barra; conserva la ruta de retorno.
 - [x] [#987](https://github.com/IS03/Ownlevel/issues/987): degradado inferior a la altura común, independiente de Descanso.
