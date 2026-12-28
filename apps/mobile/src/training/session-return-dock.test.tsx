@@ -202,22 +202,22 @@ describe('global session return dock', () => {
     act(() => { show(); }); expect(view.queryByTestId('session-return-dock')).toBeNull();
     act(() => { hide(); }); expect(view.getByTestId('session-return-dock')).toBeTruthy(); view.controller.dispose();
   });
-  it('keeps four native sections, opens the existing session and hides the expired native accessory', async () => {
+  it('keeps four native sections and attaches return and rest to the same UIKit accessory', async () => {
     jest.useFakeTimers(); AppState.currentState = 'active';
     const view = setup(true);
     await act(async () => { await view.getStore().refresh(); await view.controller.refresh(); });
     for (const tab of ['home', 'train', 'nutrition', 'progress']) expect(view.getByTestId(`native-tab-${tab}`)).toBeTruthy();
     expect(view.queryByTestId('session-return-dock')).toBeNull();
     expect(mockRedirect).not.toHaveBeenCalled();
-    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
-    // Outside the workout there is a fifth, detached tab; inside it there are four.
-    expect(view.getByTestId('native-tab-active-workout')).toBeTruthy();
-    mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen());
+    expect(view.getByTestId('native-bottom-accessory')).toBeTruthy();
     expect(view.queryByTestId('native-tab-active-workout')).toBeNull();
+    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
+    mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen());
+    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
     mockPath = '/train/routines'; view.rerender(view.screen()); // leaving it, from anywhere, brings the tab back
-    expect(view.getByTestId('native-tab-active-workout')).toBeTruthy();
+    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
     mockPath = '/home'; view.rerender(view.screen());
-    fireEvent.press(view.getByTestId('native-tab-active-workout'));
+    fireEvent.press(view.getByTestId('session-return-accessory'));
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/train/session/[id]', params: { id: SESSION_ID } });
     mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen()); mockPath = '/home'; view.rerender(view.screen());
     let detach!: () => void;
@@ -228,11 +228,11 @@ describe('global session return dock', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(2);
     mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen()); mockPath = '/home'; view.rerender(view.screen());
     act(() => { jest.advanceTimersByTime(120_000); });
-    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
-    expect(view.getByTestId('native-tab-active-workout')).toBeTruthy();
+    expect(view.queryByTestId('session-rest-accessory')).toBeNull();
+    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
     expect(mockTrigger.mock.calls).toEqual([['restEnd']]);
     act(() => { view.controller.skipRest(); });
-    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
+    expect(view.getByTestId('native-bottom-accessory')).toBeTruthy();
     detach(); view.controller.dispose();
   });
   it('reads presence once across five quick route changes, and revalidates after a settled write', async () => {
@@ -299,7 +299,7 @@ describe('global session return dock', () => {
     const view = setup(true);
     await waitFor(() => expect(mockRead).toHaveBeenCalled());
     await act(async () => { await view.getStore().refresh(); });
-    expect(view.queryByTestId('native-tab-active-workout')).toBeNull();
+    expect(view.queryByTestId('session-return-accessory')).toBeNull();
     expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
     for (const tab of ['home', 'train', 'nutrition', 'progress']) expect(view.getByTestId(`native-tab-${tab}`)).toBeTruthy();
     view.controller.dispose();
