@@ -29,11 +29,11 @@ function daySummary(today: HomeResource<HistoryDay>, date: string): DaySummary |
 /** No meal of the day carries this nutrient: its total is a sum of nothing, not a real zero. */
 const isUnknown = (summary: DaySummary | null, key: DayNutrient) => !!summary && summary.entryCount > 0 && summary[key].missingCount >= summary.entryCount;
 
-/** Grams from today's exact-date read: null when nothing is logged, unknown or not read ("—"); undefined while loading. */
+/** Grams from today's exact-date read: null when unknown or not read ("—"); undefined while loading. */
 function dayNutrient(today: HomeResource<HistoryDay>, date: string, key: DayNutrient): number | null | undefined {
   if (today.status === 'loading' && !today.data) return undefined;
   const summary = daySummary(today, date);
-  return !summary || summary.entryCount === 0 || isUnknown(summary, key) ? null : summary[key].knownTotal;
+  return !summary || isUnknown(summary, key) ? null : summary[key].knownTotal;
 }
 
 const NUTRIENT_NAMES: [DayNutrient, string][] = [['calories', 'calorías'], ['proteinG', 'proteína'], ['carbsG', 'carbos'], ['fatG', 'grasas']];
@@ -206,8 +206,8 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
   const summary = !empty && read?.entryCount === n.mealCount ? read : null;
   const missing = empty ? {} : { calories: n.missingMeals?.calories ?? summary?.calories.missingCount, proteinG: n.missingMeals?.proteinG ?? summary?.proteinG.missingCount,
     carbsG: summary?.carbsG.missingCount, fatG: summary?.fatG.missingCount };
-  const noCalories = empty || (n.calories === 0 && n.mealCount > 0 && missing.calories === n.mealCount);
-  const noProtein = empty || (n.proteinG === 0 && n.mealCount > 0 && missing.proteinG === n.mealCount);
+  const noCalories = n.calories === 0 && n.mealCount > 0 && missing.calories === n.mealCount;
+  const noProtein = n.proteinG === 0 && n.mealCount > 0 && missing.proteinG === n.mealCount;
   const partial = partialNote(missing, n.mealCount);
   const emptyLabel = empty ? 'Todavía no registraste comidas' : 'Comidas sin calorías cargadas';
   // A total kept from another day has no macros in today's reading: said, not left as an unexplained "—".
@@ -215,7 +215,7 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
   const target = n.calorieTarget;
   const over = target !== null && n.calories > target;
   const consumed = formatInteger(n.calories);
-  const left = target === null || noCalories ? null : { label: over ? 'de más' : 'restantes', value: formatInteger(Math.abs(target - n.calories)) };
+  const left = target === null || noCalories || empty ? null : { label: over ? 'de más' : 'restantes', value: formatInteger(Math.abs(target - n.calories)) };
   const calorieLabel = remaining && left ? over ? 'Calorías por encima del objetivo' : 'Calorías restantes' : 'Calorías consumidas';
   const canToggle = left !== null;
   const toggle = () => setRemaining(value => !value);
@@ -223,16 +223,16 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
   return (
     <View>
       <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityRole={canToggle ? 'button' : undefined} accessibilityHint={canToggle ? hint : undefined} disabled={!canToggle} onPress={toggle}
-        accessibilityLabel={noCalories ? `Calorías: ${emptyLabel.toLocaleLowerCase('es-AR')}${target !== null ? `, objetivo ${formatInteger(target)} kcal` : ''}` : remaining && left ? `${calorieLabel}: ${left.value} kcal, objetivo ${formatInteger(target!)}` : `Calorías consumidas: ${consumed}${target !== null && left ? ` de ${formatInteger(target)} kcal, ${left.value} ${left.label}` : ' kcal'}`}
+        accessibilityLabel={noCalories ? `Calorías: ${emptyLabel.toLocaleLowerCase('es-AR')}${target !== null ? `, objetivo ${formatInteger(target)} kcal` : ''}` : remaining && left ? `${calorieLabel}: ${left.value} kcal, objetivo ${formatInteger(target!)}` : `Calorías consumidas: ${consumed}${target !== null ? ` de ${formatInteger(target)} kcal${left ? `, ${left.value} ${left.label}` : ''}` : ' kcal'}`}
         style={styles.calories} testID="home-calories">
         <View style={styles.numberRow}>
           {noCalories ? <AppText testID="home-calorie-value" variant="largeTitle">—</AppText> : (
-            <CountingSwitch alternate={target === null ? null : target - n.calories} format={formatInteger} direction={target !== null && Math.abs(target - n.calories) < n.calories ? -1 : 1}
+            <CountingSwitch alternate={left ? target! - n.calories : null} format={formatInteger} direction={target !== null && Math.abs(target - n.calories) < n.calories ? -1 : 1}
               progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-calorie-value" value={n.calories} variant="largeTitle" />
           )}
           <AppText numeric style={{ color: band.textMuted, paddingBottom: 4 }}>{target !== null ? `/ ${formatInteger(target)} kcal` : 'kcal'}</AppText>
         </View>
-        {noCalories ? <AppText style={{ color: band.textMuted }} testID="home-calorie-label" variant="subheadline">{emptyLabel}</AppText> : (
+        {noCalories || empty ? <AppText style={{ color: band.textMuted }} testID="home-calorie-label" variant="subheadline">{emptyLabel}</AppText> : (
           <NutritionSwitchText alternate={left ? over ? 'Calorías por encima del objetivo' : 'Calorías restantes' : 'Calorías consumidas'} color={band.textMuted}
             progress={progress} reduced={reduceMotion} remaining={remaining} testID="home-calorie-label" value="Calorías consumidas" variant="subheadline" />
         )}
@@ -248,7 +248,7 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
         )}
       </View>
       {balance ? <Balance partial={(missing.calories ?? 0) > 0} value={noCalories ? null : n.energyBalanceKcal} /> : null}
-      <Legend band={band} carbsG={empty ? null : dayNutrient(today, date, 'carbsG')} complete={summary !== null && partial === null} fatG={empty ? null : dayNutrient(today, date, 'fatG')} proteinG={noProtein ? null : n.proteinG} />
+      <Legend band={band} carbsG={empty ? 0 : dayNutrient(today, date, 'carbsG')} complete={summary !== null && partial === null} fatG={empty ? 0 : dayNutrient(today, date, 'fatG')} proteinG={noProtein ? null : n.proteinG} />
       {partial ? <AppText muted numeric style={styles.note} testID="home-nutrition-partial" variant="footnote">{partial}</AppText> : null}
       {empty ? null : macrosFailed ? <BlockError message="No pudimos cargar carbos y grasas." onRetry={onRetry} style={styles.note} testID="home-macros-error" />
         : fresh && today.status === 'unavailable' ? <View style={styles.note}><StaleNote confirmedAt={today.confirmedAt} now={now} subject="Carbos y grasas" /></View> : null}

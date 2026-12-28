@@ -748,16 +748,32 @@ describe('Native Nutrition day', () => {
     empty.activity = { status: 'unavailable' };
     const answer = (options: Parameters<MobileApiClient['read']>[0]) => Promise.resolve((options.path.endsWith('2026-10-02') ? ok('2026-10-02', missing) : options.path.endsWith('2026-10-01') ? ok('2026-10-01', empty) : failure) as never);
     mockRead.mockImplementation(answer); mockBackgroundRead.mockImplementation(answer);
-    const view = render(element()); await view.findByText('Sin día registrado');
+    const view = render(element()); await view.findByText('Sin comidas registradas');
+    expect(view.queryByText('Sin día registrado')).toBeNull();
+    expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toContain('Calorías: 0 kcal');
     fireEvent.press(view.getByTestId('nutrition-week-2026-10-01'));
-    await view.findByText('Sin comidas registradas');
-    expect(view.getByText('Las métricas de esta fecha no están disponibles. Deslizá para reintentar.')).toBeTruthy();
+    await view.findByText('Las métricas de esta fecha no están disponibles. Deslizá para reintentar.');
     // #894: nothing eaten on record is not a 2.200 kcal deficit.
     expect(view.getByRole('button', { name: /^Balance: Sin dato\./ })).toBeTruthy();
     expect(view.queryByText(/↘/)).toBeNull();
     fireEvent.press(view.getByTestId('nutrition-week-2026-09-30'));
     await waitFor(() => expect(view.getByText('No pudimos cargar este día')).toBeTruthy());
     expect(view.queryByText('Sin comidas registradas')).toBeNull();
+  });
+  it('keeps the initial shell until a confirmed empty day arrives', async () => {
+    const missing = nutritionFixture('2026-10-02');
+    missing.nutrition = { status: 'ok', data: { dayState: 'missing', summary: null, context: null, meals: [] } };
+    let resolveDay!: (value: ReturnType<typeof ok>) => void;
+    mockRead.mockImplementation(options => options.path.endsWith('2026-10-02')
+      ? new Promise(resolve => { resolveDay = resolve as typeof resolveDay; }) as never
+      : Promise.resolve(failure as never));
+    const view = render(element());
+    expect(view.getByTestId('nutrition-day-skeleton')).toBeTruthy();
+    expect(view.queryByText('Sin comidas registradas')).toBeNull();
+    expect(view.queryByText('Sin día registrado')).toBeNull();
+    await act(async () => { resolveDay(ok('2026-10-02', missing)); });
+    expect(view.getByText('Sin comidas registradas')).toBeTruthy();
+    expect(view.queryByText('Sin día registrado')).toBeNull();
   });
   describe('#635: one meal confirmation, the latest', () => {
     holdNotice();

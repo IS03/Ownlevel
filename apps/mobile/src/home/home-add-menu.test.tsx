@@ -1,6 +1,6 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
-import { Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { OwnlevelThemeProvider } from '@/design-system';
 
@@ -35,6 +35,10 @@ describe('Home "+ Comida" native menu (iOS)', () => {
     // The visible label is React Native (hidden from VoiceOver); the native menu carries the accessible name.
     expect(view.getByText('+ Comida', { includeHiddenElements: true })).toBeTruthy();
     expect(view.getByTestId('home-add-menu-glass', { includeHiddenElements: true }).props.tintColor).toBe('rgba(201,182,138,0.32)');
+    expect(view.UNSAFE_getAllByType(View).some(node => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.alignSelf === 'flex-start' && style.width === undefined;
+    })).toBe(true);
     fireEvent.press(view.getByText('Buscar'));
     fireEvent.press(view.getByText('A mano'));
     fireEvent.press(view.getByText('Rápido'));
@@ -46,6 +50,10 @@ describe('Home "+ Comida" native menu (iOS)', () => {
     expect(handlers.onPlate).toHaveBeenCalledTimes(1);
     expect(handlers.onSearch).toHaveBeenCalledTimes(1);
     const nutrition = render(<OwnlevelThemeProvider initialMode="light"><NutritionAddMenu {...handlers} /></OwnlevelThemeProvider>);
+    expect(nutrition.UNSAFE_getAllByType(View).some(node => {
+      const style = StyleSheet.flatten(node.props.style);
+      return style?.width === '100%' && style.height === 50;
+    })).toBe(true);
     const menuLabels = (view: ReturnType<typeof render>) => view.getAllByRole('button').map(button => button.findByType(Text).props.children);
     expect(menuLabels(view)).toEqual(['Buscar', 'A mano', 'Rápido', 'Alimento por cantidad', 'Plato']);
     expect(menuLabels(nutrition)).toEqual(menuLabels(view));

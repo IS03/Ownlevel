@@ -160,6 +160,7 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   const [openMeal, setOpenMeal] = useState<string | null>(null);
   const nutrition = data.nutrition.status === 'ok' ? data.nutrition.data : null;
   const recorded = nutrition?.dayState === 'recorded' ? nutrition : null;
+  const confirmedEmpty = nutrition?.dayState === 'missing' && data.date <= data.today;
   const eaten = recorded?.meals.filter(m => !(m.id === gone && (m.id === removal?.removing || m.id === removal?.removed))) ?? [];
   const plan = planned ?? [], groups = dayGroups(eaten, plan), projected = withPlanned(recorded?.summary.calories ?? null, plan);
   const ahead = data.date > data.today && plannable(data.date, data.today);
@@ -168,15 +169,15 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
     {addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}
     {addChoices}
     {!nutrition ? <AppText accessibilityRole="alert">Nutrición no disponible. No pudimos consultar el resumen ni las comidas de esta fecha. Deslizá para reintentar.</AppText>
-      : recorded || plan.length ? null : ahead ? planned ? <AppText muted>Todavía no previste nada para este día.</AppText> : null
+      : recorded || confirmedEmpty || plan.length ? null : ahead ? planned ? <AppText muted>Todavía no previste nada para este día.</AppText> : null
       : <View style={styles.section}><AppText variant="headline">Sin día registrado</AppText><AppText muted>Esta fecha todavía no tiene un registro nutricional. No hay resumen ni objetivos guardados.</AppText></View>}
     <NutritionDayPanel data={data} onDetail={() => setDetail(true)} onMetric={onMetric} />
-    {recorded || plan.length ? <View style={styles.section}>
+    {recorded || confirmedEmpty || plan.length ? <View style={styles.section}>
       <View style={styles.heading}><NutritionSectionHeading>Comidas</NutritionSectionHeading>
-        {recorded ? <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText> : null}
+        {recorded ? <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText> : confirmedEmpty ? <AppText muted numeric variant="caption">0 · 0 kcal</AppText> : null}
       </View>
       {nutrition && plan.length ? <AppText muted numeric variant="footnote" testID="nutrition-with-planned">{`Con lo previsto: ${number(projected.calories)} kcal${projected.partial ? ' · parcial' : ''}`}</AppText> : null}
-      {recorded?.meals.length === 0 ? <AppText muted>Sin comidas registradas</AppText> : null}
+      {recorded?.meals.length === 0 || confirmedEmpty ? <AppText muted>Sin comidas registradas</AppText> : null}
       {groups.map(group => <View key={group.key} style={styles.group}>
         {group.label ? <View style={styles.groupHeading}>
           <AppText muted variant="footnote" numeric style={styles.groupLabel}>{group.meals.length ? groupHeading(group.label, group.meals) : group.label}</AppText>

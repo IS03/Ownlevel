@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { brandTokens, motionDurations, pressOutset, useReduceMotion } from '@/design-system';
+import { pressOutset, useReduceMotion } from '@/design-system';
 import { HomePageControl } from './home-page-control';
 import { useHomeGutter } from './home-ui';
 
@@ -9,7 +9,7 @@ import { useHomeGutter } from './home-ui';
  * Swipe and explicit buttons expose the same pages, including to VoiceOver.
  * Pages span the full screen width (each keeps the gutter inside), so two pages are 2 × gutter apart and
  * leave through the screen edge; the page that leaves also fades with the swipe.
- * The viewport is as tall as the page on show (#890): the dots always sit right below its content.
+ * The viewport uses the tallest measured page, so the dots and sections below never jump on a swipe.
  */
 export function HomeCarousel({ pages }: { pages: { label: string; content: ReactNode }[] }) {
   const reduceMotion = useReduceMotion();
@@ -21,20 +21,14 @@ export function HomeCarousel({ pages }: { pages: { label: string; content: React
   const currentPage = useRef(0);
   const [offset] = useState(() => new Animated.Value(0));
   const heights = useRef<number[]>([]);
-  // Only until the first page is measured: about what a usual week takes.
-  const [height] = useState(() => new Animated.Value(ESTIMATED_HEIGHT * Math.max(1, window.fontScale)));
-  const fit = useCallback((index: number, animated: boolean) => {
-    const next = heights.current[index];
-    if (!next) return;
-    height.stopAnimation();
-    if (animated && !reduceMotion) Animated.timing(height, { toValue: next, duration: motionDurations.base, easing: Easing.bezier(...brandTokens.motion.easing), useNativeDriver: false }).start();
-    else height.setValue(next);
-  }, [height, reduceMotion]);
+  // The estimate holds the layout until all three pages report their natural height.
+  const [height, setHeight] = useState(ESTIMATED_HEIGHT * Math.max(1, window.fontScale));
   const measure = (index: number, next: number) => {
     if (next <= 0 || heights.current[index] === next) return;
-    const first = heights.current[index] === undefined;
     heights.current[index] = next;
-    if (index === currentPage.current) fit(index, !first);
+    if (pages.every((_, pageIndex) => heights.current[pageIndex] !== undefined)) {
+      setHeight(Math.max(...heights.current.slice(0, pages.length)));
+    } else setHeight(current => Math.max(current, next));
   };
   const pageAt = (x: number) => Math.max(0, Math.min(pages.length - 1, Math.round(x / pageWidth)));
   const scroll = useRef<ScrollView>(null);
@@ -44,9 +38,8 @@ export function HomeCarousel({ pages }: { pages: { label: string; content: React
   const select = useCallback((index: number) => {
     setPage(index);
     currentPage.current = index;
-    fit(index, true);
     scroll.current?.scrollTo({ x: index * pageWidth, animated: !reduceMotion });
-  }, [fit, pageWidth, reduceMotion]);
+  }, [pageWidth, reduceMotion]);
   const scrub = useCallback((position: number) => scroll.current?.scrollTo({ x: position * pageWidth, animated: false }), [pageWidth]);
   return (
     <View onLayout={event => {
@@ -56,15 +49,9 @@ export function HomeCarousel({ pages }: { pages: { label: string; content: React
       <Animated.View style={[styles.viewport, { height, marginLeft: -gutter.paddingLeft, marginRight: -gutter.paddingRight }]} testID="home-week-viewport">
       <Animated.ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.pages} decelerationRate="fast" directionalLockEnabled horizontal nestedScrollEnabled
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: offset } } }], { useNativeDriver: true })} scrollEventThrottle={16}
-        // The height starts moving when the finger lifts, together with the page, not after it.
-        onScrollEndDrag={event => {
-          const target = event.nativeEvent.targetContentOffset?.x;
-          if (target !== undefined) { currentPage.current = pageAt(target); fit(currentPage.current, true); }
-        }}
         onMomentumScrollEnd={event => {
-          const next = pageAt(event.nativeEvent.contentOffset.x), moved = next !== currentPage.current;
+          const next = pageAt(event.nativeEvent.contentOffset.x);
           currentPage.current = next; setPage(next);
-          if (moved) fit(next, true);
         }}
         pagingEnabled ref={scroll} removeClippedSubviews={false} showsHorizontalScrollIndicator={false} style={styles.pager} testID="home-week-pager">
         {pages.map((item, index) => <View accessibilityElementsHidden={page !== index}

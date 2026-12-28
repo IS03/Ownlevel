@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileNutritionDayResponse } from '@/api/nutrition-day';
-import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion, useTweenedNumber } from '@/design-system';
+import { AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion, useTweenedNumber } from '@/design-system';
 import { NutritionSwitchText } from '@/home/home-nutrition-switch';
 import { number, nutrientAmount } from './day-format';
 import { dayRings, type RingReading } from './day-home-model';
@@ -15,19 +15,17 @@ export function readingLabel(reading: RingReading, unit: string, remaining = fal
 function SummaryValue({ label, reading, unit, progress, remaining, reduced, color, testID, onPress }: {
   label: string; reading: RingReading; unit: string; progress: Animated.Value; remaining: boolean; reduced: boolean; color: string; testID: string; onPress?: () => void;
 }) {
-  const { colors } = useOwnlevelTheme();
   const content = <>
     <View style={styles.label}><View style={[styles.dot, { backgroundColor: color }]} /><AppText muted variant="footnote">{label}</AppText></View>
     <View style={styles.value}>
       <NutritionSwitchText alternate={readingLabel(reading, '', true)} numeric progress={progress} reduced={reduced} remaining={remaining}
         testID={testID} value={readingLabel(reading, '')} variant="title2" />
       <AppText muted numeric variant="caption">{reading.target === null ? unit : `/ ${number(reading.target)}${unit === 'g' ? ' g' : ''}`}</AppText>
-      {onPress ? <AppIcon name="chevronRight" color={colors.textMuted} size={17} /> : null}
     </View>
     {reading.target === null ? <AppText muted variant="caption">Sin objetivo</AppText> : null}
   </>;
   return onPress ? <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel="Proteína del día"
-    onPress={onPress} style={styles.stat} testID="protein-day-open">{content}</PressFeedback> : <View style={styles.stat}>{content}</View>;
+    onPress={onPress} style={[styles.stat, styles.tappableStat]} testID="protein-day-open">{content}</PressFeedback> : <View style={styles.stat}>{content}</View>;
 }
 export function NutritionDaySummary({ data, onProtein }: { data: MobileNutritionDayResponse; onProtein?: () => void }) {
   const { colors, isDark } = useOwnlevelTheme();
@@ -45,7 +43,9 @@ export function NutritionDaySummary({ data, onProtein }: { data: MobileNutrition
     animation.start();
     return () => animation.stop();
   }, [progress, reduced, remaining]);
-  const raw = dayRings(data);
+  // A confirmed missing day log contains an empty meal list: intake is zero, but no objective snapshot exists.
+  const confirmedEmpty = data.date <= data.today && data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'missing';
+  const raw = confirmedEmpty ? { calories: { value: 0, target: null, partial: false }, protein: { value: 0, target: null, partial: false } } : dayRings(data);
   const n = data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded' ? data.nutrition.data : null;
   // After a meal is added, edited or removed the totals count to their new values and the rings follow.
   const calories = useTweenedNumber(raw.calories.value), protein = useTweenedNumber(raw.protein.value);
@@ -56,7 +56,7 @@ export function NutritionDaySummary({ data, onProtein }: { data: MobileNutrition
   const status = remaining ? 'Te falta' : 'Llevás';
   const stacked = width < 350 || fontScale > 1.3;
   return <PressFeedback variant="card" radius={radius.card} accessibilityRole="button" accessibilityState={{ disabled: !canToggle }} disabled={!canToggle}
-    accessibilityLabel={`${status}. Calorías: ${readingLabel(raw.calories, 'kcal', remaining)}. Objetivo: ${raw.calories.target === null ? 'sin objetivo' : number(raw.calories.target)} kcal. Proteína: ${readingLabel(raw.protein, 'g', remaining)}. Objetivo: ${raw.protein.target === null ? 'sin objetivo' : number(raw.protein.target)} g. Carbos: ${n ? nutrientAmount(n.summary.carbsG, n.summary.entryCount, 'g') : 'Sin dato'}. Grasas: ${n ? nutrientAmount(n.summary.fatG, n.summary.entryCount, 'g') : 'Sin dato'}.`}
+    accessibilityLabel={`${status}. Calorías: ${readingLabel(raw.calories, 'kcal', remaining)}. Objetivo: ${raw.calories.target === null ? 'sin objetivo' : number(raw.calories.target)} kcal. Proteína: ${readingLabel(raw.protein, 'g', remaining)}. Objetivo: ${raw.protein.target === null ? 'sin objetivo' : number(raw.protein.target)} g. Carbos: ${n ? nutrientAmount(n.summary.carbsG, n.summary.entryCount, 'g') : confirmedEmpty ? '0 g' : 'Sin dato'}. Grasas: ${n ? nutrientAmount(n.summary.fatG, n.summary.entryCount, 'g') : confirmedEmpty ? '0 g' : 'Sin dato'}.`}
     accessibilityHint={canToggle ? `Tocá para ver lo que ${remaining ? 'llevás' : 'te falta'}. Los valores negativos indican cuánto superaste el objetivo.` : undefined}
     onPress={() => setRemaining(v => !v)} style={[styles.summary, stacked && styles.stacked]} testID="nutrition-summary">
     <NutritionRings gradient={data.date === data.today} readings={readings} />
@@ -69,7 +69,7 @@ export function NutritionDaySummary({ data, onProtein }: { data: MobileNutrition
       <View style={[styles.macros, { opacity: remaining ? 0.55 : 1 }]} testID="nutrition-summary-macros">
         {(['carbsG', 'fatG'] as const).map((key, i) => <View key={key} style={styles.macro}>
           <AppText muted variant="caption">{i === 0 ? 'Carbos' : 'Grasas'}</AppText>
-          <AppText numeric variant="subheadline">{n ? nutrientAmount(macro(key)!, n.summary.entryCount, 'g') : 'Sin dato'}</AppText>
+          <AppText numeric variant="subheadline">{n ? nutrientAmount(macro(key)!, n.summary.entryCount, 'g') : confirmedEmpty ? '0 g' : 'Sin dato'}</AppText>
         </View>)}
       </View>
     </View>
@@ -78,7 +78,7 @@ export function NutritionDaySummary({ data, onProtein }: { data: MobileNutrition
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 8 },
   stacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  stackedLegend: { flex: 0, width: '100%' }, legend: { flex: 1, gap: 8 }, stat: { gap: 0 }, label: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  stackedLegend: { flex: 0, width: '100%' }, legend: { flex: 1, gap: 8 }, stat: { gap: 0 }, tappableStat: { minHeight: 44 }, label: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   dot: { width: 8, height: 8, borderRadius: 4 }, value: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 4 },
   macros: { flexDirection: 'row', gap: 16, flexWrap: 'wrap' }, macro: { gap: 0 },
 });

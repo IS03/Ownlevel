@@ -52,29 +52,31 @@ describe('Home weekly carousel', () => {
   const measured = (view: ReturnType<typeof carousel>, heights: number[]) => heights.forEach((height, index) =>
     fireEvent(view.getByTestId(`home-week-content-${index}`, { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { height } } }));
 
-  it('the viewport is as tall as the page on show, so the dots sit right below it (#890)', () => {
-    mockReduced = true; // no timing: the final height at once
+  it('all pages share the tallest measured height and the pagination stays fixed', () => {
     const view = carousel();
     measured(view, [156, 190, 140]);
-    expect(viewportHeight(view)).toBe(156);
+    expect(viewportHeight(view)).toBe(190);
     fireEvent.press(view.getByTestId('home-week-page-1'));
     expect(viewportHeight(view)).toBe(190);
-    // The finger lifts towards the third page: the height already follows it.
+    fireEvent.press(view.getByTestId('home-week-page-2'));
+    expect(viewportHeight(view)).toBe(190);
     fireEvent(view.getByTestId('home-week-pager'), 'scrollEndDrag', { nativeEvent: { contentOffset: { x: 600 }, targetContentOffset: { x: 786 } } });
-    expect(viewportHeight(view)).toBe(140);
-    // Content that arrives late (or grows) in the visible page moves it; in a hidden one it does not.
+    expect(viewportHeight(view)).toBe(190);
+    // A later content change updates the common height, regardless of the visible page.
     measured(view, [300, 190, 208]);
-    expect(viewportHeight(view)).toBe(208);
+    expect(viewportHeight(view)).toBe(300);
   });
-  it('moves the height with the brand timing, and at once with Reduce Motion', () => {
+  it('switching pages does not animate the section height, including Reduce Motion', () => {
     const timing = jest.spyOn(Animated, 'timing');
     const view = carousel(); measured(view, [156, 190, 140]);
-    expect(timing).not.toHaveBeenCalled(); // the first measurement never animates
+    timing.mockClear();
     fireEvent.press(view.getByTestId('home-week-page-1'));
-    expect(timing).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ toValue: 190, duration: 300, useNativeDriver: false }));
+    expect(viewportHeight(view)).toBe(190);
+    expect(timing).not.toHaveBeenCalled();
     view.unmount(); timing.mockClear(); mockReduced = true;
     const reduced = carousel(); measured(reduced, [156, 190, 140]);
     fireEvent.press(reduced.getByTestId('home-week-page-1'));
+    expect(viewportHeight(reduced)).toBe(190);
     expect(timing).not.toHaveBeenCalled();
   });
 

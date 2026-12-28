@@ -53,6 +53,13 @@ describe('Nutrition Home data truth and rings', () => {
     empty.nutrients.calories = { value: null, knownMeals: 0, missingMeals: 0, status: 'none' };
     expect(reportRings(empty).calories.value).toBeNull();
   });
+  it.each(['light', 'dark'] as const)('shows confirmed no-log intake as zero without inventing a target in %s', mode => {
+    const data = nutritionFixture();
+    data.nutrition = { status: 'ok', data: { dayState: 'missing', context: null, summary: null, meals: [] } };
+    const view = render(<OwnlevelThemeProvider initialMode={mode}><NutritionDaySummary data={data} /></OwnlevelThemeProvider>);
+    expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toContain('Calorías: 0 kcal. Objetivo: sin objetivo');
+    expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toContain('Carbos: 0 g. Grasas: 0 g');
+  });
   it('draws rounded excess laps past 100%, including multiple turns', () => {
     expect(ringLaps(0)).toEqual({ base: 0, excess: 0 });
     expect(ringLaps(1)).toEqual({ base: 1, excess: 0 });
