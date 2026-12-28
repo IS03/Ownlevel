@@ -10,7 +10,6 @@ import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summar
 import { prefetchFinishWeek } from './finish-week';
 import type { QuickSessionHistoryDto, SessionDetailDto } from '@/api/active-session';
 import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, PressFeedback } from '@/design-system';
-import { ScrollBottomBackdrop } from '@/design-system/scroll-bottom-backdrop';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ActiveSessionController, sessionIntentKey } from './active-session-controller';
@@ -277,8 +276,8 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   const historyExercise = detail.exercises.find(exercise => exercise.id === historyId);
   return <View style={[styles.screen, { backgroundColor: colors.background }]}>
     <SafeAreaView edges={['left', 'right']} style={styles.screen} testID="active-session-ready"><SessionDragScrollContext.Provider value={dragScroll}>
-    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} style={{ marginBottom: visibleRestHeight }} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
-      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + (visibleRestHeight ? 0 : insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
+      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + Math.max(visibleRestHeight, insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => { setPullRefreshing(true); void controller.refresh().finally(() => setPullRefreshing(false)); }} tintColor={colors.primary} />}>
       <View style={styles.sessionHeader}>
         <ReturnToHistoryDay />
@@ -306,7 +305,6 @@ export function ActiveSessionView({ controller, state, client, configurations }:
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}
     </Animated.ScrollView></GestureDetector></SessionDragScrollContext.Provider></SafeAreaView>
-    <ScrollBottomBackdrop inset={insets.bottom} />
     <SessionScrollHeader title={detail.session.name} clock={<SessionClock session={detail.session} progress={progress} />} compact={header.compact} controls={header.controls}
       pinned={reader || reduceMotion || keyboard || dialog || pickerOpen || creatorOpen || !!historyId || finishOpen || Object.values(cardSheets).some(Boolean) || !!state.interaction} disabled={!canFinish} top={insets.top}
       completed={progress.completedSets} total={progress.totalSets} onBack={returnToTraining} onCancel={requestCancel} onFinish={() => { Keyboard.dismiss(); afterRemoval(() => setFinishOpen(true)); }} onHeight={setHeaderHeight} />

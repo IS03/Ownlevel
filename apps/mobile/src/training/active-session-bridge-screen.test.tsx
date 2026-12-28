@@ -1060,16 +1060,15 @@ describe('native active session screen', () => {
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(spacing.xl + 83);
     expect(scroll.props.contentInsetAdjustmentBehavior).toBe('never');
     expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
-    const fade = StyleSheet.flatten(view.getByTestId('scroll-bottom-backdrop', { includeHiddenElements: true }).props.style);
-    expect(fade.height).toBe(83 + spacing.xl);
-    // #885: the list ends above the rest capsule (which already includes the tab bar), so no exercise sits under it.
+    expect(view.queryByTestId('scroll-bottom-backdrop', { includeHiddenElements: true })).toBeNull();
+    expect(StyleSheet.flatten(scroll.props.style)?.marginBottom).toBeUndefined();
+    // The native tab bar owns the edge effect; measured rest height only keeps the last row reachable.
     act(() => view.UNSAFE_getByType(SessionRestClock).props.onHeightChange(140));
     const above = view.UNSAFE_getByType(Animated.ScrollView);
-    expect(StyleSheet.flatten(above.props.style).marginBottom).toBe(140);
-    expect(StyleSheet.flatten(above.props.contentContainerStyle).paddingBottom).toBe(spacing.xl);
-    expect(StyleSheet.flatten(view.getByTestId('scroll-bottom-backdrop', { includeHiddenElements: true }).props.style).height).toBe(fade.height);
+    expect(StyleSheet.flatten(above.props.style)?.marginBottom).toBeUndefined();
+    expect(StyleSheet.flatten(above.props.contentContainerStyle).paddingBottom).toBe(spacing.xl + 140);
     act(() => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 300, screenY: 544 } }); });
-    expect(StyleSheet.flatten(view.UNSAFE_getByType(Animated.ScrollView).props.style).marginBottom).toBe(0);
+    expect(StyleSheet.flatten(view.UNSAFE_getByType(Animated.ScrollView).props.contentContainerStyle).paddingBottom).toBe(spacing.xl + 83);
     expect(view.getByRole('button', { name: 'Cancelar entrenamiento' })).toBeEnabled(); controller.dispose();
   });
 });
