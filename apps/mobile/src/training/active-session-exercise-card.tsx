@@ -1,7 +1,7 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
-import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import { AppIcon, AppText, Button, GlassSurface, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
+import Animated, { FadeIn, FadeInUp, LinearTransition, ZoomIn, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
 import { SessionNextTrigger } from './session-next-trigger';
 import type { NextSessionDecision } from './session-next-options.types';
@@ -18,6 +18,7 @@ import { LoadStepMenu } from './load-step-menu';
 import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
 import { formatRest, muscleGroupLabel } from './exercise-library-model';
 import { SessionNoteSheet } from './active-session-sheets';
+import { ExerciseVariantRow } from './exercise-variant';
 import { sessionRecord, type SessionRecord } from './session-record';
 import type { RecordReferenceBlock } from '../../../../src/lib/mobile-api/training-record-reference';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
@@ -45,14 +46,12 @@ function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false
     <View style={stopwatch ? styles.completedColumn : styles.completedWideColumn}>{completed}</View>
   </View>;
 }
-export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, variant, configurations, recordReference, onSheetChange, onReveal, reveal = 0 }: {
+export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, configurations, recordReference, onSheetChange, onReveal, reveal = 0 }: {
   /** Bumped after "Usar": the set rows remount and cascade in with the copied values. */
   reveal?: number;
   controller: ActiveSessionController; id: string; expanded: boolean; locked: boolean; refreshing?: boolean; sessionStorageError?: boolean; reorderDisabled?: boolean; addToRoutineName?: string | null;
-  /** #367: the optional variant row of this session exercise. */
-  variant?: ReactNode;
   /** #931: today's variant and the earlier marks, for the provisional record. Without either there is no trophy. */
-  configurations?: ExerciseConfigurationJournal; recordReference?: readonly RecordReferenceBlock[]; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (top: number) => void;
+  configurations?: ExerciseConfigurationJournal; recordReference?: readonly RecordReferenceBlock[]; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (id: string, top: number) => void;
   onToggle: (id: string) => void; onHistory: (id: string) => void; onRemove: (id: string, name: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => controller.subscribeExercise(id, listener), [controller, id]);
@@ -108,7 +107,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
     ids.splice(index, 1); ids.splice(to, 0, id);
     void controller.dropExercises(ids).then(confirmed => { if (confirmed) haptics.selection(); });
   };
-  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(top))); }} style={[styles.card, { borderBottomColor: colors.border }]} testID={`session-exercise-${id}`}>
+  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(id, top))); }} style={[styles.card, { borderBottomColor: colors.border }]} testID={`session-exercise-${id}`}>
     <NativeSwipeActions backgroundColor={colors.background} label={exercise.nameSnapshot} disabled={!contextual} actions={[
       { label: draft.notes.trim() ? 'Editar nota' : 'Agregar nota', disabled: !editable, onPress: () => { Keyboard.dismiss(); setNoteOpen(true); } },
        ...(canDiscard ? [{ label: 'Descartar cambios', disabled: refreshing, onPress: discardChanges }] : []),
@@ -148,7 +147,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
          {canDiscard ? <Button disabled={locked || refreshing} label="Descartar cambios" onPress={discardChanges} variant="quiet" /> : null}
       </> : state.error && (!state.storageReady || state.phase === 'scheduled') ? <Button label="Reintentar lectura" onPress={() => void controller.refresh()} variant="secondary" /> : null}
     </View> : null}
-    {expanded ? <Animated.View entering={FadeIn.duration(reducedMotion ? 200 : 220)} style={styles.body}>
+    {expanded ? <View style={styles.body}>
       <View style={[styles.row, large && styles.wrap]}><AppText muted style={large ? styles.full : styles.flex} variant="caption">
         {pendingSet ? pendingLabel(draft.sets, draft.sets.findIndex(set => set.localId === pendingSet)) : 'Series completadas'}
       </AppText>
@@ -158,7 +157,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
         </PressFeedback></View>
       {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
-      {variant}
+      {configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={id} name={exercise.nameSnapshot} editable={editable} /> : null}
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
         kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}
@@ -168,7 +167,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
           <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
-            record={record?.localId === set.localId ? record : null} ordinal={setOrdinal(draft.sets, index)} saved={state.phase === 'saved' && !state.dirty} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
+            record={record?.localId === set.localId ? record : null} ordinal={setOrdinal(draft.sets, index)} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
         </NativeReorderItem>)}
       </NativeReorderList>
       {state.phase !== 'closed' && state.phase !== 'removed' ? <Animated.View layout={reducedMotion ? undefined : LinearTransition.duration(300)} style={styles.row}>
@@ -202,7 +201,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         <AppText numeric muted variant="caption" style={styles.flex}>Descanso · {[exercise.restMinSecondsSnapshot, exercise.restMaxSecondsSnapshot].filter((value, i, array) => value !== null && (i === 0 || value !== array[0])).map(formatRest).join(' – ') || 'sin rango'}</AppText>
         <Button disabled={!editable} label={timer?.exerciseId === id ? 'Saltar descanso' : 'Iniciar descanso'} onPress={() => { haptics.selection(); if (timer?.exerciseId === id) controller.skipRest(); else if (restSeconds(exercise) === null) setDurationOpen(true); else controller.startRest(id); }} variant="quiet" />
       </View>
-    </Animated.View> : null}
+    </View> : null}
      {durationOpen ? <SessionRestDuration onClose={() => setDurationOpen(false)} onStart={seconds => controller.startRest(id, seconds)} /> : null}
      {noteOpen ? <SessionNoteSheet name={exercise.nameSnapshot} value={draft.notes} editable={editable}
        onSave={async notes => {
@@ -215,15 +214,13 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   </View>;
 });
 /**
- * The tick shows still as soon as the set is marked; its short beat (`pulse`) comes only once the server confirmed it (#814, 17).
- * The empty ring fades back when a tap undoes it.
+ * Only a local tap animates the tick. A restored or remotely updated row appears still.
  */
-function SetCheck({ checked, animate, pulse }: { checked: boolean; animate: boolean; pulse: SharedValue<number> }) {
+function SetCheck({ checked, animate, reducedMotion }: { checked: boolean; animate: boolean; reducedMotion: boolean }) {
   const { colors } = useOwnlevelTheme();
-  const beat = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  const entering = animate ? FadeIn.duration(200) : undefined;
+  const entering = !animate ? undefined : reducedMotion ? FadeIn.duration(200) : checked ? ZoomIn.springify().damping(13).stiffness(260) : FadeIn.duration(200);
   return checked
-    ? <Animated.View key="done" testID="set-check-done" style={beat}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
+    ? <Animated.View key="done" testID="set-check-done" entering={entering}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
     : <Animated.View key="open" testID="set-check-open" entering={entering} style={[styles.unchecked, { borderColor: colors.textMuted }]} />;
 }
 /**
@@ -280,20 +277,19 @@ function SetStopwatchCell({ controller, id, set, label, editable, onCompleted }:
 /** #814 (13): − and + for the field being typed, next to «Listo». They write the draft like typing does; nothing completes or saves by itself. */
 function SetSteppers({ value, kind, step = SET_STEPS[kind].step, amount = `${String(step).replace('.', ',')} ${SET_STEPS[kind].unit}`, target, editable, onStep }: { value: string; kind: keyof typeof SET_STEPS; /** The exercise's own load step, and how it reads. */ step?: number; amount?: string; target: string; editable: boolean; onStep: (direction: 1 | -1) => void }) {
   const { colors } = useOwnlevelTheme();
-  return <View style={styles.steppers}>{([-1, 1] as const).map(direction => {
+  return <GlassSurface interactive style={styles.steppers}>{([-1, 1] as const).map((direction, index) => {
     const disabled = !editable || stepSetValue(value, kind, direction, step) === null;
-    return <PressFeedback key={direction} variant="control" radius={radius.chip} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
+    return <View key={direction} style={styles.stepperGroup}>{index ? <View style={[styles.stepperDivider, { backgroundColor: colors.border }]} /> : null}<PressFeedback variant="control" radius={radius.full} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
       accessibilityLabel={`${direction < 0 ? 'Restar' : 'Sumar'} ${amount} a ${target}`} accessibilityValue={{ text: value.trim() || 'Sin valor' }}
-      onPress={() => onStep(direction)} style={[styles.stepper, { backgroundColor: colors.surfaceRaised }, disabled && styles.dim]}>
+      onPress={() => onStep(direction)} style={[styles.stepper, disabled && styles.dim]}>
       <AppText numeric variant="label">{direction < 0 ? '−' : '+'}{amount}</AppText>
-    </PressFeedback>;
-  })}</View>;
+    </PressFeedback></View>;
+  })}</GlassSurface>;
 }
-function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, saved, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
+function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
   /** This set holds the exercise's record so far. */ record: SessionRecord | null;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
-  /** The exercise as shown is what the server has. */ saved: boolean;
   /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean; mode?: string | null;
   /** What − and + move the load of this exercise; absent, the factory step. */ loadStep?: number; loadStepLabel?: string;
 }) {
@@ -303,10 +299,7 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   const [beforeOpen, setBeforeOpen] = useState(false);
   if (beforeOpen && !record) setBeforeOpen(false); // It left; if it comes back, nothing opens by itself.
   const recordMark = record ? <SetRecordMark open={beforeOpen} onPress={() => setBeforeOpen(value => !value)} testID={`set-record-${set.localId}`} /> : null;
-  // Completed here and not confirmed yet. The beat and the brand haptic wait for the server; the rest clock and the Live Activity do not
-  // wait for them. A row that arrives completed (reload, other device) stays still, and un-completing is silent.
-  const awaiting = useRef(false);
-  const pulse = useSharedValue(1);
+  // Only this row's direct action gives feedback; a reload or server confirmation cannot replay it.
   const repsInput = useRef<TextInput>(null);
   // Its own stopwatch is running: the time that counts is the one running, not the planned one.
   const timing = useSyncExternalStore(controller.subscribeTimer, () => { const watch = controller.getStopwatch(); return watch?.exerciseId === id && watch.set.localId === set.localId; });
@@ -319,18 +312,17 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
     const row = controller.getExercise(id)?.draft.sets.find(item => item.localId === set.localId);
     if (!row || !controller.canEdit(id)) return;
     if (!row.isCompleted && !completionValues(row).reps) { repsInput.current?.focus(); return; }
-    setTapped(true);
-    awaiting.current = row.isCompleted ? controller.toggleSetCompleted(id, row.localId)
-      : timing ? controller.stopSetStopwatch() !== null : controller.completeShownSet(id, row.localId);
+    const wasCompleted = row.isCompleted;
+    if (wasCompleted) controller.toggleSetCompleted(id, row.localId);
+    else if (timing) controller.stopSetStopwatch();
+    else controller.completeShownSet(id, row.localId);
+    const changed = controller.getExercise(id)?.draft.sets.find(item => item.localId === row.localId)?.isCompleted !== wasCompleted;
+    if (changed) {
+      setTapped(true);
+      if (!wasCompleted) triggerHaptic('setComplete');
+    }
   }, [controller, id, set.localId, timing]);
-  const stopwatchCompleted = useCallback(() => { awaiting.current = true; }, []);
-  useEffect(() => {
-    if (!set.isCompleted) awaiting.current = false; // Reset or undone before the server answered: nothing left to confirm.
-    if (!awaiting.current || !saved) return;
-    awaiting.current = false;
-    triggerHaptic('setComplete');
-    if (!reducedMotion) pulse.set(withSequence(withTiming(1.2, { duration: motionDurations.fast / 2 }), withTiming(1, { duration: motionDurations.fast })));
-  }, [saved, set.isCompleted, reducedMotion, pulse]);
+  const stopwatchCompleted = useCallback(() => { setTapped(true); triggerHaptic('setComplete'); }, []);
   const mutate = (operation: (draft: SessionExerciseDraft, position: number) => SessionExerciseDraft) => controller.change(id, current => operation(current, current.sets.findIndex(row => row.localId === set.localId)), true);
   const reset = () => mutate(resetSessionSet);
   // #537: marking a warm-up only changes the kind; the values stay as they are.
@@ -373,9 +365,9 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
     : `Guarda ${timing ? 'el tiempo del cronómetro por ' : shown.weight ? `${shown.weight} ${timed ? 'segundos' : weightModeUnit(mode) ?? 'kg'} por ` : ''}${shown.reps} ${shown.reps === '1' ? 'rep' : 'reps'}`;
   const loadKind = timed ? 'seconds' : 'kg';
   const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} step={loadStep} amount={loadStepLabel} editable={editable}
-    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />);
+    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />, large, true);
   const repsBar = useKeyboardDone('number-pad', undefined, <SetSteppers value={set.actualReps} kind="reps" editable={editable}
-    target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />);
+    target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />, large, true);
   // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
   return <View style={styles.setGap}><NativeSwipeActions backgroundColor={colors.background} label={label} disabled={!editable} actions={[
     ...(kinds ? [{ label: kindLabel, onPress: toggleKind }] : []), { label: 'Resetear', onPress: reset }, { label: 'Eliminar', destructive: true, disabled: count <= 1, onPress: remove }]}>
@@ -395,7 +387,7 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
         completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={record ? `${label}, completada, récord por ahora. ${record.spoken}` : `${label} completada`} accessibilityHint={saves} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
           accessibilityActions={actions} onAccessibilityAction={accessibilityAction}
           onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
-          <SetCheck checked={set.isCompleted} animate={tapped} pulse={pulse} /></NativeDragHandle>} />
+          <SetCheck checked={set.isCompleted} animate={tapped} reducedMotion={reducedMotion} /></NativeDragHandle>} />
       {/* With large text the trophy goes under the row instead of squeezing the reps. */}
       {record && (beforeOpen || large) ? <View style={styles.recordLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {beforeOpen ? <Animated.View entering={FadeIn.duration(motionDurations.fast)} style={styles.recordText}><AppText muted numeric variant="footnote" testID={`set-record-before-${set.localId}`}>{record.before}</AppText></Animated.View> : null}
@@ -420,8 +412,10 @@ const styles = StyleSheet.create({
   /** Planned, not typed: lighter as well as muted. */ plannedInput: { fontWeight: '400' },
   numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
   setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
-  steppers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.xs },
-  stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  steppers: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.full },
+  stepperGroup: { flexDirection: 'row', alignItems: 'center' },
+  stepperDivider: { width: StyleSheet.hairlineWidth, height: spacing.lg },
+  stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 }, recovery: { gap: spacing.sm },
   // Fixed width: the label changes with the choice and must not move the popover's anchor.
   nextAnchor: { width: 148 },

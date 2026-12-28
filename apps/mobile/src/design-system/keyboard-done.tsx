@@ -2,7 +2,8 @@ import { createContext, forwardRef, useContext, useId, type PropsWithChildren, t
 import { InputAccessoryView, Keyboard, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { layout } from './brand';
-import { PressFeedback } from './press-feedback';
+import { GlassPressTarget, PressFeedback } from './press-feedback';
+import { AppIcon } from './icons';
 import { AppText } from './primitives';
 import { spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -21,7 +22,7 @@ export function SheetWithConfirm({ children }: PropsWithChildren) {
  * brings its own accessory keeps it, a sheet with its own ✓ (`SheetWithConfirm`) shows none, and Android keeps its keyboard's own key. `leading` puts the field's own controls on the same bar;
  * with `wrapLeading` it takes its own line when both do not fit (very large text), instead of breaking words.
  */
-export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode, wrapLeading = false): { id: string | undefined; accessory: ReactElement | null } {
+export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode, wrapLeading = false, glass = false): { id: string | undefined; accessory: ReactElement | null } {
   const generated = useId();
   const { colors } = useOwnlevelTheme();
   const confirms = useContext(SheetConfirms);
@@ -29,11 +30,14 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
   return {
     id: generated,
     accessory: <InputAccessoryView nativeID={generated}>
-      <View style={[styles.bar, wrapLeading && styles.wrap, { backgroundColor: colors.surface }]}>
+      <View style={[styles.bar, wrapLeading && styles.wrap, glass && styles.glassBar, { backgroundColor: glass ? 'transparent' : colors.surface }]}>
         {leading ? <View style={wrapLeading ? styles.leadingWrap : styles.leading}>{leading}</View> : null}
-        <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
+        {glass ? <GlassPressTarget height={layout.minTouch} radius={layout.minTouch / 2} accessibilityRole="button" accessibilityLabel="Cerrar teclado"
+          onPress={() => Keyboard.dismiss()} style={styles.glassDone} glassStyle={styles.glassDoneFace}>
+          <AppIcon name="checkmark" color={colors.primary} size={20} />
+        </GlassPressTarget> : <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
           <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText>
-        </PressFeedback>
+        </PressFeedback>}
       </View>
     </InputAccessoryView>,
   };
@@ -53,6 +57,9 @@ export const DoneTextInput = forwardRef<TextInput, TextInputProps>(function Done
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: spacing.md },
+  glassBar: { gap: spacing.md, paddingVertical: spacing.xs },
+  glassDone: { width: layout.minTouch },
+  glassDoneFace: { width: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
   wrap: { flexWrap: 'wrap' },
   leading: { flex: 1 },
   /** No `flexShrink`: with both, Yoga measures it as 0 wide and the bar never wraps. */

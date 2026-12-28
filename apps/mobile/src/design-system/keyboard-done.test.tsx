@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { Keyboard, Platform, type TextInputProps } from 'react-native';
+import { Keyboard, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import type { ReactElement } from 'react';
 
 import { TextField } from './form';
 import { FieldRow } from './form-rows';
-import { DoneTextInput, SheetWithConfirm } from './keyboard-done';
+import { DoneTextInput, SheetWithConfirm, useKeyboardDone } from './keyboard-done';
 import { OwnlevelThemeProvider } from './theme';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -16,6 +16,19 @@ afterEach(() => { dismiss.mockClear(); Platform.OS = os; });
 const onChangeText = jest.fn();
 const wrap = (node: ReactElement, mode: 'light' | 'dark' = 'light') => render(<OwnlevelThemeProvider initialMode={mode}>{node}</OwnlevelThemeProvider>);
 const done = () => screen.queryByRole('button', { name: 'Cerrar teclado' });
+function GlassDoneFixture() {
+  const bar = useKeyboardDone('decimal-pad', undefined, <View testID="leading" />, false, true);
+  return <><TextInput accessibilityLabel="Carga" keyboardType="decimal-pad" inputAccessoryViewID={bar.id} />{bar.accessory}</>;
+}
+
+it('uses a transparent numeric accessory and a glass check for the active set', () => {
+  const view = wrap(<GlassDoneFixture />);
+  expect(view.getByTestId('leading')).toBeTruthy();
+  expect(view.queryByText('Listo')).toBeNull();
+  expect(view.UNSAFE_root.findAll(node => StyleSheet.flatten(node.props.style)?.backgroundColor === 'transparent').length).toBeGreaterThan(0);
+  fireEvent.press(done()!);
+  expect(dismiss).toHaveBeenCalledTimes(1);
+});
 type Extra = Pick<TextInputProps, 'keyboardType' | 'inputAccessoryViewID'>;
 
 describe.each([

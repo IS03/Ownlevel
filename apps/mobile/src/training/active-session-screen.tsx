@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Keyboard, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedRef, scrollTo, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,7 +26,7 @@ import { useActiveSession } from './use-active-session';
 import { NativeReorderItem, NativeReorderList, SessionDragScrollContext, closeSwipeOnScroll } from './session-native-interactions';
 import { FinishSessionSheet } from './finish-session-sheet';
 import { TrainingFeelings } from './training-feelings';
-import { ExerciseVariantRow, useExerciseConfigurations } from './exercise-variant';
+import { useExerciseConfigurations } from './exercise-variant';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import { CompletedSessionScreen, completedSessionApi, type CompletedSessionApi } from './history-session-screen';
 
@@ -96,8 +96,8 @@ export function ActiveSessionView({ controller, state, client, configurations }:
     let mounted = true;
     void AccessibilityInfo.isScreenReaderEnabled().then(value => { if (mounted) setReader(value); }).catch(() => undefined);
     const voice = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboard(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(false));
     return () => { mounted = false; voice.remove(); show.remove(); hide.remove(); };
   }, []);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -113,6 +113,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   const receiptExitDispatched = useRef(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [restOverlayHeight, setRestOverlayHeight] = useState(0);
+  const visibleRestHeight = keyboard ? 0 : restOverlayHeight;
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useSharedValue(0), contentHeight = useSharedValue(0);
   const dragOwner = useSharedValue<string | null>(null);
@@ -227,6 +228,11 @@ export function ActiveSessionView({ controller, state, client, configurations }:
     if (expandedRef.current) void controller.flush(expandedRef.current);
     expandedRef.current = expandedRef.current === id ? null : id; setExpanded(expandedRef.current);
   }, [controller]);
+  const revealCard = useCallback((id: string, top: number) => {
+    if (reveal.current !== id) return;
+    reveal.current = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.get() + top - headerHeight - spacing.md), animated: !reduceMotion });
+  }, [headerHeight, reduceMotion, scrollRef, scrollY]);
   const showHistory = useCallback((id: string) => setHistoryId(id), []);
   const remove = useCallback((id: string, name: string) => {
     const exercise = controller.getExercise(id);
@@ -268,10 +274,10 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   const active = detail.session.status === 'in_progress';
   const accent = colors.primary;
   const historyExercise = detail.exercises.find(exercise => exercise.id === historyId);
-  return <KeyboardAvoidingView style={[styles.screen, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+  return <View style={[styles.screen, { backgroundColor: colors.background }]}>
     <SafeAreaView edges={['left', 'right']} style={styles.screen} testID="active-session-ready"><SessionDragScrollContext.Provider value={dragScroll}>
-    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} style={{ marginBottom: restOverlayHeight }} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
-      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + (restOverlayHeight ? 0 : insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never"
+    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
+      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + Math.max(visibleRestHeight, insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => { setPullRefreshing(true); void controller.refresh().finally(() => setPullRefreshing(false)); }} tintColor={colors.primary} />}>
       <View style={styles.sessionHeader}>
         <ReturnToHistoryDay />
@@ -292,15 +298,13 @@ export function ActiveSessionView({ controller, state, client, configurations }:
         onDrop={ids => controller.dropExercises(ids)} onCancel={() => controller.cancelDrag()}>
         {detail.exercises.map(exercise => <NativeReorderItem key={exercise.id} id={exercise.id} gap={0}>
           <ActiveExerciseCard reveal={revealed?.id === exercise.id ? revealed.n : 0} addToRoutineName={detail.session.routineId ? detail.session.routineNameSnapshot ?? detail.session.name : null} controller={controller} id={exercise.id} expanded={expanded === exercise.id} locked={locked} refreshing={state.refreshing} sessionStorageError={state.storageError} reorderDisabled={structuralLocked} onToggle={toggle} onHistory={showHistory} onRemove={remove} onSheetChange={cardSheet}
-            onReveal={top => { if (reveal.current === exercise.id) { reveal.current = null; scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.get() + top - headerHeight - spacing.md), animated: !reduceMotion }); } }}
+            onReveal={revealCard}
             configurations={configurations} recordReference={detail.recordReference?.status === 'ok' ? detail.recordReference.data[exercise.exerciseId] : undefined}
-            variant={configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={exercise.id} name={exercise.nameSnapshot} editable={active && !locked} /> : null} />
+          />
         </NativeReorderItem>)}
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}
     </Animated.ScrollView></GestureDetector></SessionDragScrollContext.Provider></SafeAreaView>
-    {/* The list ends above the rest capsule (#885), so nothing sits under it; its last lines fade instead of being cut. */}
-    {restOverlayHeight ? <View pointerEvents="none" style={[styles.listEnd, { bottom: restOverlayHeight, experimental_backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0%, ${colors.background} 100%)` }]} /> : null}
     <SessionScrollHeader title={detail.session.name} clock={<SessionClock session={detail.session} progress={progress} />} compact={header.compact} controls={header.controls}
       pinned={reader || reduceMotion || keyboard || dialog || pickerOpen || creatorOpen || !!historyId || finishOpen || Object.values(cardSheets).some(Boolean) || !!state.interaction} disabled={!canFinish} top={insets.top}
       completed={progress.completedSets} total={progress.totalSets} onBack={returnToTraining} onCancel={requestCancel} onFinish={() => { Keyboard.dismiss(); afterRemoval(() => setFinishOpen(true)); }} onHeight={setHeaderHeight} />
@@ -319,10 +323,10 @@ export function ActiveSessionView({ controller, state, client, configurations }:
         return controller.getSnapshot().notice ?? 'No pudimos agregar el ejercicio.';
       }} /> : null}
     {historyExercise ? <SessionQuickHistory exercise={historyExercise} canUse={!locked && controller.canEdit(historyExercise.id)} history={detail.quickHistory} routineId={detail.session.routineId} routineName={detail.session.routineNameSnapshot ?? detail.session.name} onUse={session => applyHistory(historyExercise.id, session)} onClose={() => setHistoryId(null)} onRefresh={() => void controller.refresh()} /> : null}
-  </KeyboardAvoidingView>;
+  </View>;
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  receiptExit: { zIndex: 10 }, listEnd: { position: 'absolute', left: 0, right: 0, height: spacing.lg },
+  receiptExit: { zIndex: 10 },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });

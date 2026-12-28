@@ -7,12 +7,12 @@ import { HomeNoticeCover } from '@/home/home-notice-cover';
 import { haptics } from '@/platform/haptics';
 import { SupplementsProvider } from '@/supplements/provider';
 import { compactBarEnabled, tabBarMinimizeBehavior } from '@/training/compact-bar';
-import { SessionRestAccessory, SessionReturnDock } from '@/training/session-return-dock';
+import { SessionNavigationAccessory, SessionReturnDock } from '@/training/session-return-dock';
 import { supportsNativeSessionNavigation, useSessionNavigation, type SessionNavigation } from '@/training/use-session-navigation';
 
 /** #814 (4): UIKit draws the accessory in two places; beside the minimized bar it is only the rest time. */
 function PlacedRestAccessory({ navigation }: { navigation: SessionNavigation }) {
-  return <SessionRestAccessory navigation={navigation} inline={NativeTabs.BottomAccessory.usePlacement() === 'inline'} />;
+  return <SessionNavigationAccessory navigation={navigation} inline={NativeTabs.BottomAccessory.usePlacement() === 'inline'} />;
 }
 
 export default function TabsLayout() {
@@ -37,7 +37,7 @@ export default function TabsLayout() {
       screenListeners={{ tabPress: () => haptics.selection() }}
       shadowColor={colors.border}
       tintColor={colors.primary}
-      unstable_nativeProps={{ ios: { bottomAccessoryHidden: !sessionNavigation.showRest } }}
+      unstable_nativeProps={{ ios: { bottomAccessoryHidden: !sessionNavigation.showReturn } }}
     >
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
@@ -69,15 +69,10 @@ export default function TabsLayout() {
           sf={{ default: 'chart.line.uptrend.xyaxis', selected: 'chart.line.uptrend.xyaxis' }}
         />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="active-workout" role="search" disabled
-        hidden={!supportsNativeSessionNavigation || !sessionNavigation.showReturn}
-        accessibilityLabel={`Volver a la rutina en curso: ${sessionNavigation.session?.name ?? ''}`}
-        listeners={{ tabPress: sessionNavigation.openSession }}>
-        <NativeTabs.Trigger.Label hidden>En curso</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: 'dumbbell', selected: 'dumbbell.fill' }} md="fitness_center" />
-      </NativeTabs.Trigger>
+      {/* Keep the legacy shortcut route registered for older links; its visible control lives in UIKit's accessory. */}
+      <NativeTabs.Trigger name="active-workout" hidden disabled />
       {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory>
-        {compactBarEnabled() ? <PlacedRestAccessory navigation={sessionNavigation} /> : <SessionRestAccessory navigation={sessionNavigation} />}
+        {compactBarEnabled() ? <PlacedRestAccessory navigation={sessionNavigation} /> : <SessionNavigationAccessory navigation={sessionNavigation} />}
       </NativeTabs.BottomAccessory> : null}
     </NativeTabs>{supportsNativeSessionNavigation ? null : <SessionReturnDock navigation={sessionNavigation} />}</NoticeHost></HomeNoticeCover></SupplementsProvider></View>
   );

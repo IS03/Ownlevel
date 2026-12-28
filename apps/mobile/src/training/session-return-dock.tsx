@@ -22,6 +22,21 @@ export function SessionRestAccessory({ navigation, inline = false }: { navigatio
   </Pressable>;
 }
 
+/** UIKit keeps this control attached to the tab bar and moves it with the bar. */
+export function SessionNavigationAccessory({ navigation, inline = false }: { navigation: SessionNavigation; inline?: boolean }) {
+  const { colors } = useOwnlevelTheme();
+  const reduceMotion = useReduceMotion();
+  if (!navigation.showReturn || !navigation.session) return null;
+  return <View style={styles.nativeAccessory}>
+    {navigation.showRest ? <SessionRestAccessory navigation={navigation} inline={inline} /> : null}
+    {inline && navigation.showRest ? null : <Pressable accessibilityRole="button" accessibilityLabel={`Volver a la rutina en curso: ${navigation.session.name}`}
+      accessibilityHint={navigation.unavailable ? 'Última sesión conocida. Abrila para comprobar su estado.' : 'Continuá la sesión que dejaste en curso.'}
+      onPress={navigation.openSession} style={({ pressed }) => pressedStyle(pressed, reduceMotion)} testID="session-return-accessory">
+      <View style={styles.nativeReturn}><AppIcon name="dumbbell" size={24} color={colors.primary} /></View>
+    </Pressable>}
+  </View>;
+}
+
 /** Older iOS/Android keep a single glass control above their existing system bar. */
 export function SessionReturnDock({ navigation }: { navigation: SessionNavigation }) {
   const insets = useSafeAreaInsets();
@@ -48,5 +63,7 @@ const styles = StyleSheet.create({
   timerGlass: { flex: 1, borderRadius: brandTokens.radius.full, overflow: 'hidden' },
   timer: { minHeight: brandTokens.layout.minTouch, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg },
   inline: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.sm },
+  nativeAccessory: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.sm, paddingHorizontal: spacing.sm },
+  nativeReturn: { minWidth: brandTokens.layout.minTouch, minHeight: brandTokens.layout.minTouch, alignItems: 'center', justifyContent: 'center' },
   circle: { width: brandTokens.layout.buttonHeight, height: brandTokens.layout.buttonHeight, borderRadius: brandTokens.radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });
