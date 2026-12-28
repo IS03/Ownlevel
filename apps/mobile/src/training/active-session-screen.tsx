@@ -10,6 +10,7 @@ import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summar
 import { prefetchFinishWeek } from './finish-week';
 import type { QuickSessionHistoryDto, SessionDetailDto } from '@/api/active-session';
 import { LinkRow, AppIcon, AppText, Button, Heading, InlineUnavailable, ProgressBar, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, Surface, UnavailableState, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, PressFeedback } from '@/design-system';
+import { ScrollBottomBackdrop } from '@/design-system/scroll-bottom-backdrop';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { triggerHaptic } from '@/platform/haptics';
 import { ActiveSessionController, sessionIntentKey } from './active-session-controller';
@@ -299,8 +300,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}
     </Animated.ScrollView></GestureDetector></SessionDragScrollContext.Provider></SafeAreaView>
-    {/* The list ends above the rest capsule (#885), so nothing sits under it; its last lines fade instead of being cut. */}
-    {restOverlayHeight ? <View pointerEvents="none" style={[styles.listEnd, { bottom: restOverlayHeight, experimental_backgroundImage: `linear-gradient(to bottom, ${colors.background}00 0%, ${colors.background} 100%)` }]} /> : null}
+    <ScrollBottomBackdrop inset={insets.bottom} />
     <SessionScrollHeader title={detail.session.name} clock={<SessionClock session={detail.session} progress={progress} />} compact={header.compact} controls={header.controls}
       pinned={reader || reduceMotion || keyboard || dialog || pickerOpen || creatorOpen || !!historyId || finishOpen || Object.values(cardSheets).some(Boolean) || !!state.interaction} disabled={!canFinish} top={insets.top}
       completed={progress.completedSets} total={progress.totalSets} onBack={returnToTraining} onCancel={requestCancel} onFinish={() => { Keyboard.dismiss(); afterRemoval(() => setFinishOpen(true)); }} onHeight={setHeaderHeight} />
@@ -323,6 +323,6 @@ export function ActiveSessionView({ controller, state, client, configurations }:
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  receiptExit: { zIndex: 10 }, listEnd: { position: 'absolute', left: 0, right: 0, height: spacing.lg },
+  receiptExit: { zIndex: 10 },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });
