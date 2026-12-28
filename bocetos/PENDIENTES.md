@@ -2,6 +2,16 @@
 
 Lista viva de lo que sacamos de una pantalla para llevarlo a otra, y de los cambios de servidor que fueron apareciendo. Se actualiza en cada sesión de bocetos. Bocetos: `bocetos/bocetos.entrenar.pen`.
 
+## QA de Diario · navegación y sesión activa (28/12/2026)
+
+- [x] [#986](https://github.com/IS03/Ownlevel/issues/986): acceso a sesión activa en el accesorio nativo de la barra; conserva la ruta de retorno.
+- [x] [#987](https://github.com/IS03/Ownlevel/issues/987): degradado inferior a la altura común, independiente de Descanso.
+- [x] [#988](https://github.com/IS03/Ownlevel/issues/988): scroll de sesión ajustado al teclado nativo, sin compensación duplicada.
+- [x] [#989](https://github.com/IS03/Ownlevel/issues/989): controles de carga en cápsula Liquid Glass y cierre circular.
+- [x] [#990](https://github.com/IS03/Ownlevel/issues/990): animación y háptico de completado inmediatos; desmarcar con fundido.
+- [x] [#991](https://github.com/IS03/Ownlevel/issues/991): filas ajenas estables al expandir y sin doble fundido del cuerpo.
+- [ ] QA física en iPhone de los seis puntos y en claro/oscuro: ver [#805](https://github.com/IS03/Ownlevel/issues/805). La implementación automatizada no la acredita.
+
 ## Va a Ajustes (se diseña en la etapa Cuenta y Ajustes: `bocetos/ajustes/PLAN.md`)
 
 - ~~**Plan nutricional, Energía y Datos físicos en Ajustes:**~~ HECHO (16/10, PRs #255 y #257): Ajustes editorial, Energía y Datos físicos sin jerga (#255); plan por día, agua y extras dentro de Etapas (#257). Nutrición › `•••` abre las mismas pantallas.

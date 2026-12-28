@@ -69,6 +69,8 @@ export default function TabsLayout() {
           sf={{ default: 'chart.line.uptrend.xyaxis', selected: 'chart.line.uptrend.xyaxis' }}
         />
       </NativeTabs.Trigger>
+      {/* Keep the legacy shortcut route registered for older links; its visible control lives in UIKit's accessory. */}
+      <NativeTabs.Trigger name="active-workout" hidden disabled />
       {supportsNativeSessionNavigation ? <NativeTabs.BottomAccessory>
         {compactBarEnabled() ? <PlacedRestAccessory navigation={sessionNavigation} /> : <SessionNavigationAccessory navigation={sessionNavigation} />}
       </NativeTabs.BottomAccessory> : null}
