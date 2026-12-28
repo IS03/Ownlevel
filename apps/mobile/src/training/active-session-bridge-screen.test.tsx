@@ -292,9 +292,8 @@ describe('native active session screen', () => {
       controller.dispose();
     });
   });
-  it.each([false, true])('a completed set beats and vibrates only once the server confirms it; the rest does not wait (reduced motion: %s) (#814, 17)', async reduced => {
+  it.each([false, true])('a tapped set responds immediately, once, while its save is pending (reduced motion: %s) (#990)', async reduced => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(reduced);
-    const beat = jest.spyOn(jest.requireMock<typeof import('react-native-reanimated')>('react-native-reanimated'), 'withSequence');
     const detail = testDetail(); detail.exercises[0].payload.sets.push({ ...detail.exercises[0].payload.sets[0], setNumber: 2 });
     const { controller, api, Screen } = fixture(detail); await controller.refresh(); controller.setAutomaticRest(true);
     const view = renderWithPressOpen(<Screen />); await act(async () => {});
@@ -303,23 +302,32 @@ describe('native active session screen', () => {
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => {});
     expect(api.save).toHaveBeenCalledTimes(1);
     expect(view.getByTestId('set-check-done')).toBeTruthy(); expect(controller.getTimer()?.exerciseId).toBe(EXERCISE_ID);
-    expect(mockTrigger).not.toHaveBeenCalled(); expect(beat).not.toHaveBeenCalled();
+    expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
+    expect(view.getByTestId('set-check-done').props.entering).toBeDefined();
     await act(async () => { confirm(); await controller.flush(EXERCISE_ID); });
-    expect(mockTrigger.mock.calls).toEqual([['setComplete']]); expect(beat).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
     // Later saves and undoing it stay silent.
     fireEvent.changeText(view.getByLabelText('Reps serie 2 de PRESS'), '7'); await act(async () => { await controller.flush(EXERCISE_ID); });
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
-    expect(mockTrigger).toHaveBeenCalledTimes(1); expect(beat).toHaveBeenCalledTimes(reduced ? 0 : 1);
+    expect(mockTrigger).toHaveBeenCalledTimes(1);
+    expect(view.getAllByTestId('set-check-open').some(node => node.props.entering)).toBe(true);
     controller.dispose();
   });
-  it('a set whose save is not confirmed neither beats nor vibrates (#814, 17)', async () => {
+  it('a set whose save is not confirmed still responds to the local tap (#990)', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     const failure = { status: 'unavailable', reason: 'network', meta: { ...meta, outcome: 'unavailable' } } as const;
     jest.mocked(api.save).mockResolvedValue(failure); jest.mocked(api.sync).mockResolvedValue(failure);
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(controller.getExercise(EXERCISE_ID)?.phase).toBe('unconfirmed');
-    expect(view.getByTestId('set-check-done')).toBeTruthy(); expect(mockTrigger).not.toHaveBeenCalled();
+    expect(view.getByTestId('set-check-done')).toBeTruthy(); expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
     controller.dispose();
+  });
+  it('does not animate or vibrate a completed set restored from the session', async () => {
+    const detail = testDetail(); detail.exercises[0].payload.sets[0].isCompleted = true;
+    const { controller, Screen } = fixture(detail); await controller.refresh();
+    const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    expect(view.getByTestId('set-check-done').props.entering).toBeUndefined();
+    expect(mockTrigger).not.toHaveBeenCalled(); controller.dispose();
   });
   it('saves a note entered during revalidation after reconciliation, without a false save error', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
@@ -1503,12 +1511,12 @@ describe('Entrenamiento 2.0 D2 · completar con un toque', () => {
     expect(focus.mock.calls.length + focused.mock.calls.length).toBeGreaterThan(0);
     expect(set()).toMatchObject({ actualReps: '', actualWeightKg: '', isCompleted: false }); expect(api.save).not.toHaveBeenCalled(); controller.dispose();
   });
-  it('confirms before it celebrates, also with planned values, and undoing keeps what was saved', async () => {
+  it('responds on the tap, also with planned values, and undoing keeps what was saved', async () => {
     const { controller, api, view, set } = await open(emptyDetail({ targetReps: 8, targetWeightKg: 60 }));
     let confirm!: () => void;
     jest.mocked(api.save).mockReturnValueOnce(new Promise(resolve => { confirm = () => resolve({ status: 'ok', data: { sessionExerciseId: EXERCISE_ID, updatedAt: NEXT_VERSION }, meta }); }));
     fireEvent(check(view), 'accessibilityTap'); await act(async () => {});
-    expect(mockTrigger).not.toHaveBeenCalled();
+    expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
     await act(async () => { confirm(); await controller.flush(EXERCISE_ID); });
     expect(mockTrigger.mock.calls).toEqual([['setComplete']]);
     fireEvent(check(view), 'accessibilityTap'); await act(async () => { await controller.flush(EXERCISE_ID); });
