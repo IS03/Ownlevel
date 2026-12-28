@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, AppState, Keyboard, KeyboardAvoidingView, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Keyboard, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedRef, scrollTo, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -97,8 +97,8 @@ export function ActiveSessionView({ controller, state, client, configurations }:
     let mounted = true;
     void AccessibilityInfo.isScreenReaderEnabled().then(value => { if (mounted) setReader(value); }).catch(() => undefined);
     const voice = AccessibilityInfo.addEventListener('screenReaderChanged', setReader);
-    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setKeyboard(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setKeyboard(false));
     return () => { mounted = false; voice.remove(); show.remove(); hide.remove(); };
   }, []);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -114,6 +114,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   const receiptExitDispatched = useRef(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const [restOverlayHeight, setRestOverlayHeight] = useState(0);
+  const visibleRestHeight = keyboard ? 0 : restOverlayHeight;
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   const scrollY = useSharedValue(0), contentHeight = useSharedValue(0);
   const dragOwner = useSharedValue<string | null>(null);
@@ -269,10 +270,10 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   const active = detail.session.status === 'in_progress';
   const accent = colors.primary;
   const historyExercise = detail.exercises.find(exercise => exercise.id === historyId);
-  return <KeyboardAvoidingView style={[styles.screen, { backgroundColor: colors.background }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={0}>
+  return <View style={[styles.screen, { backgroundColor: colors.background }]}>
     <SafeAreaView edges={['left', 'right']} style={styles.screen} testID="active-session-ready"><SessionDragScrollContext.Provider value={dragScroll}>
-    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} style={{ marginBottom: restOverlayHeight }} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
-      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + (restOverlayHeight ? 0 : insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never"
+    <GestureDetector gesture={scrollGesture}><Animated.ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={scrollRef} style={{ marginBottom: visibleRestHeight }} animatedProps={scrollProps} directionalLockEnabled removeClippedSubviews={false} onScroll={onScroll} scrollEventThrottle={16} onContentSizeChange={(_width, height) => { contentHeight.set(height); }}
+      contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.lg, paddingBottom: spacing.xl + (visibleRestHeight ? 0 : insets.bottom) }]} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
       refreshControl={<RefreshControl refreshing={pullRefreshing} onRefresh={() => { setPullRefreshing(true); void controller.refresh().finally(() => setPullRefreshing(false)); }} tintColor={colors.primary} />}>
       <View style={styles.sessionHeader}>
         <ReturnToHistoryDay />
@@ -319,7 +320,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
         return controller.getSnapshot().notice ?? 'No pudimos agregar el ejercicio.';
       }} /> : null}
     {historyExercise ? <SessionQuickHistory exercise={historyExercise} canUse={!locked && controller.canEdit(historyExercise.id)} history={detail.quickHistory} routineId={detail.session.routineId} routineName={detail.session.routineNameSnapshot ?? detail.session.name} onUse={session => applyHistory(historyExercise.id, session)} onClose={() => setHistoryId(null)} onRefresh={() => void controller.refresh()} /> : null}
-  </KeyboardAvoidingView>;
+  </View>;
 }
 const styles = StyleSheet.create({
   screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

@@ -404,9 +404,9 @@ describe('native active session screen', () => {
     for (const [event, value] of [['screenReaderChanged', true], ['screenReaderChanged', false], ['reduceMotionChanged', true], ['reduceMotionChanged', false]] as const) {
       act(() => { listeners.get(event)?.forEach(listener => listener(value)); }); expect(hidden()).toBe(!value);
     }
-    act(() => { DeviceEventEmitter.emit('keyboardDidShow', { endCoordinates: { height: 300, screenY: 544 } }); });
+    act(() => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 300, screenY: 544 } }); });
     scroll(330); expect(hidden()).toBe(false);
-    act(() => { DeviceEventEmitter.emit('keyboardDidHide', { endCoordinates: { height: 0, screenY: 844 } }); }); expect(hidden()).toBe(true);
+    act(() => { DeviceEventEmitter.emit('keyboardWillHide', { endCoordinates: { height: 0, screenY: 844 } }); }); expect(hidden()).toBe(true);
     fireEvent.press(view.getByRole('button', { name: 'Historial de PRESS' })); expect(hidden()).toBe(false);
     scroll(350); expect(hidden()).toBe(false);
     fireEvent.press(view.getByLabelText('Cerrar Historial'));
@@ -1039,6 +1039,7 @@ describe('native active session screen', () => {
     const scroll = view.UNSAFE_getByType(Animated.ScrollView);
     expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(spacing.xl + 83);
     expect(scroll.props.contentInsetAdjustmentBehavior).toBe('never');
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
     const fade = StyleSheet.flatten(view.getByTestId('scroll-bottom-backdrop', { includeHiddenElements: true }).props.style);
     expect(fade.height).toBe(83 + spacing.xl);
     // #885: the list ends above the rest capsule (which already includes the tab bar), so no exercise sits under it.
@@ -1047,6 +1048,8 @@ describe('native active session screen', () => {
     expect(StyleSheet.flatten(above.props.style).marginBottom).toBe(140);
     expect(StyleSheet.flatten(above.props.contentContainerStyle).paddingBottom).toBe(spacing.xl);
     expect(StyleSheet.flatten(view.getByTestId('scroll-bottom-backdrop', { includeHiddenElements: true }).props.style).height).toBe(fade.height);
+    act(() => { DeviceEventEmitter.emit('keyboardWillShow', { endCoordinates: { height: 300, screenY: 544 } }); });
+    expect(StyleSheet.flatten(view.UNSAFE_getByType(Animated.ScrollView).props.style).marginBottom).toBe(0);
     expect(view.getByRole('button', { name: 'Cancelar entrenamiento' })).toBeEnabled(); controller.dispose();
   });
 });
