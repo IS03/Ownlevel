@@ -4,6 +4,8 @@ Lista viva de lo que sacamos de una pantalla para llevarlo a otra, y de los camb
 
 ## QA de Diario · navegación y sesión activa (28/12/2026)
 
+Implementado en [PR #992](https://github.com/IS03/Ownlevel/pull/992), pendiente de revisión y QA física.
+
 - [x] [#986](https://github.com/IS03/Ownlevel/issues/986): acceso a sesión activa en el accesorio nativo de la barra; conserva la ruta de retorno.
 - [x] [#987](https://github.com/IS03/Ownlevel/issues/987): degradado inferior a la altura común, independiente de Descanso.
 - [x] [#988](https://github.com/IS03/Ownlevel/issues/988): scroll de sesión ajustado al teclado nativo, sin compensación duplicada.
