@@ -126,6 +126,7 @@ npm run validate
 ```
 
 - «No profiles»/«No Accounts»: resolver Personal Team y provisioning en Xcode; no usar EAS/ad-hoc/distribution como sustituto gratuito.
+- Diagnóstico 28/12/2026: un `verify` correcto aún puede mostrar perfiles viejos; si no cubren seis días, mover a `.local/` solo los de Diario y `.daily.live`, repetir `build` y `verify`, y comprobar ambas expiraciones antes de `install` ([registro](../product/qa-2026-12-26-build-diario.md)).
 - Límite de apps/App IDs: revisar cuáles ocupan cupo; no borrar Development ni Capacitor automáticamente.
 - «No bundle URL»/petición de Metro: verificar que el producto sea Diario Release con `main.jsbundle`, y que no se haya instalado Dev por error.
 - OAuth abre Dev: comprobar schemes del producto con `verify` y el redirect real; no registrar `ownlevel-dev` en Diario.
