@@ -27,7 +27,7 @@ import { useActiveSession } from './use-active-session';
 import { NativeReorderItem, NativeReorderList, SessionDragScrollContext, closeSwipeOnScroll } from './session-native-interactions';
 import { FinishSessionSheet } from './finish-session-sheet';
 import { TrainingFeelings } from './training-feelings';
-import { ExerciseVariantRow, useExerciseConfigurations } from './exercise-variant';
+import { useExerciseConfigurations } from './exercise-variant';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import { CompletedSessionScreen, completedSessionApi, type CompletedSessionApi } from './history-session-screen';
 
@@ -229,6 +229,11 @@ export function ActiveSessionView({ controller, state, client, configurations }:
     if (expandedRef.current) void controller.flush(expandedRef.current);
     expandedRef.current = expandedRef.current === id ? null : id; setExpanded(expandedRef.current);
   }, [controller]);
+  const revealCard = useCallback((id: string, top: number) => {
+    if (reveal.current !== id) return;
+    reveal.current = null;
+    scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.get() + top - headerHeight - spacing.md), animated: !reduceMotion });
+  }, [headerHeight, reduceMotion, scrollRef, scrollY]);
   const showHistory = useCallback((id: string) => setHistoryId(id), []);
   const remove = useCallback((id: string, name: string) => {
     const exercise = controller.getExercise(id);
@@ -294,9 +299,9 @@ export function ActiveSessionView({ controller, state, client, configurations }:
         onDrop={ids => controller.dropExercises(ids)} onCancel={() => controller.cancelDrag()}>
         {detail.exercises.map(exercise => <NativeReorderItem key={exercise.id} id={exercise.id} gap={0}>
           <ActiveExerciseCard reveal={revealed?.id === exercise.id ? revealed.n : 0} addToRoutineName={detail.session.routineId ? detail.session.routineNameSnapshot ?? detail.session.name : null} controller={controller} id={exercise.id} expanded={expanded === exercise.id} locked={locked} refreshing={state.refreshing} sessionStorageError={state.storageError} reorderDisabled={structuralLocked} onToggle={toggle} onHistory={showHistory} onRemove={remove} onSheetChange={cardSheet}
-            onReveal={top => { if (reveal.current === exercise.id) { reveal.current = null; scrollRef.current?.scrollTo({ y: Math.max(0, scrollY.get() + top - headerHeight - spacing.md), animated: !reduceMotion }); } }}
+            onReveal={revealCard}
             configurations={configurations} recordReference={detail.recordReference?.status === 'ok' ? detail.recordReference.data[exercise.exerciseId] : undefined}
-            variant={configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={exercise.id} name={exercise.nameSnapshot} editable={active && !locked} /> : null} />
+          />
         </NativeReorderItem>)}
       </NativeReorderList> :
         <Surface><AppText muted>Esta sesión no tiene ejercicios.</AppText><AppText muted variant="caption">Agregá uno desde tu biblioteca para empezar a registrar series.</AppText></Surface>}

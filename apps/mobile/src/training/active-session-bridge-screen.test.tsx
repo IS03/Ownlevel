@@ -364,6 +364,18 @@ describe('native active session screen', () => {
     expect(view.queryByLabelText('Peso serie 1 de PRESS')).toBeNull(); expect(mockSelection).not.toHaveBeenCalled();
     controller.dispose();
   });
+  it('keeps other exercise rows mounted while repeatedly expanding a neighbor (#991)', async () => {
+    const { controller, Screen } = fixture(); await controller.refresh();
+    const view = render(<Screen />); await act(async () => {});
+    const other = view.getByTestId(`session-exercise-${SECOND_ID}`);
+    for (let n = 0; n < 3; n++) {
+      fireEvent(view.getByLabelText('Expandir PRESS'), 'accessibilityTap');
+      expect(view.getByTestId(`session-exercise-${SECOND_ID}`)).toBe(other);
+      fireEvent(view.getByLabelText('Contraer PRESS'), 'accessibilityTap');
+      expect(view.getByTestId(`session-exercise-${SECOND_ID}`)).toBe(other);
+    }
+    controller.dispose();
+  });
   it('tells a finished exercise from a pending one, draws inputs on the background without a RIR control', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     await waitFor(() => expect(view.getByLabelText('Peso serie 1 de PRESS')).toBeTruthy());

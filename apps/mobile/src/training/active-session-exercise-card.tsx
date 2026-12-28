@@ -18,6 +18,7 @@ import { LoadStepMenu } from './load-step-menu';
 import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
 import { formatRest, muscleGroupLabel } from './exercise-library-model';
 import { SessionNoteSheet } from './active-session-sheets';
+import { ExerciseVariantRow } from './exercise-variant';
 import { sessionRecord, type SessionRecord } from './session-record';
 import type { RecordReferenceBlock } from '../../../../src/lib/mobile-api/training-record-reference';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
@@ -45,14 +46,12 @@ function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false
     <View style={stopwatch ? styles.completedColumn : styles.completedWideColumn}>{completed}</View>
   </View>;
 }
-export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, variant, configurations, recordReference, onSheetChange, onReveal, reveal = 0 }: {
+export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller, id, expanded, locked, refreshing = false, sessionStorageError = false, reorderDisabled = false, addToRoutineName, onToggle, onHistory, onRemove, configurations, recordReference, onSheetChange, onReveal, reveal = 0 }: {
   /** Bumped after "Usar": the set rows remount and cascade in with the copied values. */
   reveal?: number;
   controller: ActiveSessionController; id: string; expanded: boolean; locked: boolean; refreshing?: boolean; sessionStorageError?: boolean; reorderDisabled?: boolean; addToRoutineName?: string | null;
-  /** #367: the optional variant row of this session exercise. */
-  variant?: ReactNode;
   /** #931: today's variant and the earlier marks, for the provisional record. Without either there is no trophy. */
-  configurations?: ExerciseConfigurationJournal; recordReference?: readonly RecordReferenceBlock[]; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (top: number) => void;
+  configurations?: ExerciseConfigurationJournal; recordReference?: readonly RecordReferenceBlock[]; onSheetChange?: (id: string, open: boolean) => void; onReveal?: (id: string, top: number) => void;
   onToggle: (id: string) => void; onHistory: (id: string) => void; onRemove: (id: string, name: string) => void;
 }) {
   const subscribe = useCallback((listener: () => void) => controller.subscribeExercise(id, listener), [controller, id]);
@@ -71,11 +70,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const pendingSet = state?.draft.sets.find(set => !set.isCompleted)?.localId;
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: withTiming(expanded ? '90deg' : '0deg', { duration: reducedMotion ? 0 : 220 }) }] }), [expanded, reducedMotion]);
   const enabled = expanded && !locked && !!state && state.phase !== 'closed' && state.phase !== 'removed';
-  const [previousEnabled, setPreviousEnabled] = useState(enabled);
-  if (previousEnabled !== enabled) {
-    setPreviousEnabled(enabled);
-    if (!enabled) { setNextOpen(false); setAddedSet(null); }
-  }
+  useEffect(() => { if (!enabled) { setNextOpen(false); setAddedSet(null); } }, [enabled]);
   const timer = useSyncExternalStore(controller.subscribeTimer, controller.getTimer, controller.getTimer);
   useSyncExternalStore(configurations?.subscribe ?? subscribeNothing, configurations?.getSnapshot ?? readNothing, configurations?.getSnapshot ?? readNothing);
   const tapHeader = useCallback(() => { Keyboard.dismiss(); haptics.selection(); onToggle(id); }, [id, onToggle]);
@@ -108,7 +103,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
     ids.splice(index, 1); ids.splice(to, 0, id);
     void controller.dropExercises(ids).then(confirmed => { if (confirmed) haptics.selection(); });
   };
-  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(top))); }} style={[styles.card, { borderBottomColor: colors.border }]} testID={`session-exercise-${id}`}>
+  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(id, top))); }} style={[styles.card, { borderBottomColor: colors.border }]} testID={`session-exercise-${id}`}>
     <NativeSwipeActions backgroundColor={colors.background} label={exercise.nameSnapshot} disabled={!contextual} actions={[
       { label: draft.notes.trim() ? 'Editar nota' : 'Agregar nota', disabled: !editable, onPress: () => { Keyboard.dismiss(); setNoteOpen(true); } },
        ...(canDiscard ? [{ label: 'Descartar cambios', disabled: refreshing, onPress: discardChanges }] : []),
@@ -148,7 +143,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
          {canDiscard ? <Button disabled={locked || refreshing} label="Descartar cambios" onPress={discardChanges} variant="quiet" /> : null}
       </> : state.error && (!state.storageReady || state.phase === 'scheduled') ? <Button label="Reintentar lectura" onPress={() => void controller.refresh()} variant="secondary" /> : null}
     </View> : null}
-    {expanded ? <Animated.View entering={FadeIn.duration(reducedMotion ? 200 : 220)} style={styles.body}>
+    {expanded ? <View style={styles.body}>
       <View style={[styles.row, large && styles.wrap]}><AppText muted style={large ? styles.full : styles.flex} variant="caption">
         {pendingSet ? pendingLabel(draft.sets, draft.sets.findIndex(set => set.localId === pendingSet)) : 'Series completadas'}
       </AppText>
@@ -158,7 +153,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
         </PressFeedback></View>
       {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
-      {variant}
+      {configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={id} name={exercise.nameSnapshot} editable={editable} /> : null}
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
         kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}
@@ -202,7 +197,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
         <AppText numeric muted variant="caption" style={styles.flex}>Descanso · {[exercise.restMinSecondsSnapshot, exercise.restMaxSecondsSnapshot].filter((value, i, array) => value !== null && (i === 0 || value !== array[0])).map(formatRest).join(' – ') || 'sin rango'}</AppText>
         <Button disabled={!editable} label={timer?.exerciseId === id ? 'Saltar descanso' : 'Iniciar descanso'} onPress={() => { haptics.selection(); if (timer?.exerciseId === id) controller.skipRest(); else if (restSeconds(exercise) === null) setDurationOpen(true); else controller.startRest(id); }} variant="quiet" />
       </View>
-    </Animated.View> : null}
+    </View> : null}
      {durationOpen ? <SessionRestDuration onClose={() => setDurationOpen(false)} onStart={seconds => controller.startRest(id, seconds)} /> : null}
      {noteOpen ? <SessionNoteSheet name={exercise.nameSnapshot} value={draft.notes} editable={editable}
        onSave={async notes => {
