@@ -70,7 +70,11 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const pendingSet = state?.draft.sets.find(set => !set.isCompleted)?.localId;
   const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: withTiming(expanded ? '90deg' : '0deg', { duration: reducedMotion ? 0 : 220 }) }] }), [expanded, reducedMotion]);
   const enabled = expanded && !locked && !!state && state.phase !== 'closed' && state.phase !== 'removed';
-  useEffect(() => { if (!enabled) { setNextOpen(false); setAddedSet(null); } }, [enabled]);
+  const [previousEnabled, setPreviousEnabled] = useState(enabled);
+  if (previousEnabled !== enabled) {
+    setPreviousEnabled(enabled);
+    if (!enabled) { setNextOpen(false); setAddedSet(null); }
+  }
   const timer = useSyncExternalStore(controller.subscribeTimer, controller.getTimer, controller.getTimer);
   useSyncExternalStore(configurations?.subscribe ?? subscribeNothing, configurations?.getSnapshot ?? readNothing, configurations?.getSnapshot ?? readNothing);
   const tapHeader = useCallback(() => { Keyboard.dismiss(); haptics.selection(); onToggle(id); }, [id, onToggle]);
