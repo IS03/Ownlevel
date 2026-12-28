@@ -202,19 +202,21 @@ describe('Nutrition', () => {
     expect(renderHome({ home: ready(data) }).getByLabelText('Calorías consumidas: 2.720 de 2.600 kcal, 120 de más')).toBeTruthy();
   });
 
-  it('nothing logged today: "—" with its reason and an empty bar, never a zero nor a remaining total', () => {
+  it.each(['light', 'dark'] as const)('nothing logged today in %s: explicit zero with its dynamic goal, empty bar and macros', theme => {
     const data = home();
     if (data.nutrition.status === 'ok') Object.assign(data.nutrition.data, { calories: 0, proteinG: 0, mealCount: 0 });
     const day = todayDay();
     day.nutrition = { status: 'ok', data: { dayState: 'missing', summary: null, context: null } } as HistoryDay['nutrition'];
-    const view = renderHome({ home: ready(data), today: ready(day) });
-    expect(view.getByLabelText('Calorías: todavía no registraste comidas, objetivo 2.600 kcal')).toBeTruthy();
+    const view = renderHome({ home: ready(data), today: ready(day) }, theme);
+    expect(view.getByLabelText('Calorías consumidas: 0 de 2.600 kcal')).toBeTruthy();
     expect(view.getByText('Todavía no registraste comidas')).toBeTruthy();
-    expect(view.getByLabelText('Proteína: sin dato')).toBeTruthy();
+    expect(view.getByLabelText('Proteína: 0 g')).toBeTruthy();
+    expect(view.getByLabelText('Carbos: 0 g')).toBeTruthy();
+    expect(view.getByLabelText('Grasas: 0 g')).toBeTruthy();
     expect(view.getByTestId('home-calories')).toBeDisabled();
     expect(view.queryByTestId('home-calorie-bar-fill')).toBeNull();
-    expect(within(view.getByTestId('home-calorie-split')).getAllByText('—')).toHaveLength(3);
-    expect(view.queryByText(/^0/)).toBeNull();
+    expect(within(view.getByTestId('home-calorie-split')).getAllByText('0 g')).toHaveLength(3);
+    expect(view.getByTestId('home-calorie-value')).toHaveTextContent('0');
   });
 
   it('without a calorie target: only what was eaten and a link to configure it', () => {

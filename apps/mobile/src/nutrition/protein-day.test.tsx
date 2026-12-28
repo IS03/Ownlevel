@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -67,6 +68,8 @@ describe('Proteína del día: hoja', () => {
     const view = open(dayOf([meal('a', '08:00', 20, 'breakfast'), meal('b', '13:00', 42, 'lunch')]));
     expect(view.getByTestId('protein-day-open').props.accessibilityRole).toBe('button');
     expect(view.getByTestId('protein-day-open').props.accessibilityLabel).toBe('Proteína del día');
+    expect(StyleSheet.flatten(view.getByTestId('protein-day-open').props.style).minHeight).toBe(44);
+    expect(view.getByTestId('protein-day-open').findAllByProps({ name: 'chevronRight' })).toHaveLength(0);
     expect(view.getByTestId('nutrition-summary-mode')).toHaveTextContent('Llevás');
     expect(view.getByTestId('protein-day-total')).toHaveTextContent('62 gde 140 g');
     expect(view.getByTestId('protein-day-curve').props.accessibilityLabel).toBe('Proteína acumulada por hora. 08:00, 20 g. 13:00, 62 g. Objetivo del día: 140 g.');

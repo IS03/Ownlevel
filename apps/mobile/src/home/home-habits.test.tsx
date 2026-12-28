@@ -89,22 +89,14 @@ describe('Home weekly habits', () => {
     expect(wrong.queryByTestId('home-habits-empty')).toBeNull();
   });
 
-  it('removes the mask gradient at the end, restores it on scroll back and hides the indicator', () => {
+  it('shows four complete rows in a compact window, with a scroll indicator for any more', () => {
     const view = habits();
     const scroll = view.getByTestId('home-habits-scroll');
-    const hidden = { includeHiddenElements: true };
-    expect(view.getByTestId('home-habits-mask')).toBeTruthy();
-    expect(scroll.props.showsVerticalScrollIndicator).toBe(false);
-    expect(view.queryByTestId('home-habits-mask-opaque', hidden)).toBeNull();
-    const move = (y: number) => fireEvent.scroll(scroll, {
-      nativeEvent: { contentOffset: { y }, contentSize: { height: 300 }, layoutMeasurement: { height: 180 } },
-    });
-    move(120);
-    expect(view.getByTestId('home-habits-mask-opaque', hidden)).toBeTruthy();
-    move(18);
-    expect(view.queryByTestId('home-habits-mask-opaque', hidden)).toBeNull();
+    expect(StyleSheet.flatten(scroll.props.style).height).toBe(176);
+    expect(scroll.props.showsVerticalScrollIndicator).toBe(true);
+    expect(scroll.props.accessibilityHint).toBe('Deslizá para ver más métricas');
+    expect(view.getByTestId('home-habit-extra-0')).toBeTruthy();
     const short = habits(ready({ ...base, items: items.slice(0, 3) }));
-    expect(short.queryByTestId('home-habits-mask')).toBeNull();
     expect(short.queryByTestId('home-habits-scroll')).toBeNull();
   });
 
