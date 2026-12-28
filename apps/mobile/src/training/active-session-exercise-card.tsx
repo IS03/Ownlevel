@@ -1,6 +1,6 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { AppIcon, AppText, Button, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
+import { AppIcon, AppText, Button, GlassSurface, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
 import Animated, { FadeIn, FadeInUp, LinearTransition, useAnimatedStyle, useSharedValue, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
 import { SessionNextTrigger } from './session-next-trigger';
@@ -280,14 +280,14 @@ function SetStopwatchCell({ controller, id, set, label, editable, onCompleted }:
 /** #814 (13): − and + for the field being typed, next to «Listo». They write the draft like typing does; nothing completes or saves by itself. */
 function SetSteppers({ value, kind, step = SET_STEPS[kind].step, amount = `${String(step).replace('.', ',')} ${SET_STEPS[kind].unit}`, target, editable, onStep }: { value: string; kind: keyof typeof SET_STEPS; /** The exercise's own load step, and how it reads. */ step?: number; amount?: string; target: string; editable: boolean; onStep: (direction: 1 | -1) => void }) {
   const { colors } = useOwnlevelTheme();
-  return <View style={styles.steppers}>{([-1, 1] as const).map(direction => {
+  return <GlassSurface interactive style={styles.steppers}>{([-1, 1] as const).map((direction, index) => {
     const disabled = !editable || stepSetValue(value, kind, direction, step) === null;
-    return <PressFeedback key={direction} variant="control" radius={radius.chip} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
+    return <View key={direction} style={styles.stepperGroup}>{index ? <View style={[styles.stepperDivider, { backgroundColor: colors.border }]} /> : null}<PressFeedback variant="control" radius={radius.full} disabled={disabled} accessibilityRole="button" accessibilityState={{ disabled }}
       accessibilityLabel={`${direction < 0 ? 'Restar' : 'Sumar'} ${amount} a ${target}`} accessibilityValue={{ text: value.trim() || 'Sin valor' }}
-      onPress={() => onStep(direction)} style={[styles.stepper, { backgroundColor: colors.surfaceRaised }, disabled && styles.dim]}>
+      onPress={() => onStep(direction)} style={[styles.stepper, disabled && styles.dim]}>
       <AppText numeric variant="label">{direction < 0 ? '−' : '+'}{amount}</AppText>
-    </PressFeedback>;
-  })}</View>;
+    </PressFeedback></View>;
+  })}</GlassSurface>;
 }
 function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, saved, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
   controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
@@ -373,9 +373,9 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
     : `Guarda ${timing ? 'el tiempo del cronómetro por ' : shown.weight ? `${shown.weight} ${timed ? 'segundos' : weightModeUnit(mode) ?? 'kg'} por ` : ''}${shown.reps} ${shown.reps === '1' ? 'rep' : 'reps'}`;
   const loadKind = timed ? 'seconds' : 'kg';
   const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} step={loadStep} amount={loadStepLabel} editable={editable}
-    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />);
+    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />, large, true);
   const repsBar = useKeyboardDone('number-pad', undefined, <SetSteppers value={set.actualReps} kind="reps" editable={editable}
-    target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />);
+    target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />, large, true);
   // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
   return <View style={styles.setGap}><NativeSwipeActions backgroundColor={colors.background} label={label} disabled={!editable} actions={[
     ...(kinds ? [{ label: kindLabel, onPress: toggleKind }] : []), { label: 'Resetear', onPress: reset }, { label: 'Eliminar', destructive: true, disabled: count <= 1, onPress: remove }]}>
@@ -420,8 +420,10 @@ const styles = StyleSheet.create({
   /** Planned, not typed: lighter as well as muted. */ plannedInput: { fontWeight: '400' },
   numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
   setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
-  steppers: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingVertical: spacing.xs },
-  stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, borderRadius: radius.chip, alignItems: 'center', justifyContent: 'center' },
+  steppers: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.full },
+  stepperGroup: { flexDirection: 'row', alignItems: 'center' },
+  stepperDivider: { width: StyleSheet.hairlineWidth, height: spacing.lg },
+  stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
   restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 }, recovery: { gap: spacing.sm },
   // Fixed width: the label changes with the choice and must not move the popover's anchor.
   nextAnchor: { width: 148 },
