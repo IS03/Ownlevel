@@ -6,12 +6,15 @@ import type { MobileApiClient } from '@/api/client';
 import { isDeniedRead } from '@/api/resource';
 import { fetchTrainingHistoryExercises } from '@/api/training-history';
 import { useCachedRead } from '@/api/use-cached-read';
-import { AppText, BlockError, Button, ChipGroup, EmptyState, LinkRow, PreviousReading, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
+import { useMobileAuth } from '@/auth';
+import { AppIcon, AppText, BlockError, Button, ChipGroup, EmptyState, LinkRow, PreviousReading, ScrollScreen, Skeleton, SkeletonRows, SkeletonText, UnavailableState, spacing, useOwnlevelTheme } from '@/design-system';
 import { plural } from '@/home/format';
 import { homeDay } from '@/home/home-day';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
+import { useNoticePreferences } from '@/notices/notice-preferences';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useFocusedRead } from '@/training/use-read';
+import { watchedMuscles, watchedNote } from './muscle-notices';
 import { averageText, fetchMuscleWeek, muscleRows, muscleWeek, rowSpoken, weekNote, weekSummary, type MuscleRow, type WeekChoice } from './muscle-week';
 import { useProgressRange } from './progress-range-context';
 import { useWeeklyGoal, WEEKLY_GOAL_UNSAVED } from './weekly-goal';
@@ -35,8 +38,13 @@ export function MusclesScreen() {
   const sets = useCachedRead(client, 'training', `muscle-week|${week.range.start}`, loadWeek, { keepPrevious: true, previousScope: 'muscle-week' });
   const reading = sets.data ?? null;
   const goal = useWeeklyGoal();
+  const { colors } = useOwnlevelTheme();
+  // Read on this device; until then no group is marked nor said to be out.
+  const { session } = useMobileAuth();
+  const { preferences, ready } = useNoticePreferences(session?.user.id);
   const retry = () => { void exercises.reload(); void sets.refresh(); };
   const rows = exercises.state.status === 'ready' ? muscleRows(exercises.state.data, reading, today) : [];
+  const watched = ready ? watchedMuscles(preferences) : null, note = ready ? watchedNote(preferences, rows.map(row => row.key)) : null;
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
   // The same week in Entrenamiento, through the period every Progreso screen shares.
   const openDetail = () => { setPeriod({ ...period, unit: 'week', anchor: week.range.start, custom: null }); router.push('/(tabs)/progress/trends/training'); };
@@ -56,7 +64,11 @@ export function MusclesScreen() {
               <AppText numeric variant="headline">{weekSummary(reading, goal?.goal)}</AppText>
               <AppText muted numeric variant="footnote">{weekNote(reading, today)}</AppText>
             </View> : null}
-            <View testID="muscles-list">{rows.map((row, index) => <Row key={row.key} row={row} first={index === 0} stacked={fontScale > 1.3} />)}</View>
+            <View testID="muscles-list">{rows.map((row, index) => <Row key={row.key} row={row} watched={!!watched?.has(row.key)} first={index === 0} stacked={fontScale > 1.3} />)}</View>
+            {note ? <View accessible accessibilityLabel={note.text} style={styles.note} testID="muscles-notices">
+              {note.marked ? <AppIcon color={colors.textMuted} name="bell" size={13} /> : null}
+              <AppText muted numeric style={styles.flex} variant="footnote">{note.text}</AppText>
+            </View> : null}
             {reading?.cardio ? <AppText muted variant="footnote">El total incluye tu cardio.</AppText> : null}
           </PreviousReading>
           <View>
@@ -68,13 +80,16 @@ export function MusclesScreen() {
   </ScrollScreen></ScrollHeaderScreen>;
 }
 
-function Row({ row, first, stacked }: { row: MuscleRow; first: boolean; stacked: boolean }) {
+function Row({ row, first, stacked, watched }: { row: MuscleRow; first: boolean; stacked: boolean; watched: boolean }) {
   const { colors } = useOwnlevelTheme();
   const { sets, average, last } = row;
-  return <View accessible accessibilityLabel={rowSpoken(row)} testID={`muscle-${row.key}`}
+  return <View accessible accessibilityLabel={rowSpoken(row, watched)} testID={`muscle-${row.key}`}
     style={[styles.row, stacked && styles.stacked, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
     <View style={!stacked && styles.flex}>
-      <AppText variant="headline">{row.label}</AppText>
+      <View style={styles.name}>
+        <AppText style={styles.label} variant="headline">{row.label}</AppText>
+        {watched ? <View testID={`muscle-${row.key}-notices`}><AppIcon color={colors.textMuted} name="bell" size={15} /></View> : null}
+      </View>
       {average === null ? null : <AppText muted numeric variant="footnote">{averageText(average)}</AppText>}
     </View>
     <View style={!stacked && styles.right}>
@@ -86,5 +101,7 @@ function Row({ row, first, stacked }: { row: MuscleRow; first: boolean; stacked:
 const styles = StyleSheet.create({
   flex: { flex: 1 }, right: { alignItems: 'flex-end' }, summary: { gap: spacing.xs }, selector: { overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, paddingVertical: spacing.sm },
+  name: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, label: { flexShrink: 1 },
+  note: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
   stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
 });

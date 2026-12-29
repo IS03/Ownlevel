@@ -14,6 +14,8 @@ export type AppIconName =
   | 'eye'
   | 'eyeOff'
   | 'archive'
+  // A group the person included in their reminders (#785).
+  | 'bell'
   | 'bookmark'
   | 'copy'
   // Favorite (F4.2b): outline at rest, filled when marked.
@@ -124,6 +126,7 @@ export const sfSymbolNames: Record<AppIconName, SFSymbol> = {
   clockOutline: 'clock',
   clock: 'clock.fill',
   hourglass: 'hourglass',
+  bell: 'bell',
   close: 'xmark',
   dumbbell: 'dumbbell.fill',
   flame: 'flame.fill',
