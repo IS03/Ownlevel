@@ -5,8 +5,10 @@ import type { MobileApiClient } from '@/api/client';
 import { clearConfirmedReads } from '@/api/confirmed-read-cache';
 import type { TrainingHistoryExercise } from '@/api/training-history';
 import { OwnlevelThemeProvider } from '@/design-system';
+import { defaultNoticePreferences, type NoticePreferences } from '@/notices/notice-preferences';
 import { nutritionToday } from '@/nutrition/day-format';
 import { averageText, fetchMuscleWeek, muscleRows, muscleWeek, muscleWeekReading, weekNote, weekSummary, type MuscleWeekReading, type WeekChoice } from './muscle-week';
+import { watchedNote } from './muscle-notices';
 import { MusclesScreen } from './muscles-screen';
 import { ProgressRangeProvider, useProgressRange } from './progress-range-context';
 import { progressRange, type ProgressRangeState } from './progress-range';
@@ -15,6 +17,9 @@ import { training } from './training-fixture.test-helper';
 const TODAY = '2026-12-24', MONDAY = '2026-12-21';
 const mockPush = jest.fn();
 let mockGoal: { goal: number | null; label: string; choices: []; unsaved: boolean } | null = null;
+jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
+let mockNotices: { preferences: NoticePreferences; ready: boolean };
+jest.mock('@/notices/notice-preferences', () => ({ ...jest.requireActual<object>('@/notices/notice-preferences'), useNoticePreferences: () => mockNotices }));
 jest.mock('./weekly-goal', () => ({ WEEKLY_GOAL_UNSAVED: 'No guardado', useWeeklyGoal: () => mockGoal }));
 jest.mock('./weekly-goal-menu', () => jest.requireActual('./weekly-goal-menu.tsx'));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
@@ -140,9 +145,24 @@ async function open() {
   await flush(); return view;
 }
 let week: (path: string) => unknown;
+const notices = (setting: object = {}, extra: Partial<NoticePreferences> = {}): NoticePreferences => ({ ...defaultNoticePreferences, ...extra,
+  reminders: { muscles: { enabled: true, hour: 18, minute: 0, afterDays: 10, groups: ['hombros'], ...setting } } });
+describe('#785 · what the bell says', () => {
+  const NOW = Date.parse('2026-12-24T12:00:00Z'), shown = ['espalda', 'hombros'];
+  it('names the days of the setting and the chosen groups that are not in the list', () => {
+    expect(watchedNote(notices(), shown, NOW)).toEqual({ marked: true, text: 'En tus avisos a los 10 días sin series.' });
+    expect(watchedNote(notices({ groups: ['cardio', 'hombros', 'pecho'] }), shown, NOW)?.text).toBe('En tus avisos a los 10 días sin series. También incluyen Pecho y Cardio.');
+    expect(watchedNote(notices({ groups: ['cardio'] }), shown, NOW)).toEqual({ marked: false, text: 'Tus avisos incluyen Cardio.' });
+  });
+  it('off, without groups or never configured there is nothing to say; paused is said while it lasts', () => {
+    for (const none of [notices({ enabled: false }), notices({ groups: [] }), notices({ groups: undefined }), defaultNoticePreferences]) expect(watchedNote(none, shown, NOW)).toBeNull();
+    expect(watchedNote(notices({}, { pausedUntil: 'manual' }), shown, NOW)?.text).toBe('En tus avisos a los 10 días sin series. Están pausados.');
+    expect(watchedNote(notices({}, { pausedUntil: NOW - 1 }), shown, NOW)?.text).toBe('En tus avisos a los 10 días sin series.');
+  });
+});
 describe('Progreso › Músculos', () => {
   beforeEach(() => {
-    mockFontScale = 1; mockGoal = null; jest.clearAllMocks(); clearConfirmedReads(mockClient);
+    mockFontScale = 1; mockGoal = null; mockNotices = { preferences: defaultNoticePreferences, ready: true }; jest.clearAllMocks(); clearConfirmedReads(mockClient);
     week = path => ok(path.includes('from=2026-12-21') ? answer('current') : answer('previous', { sessions: 4, sets: 60, minutes: 60 }));
     mockRead.mockReset().mockImplementation(async ({ path }) => path.includes('/history/exercises') ? ok(EXERCISES)
       : path.includes('/history/days') ? ok({ month: path.slice(-7), days: [day(`${path.slice(-7)}-17`), day(`${path.slice(-7)}-24`)] }) : week(path));
@@ -191,5 +211,22 @@ describe('Progreso › Músculos', () => {
     const view = await open();
     expect(view.getByTestId('muscle-espalda')).toHaveStyle({ flexDirection: 'column' });
     expect(view.getByTestId('muscles-list').findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
+  });
+  it('#785: marks only the groups in the reminder, in both weeks, seen and heard', async () => {
+    mockNotices = { preferences: notices(), ready: true };
+    const view = await open();
+    expect(view.getByTestId('muscle-hombros-notices')).toBeTruthy(); expect(view.queryByTestId('muscle-espalda-notices')).toBeNull();
+    expect(view.getByLabelText('Hombros: 0 series, promedio 6 por semana, Hace 9 días, en tus avisos')).toBeTruthy();
+    expect(view.getByLabelText('Espalda: 8 series, promedio 12,5 por semana, Hace 2 días')).toBeTruthy();
+    expect(view.getByText('En tus avisos a los 10 días sin series.')).toBeTruthy();
+    fireEvent.press(view.getByText('Semana pasada')); await flush();
+    expect(view.getByTestId('muscle-hombros-notices')).toBeTruthy();
+  });
+  it('#785: with the reminder off, or not read yet, nothing is marked', async () => {
+    for (const none of [{ preferences: notices({ enabled: false }), ready: true }, { preferences: notices(), ready: false }]) {
+      mockNotices = none;
+      const view = await open();
+      expect(view.queryByTestId('muscle-hombros-notices')).toBeNull(); expect(view.queryByTestId('muscles-notices')).toBeNull(); view.unmount();
+    }
   });
 });

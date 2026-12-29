@@ -115,6 +115,6 @@ export function weekNote({ week, hasReference }: MuscleWeekReading, today: strin
   return [week.open ? `Hasta hoy, ${weekday(today)}` : shortRange(week.range, today), hasReference ? null : 'Todavía sin referencia'].filter(Boolean).join(' · ');
 }
 export const averageText = (average: number) => `promedio ${formatDecimal(average)} por semana`;
-export function rowSpoken({ label, sets, average, last }: MuscleRow): string {
-  return `${label}: ${[sets === null ? null : plural(sets, 'serie'), average === null ? null : averageText(average), last].filter(Boolean).join(', ')}`;
+export function rowSpoken({ label, sets, average, last }: MuscleRow, watched = false): string {
+  return `${label}: ${[sets === null ? null : plural(sets, 'serie'), average === null ? null : averageText(average), last, watched ? 'en tus avisos' : null].filter(Boolean).join(', ')}`;
 }
