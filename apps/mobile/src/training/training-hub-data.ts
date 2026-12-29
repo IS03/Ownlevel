@@ -83,10 +83,13 @@ export function hubRoutineMetadata(exerciseCount: number, routineId: string, ses
   return `${base} · ${days === 0 ? 'hoy' : days === 1 ? 'última ayer' : `última hace ${days} días`}`;
 }
 
-/** Only observed sessions of the current/previous month; no recency history request. */
+/**
+ * Sessions of the current/previous month already read with the week (`recent`: an unbroken run of the history from the newest, so
+ * a routine found there has its latest one); no recency history request.
+ */
 export function observedSessions(week: TrainingWeek | undefined, today: string): TrainingHistorySession[] {
   const first = `${shiftHubMonth(today.slice(0, 7), -1)}-01`;
-  return (week?.sessions ?? []).filter(session => session.logDate >= first && session.logDate <= today);
+  return (week?.recent ?? []).filter(session => session.logDate >= first && session.logDate <= today);
 }
 
 export function hubWeekTotals(week: TrainingWeek): { sessions: number; sets: number } {

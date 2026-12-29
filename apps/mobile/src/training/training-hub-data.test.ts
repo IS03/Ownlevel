@@ -72,6 +72,20 @@ describe('Training hub calendar data', () => {
     expect(mockHistory).toHaveBeenCalledTimes(1); expect(mockMonth).not.toHaveBeenCalled();
     cache.dispose();
   });
+  it('keeps the last session of each routine across the week change, out of the same reading', async () => {
+    // Monday: nothing this week yet. The page that proves it already holds last week's and last month's sessions.
+    mockHistory.mockResolvedValue(page([row('sunday', '2026-10-11'), { ...row('pull', '2026-09-30'), routineId: 'r2' },
+      row('older', '2026-09-28'), { ...row('august', '2026-08-31'), routineId: 'r3' }], 'more'));
+    const read = await loadTrainingWeek(client, '2026-10-12');
+    if (read.status !== 'ok') throw new Error('Expected a week');
+    expect(read.data.sessions).toEqual([]);
+    const observed = observedSessions(read.data, '2026-10-12');
+    expect(observed.map(session => session.id)).toEqual(['sunday', 'pull', 'older']);
+    expect(hubRoutineMetadata(8, 'r1', observed, '2026-10-12')).toBe('8 ejercicios · última ayer');
+    expect(hubRoutineMetadata(8, 'r2', observed, '2026-10-12')).toBe('8 ejercicios · última hace 12 días');
+    expect(hubRoutineMetadata(8, 'r3', observed, '2026-10-12')).toBe('8 ejercicios'); // before the previous month
+    expect(mockHistory).toHaveBeenCalledTimes(1);
+  });
   it('gives the week before only when the reading went past it: never part of it', async () => {
     const read = async (sessions: TrainingHistorySession[], next: string | null) => {
       mockHistory.mockResolvedValueOnce(page(sessions, next));

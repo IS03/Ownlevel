@@ -10,8 +10,9 @@ export type RetainedRead<T> = {
   resource: ApiResourceController<T>; family: ReadFamily; mounted: number; focused: number; invalidated: boolean;
   /** Write count when the latest read was started by that write's invalidation; -1 for any other read. */
   readEpoch: number;
-  /** Settled writes of its domains when the latest read started (see `revalidate`). */
+  /** Settled writes of its domains when the latest read started, and when the confirmed one did (see `revalidate`). */
   readRevision: number;
+  confirmedRevision: number;
   background?: boolean;
 };
 export const READ_REUSE_MS = 30_000;
@@ -61,16 +62,17 @@ export class ConfirmedReadCache {
       return existing as RetainedRead<T>;
     }
     const entry: RetainedRead<T> = {
-      family, mounted: 0, focused: 0, invalidated: true, readEpoch: -1, readRevision: -1,
+      family, mounted: 0, focused: 0, invalidated: true, readEpoch: -1, readRevision: -1, confirmedRevision: -1,
       resource: new ApiResourceController(async signal => {
         const started = this.now();
         entry.readEpoch = this.invalidating ? this.writes : -1;
-        entry.readRevision = this.writeRevision(domains[family]);
+        const revision = this.writeRevision(domains[family]);
+        entry.readRevision = revision;
         let result: MobileApiReadResult<T>;
         try { result = await load(signal, entry.background); }
         catch { result = { status: 'unavailable', reason: 'network', meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' } }; }
         if (!signal.aborted) {
-          if (result.status === 'ok') entry.invalidated = false;
+          if (result.status === 'ok') { entry.invalidated = false; entry.confirmedRevision = revision; }
           else if (isDeniedResult(result)) {
             entry.invalidated = true; entry.resource.discardConfirmed();
             if (family === 'supplements' && !this.retired) {
@@ -142,11 +144,15 @@ export class ConfirmedReadCache {
     const pending = entry.resource.reload('manual'); this.track(entry, pending); return pending;
   }
   /**
-   * A screen catching up with a settled write: when the latest read started after every write that may move it, another
-   * screen already asked, so a fresh reading or one in flight answers. Anything older is dropped and read again.
+   * A screen catching up with a settled write: another screen may already have asked. A read in flight that started after every
+   * write that may move it is joined; otherwise only a reading CONFIRMED by a read that started after them answers. A newer
+   * read that is pending or was cancelled never makes an older confirmation valid. Anything else is dropped and read again.
    */
   revalidate<T>(entry: RetainedRead<T>): Promise<void> {
-    return !this.retired && entry.readRevision === this.writeRevision(domains[entry.family]) ? this.ensure(entry, 'initial') : this.reload(entry);
+    if (this.retired) return Promise.resolve();
+    const revision = this.writeRevision(domains[entry.family]);
+    if (entry.resource.isRefreshing() && entry.readRevision === revision) return this.ensure(entry, 'manual');
+    return entry.confirmedRevision === revision ? this.ensure(entry, 'initial') : this.reload(entry);
   }
   /** Each seeded day adopts the same confirmation and invalidation rules as an individual read. */
   seedNutritionDay<T>(entry: RetainedRead<T>, result: Extract<MobileApiReadResult<T>, { status: 'ok' }>, startedAtRevision: number): boolean {
