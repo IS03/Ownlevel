@@ -2,6 +2,7 @@ import { createContext, forwardRef, useContext, useId, type PropsWithChildren, t
 import { InputAccessoryView, Keyboard, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { layout } from './brand';
+import { GlassGroup } from './glass';
 import { GlassPressTarget, PressFeedback } from './press-feedback';
 import { AppIcon } from './icons';
 import { AppText } from './primitives';
@@ -26,11 +27,13 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
   const generated = useId();
   const { colors } = useOwnlevelTheme();
   const confirms = useContext(SheetConfirms);
+  // With glass controls on the bar (− + and ✓) they share one container.
+  const Bar = glass ? GlassGroup : View;
   if (own || confirms || Platform.OS !== 'ios' || !WITHOUT_RETURN.has(keyboardType)) return { id: own, accessory: null };
   return {
     id: generated,
     accessory: <InputAccessoryView nativeID={generated}>
-      <View style={[styles.bar, wrapLeading && styles.wrap, glass && styles.glassBar, { backgroundColor: glass ? 'transparent' : colors.surface }]}>
+      <Bar style={[styles.bar, wrapLeading && styles.wrap, glass && styles.glassBar, { backgroundColor: glass ? 'transparent' : colors.surface }]}>
         {leading ? <View style={wrapLeading ? styles.leadingWrap : styles.leading}>{leading}</View> : null}
         {glass ? <GlassPressTarget height={layout.minTouch} radius={layout.minTouch / 2} accessibilityRole="button" accessibilityLabel="Cerrar teclado"
           onPress={() => Keyboard.dismiss()} style={styles.glassDone} glassStyle={styles.glassDoneFace}>
@@ -38,7 +41,7 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
         </GlassPressTarget> : <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
           <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText>
         </PressFeedback>}
-      </View>
+      </Bar>
     </InputAccessoryView>,
   };
 }

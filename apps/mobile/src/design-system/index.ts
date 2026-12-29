@@ -49,7 +49,7 @@ export { darkColors, lightColors, radius, sizes, spacing, typography } from './t
 export * as brandTokens from './brand';
 export { atmosphere, fadeGradient, fieldGradient, glowGradient, rgba } from './atmosphere';
 export { useFieldSurface } from './field-surface';
-export { GlassSurface } from './glass';
+export { GlassGroup, GlassSurface } from './glass';
 export { NoticeStack, TransientNotice } from './transient-notice';
 export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from './notice-host';
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';

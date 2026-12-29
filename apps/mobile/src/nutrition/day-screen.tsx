@@ -22,7 +22,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, TransientNotice, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, TransientNotice, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme, GlassGroup } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -131,11 +131,11 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
           <Heading>{date === today ? 'Hoy' : selectedLabel.split(' ').slice(1).join(' ')}</Heading>
         </View>
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
-        <View style={styles.controls} testID="nutrition-day-controls">
+        <GlassGroup style={styles.controls} testID="nutrition-day-controls">
           <NutritionSupplementsPill surface={supplements} onPress={() => setSupplementsOpen(true)} />
           <NutritionGlassButton icon="calendar" label="Elegir fecha" onPress={() => setSelector(true)} />
           <NutritionDayMenu onCopy={onCopy && copyable(day).length ? () => onCopy({ sourceDate: date, title: 'Copiar día', meals: day }) : undefined} onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
-        </View>
+        </GlassGroup>
       </View>
     </View>
     <NutritionWeek refreshRevision={refreshRevision + revision} date={date} today={today} data={current?.data} onSelect={onSelect} />
