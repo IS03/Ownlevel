@@ -1440,6 +1440,15 @@ const ordinals = (view: ReturnType<typeof render>) => view.getAllByTestId(/^set-
 describe('#537 · calentamiento en la sesión activa', () => {
   beforeEach(() => { mockHeaderOptions = {}; mockSelection.mockReset(); mockTrigger.mockReset(); });
   afterEach(() => { jest.restoreAllMocks(); });
+  it('#994: the range reads next to the pending working set, never on a warm-up, and changes no value', async () => {
+    const detail = kindDetail(); detail.exercises[0] = { ...detail.exercises[0]!, repsRangeSnapshot: { min: 8, max: 12 } };
+    const { controller, Screen } = fixture(detail); await controller.refresh();
+    const view = renderWithPressOpen(<Screen />); await act(async () => {});
+    expect(view.getByText('Calentamiento')).toBeTruthy(); expect(view.queryByText(/8–12/)).toBeNull();
+    fireEvent(view.getByRole('checkbox', { name: 'Calentamiento completada' }), 'accessibilityTap'); await act(async () => {});
+    expect(view.getByText('Serie 1 de 2 · 8–12 reps')).toBeTruthy(); expect(view.getByLabelText('Serie 1 de 2 · 8 a 12 reps')).toBeTruthy();
+    expect(controller.getExercise(detail.exercises[0]!.id)!.draft.sets.map(set => set.actualReps)).toEqual(['10', '', '']);
+  });
   it('a warm-up shows «C» and «Serie x de y» counts working sets only', async () => {
     const { controller, Screen } = fixture(kindDetail()); await controller.refresh();
     const view = renderWithPressOpen(<Screen />); await act(async () => {});

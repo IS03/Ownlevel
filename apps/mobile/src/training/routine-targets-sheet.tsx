@@ -1,15 +1,17 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, type ComponentProps, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition, ReduceMotion, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import type { RoutineDetail } from '@/api/routine-editor';
+import type { RepsRange, RoutineDetail } from '@/api/routine-editor';
 import { AppIcon, AppText, GlassSurface, PressFeedback, SheetWithConfirm, TextField, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
-import { setOrdinal } from './active-session-model';
+import { setOrdinal, TIME_MODE } from './active-session-model';
 import { addSet, exerciseIdentity, removeSet, routineKnowsSetKinds, toggleAdjustment, toggleRoutineSetKind, type TargetsDraft } from './routine-editor-model';
 import { RoutineEditorSheet } from './routine-editor-sheet';
+import { RoutineRepsRangePicker } from './routine-reps-range-picker';
 import { RoutineRestPicker } from './routine-rest-picker';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { SessionGlassButton } from './session-glass-button';
+import { repsGoalLabel } from './session-today-model';
 
 const PreparedRestPicker = memo(RoutineRestPicker, (before, after) => before.disabled === after.disabled && before.onChange === after.onChange
   && before.draft.restMin === after.draft.restMin && before.draft.restMax === after.draft.restMax);
@@ -91,6 +93,8 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
             <SessionGlassButton label="+ Agregar serie" accessibilityLabel="Agregar serie" disabled={pending || draft.sets.length >= 50} onPress={append} />
           </Animated.View>
         </View>
+        {/* #994: only when the server knows ranges, and only for sets counted in reps. */}
+        {draft.repsRange !== undefined && item.exercise.weightMode !== TIME_MODE ? <RangeSection range={draft.repsRange} pending={pending} onChange={repsRange => onChange({ ...draft, repsRange })} /> : null}
         <RestSection draft={draft} pending={pending} onChange={onChange} error={errors.rest} />
         <View style={styles.group}>
           <AppText variant="headline" accessibilityLabel={draft.nextAdjustment === 'custom' ? 'Próxima vez. Ajuste personalizado anterior conservado.' : undefined}>Próxima vez</AppText>
@@ -122,10 +126,22 @@ function AdjustmentButton({ label, selected, pending, onPress }: { label: string
   </PressFeedback></Animated.View>;
 }
 function RestSection({ draft, pending, onChange, error }: { draft: TargetsDraft; pending: boolean; onChange: (draft: TargetsDraft) => void; error?: string }) {
-  const { colors } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion(), [expanded, setExpanded] = useState(false), [height, setHeight] = useState(0);
   const latest = useRef({ draft, onChange }); useLayoutEffect(() => { latest.current = { draft, onChange }; });
   const changeRest = useCallback((next: TargetsDraft) => latest.current.onChange({ ...latest.current.draft, restMin: next.restMin, restMax: next.restMax }), []);
+  return <WheelSection icon="clock" title="Descanso" action="Cambiar descanso" value={draft.restMin || draft.restMax ? `${draft.restMin || '—'} – ${draft.restMax || '—'}` : 'Sin descanso'} pending={pending} error={error}>
+    <PreparedRestPicker draft={draft} disabled={pending} onChange={changeRest} />
+  </WheelSection>;
+}
+/** #994 · A reference for the whole exercise: the reps of each set above stay as they are. */
+function RangeSection({ range, pending, onChange }: { range: RepsRange | null; pending: boolean; onChange: (range: RepsRange | null) => void }) {
+  return <WheelSection icon="repeat" title="Rango de reps" action="Cambiar rango de repeticiones" value={range ? repsGoalLabel(range) : 'Sin rango'} pending={pending}>
+    <RoutineRepsRangePicker range={range} disabled={pending} onChange={onChange} />
+  </WheelSection>;
+}
+/** A row with its value that opens the wheels under it. */
+function WheelSection({ icon, title, action, value, pending, error, children }: { icon: ComponentProps<typeof AppIcon>['name']; title: string; action: string; value: string; pending: boolean; error?: string; children: ReactNode }) {
+  const { colors } = useOwnlevelTheme();
+  const reduceMotion = useReduceMotion(), [expanded, setExpanded] = useState(false), [height, setHeight] = useState(0);
   const reveal = useSharedValue(0), angle = useSharedValue(0);
   useEffect(() => {
     reveal.value = withTiming(expanded ? 1 : 0, { duration: motionDurations.fast });
@@ -134,15 +150,15 @@ function RestSection({ draft, pending, onChange, error }: { draft: TargetsDraft;
   const bodyStyle = useAnimatedStyle(() => ({ height: reduceMotion ? (expanded ? height : 0) : height * reveal.value, opacity: reveal.value }));
   const arrowStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
   return <View style={[styles.rest, { backgroundColor: colors.surface }]}>
-    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel="Cambiar descanso" accessibilityState={{ expanded, disabled: pending }} disabled={pending}
+    <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={action} accessibilityValue={{ text: value }} accessibilityState={{ expanded, disabled: pending }} disabled={pending}
       onPress={() => { Keyboard.dismiss(); setExpanded(value => !value); }} style={styles.restRow}>
-      <AppIcon name="clock" color={colors.textMuted} size={20} /><AppText style={styles.restTitle} variant="body">Descanso</AppText>
-      <AppText muted numeric variant="subheadline">{draft.restMin || draft.restMax ? `${draft.restMin || '—'} – ${draft.restMax || '—'}` : 'Sin descanso'}</AppText>
+      <AppIcon name={icon} color={colors.textMuted} size={20} /><AppText style={styles.restTitle} variant="body">{title}</AppText>
+      <AppText muted numeric variant="subheadline">{value}</AppText>
       <Animated.View style={arrowStyle}><AppIcon name="chevronRight" color={colors.textMuted} size={17} /></Animated.View>
     </PressFeedback>
     <Animated.View style={[styles.restWindow, bodyStyle]} pointerEvents={expanded ? 'auto' : 'none'} accessibilityElementsHidden={!expanded} importantForAccessibility={expanded ? 'auto' : 'no-hide-descendants'}>
       <View style={styles.preparedRest} onLayout={event => setHeight(event.nativeEvent.layout.height)}>
-        <PreparedRestPicker draft={draft} disabled={pending} onChange={changeRest} />
+        {children}
       </View>
     </Animated.View>
     {error ? <AppText accessibilityRole="alert" variant="footnote" style={{ color: colors.danger }}>{error}</AppText> : null}

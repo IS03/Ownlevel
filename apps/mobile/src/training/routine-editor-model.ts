@@ -1,5 +1,5 @@
 import type { MobileTrainingExercise } from '@/api/exercises';
-import type { RoutineDetail, RoutineSet, RoutineTargets, RoutineTemplatePayload } from '@/api/routine-editor';
+import type { RepsRange, RoutineDetail, RoutineSet, RoutineTargets, RoutineTemplatePayload } from '@/api/routine-editor';
 
 import { formatRest, normalizeExerciseSearch, parseRest } from './exercise-library-model';
 
@@ -19,6 +19,8 @@ export type TargetsDraft = {
   restMin: string;
   restMax: string;
   notes: string;
+  /** #994 · Only when the server sent it; see RoutineTargets. */
+  repsRange?: RepsRange | null;
   sets: SetDraft[];
 };
 
@@ -29,6 +31,7 @@ export function draftFromTargets(targets: RoutineTargets): TargetsDraft {
     restMin: formatRest(targets.restMinSeconds),
     restMax: formatRest(targets.restMaxSeconds),
     notes: targets.notes ?? '',
+    ...(targets.repsRange === undefined ? {} : { repsRange: targets.repsRange }),
     sets: targets.sets.map((set) => ({
       targetReps: set.targetReps === null ? '' : String(set.targetReps),
       targetWeightKg: set.targetWeightKg === null ? '' : String(set.targetWeightKg).replace('.', ','),
@@ -94,6 +97,7 @@ export function targetsFromDraft(draft: TargetsDraft): RoutineTargets {
     restMinSeconds: min,
     restMaxSeconds: max,
     notes: draft.notes === '' ? null : draft.notes,
+    ...(draft.repsRange === undefined ? {} : { repsRange: draft.repsRange }),
     sets,
   };
 }
@@ -192,6 +196,18 @@ export function changeRest(draft: TargetsDraft, field: 'restMin' | 'restMax', se
     else next.restMax = formatRest(min);
   }
   return next;
+}
+/** 1 to 50, plus a saved value outside it: opening the wheels never changes it. */
+export function repsRangeChoices(range: RepsRange | null | undefined, field: 'min' | 'max'): (number | null)[] {
+  const values = Array.from({ length: 50 }, (_, index) => index + 1), saved = range?.[field];
+  if (saved !== undefined && !values.includes(saved)) values.push(saved);
+  return [null, ...values];
+}
+/** Both ends or none: the first one chosen sets both, clearing one clears the range, and an end never crosses the other. */
+export function changeRepsRange(range: RepsRange | null | undefined, field: 'min' | 'max', value: number | null): RepsRange | null {
+  if (value === null) return null;
+  if (!range) return { min: value, max: value };
+  return field === 'min' ? { min: value, max: Math.max(value, range.max) } : { min: Math.min(value, range.min), max: value };
 }
 export function exerciseIdentity(exercise: RoutineDetail['items'][number]['exercise']): string {
   return [exercise.muscleGroupLabel?.trim() || (exercise.muscleGroup ? exercise.muscleGroup[0]!.toLocaleUpperCase('es-AR') + exercise.muscleGroup.slice(1) : null),

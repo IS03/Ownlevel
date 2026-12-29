@@ -62,7 +62,7 @@ function mutationError(error: { code?: string; message?: string }): never {
   throw new Error("Active session database operation unavailable", { cause: error });
 }
 export async function readMobileSession(id: unknown, context: MobileSupabaseAuthenticatedContext, performance: RequestPerformanceContext, routineAdditions = false, loadPatterns = false,
-  setKinds = false, recordReference = false) {
+  setKinds = false, recordReference = false, repsRange = false) {
   const sessionId = parseMobileTrainingId(id, "La sesión");
   const detail = await getWorkoutSessionDetail(sessionId, auth(context, performance));
   if (!detail) throw new MobileApiNotFoundError();
@@ -84,7 +84,7 @@ export async function readMobileSession(id: unknown, context: MobileSupabaseAuth
   // #537: only clients that ask for it (`loadPatterns=1`) get the key; installed parsers validate exact keys.
   const patterns = loadPatterns ? await readLoadPatterns(detail, context, performance) : undefined;
   // #537: `setKinds=1` adds each set's kind (warm-up or working set); the sets were read with it, in the same query.
-  return sessionDetailDto(detail, history, routineAdditions, patterns, setKinds, await reference);
+  return sessionDetailDto(detail, history, routineAdditions, patterns, setKinds, await reference, repsRange);
 }
 
 /** The trophy is an extra: past this, the session opens without it. */

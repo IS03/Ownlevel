@@ -13,6 +13,7 @@ import { SessionRestDuration } from './session-rest-duration';
 import { restSeconds } from './active-session-model';
 import { weightModeUnit } from './history-model';
 import { usesPlates } from './plates';
+import { repsGoalLabel, spokenLoad, usableRange } from './session-today-model';
 import { SessionPlates } from './session-plates';
 import { LoadStepMenu } from './load-step-menu';
 import { LOAD_STEP_UNSAVED, useLoadStep } from './load-step-storage';
@@ -89,6 +90,9 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const completion = setProgress(draft);
   const reminder = nextReminder(exercise);
   const timed = exercise.weightModeSnapshot === TIME_MODE;
+  // #994: the range the routine had when the session started, next to the pending working set. It changes no value and says nothing at the top.
+  const pendingIndex = draft.sets.findIndex(set => set.localId === pendingSet), range = usableRange(exercise.repsRangeSnapshot, exercise.weightModeSnapshot);
+  const pendingText = !pendingSet ? 'Series completadas' : range && !setOrdinal(draft.sets, pendingIndex).warmup ? `${pendingLabel(draft.sets, pendingIndex)} · ${repsGoalLabel(range)} reps` : pendingLabel(draft.sets, pendingIndex);
   // Only in the open exercise. A variant not read yet, or two of them in this session, gives no record.
   const variantView = expanded ? configurations?.view(id) : undefined;
   const record = expanded ? sessionRecord(exercise, draft.sets, variantView?.item && !configurations!.mixed(id) ? variantView.value : undefined, recordReference) : null;
@@ -148,8 +152,8 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
       </> : state.error && (!state.storageReady || state.phase === 'scheduled') ? <Button label="Reintentar lectura" onPress={() => void controller.refresh()} variant="secondary" /> : null}
     </View> : null}
     {expanded ? <View style={styles.body}>
-      <View style={[styles.row, large && styles.wrap]}><AppText muted style={large ? styles.full : styles.flex} variant="caption">
-        {pendingSet ? pendingLabel(draft.sets, draft.sets.findIndex(set => set.localId === pendingSet)) : 'Series completadas'}
+      <View style={[styles.row, large && styles.wrap]}><AppText muted numeric accessibilityLabel={spokenLoad(pendingText)} style={large ? styles.full : styles.flex} variant="caption">
+        {pendingText}
       </AppText>
         {loadStep ? <LoadStepMenu name={exercise.nameSnapshot} setting={loadStep} disabled={locked} /> : null}
         <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel={`Historial de ${exercise.nameSnapshot}`} disabled={locked}

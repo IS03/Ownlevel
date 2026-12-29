@@ -4,8 +4,7 @@ import type { MobileTrainingExercise } from '@/api/exercises';
 import { detailFixture } from '@/api/routine-editor.fixture';
 
 import {
-  appendExercises, changeRest, restWheelValues, validateTargetsDraft, addSet, draftFromTargets, isTargetsDirty, pickerExercises, removeSet,
-  reorderTemplate, routineKnowsSetKinds, targetsFromCatalog, targetsFromDraft, templatePayload, toggleAdjustment, toggleRoutineSetKind,
+  addSet, appendExercises, changeRepsRange, changeRest, draftFromTargets, isTargetsDirty, pickerExercises, removeSet, reorderTemplate, repsRangeChoices, restWheelValues, routineKnowsSetKinds, targetsFromCatalog, targetsFromDraft, templatePayload, toggleAdjustment, toggleRoutineSetKind, validateTargetsDraft,
 } from './routine-editor-model';
 
 const exercise: MobileTrainingExercise = {
@@ -127,5 +126,24 @@ describe('#537 · calentamiento en el editor de rutina', () => {
     expect(routineKnowsSetKinds(draft)).toBe(false);
     expect(toggleRoutineSetKind(draft, 0)).toBe(draft);
     expect(targetsFromDraft(addSet(draft)).sets.every(set => !('setKind' in set))).toBe(true);
+  });
+});
+
+describe('#994 · rango de repeticiones en el borrador', () => {
+  const targets = detailFixture.items[0]!.targets;
+  it('travels only when the server knows it, and changes nothing else', () => {
+    expect('repsRange' in targetsFromDraft(draftFromTargets(targets))).toBe(false);
+    const draft = draftFromTargets({ ...targets, repsRange: null }), chosen = { ...draft, repsRange: { min: 8, max: 12 } };
+    expect(targetsFromDraft(chosen)).toEqual({ ...targetsFromDraft(draft), repsRange: { min: 8, max: 12 } });
+    expect(isTargetsDirty(draft, { ...targets, repsRange: null })).toBe(false); expect(isTargetsDirty(chosen, { ...targets, repsRange: null })).toBe(true);
+    expect(addSet(chosen).repsRange).toEqual({ min: 8, max: 12 });
+  });
+  it('has both ends or none, and they never cross', () => {
+    expect(changeRepsRange(null, 'min', 8)).toEqual({ min: 8, max: 8 }); expect(changeRepsRange({ min: 8, max: 8 }, 'max', 12)).toEqual({ min: 8, max: 12 });
+    expect(changeRepsRange({ min: 8, max: 12 }, 'min', 15)).toEqual({ min: 15, max: 15 }); expect(changeRepsRange({ min: 8, max: 12 }, 'max', 5)).toEqual({ min: 5, max: 5 });
+    expect(changeRepsRange({ min: 8, max: 12 }, 'max', null)).toBeNull();
+  });
+  it('the wheels keep a saved value they do not offer', () => {
+    expect(repsRangeChoices(null, 'min')).toHaveLength(51); expect(repsRangeChoices({ min: 8, max: 100 }, 'max').at(-1)).toBe(100);
   });
 });

@@ -26,7 +26,7 @@ type Item = RoutineDetail['items'][number];
 export function preparedExercise({ exercise, targets }: Item): { identity: string; sets: string; goal: string; spoken: string } {
   const warmups = targets.sets.filter(set => set.setKind === 'warmup').length, work = targets.sets.length - warmups;
   const sets = [`${work} ${work === 1 ? 'serie' : 'series'}`, warmups ? `${warmups} de calentamiento` : null].filter(Boolean).join(' + ');
-  const goal = goalLabel(targets.sets, exercise.weightMode);
+  const goal = goalLabel(targets.sets, exercise.weightMode, targets.repsRange);
   const identity = exerciseIdentity(exercise);
   return { identity, sets, goal: goal ?? 'Sin objetivo', spoken: `${exercise.name}. ${identity ? `${identity.replaceAll(' · ', ', ')}. ` : ''}${sets.replace(' + ', ' y ')}. ${goal ? `Objetivo: ${spokenLoad(goal)}` : 'Sin objetivo'}` };
 }

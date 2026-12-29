@@ -34,6 +34,7 @@ export async function PUT(request: NextRequest, route: RouteContext) {
           await readMobileJson(request),
           context,
           request.nextUrl.searchParams.get("setKinds") === "1",
+          request.nextUrl.searchParams.get("repsRange") === "1",
         ),
       ),
     },
