@@ -16,6 +16,20 @@ Un filtro o selector con muchas opciones usa una de estas tres formas:
 
 Nunca listas largas de chips ni hojas que obliguen a scrollear para elegir. Vale para toda UI nueva y para la que se toque; no obliga a migrar de una vez lo que ya existe. Primera aplicación: Explorar, en la biblioteca de ejercicios (`apps/mobile/src/catalog/catalog-facet-menu.ios.tsx`).
 
+## Frente 03 del cierre de los 2.0 — 29/12/2026
+
+La cola aprobada por el PO el 29/12 ([ROADMAP](../../../ROADMAP.md)) reactiva #5 (D7), #21 (D8) y #22 (D9), diferidas el 22/12 en [#814](https://github.com/IS03/Ownlevel/issues/814). Implementado en [#1003](https://github.com/IS03/Ownlevel/pull/1003), solo iOS; en revisión, sin build ni QA física.
+
+| Entrega | Destinos | Fuera a propósito |
+| --- | --- | --- |
+| D2 | Hoja de objetivos de rutina: columnas por unidad, rango de reps a la vista, apilado con texto grande | `FieldRow`, que cambiaba la disposición |
+| D5 (#14, #15) | `ChartScrub` sobre `FittedChart`, `PeriodChart`, `ComparisonChart` sin scroll horizontal y reps del historial de un ejercicio | El gráfico de Explorar, que navega al tocar; no se rediseñó Progreso |
+| D7 (#5) | Barra sobre el teclado en sesión activa, acciones del detalle de comida, encabezado de Nutrición › Día | Regreso a la sesión, menú de Cuerpo, botones separados, controles con texto sin vidrio |
+| D8 (#21) | Favorito, guardado confirmado, «+» de comida rápida, ejercicio agregado | Serie completada, menú de Cuerpo y botones +/-, que ya tienen respuesta propia |
+| D9 (#22) | Filas de sesión de Historial y del historial de un ejercicio: vista propia de solo lectura | Biblioteca, rutinas y comidas; sin acciones en la vista previa |
+
+Verificado por código y tests: disposición con texto grande, gestos simulados, fallback sin vidrio, Reducir movimiento en símbolos, toque de las filas sin cambios y que la pantalla precargada no escriba. Falta en el iPhone: todo lo nativo (gesto contra el «volver» de iOS 26 y el scroll, vidrio, rebote, vista previa), VoiceOver y Dynamic Type.
+
 ## Fuente y dirección
 
 Informe «OWNLEVEL Diseño 2.0», 10 páginas, 3 direcciones, 22 oportunidades (12 de sistema y 10 locales), 8 bocetos en claro y oscuro. Lienzo aportado: https://claude.ai/artifact/LdW8yCtD1aPNxKdvFEBdEM (no se verificó acceso externo). Cifras y colores de los bocetos ilustrativos, no capturas de runtime. No publicar PDF ni información personal.
