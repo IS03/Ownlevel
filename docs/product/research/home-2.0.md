@@ -9,7 +9,7 @@
 |1|Oportunidades 1, 2, 3 y 4, con P8 y P9|Integrado en main ([#862](https://github.com/IS03/Ownlevel/pull/862)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
 |2|Cero real en `/home`, preferencias por cuenta (P7), densidad (D6), modo privado (D5, P10), métricas propias (D9), balance opcional (D7) y lecturas solo de lo visible|Integrado en main ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
 |3|Tipo de día en `/home` (14, D2) y su uso en «Ahora»|Integrado en main ([#869](https://github.com/IS03/Ownlevel/pull/869), [#870](https://github.com/IS03/Ownlevel/pull/870)). Plan y descanso siguen apagados: no tienen fuente en `/home`. Sin build ni prueba en el iPhone.|
-|4|Semana pasada (oportunidad 15, I3) y lecturas repetidas (oportunidad 6 y D8, I4), autorizado el 29/12/2026|En revisión: [#1001](https://github.com/IS03/Ownlevel/issues/1001). Sin build ni prueba en el iPhone.|
+|4|Semana pasada (oportunidad 15, I3) y lecturas repetidas (oportunidad 6 y D8, I4), autorizado el 29/12/2026|Integrado en main ([#1002](https://github.com/IS03/Ownlevel/pull/1002), [#1001](https://github.com/IS03/Ownlevel/issues/1001)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805). Cierra el alcance aprobado de Inicio 2.0.|
 
 Cómo quedó el tramo 1:
 
@@ -59,8 +59,8 @@ Cómo quedó el tramo 4 ([#1001](https://github.com/IS03/Ownlevel/issues/1001)):
 - **Datos:** cobertura sobre los 7 días de la semana cerrada. Sin dato, cero y error siguen siendo distintos. Si una sesión no tiene duración dice «Duración incompleta».
 - **Contrato:** `GET /progress/habits?week=previous`, opcional y sin migración. Las respuestas anteriores no cambian. Contra un servidor viejo, solo la página Hábitos queda «No pudimos cargar».
 - **Tira semanal (D8): la lectura del historial se mantiene.** `/home` no dice si alguna vez entrenaste, y de esas sesiones sale también la duración estimada de Preparar sesión. Quitarla perdería información.
-- **Historial compartido** (`training-week.ts`): Inicio y Entrenar usan una sola lectura de la semana, como ya hacían con `/home`.
-- **Después de guardar algo:** si otra pantalla ya releyó un dato compartido después de ese cambio, Inicio lo usa en vez de pedirlo de nuevo.
+- **Historial compartido** (`training-week.ts`): Inicio y Entrenar usan una sola lectura de la semana, como ya hacían con `/home`. La última sesión de cada rutina en Entrenar sale de todo lo que esa lectura recorrió, no solo de la semana.
+- **Después de guardar algo:** si otra pantalla ya releyó un dato compartido después de ese cambio, Inicio lo usa en vez de pedirlo de nuevo. Solo vale una lectura confirmada o en curso que haya empezado después del cambio.
 - **Al arrancar una sesión:** se actualiza lo que está en pantalla. El resto se lee al volver.
 - **Precarga de Progreso:** no se repite si lo ya leído hoy sigue válido. Progreso igual lo muestra y lo actualiza al abrirse. La precarga de Nutrición no cambia, porque también alimenta los recordatorios de hoy.
 
