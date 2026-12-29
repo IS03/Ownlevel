@@ -235,3 +235,72 @@ it('write revisions per domain: a write moves only the reads of its domains; an 
   expect(rev(['body'])).toBe(0);
   expect(settledWritesFor(null, ['body'])).toBe(0);
 });
+
+// `revalidate`: only what was read after the last write that may move it answers. Every read below settles by hand, in the order of the test.
+const reads = () => {
+  const pending: ((value: MobileApiReadResult<number>) => void)[] = [];
+  const load = jest.fn<(s: AbortSignal) => Promise<MobileApiReadResult<number>>>().mockImplementation(() => { const next = deferred<MobileApiReadResult<number>>(); pending.push(next.resolve); return next.promise; });
+  return { load, settle: (index: number, result: MobileApiReadResult<number>) => pending[index]!(result) };
+};
+/** A reading of Entrenar confirmed (1) before any write, still inside the 30 s window. */
+async function confirmed() {
+  const cache = pool(), { load, settle } = reads(), entry = cache.get('training', 'week', load);
+  const first = cache.ensure(entry, 'initial'); settle(0, ok(1)); await first;
+  return { cache, entry, load, settle };
+}
+const value = (state: unknown) => (state as { current?: { data: number } }).current?.data;
+const done = (pending: Promise<void>) => { const seen = { yes: false }; void pending.then(() => { seen.yes = true; }); return seen; };
+const WRITES: [string, 'training'[]][] = [['of its domain', ['training']], ['of no known domain', []]];
+
+it.each(WRITES)('revalidate after a write %s waits for the read started after it; the older confirmation does not answer', async (_name, domain) => {
+  const { cache, entry, load, settle } = await confirmed();
+  cache.invalidate(domain);
+  const other = cache.ensure(entry, 'manual'); // the other screen's read, started after the write
+  const mine = cache.revalidate(entry), answered = done(mine);
+  await jest.advanceTimersByTimeAsync(0);
+  expect(answered.yes).toBe(false); expect(load).toHaveBeenCalledTimes(2); // joined, not asked twice
+  settle(1, ok(2)); await Promise.all([other, mine]);
+  expect(value(entry.resource.getSnapshot())).toBe(2);
+  await cache.revalidate(entry); expect(load).toHaveBeenCalledTimes(2); // now confirmed after the write
+  cache.clear();
+});
+it.each(WRITES)('revalidate after a write %s reads again when the newer read was cancelled', async (_name, domain) => {
+  const { cache, entry, load, settle } = await confirmed();
+  cache.invalidate(domain);
+  void cache.ensure(entry, 'manual'); entry.resource.cancelRefresh(); settle(1, ok(9)); await jest.advanceTimersByTimeAsync(0);
+  const mine = cache.revalidate(entry);
+  expect(load).toHaveBeenCalledTimes(3);
+  settle(2, ok(2)); await mine; expect(value(entry.resource.getSnapshot())).toBe(2); cache.clear();
+});
+it.each(WRITES)('a read in flight from before a write %s never answers it, whether it settles first or last', async (_name, domain) => {
+  for (const settlesFirst of [true, false]) {
+    const { cache, entry, load, settle } = await confirmed();
+    const old = cache.ensure(entry, 'manual');
+    cache.invalidate(domain);
+    if (settlesFirst) { settle(1, ok(8)); await old; }
+    const mine = cache.revalidate(entry);
+    expect(load).toHaveBeenCalledTimes(3);
+    settle(2, ok(2)); await mine;
+    if (!settlesFirst) { settle(1, ok(8)); await old; }
+    expect(value(entry.resource.getSnapshot())).toBe(2); cache.clear();
+  }
+});
+it.each(WRITES)('two consecutive writes %s: the read started between them is not enough', async (_name, domain) => {
+  const { cache, entry, load, settle } = await confirmed();
+  cache.invalidate(domain);
+  const between = cache.ensure(entry, 'manual');
+  cache.invalidate(domain);
+  const mine = cache.revalidate(entry);
+  expect(load).toHaveBeenCalledTimes(3);
+  settle(1, ok(8)); settle(2, ok(3)); await Promise.all([between, mine]);
+  expect(value(entry.resource.getSnapshot())).toBe(3);
+  await cache.revalidate(entry); expect(load).toHaveBeenCalledTimes(3); cache.clear();
+});
+it('revalidate reads again when the read after the write failed, and after the 30 s window', async () => {
+  const { cache, entry, load, settle } = await confirmed();
+  cache.invalidate(['training']);
+  const failed = cache.ensure(entry, 'manual'); settle(1, lost); await failed;
+  const retry = cache.revalidate(entry); settle(2, ok(2)); await retry;
+  await jest.advanceTimersByTimeAsync(READ_REUSE_MS);
+  const later = cache.revalidate(entry); expect(load).toHaveBeenCalledTimes(4); settle(3, ok(3)); await later; cache.clear();
+});

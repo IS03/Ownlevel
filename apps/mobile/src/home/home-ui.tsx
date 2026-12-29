@@ -1,4 +1,4 @@
-import { useContext, type PropsWithChildren } from 'react';
+import { useContext, type PropsWithChildren, type ReactNode } from 'react';
 import { StyleSheet, View, type ViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
@@ -32,12 +32,12 @@ export function HomeGutter({ children, style, ...props }: PropsWithChildren<View
 }
 
 /** Section header: 44 pt row with the Title 2 heading and an optional accent link. */
-export function HomeSectionTitle({ action, accessibilityLabel, children, onAction, title }: PropsWithChildren<{
-  action?: string; accessibilityLabel?: string; onAction?: () => void; title: string;
+export function HomeSectionTitle({ action, accessibilityLabel, children, heading, onAction, title }: PropsWithChildren<{
+  action?: string; accessibilityLabel?: string; heading?: ReactNode; onAction?: () => void; title: string;
 }>) {
   return (
     <View style={styles.sectionHeader}>
-      <AppText accessibilityRole="header" style={styles.flex} variant={title === 'Métricas' || title === 'Progreso' ? 'headline' : 'title2'}>{title}</AppText>
+      {heading ? <View style={styles.heading}>{heading}</View> : <AppText accessibilityRole="header" style={styles.flex} variant={title === 'Métricas' || title === 'Progreso' ? 'headline' : 'title2'}>{title}</AppText>}
       {children ?? (action && onAction ? <HomeLink accessibilityLabel={accessibilityLabel} label={action} onPress={onAction} /> : null)}
     </View>
   );
@@ -47,13 +47,13 @@ export function HomeSectionTitle({ action, accessibilityLabel, children, onActio
  * Home V3: no cards. Each block sits on the screen background; hierarchy comes from the
  * type scale, spacing and hairlines (iOS-style).
  */
-export function HomeSection({ action, accessibilityLabel, children, onAction, testID, title }: PropsWithChildren<{
-  action?: string; accessibilityLabel?: string; onAction?: () => void; testID?: string; title: string;
+export function HomeSection({ action, accessibilityLabel, children, heading, onAction, testID, title }: PropsWithChildren<{
+  action?: string; accessibilityLabel?: string; /** In place of the plain title, at its size. */ heading?: ReactNode; onAction?: () => void; testID?: string; title: string;
 }>) {
   const { titleToContent } = useHomeLayout();
   return (
     <HomeGutter testID={testID}>
-      <HomeSectionTitle accessibilityLabel={accessibilityLabel} action={action} onAction={onAction} title={title} />
+      <HomeSectionTitle accessibilityLabel={accessibilityLabel} action={action} heading={heading} onAction={onAction} title={title} />
       <View style={{ marginTop: titleToContent - HEADER_SLACK }}>{children}</View>
     </HomeGutter>
   );
@@ -194,6 +194,7 @@ const styles = StyleSheet.create({
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 44 },
   rowIcon: { alignItems: 'flex-start', width: ICON_COLUMN - spacing.sm },
   rowTitle: { ...brandTokens.typeScale.body, fontWeight: '500' },
+  heading: { alignItems: 'flex-start', flex: 1 },
   sectionHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },
   separator: { height: StyleSheet.hairlineWidth },
   separatorInset: { marginLeft: ICON_COLUMN },

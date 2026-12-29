@@ -51,22 +51,23 @@ export type ProgressMetricHabit = {
 /**
  * Calendar week for Home. By default averages exclude today while it is in progress; with `includesToday` (asked with
  * `includeToday=1`) they run Monday to today, today included with what it already has, so each day counts out of
- * `completedDays + 1`.
+ * `completedDays + 1`. With `week: "previous"` (asked with `week=previous`) it is the whole Monday–Sunday week before today's, 7 completed
+ * days, against the one before it.
  */
 export type ProgressHabitWeek = {
   today: string; weekStart: string; weekEnd: string; previousWeekStart: string; previousWeekEnd: string; completedDays: number;
-  includesToday?: true;
+  includesToday?: true; week?: "previous";
   items: (ProgressMetricHabit & { systemKey: string | null })[];
 };
 
 /** Pure date context, shared with the parser so a rolling window cannot masquerade as a calendar week. */
-export function habitWeekRange(today: string) {
+export function habitWeekRange(today: string, week?: "previous") {
   if (!isNutritionDate(today)) throw new Error("Invalid habit week date");
   const date = new Date(`${today}T12:00:00Z`);
-  const completedDays = (date.getUTCDay() + 6) % 7;
+  const weekday = (date.getUTCDay() + 6) % 7, monday = week ? weekday + 7 : weekday;
   const shift = (days: number) => new Date(date.getTime() + days * 86_400_000).toISOString().slice(0, 10);
-  return { weekStart: shift(-completedDays), weekEnd: shift(6 - completedDays),
-    previousWeekStart: shift(-completedDays - 7), previousWeekEnd: shift(-completedDays - 1), completedDays };
+  return { weekStart: shift(-monday), weekEnd: shift(6 - monday),
+    previousWeekStart: shift(-monday - 7), previousWeekEnd: shift(-monday - 1), completedDays: week ? 7 : weekday };
 }
 
 /** Training load: sessions, days and sets are real zeros when nothing was trained; duration is start→end (includes rests). */
@@ -286,10 +287,10 @@ function parseHabit(v: unknown): ProgressMetricHabit | undefined {
   return coverage && comparison ? { ...(v as ProgressMetricHabit), coverage, comparison } : undefined;
 }
 export function parseProgressHabitWeek(v: unknown): ProgressHabitWeek | undefined {
-  const withToday = record(v) && v.includesToday === true;
-  if (!record(v) || !keys(v, ["today", "weekStart", "weekEnd", "previousWeekStart", "previousWeekEnd", "completedDays", "items", ...(withToday ? ["includesToday"] : [])])
+  const withToday = record(v) && v.includesToday === true, previous = record(v) && !withToday && v.week === "previous";
+  if (!record(v) || !keys(v, ["today", "weekStart", "weekEnd", "previousWeekStart", "previousWeekEnd", "completedDays", "items", ...(withToday ? ["includesToday"] : []), ...(previous ? ["week"] : [])])
     || !isNutritionDate(v.today)) return;
-  const range = habitWeekRange(v.today), eligible = range.completedDays + (withToday ? 1 : 0);
+  const range = habitWeekRange(v.today, previous ? "previous" : undefined), eligible = range.completedDays + (withToday ? 1 : 0);
   if (Object.entries(range).some(([key, value]) => v[key] !== value)) return;
   const items = list(v.items, raw => {
     if (!record(raw) || !strOrNull(raw.systemKey)) return;
@@ -300,7 +301,7 @@ export function parseProgressHabitWeek(v: unknown): ProgressHabitWeek | undefine
     return { ...item, systemKey: systemKey as string | null };
   });
   if (!items || new Set(items.map(item => item.id)).size !== items.length) return;
-  return { today: v.today, ...range, ...(withToday ? { includesToday: true as const } : {}), items };
+  return { today: v.today, ...range, ...(withToday ? { includesToday: true as const } : {}), ...(previous ? { week: "previous" as const } : {}), items };
 }
 
 const OVERVIEW_KEYS = ["today", "period", "evolution", "changes", "nutrition", "metrics", "body", "training"];

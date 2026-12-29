@@ -9,6 +9,7 @@
 |1|Oportunidades 1, 2, 3 y 4, con P8 y P9|Integrado en main ([#862](https://github.com/IS03/Ownlevel/pull/862)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
 |2|Cero real en `/home`, preferencias por cuenta (P7), densidad (D6), modo privado (D5, P10), métricas propias (D9), balance opcional (D7) y lecturas solo de lo visible|Integrado en main ([#864](https://github.com/IS03/Ownlevel/pull/864), [#865](https://github.com/IS03/Ownlevel/pull/865), [#866](https://github.com/IS03/Ownlevel/pull/866), [#867](https://github.com/IS03/Ownlevel/pull/867)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805).|
 |3|Tipo de día en `/home` (14, D2) y su uso en «Ahora»|Integrado en main ([#869](https://github.com/IS03/Ownlevel/pull/869), [#870](https://github.com/IS03/Ownlevel/pull/870)). Plan y descanso siguen apagados: no tienen fuente en `/home`. Sin build ni prueba en el iPhone.|
+|4|Semana pasada (oportunidad 15, I3) y lecturas repetidas (oportunidad 6 y D8, I4), autorizado el 29/12/2026|Integrado en main ([#1002](https://github.com/IS03/Ownlevel/pull/1002), [#1001](https://github.com/IS03/Ownlevel/issues/1001)). Sin build ni prueba en el iPhone; pasos en [#805](https://github.com/IS03/Ownlevel/issues/805). Cierra el alcance aprobado de Inicio 2.0.|
 
 Cómo quedó el tramo 1:
 
@@ -19,7 +20,7 @@ Cómo quedó el tramo 1:
 - **Arrancar rutina (24/12/2026):** cuando no hay nada en curso, hecho ni planificado, «Ahora» es el botón champagne de antes de #862, sin título ([#886](https://github.com/IS03/Ownlevel/issues/886)). Las demás prioridades siguen como fila.
 - **Grupos musculares:** series completas de trabajo por grupo, sin juicio de volumen ni recuperación.
 - **Vacío:** `/home` manda `0` en calorías y proteína tanto para un cero real como para un total desconocido. Inicio lo resuelve con la cantidad de comidas y con la lectura del día que ya tenía. El tramo 2 amplió el contrato: `/home` manda cuántas comidas no tienen el dato. Contra un servidor anterior, y con la lectura del día fallida, todavía puede verse 0.
-- **Tira semanal (D8):** sin cambios; queda para después, con paridad comprobada.
+- **Tira semanal (D8):** resuelta en el tramo 4: la lectura se mantiene.
 
 Cómo quedó el tramo 2:
 
@@ -50,6 +51,32 @@ Cómo quedó el tramo 3:
 - **Sin planificación:** ninguna tabla asigna una rutina a una fecha ni a un día de la semana.
 - **Sin descanso en `/home`:** la base impide `gym_override = false`, y la fuente `none` es ausencia, no descanso. La única declaración de descanso está en Suplementos (`supplement_day_contexts`), sin una relación que permita sumarla a la consulta actual.
 - **Cliente:** «Ahora» lee `dayType` y mostraría los dos niveles si llegaran. Un servidor viejo, un estado nuevo o una fuente que no puede declararlo quedan como `unknown`.
+
+Cómo quedó el tramo 4 ([#1001](https://github.com/IS03/Ownlevel/issues/1001)):
+
+- **Semana pasada:** el título «Esta semana» abre un menú con las dos semanas. Cambian las tres páginas del mismo carrusel; no hay tarjetas ni filas nuevas. Al empezar otra semana, vuelve sola a la actual.
+- **Lectura a demanda** (`home-previous-week.ts`): no se pide nada hasta elegirla. Nutrición y Hábitos se leen con su rango exacto. Entrenos sale del historial que Inicio ya tiene, si llega hasta antes de esa semana; si no llega, se lee aparte.
+- **Datos:** cobertura sobre los 7 días de la semana cerrada. Sin dato, cero y error siguen siendo distintos. Si una sesión no tiene duración dice «Duración incompleta».
+- **Contrato:** `GET /progress/habits?week=previous`, opcional y sin migración. Las respuestas anteriores no cambian. Contra un servidor viejo, solo la página Hábitos queda «No pudimos cargar».
+- **Tira semanal (D8): la lectura del historial se mantiene.** `/home` no dice si alguna vez entrenaste, y de esas sesiones sale también la duración estimada de Preparar sesión. Quitarla perdería información.
+- **Historial compartido** (`training-week.ts`): Inicio y Entrenar usan una sola lectura de la semana, como ya hacían con `/home`. La última sesión de cada rutina en Entrenar sale de todo lo que esa lectura recorrió, no solo de la semana.
+- **Después de guardar algo:** si otra pantalla ya releyó un dato compartido después de ese cambio, Inicio lo usa en vez de pedirlo de nuevo. Solo vale una lectura confirmada o en curso que haya empezado después del cambio.
+- **Al arrancar una sesión:** se actualiza lo que está en pantalla. El resto se lee al volver.
+- **Precarga de Progreso:** no se repite si lo ya leído hoy sigue válido. Progreso igual lo muestra y lo actualiza al abrirse. La precarga de Nutrición no cambia, porque también alimenta los recordatorios de hoy.
+
+Solicitudes por momento, con la misma prueba sobre `main` (`cf22f6a3`) y sobre este tramo (`home-shared-reads.test.tsx`, cliente simulado; no mide tiempo, bytes ni batería). Incluyen las precargas:
+
+| Momento | Antes | Después |
+|---|---|---|
+|Abrir Inicio|12|12|
+|Pasar a Entrenar 5 s después|2|1|
+|Volver a Inicio pasados 30 s|12|8|
+|Volver a Inicio pasados 30 s, con Entrenar recién leído|11|6|
+|Volver a Inicio después de terminar una sesión|11|10|
+|Pasar a Entrenar 5 s después de eso|3|1|
+|Volver a Inicio después de guardar una comida en Nutrición|9|8|
+|Arrancar una sesión desde Inicio|7|2|
+|Elegir la semana pasada|No existía|2, o 3 si el historial leído no alcanza|
 
 Alternativas para encender esos niveles. Ninguna está autorizada:
 

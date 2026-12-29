@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
@@ -5,10 +6,14 @@ import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
 import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
 
-import { formatInteger, formatTrainingMinutes, plural } from './format';
+import { addIsoDays, formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
 import { HomeCarousel } from './home-carousel';
-import type { HomeTrainingWeek } from './home-data';
+import type { TrainingWeek } from '@/training/training-week';
+import { shortRange } from '@/progress/progress-range';
+import { usePreviousHabits, usePreviousNutrition, usePreviousTraining } from './home-previous-week';
+import { HomeWeekTitle } from './home-week-title';
+import { weekTitle } from './home-week-title-text';
 import { WEEKDAY_LETTERS, weekDates } from './home-day';
 import type { HomeResource } from './home-resource';
 import { HomeBar, HomeSection, StaleNote, staleLabel } from './home-ui';
@@ -32,7 +37,7 @@ export function weekCalories(report: NutritionReport, dates: string[]): DayCalor
 }
 
 /** Sessions per day of the week (completed sessions from the training history). */
-export function weekStrip(week: HomeTrainingWeek, dates: string[]) {
+export function weekStrip(week: TrainingWeek, dates: string[]) {
   return dates.map(date => ({ date, count: week.sessions.filter(session => session.logDate === date).length }));
 }
 
@@ -84,12 +89,14 @@ export function BigNumber({ mutedColor, unit, value }: { mutedColor?: string; un
   );
 }
 
+const TrainingSkeleton = () => <Skeleton label="Cargando tu semana" style={styles.summary}><SkeletonBlock height={41} width={140} /><SkeletonBlock height={18} width={180} /><SkeletonBlock height={CAPSULE_HEIGHT} /></Skeleton>;
+
 function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week }: {
-  dates: string[]; now?: number; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<HomeTrainingWeek>;
+  dates: string[]; now?: number; onOpenDay: (date: string) => void; onRetry: () => void; today: string; training: HomeResource<TrainingWeek>;
   week: MobileHomeResponse['training']['week'] | undefined;
 }) {
   if (!week) {
-    return <Skeleton label="Cargando tu semana" style={styles.summary}><SkeletonBlock height={41} width={140} /><SkeletonBlock height={18} width={180} /><SkeletonBlock height={CAPSULE_HEIGHT} /></Skeleton>;
+    return <TrainingSkeleton />;
   }
   if (week.status === 'unavailable') {
     return <View style={styles.summary} testID="home-week-training"><BlockError message="No pudimos cargar la semana." onRetry={onRetry} testID="home-week-training-error" /></View>;
@@ -101,10 +108,7 @@ function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week
   const detail = `${plural(s.sets, 'serie')} · ${formatTrainingMinutes(s.minutes)}`;
   return (
     <View style={styles.summary} testID="home-week-training">
-      <View accessible accessibilityLabel={`${plural(s.sessions, 'entreno')} esta semana, ${detail}`} testID="home-week-summary">
-        <BigNumber unit={s.sessions === 1 ? 'entreno' : 'entrenos'} value={s.sessions} />
-        <AppText muted numeric variant="subheadline">{detail}</AppText>
-      </View>
+      <TrainingTotals detail={detail} sessions={s.sessions} when="esta semana" />
       <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={trained} />
       {training.status !== 'unavailable' ? null : history ? <StaleNote confirmedAt={training.confirmedAt} now={now} subject="Días" />
         : <AppText muted variant="footnote">No pudimos cargar el detalle por día.</AppText>}
@@ -112,17 +116,52 @@ function TrainingSummary({ dates, now, onOpenDay, onRetry, today, training, week
   );
 }
 
-function NutritionSummary({ calories, now, onOpen, onRetry, today, weekStart }: {
-  calories: HomeResource<NutritionReport>; now?: number; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
+function TrainingTotals({ detail, sessions, when }: { detail: string; sessions: number; when: string }) {
+  return <View accessible accessibilityLabel={`${plural(sessions, 'entreno')} ${when}, ${detail}`} testID="home-week-summary">
+    <BigNumber unit={sessions === 1 ? 'entreno' : 'entrenos'} value={sessions} />
+    <AppText muted numeric variant="subheadline">{detail}</AppText>
+  </View>;
+}
+
+type PreviousProps = { now?: number; today: string; weekStart: string };
+const PREVIOUS = 'la semana pasada';
+
+/** The same block for the closed week, out of its own sessions. A missing duration is said, never added as zero. */
+function PreviousTraining({ now, onOpenDay, onRetry, today, training, weekStart }: PreviousProps & { onOpenDay: (date: string) => void; onRetry: () => void; training: HomeResource<TrainingWeek> }) {
+  const { resource, retry } = usePreviousTraining(training, weekStart, onRetry), { data } = resource;
+  if (!data) return resource.status === 'loading' ? <TrainingSkeleton />
+    : <View style={styles.summary} testID="home-week-training"><BlockError message={`No pudimos cargar ${PREVIOUS}.`} onRetry={retry} testID="home-week-training-error" /></View>;
+  const dates = weekDates(data.weekStart), { sessions } = data;
+  const minutes = sessions.some(session => session.durationMilliseconds === null) ? null
+    : sessions.reduce((sum, session) => sum + Math.round(session.durationMilliseconds! / 60_000), 0);
+  const detail = `${plural(sessions.reduce((sum, session) => sum + session.completedSets, 0), 'serie')} · ${minutes === null ? 'Duración incompleta' : formatTrainingMinutes(minutes)}`;
+  return <View style={styles.summary} testID="home-week-training">
+    <TrainingTotals detail={detail} sessions={sessions.length} when={PREVIOUS} />
+    <Days dates={dates} onOpenDay={onOpenDay} today={today} trained={new Set(sessions.map(session => session.logDate))} />
+    {resource.status === 'unavailable' ? <StaleNote confirmedAt={resource.confirmedAt} now={now} /> : null}
+  </View>;
+}
+function PreviousNutrition({ now, onOpen, today, weekStart }: PreviousProps & { onOpen: (range: { from: string; to: string }) => void }) {
+  const { resource, retry } = usePreviousNutrition(weekStart), from = addIsoDays(weekStart, -7), to = addIsoDays(weekStart, -1);
+  return <NutritionSummary calories={resource} end={to} now={now} onOpen={() => onOpen({ from, to })} onRetry={retry} today={today} weekStart={from} when={PREVIOUS} />;
+}
+function PreviousHabits({ now, onMetrics, onOpen, today, weekStart }: PreviousProps & { onMetrics: () => void; onOpen: (metricId: string) => void }) {
+  const { resource, retry } = usePreviousHabits(weekStart);
+  return <HomeHabits habits={resource} now={now} onMetrics={onMetrics} onOpen={onOpen} onRetry={retry} today={today} weekStart={addIsoDays(weekStart, -7)} when={PREVIOUS} />;
+}
+
+/** `end`: the last day the report covers, today while the week is open. */
+function NutritionSummary({ calories, end, now, onOpen, onRetry, today, weekStart, when = 'esta semana' }: {
+  calories: HomeResource<NutritionReport>; end: string; when?: string; now?: number; onOpen: () => void; onRetry: () => void; today: string; weekStart: string;
 }) {
   const covered = useHomePrivacy().calories;
-  const data = calories.data?.range.start === weekStart && calories.data.range.end === today && calories.data.today === today ? calories.data : undefined;
+  const data = calories.data?.range.start === weekStart && calories.data.range.end === end && calories.data.today === today ? calories.data : undefined;
   if (!data) return calories.status === 'loading'
     ? <View style={styles.nutrition} testID="home-week-nutrition-loading"><SkeletonBlock height={41} width={180} /><SkeletonBlock height={52} /><SkeletonBlock height={18} /></View>
-    : <BlockError message="No pudimos cargar Nutrición de esta semana." onRetry={onRetry} testID="home-week-nutrition-error" />;
+    : <BlockError message={`No pudimos cargar Nutrición de ${when}.`} onRetry={onRetry} testID="home-week-nutrition-error" />;
   // Private mode: neither the average, nor the macros it can be worked out from, nor the bars.
-  if (covered) return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint="Abre el reporte de esta semana, con las cifras a la vista"
-    accessibilityLabel="Calorías y macros de esta semana, ocultas" accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories-hidden">
+  if (covered) return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint={`Abre el reporte de ${when}, con las cifras a la vista`}
+    accessibilityLabel={`Calorías y macros de ${when}, ocultas`} accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories-hidden">
     <HiddenValue unit="kcal promedio" variant="title2" />
     <AppText muted variant="footnote">Calorías y macros ocultas por el modo privado.</AppText>
   </PressFeedback>;
@@ -136,7 +175,7 @@ function NutritionSummary({ calories, now, onOpen, onRetry, today, weekStart }: 
     const name = { protein: 'Proteína', carbs: 'Carbos', fat: 'Grasas' }[key];
     return `${name}: ${metric.value === null ? '—' : `${formatInteger(Math.round(metric.value))} g`}. Promedio de ${metric.denominator} de 7 días con datos${metric.partialDays ? `, ${plural(metric.partialDays, 'día parcial', 'días parciales')}` : ''}`;
   });
-  return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint="Promedios de días terminados con datos. Abre el reporte de esta semana."
+  return <PressFeedback variant="card" radius={brandTokens.radius.inner} accessibilityHint={`Promedios de días terminados con datos. Abre el reporte de ${when}.`}
     accessibilityLabel={`${average} kcal promedio, ${coverage}${stat.partialDays ? `, ${plural(stat.partialDays, 'día parcial', 'días parciales')}` : ''}. ${macroLabel.join('. ')}. ${days.map((day, index) => calorieDayLabel(day, index, today)).join('. ')}${calories.status === 'unavailable' ? `. ${staleLabel(calories.confirmedAt, now)}` : ''}`}
     accessibilityRole="button" onPress={onOpen} style={styles.nutrition} testID="home-week-calories">
     <View style={styles.nutritionHeader}>
@@ -222,27 +261,35 @@ export function HomeWeek({
   habits: HomeResource<ProgressHabitWeek>;
   onOpenHabit: (metricId: string) => void;
   onMetrics: () => void;
-  onOpenCalories: () => void;
+  /** Without a range, the current week. */
+  onOpenCalories: (range?: { from: string; to: string }) => void;
   onOpenDay: (date: string) => void;
   onProgress: () => void;
   today: string;
-  training: HomeResource<HomeTrainingWeek>;
+  training: HomeResource<TrainingWeek>;
   week: MobileHomeResponse['training']['week'] | undefined;
   weekStart: string;
 }) {
   const dates = weekDates(weekStart);
+  // The chosen week by its own Monday: when the week turns, it is no longer the one before and the block goes back to the current one.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const lastWeek = addIsoDays(weekStart, -7), previous = chosen === lastWeek;
+  const choices = [{ label: weekTitle(false), value: false }, { label: `${weekTitle(true)} · ${shortRange({ start: lastWeek, end: addIsoDays(weekStart, -1) }, today)}`, value: true }];
   const firstTime = training.data !== undefined && !training.data.everTrained;
   return (
-    <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title="Esta semana">
+    <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title={weekTitle(previous)}
+      heading={<HomeWeekTitle choices={choices} onChange={next => setChosen(next ? lastWeek : null)} previous={previous} />}>
       <HomeCarousel pages={[
-        { label: 'Entrenos', content: firstTime ? (
+        { label: 'Entrenos', content: previous ? <PreviousTraining now={now} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} weekStart={weekStart} /> : firstTime ? (
           <>
             <ExampleWeek dates={dates} today={today} />
             <AppText muted variant="footnote">Con tu primer entrenamiento, esto pasa a ser tuyo.</AppText>
           </>
         ) : <TrainingSummary dates={dates} now={now} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} week={week} /> },
-        { label: 'Nutrición', content: <NutritionSummary calories={calories} now={now} onOpen={onOpenCalories} onRetry={onRetry} today={today} weekStart={weekStart} /> },
-        { label: 'Hábitos', content: <HomeHabits habits={habits} now={now} onOpen={onOpenHabit} onMetrics={onMetrics} onRetry={onRetry} today={today} weekStart={weekStart} /> },
+        { label: 'Nutrición', content: previous ? <PreviousNutrition now={now} onOpen={onOpenCalories} today={today} weekStart={weekStart} />
+          : <NutritionSummary calories={calories} end={today} now={now} onOpen={() => onOpenCalories()} onRetry={onRetry} today={today} weekStart={weekStart} /> },
+        { label: 'Hábitos', content: previous ? <PreviousHabits now={now} onMetrics={onMetrics} onOpen={onOpenHabit} today={today} weekStart={weekStart} />
+          : <HomeHabits habits={habits} now={now} onOpen={onOpenHabit} onMetrics={onMetrics} onRetry={onRetry} today={today} weekStart={weekStart} /> },
       ]} />
     </HomeSection>
   );

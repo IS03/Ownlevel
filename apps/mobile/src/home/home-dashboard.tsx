@@ -19,7 +19,7 @@ import {
   useOwnlevelTheme, Skeleton } from '@/design-system';
 
 import { profileInitial } from './format';
-import type { HomeTrainingWeek } from './home-data';
+import type { TrainingWeek } from '@/training/training-week';
 import { headerDate, readAge } from './home-day';
 import { homeDayPlan, HomeNowRow, homeNow } from './home-now';
 import { HomeNutrition, type HomeMealEntry } from './home-nutrition';
@@ -58,7 +58,7 @@ export type HomeDashboardProps = MetricPresentationProps & {
   /** Completed session detail (`/(tabs)/train/history/{id}`). */
   onOpenCompletedSession: (sessionId: string) => void;
   /** This week's Nutrition report (same range as "Calorías por día"). */
-  onOpenCalories: () => void;
+  onOpenCalories: (range?: { from: string; to: string }) => void;
   onOpenDay: (date: string) => void;
   onOpenProgress: (target: HomeProgressTarget) => void;
   /** Active session (`/(tabs)/train/session/{id}`), never the Training hub first. */
@@ -70,7 +70,7 @@ export type HomeDashboardProps = MetricPresentationProps & {
   progressBody: HomeResource<ProgressBody>;
   progressRecords: HomeResource<ProgressTrainingRecords>;
   today: HomeResource<HistoryDay>;
-  training: HomeResource<HomeTrainingWeek>;
+  training: HomeResource<TrainingWeek>;
 };
 
 /** Google account photo from the session, with the name initial on a neutral circle as fallback. */

@@ -3,55 +3,20 @@ import { AppState } from 'react-native';
 
 import type { MobileApiClient } from '@/api/client';
 import { ApiResourceController, shouldRefreshOnForeground, type ApiResourceState } from '@/api/resource';
-import type { MobileApiReadResult } from '@/api/results';
 import { fetchMobileTraining, type MobileTrainingResponse } from '@/api/training';
-import { fetchTrainingHistory, type TrainingHistorySession } from '@/api/training-history';
+import type { TrainingHistorySession } from '@/api/training-history';
 import type { WriteDomain } from '@/api/confirmed-read-cache';
 import { HOME_READ_DOMAINS } from '@/home/home-data';
 import { homeResource } from '@/home/home-resource';
-import { addIsoDays } from '@/home/format';
-import { mondayOf } from '@/home/home-day';
-import { nutritionToday } from '@/nutrition/day-format';
-import { rememberingSessions } from './recent-sessions';
+import type { TrainingWeek } from './training-week';
 
-/** `recent`: every session read on the way, newest first, also those of other weeks (as HomeTrainingWeek). */
-export type HubWeek = { start: string; end: string; sessions: TrainingHistorySession[]; recent: TrainingHistorySession[] };
 export const HUB_CACHE_TTL = 30_000;
-// Only requested weeks are scanned. Never expose a partial total if this budget is exceeded.
-export const HUB_WEEK_PAGE_BUDGET = 40;
 const unavailable = { status: 'unavailable' as const, reason: 'invalid_response' as const,
   meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const } };
 
 export function shiftHubMonth(month: string, delta: number): string {
   const [year, number] = month.split('-').map(Number);
   return new Date(Date.UTC(year, number - 1 + delta, 1)).toISOString().slice(0, 7);
-}
-
-/** Uses stored logDate for membership; endedAt only proves pagination has passed the week. */
-export const loadHubWeek = (client: MobileApiClient, start: string, signal?: AbortSignal) => rememberingSessions(client, () => readHubWeek(client, start, signal));
-async function readHubWeek(client: MobileApiClient, start: string, signal?: AbortSignal): Promise<MobileApiReadResult<HubWeek>> {
-  const end = addIsoDays(start, 6);
-  const sessions = new Map<string, TrainingHistorySession>();
-  const recent: TrainingHistorySession[] = [];
-  const cursors = new Set<string>();
-  let cursor: string | null = null;
-  for (let page = 0; page < HUB_WEEK_PAGE_BUDGET; page++) {
-    const result = await fetchTrainingHistory(client, cursor, signal);
-    if (result.status !== 'ok') return result;
-    recent.push(...result.data.sessions);
-    for (const session of result.data.sessions) {
-      if (session.logDate >= start && session.logDate <= end) sessions.set(session.id, session);
-    }
-    const last = result.data.sessions.at(-1);
-    const next = result.data.nextCursor;
-    if (!next || (last && nutritionToday(new Date(last.endedAt)) < start)) {
-      return { status: 'ok', data: { start, end, recent, sessions: [...sessions.values()].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) }, meta: result.meta };
-    }
-    if (cursors.has(next) || signal?.aborted) return unavailable;
-    cursors.add(next);
-    cursor = next;
-  }
-  return unavailable;
 }
 
 /**
@@ -66,11 +31,10 @@ export const HUB_READ_DOMAINS = {
 
 /**
  * Screen-scoped cache of the training-only reads: never shared between users, and disposed when its client changes.
- * `/home` is not here: it is the retained reading shared with Inicio (useSharedHomeRead, #303 C2).
+ * `/home` and the week are not here: they are the retained readings shared with Inicio (useSharedHomeRead, useSharedTrainingWeek).
  */
 export class TrainingHubCache {
   readonly months = new Map<string, ApiResourceController<MobileTrainingResponse>>();
-  readonly weeks = new Map<string, ApiResourceController<HubWeek>>();
 
   constructor(private readonly client: MobileApiClient | null) {}
 
@@ -83,32 +47,8 @@ export class TrainingHubCache {
     return resource;
   }
 
-  week(date: string) {
-    const key = mondayOf(date);
-    let resource = this.weeks.get(key);
-    if (!resource) {
-      resource = new ApiResourceController(signal => this.client ? loadHubWeek(this.client, key, signal) : Promise.resolve(unavailable));
-      this.weeks.set(key, resource);
-    }
-    return resource;
-  }
-
-  /** Only observed calendar weeks of the current/previous month; no recency history request. */
-  observedSessions(today: string): TrainingHistorySession[] {
-    const first = `${shiftHubMonth(today.slice(0, 7), -1)}-01`;
-    const sessions = new Map<string, TrainingHistorySession>();
-    for (const resource of this.weeks.values()) {
-      const data = homeResource(resource.getSnapshot()).data;
-      for (const session of data?.sessions ?? []) {
-        if (session.logDate >= first && session.logDate <= today) sessions.set(session.id, session);
-      }
-    }
-    return [...sessions.values()];
-  }
-
   dispose() {
     this.months.forEach(resource => resource.dispose());
-    this.weeks.forEach(resource => resource.dispose());
   }
 }
 
@@ -143,6 +83,15 @@ export function hubRoutineMetadata(exerciseCount: number, routineId: string, ses
   return `${base} · ${days === 0 ? 'hoy' : days === 1 ? 'última ayer' : `última hace ${days} días`}`;
 }
 
-export function hubWeekTotals(week: HubWeek): { sessions: number; sets: number } {
+/**
+ * Sessions of the current/previous month already read with the week (`recent`: an unbroken run of the history from the newest, so
+ * a routine found there has its latest one); no recency history request.
+ */
+export function observedSessions(week: TrainingWeek | undefined, today: string): TrainingHistorySession[] {
+  const first = `${shiftHubMonth(today.slice(0, 7), -1)}-01`;
+  return (week?.recent ?? []).filter(session => session.logDate >= first && session.logDate <= today);
+}
+
+export function hubWeekTotals(week: TrainingWeek): { sessions: number; sets: number } {
   return { sessions: week.sessions.length, sets: week.sessions.reduce((sum, session) => sum + session.completedSets, 0) };
 }

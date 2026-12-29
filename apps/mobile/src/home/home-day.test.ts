@@ -2,7 +2,8 @@ import { describe, expect, it, jest } from '@jest/globals';
 
 import type { MobileApiClient } from '@/api/client';
 
-import { HOME_FOCUS_REFRESH_MS, loadTrainingWeek, shouldRefreshOnFocus } from './home-data';
+import { loadTrainingWeek } from '@/training/training-week';
+import { HOME_FOCUS_REFRESH_MS, shouldRefreshOnFocus } from './home-data';
 import { elapsedMinutes, headerDate, homeDay, mondayOf, readAge, weekDates } from './home-day';
 
 const mockFetchHistory = jest.fn<(client: unknown, cursor: string | null) => Promise<unknown>>();
@@ -55,7 +56,7 @@ describe('loadTrainingWeek', () => {
     mockFetchHistory.mockReset();
     mockFetchHistory.mockResolvedValueOnce({ status: 'ok', meta, data: { sessions: [session('a', '2026-10-07'), session('b', '2026-10-05'), session('c', '2026-10-02')], nextCursor: 'x' } });
     const result = await loadTrainingWeek(client, '2026-10-05');
-    expect(result).toEqual({ status: 'ok', meta, data: { weekStart: '2026-10-05', everTrained: true, sessions: [session('a', '2026-10-07'), session('b', '2026-10-05')],
+    expect(result).toEqual({ status: 'ok', meta, data: { weekStart: '2026-10-05', everTrained: true, sessions: [session('b', '2026-10-05'), session('a', '2026-10-07')],
       recent: [session('a', '2026-10-07'), session('b', '2026-10-05'), session('c', '2026-10-02')], historyComplete: false } });
     expect(mockFetchHistory).toHaveBeenCalledTimes(1);
   });
@@ -66,7 +67,7 @@ describe('loadTrainingWeek', () => {
       .mockResolvedValueOnce({ status: 'ok', meta, data: { sessions: [session('a', '2026-10-09')], nextCursor: 'p2' } })
       .mockResolvedValueOnce({ status: 'ok', meta, data: { sessions: [session('b', '2026-10-06')], nextCursor: null } });
     const result = await loadTrainingWeek(client, '2026-10-05');
-    expect(result.status === 'ok' && result.data.sessions.map(s => s.id)).toEqual(['a', 'b']);
+    expect(result.status === 'ok' && result.data.sessions.map(s => s.id)).toEqual(['b', 'a']);
     expect(result.status === 'ok' && [result.data.recent.map(s => s.id), result.data.historyComplete]).toEqual([['a', 'b'], true]);
     expect(mockFetchHistory.mock.calls.map(([, cursor]) => cursor)).toEqual([null, 'p2']);
 

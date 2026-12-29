@@ -70,6 +70,13 @@ export const fetchProgressHabitWeek = (client: MobileApiClient, weekStart: strin
     return data?.weekStart === weekStart && data.includesToday ? data : undefined;
   } });
 
+/** The whole week before today's. A server without `week=previous` refuses it (400): unavailable, never the current week. */
+export const fetchProgressPreviousHabitWeek = (client: MobileApiClient, weekStart: string, signal?: AbortSignal) =>
+  client.read({ path: `${BASE}/habits?week=previous`, signal, parse: (raw: unknown) => {
+    const data = parseProgressHabitWeek(raw);
+    return data?.weekStart === weekStart && data.week === 'previous' ? data : undefined;
+  } });
+
 export const fetchProgressNutritionTiming = (client: MobileApiClient, query: ProgressQuery, signal?: AbortSignal, compare: ProgressCompareRange = null) =>
   client.read({ path: `${BASE}/nutrition/timing?${qs(query, compare)}&missing=1`, signal, parse: (raw: unknown) => {
     const data = parseProgressNutritionTiming(raw);
