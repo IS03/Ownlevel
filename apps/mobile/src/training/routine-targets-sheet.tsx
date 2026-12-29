@@ -1,5 +1,5 @@
 import { memo, type ComponentProps, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Keyboard, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { FadeIn, FadeInUp, FadeOut, LinearTransition, ReduceMotion, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import type { RepsRange, RoutineDetail } from '@/api/routine-editor';
@@ -12,6 +12,10 @@ import { RoutineRestPicker } from './routine-rest-picker';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { SessionGlassButton } from './session-glass-button';
 import { repsGoalLabel } from './session-today-model';
+import { weightModeUnit } from './history-model';
+
+/** The load column by what the exercise records in it (#645 seconds, ingot stacks): title on screen and how it is spoken. */
+const LOAD_COLUMN: Record<string, { title: string; spoken: string }> = { kg: { title: 'KG', spoken: 'peso' }, placas: { title: 'PLACAS', spoken: 'placas' }, s: { title: 'SEG', spoken: 'segundos' } };
 
 const PreparedRestPicker = memo(RoutineRestPicker, (before, after) => before.disabled === after.disabled && before.onChange === after.onChange
   && before.draft.restMin === after.draft.restMin && before.draft.restMax === after.draft.restMax);
@@ -46,6 +50,16 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
   const toggleKind = (index: number) => { if (!pending && kinds) onChange(toggleRoutineSetKind(draft, index)); };
   const updateSet = (index: number, field: 'targetWeightKg' | 'targetReps', value: string) =>
     onChange({ ...draft, sets: draft.sets.map((set, position) => position === index ? { ...set, [field]: value } : set) });
+  // With large text the two values of a set go one under the other, each with its own title.
+  const large = useWindowDimensions().fontScale > 1.3;
+  const timed = item.exercise.weightMode === TIME_MODE;
+  const load = LOAD_COLUMN[weightModeUnit(item.exercise.weightMode) ?? 'kg']!;
+  // #994: the range is a reference for every set, so it is also read where the reps are typed.
+  const range = timed ? undefined : draft.repsRange;
+  const columns = [
+    { field: 'targetWeightKg', title: load.title, spoken: load.spoken, keyboard: 'decimal-pad' },
+    { field: 'targetReps', title: range ? `REPS · ${repsGoalLabel(range)}` : 'REPS', spoken: 'reps', keyboard: 'number-pad' },
+  ] as const;
   return <RoutineEditorSheet open={open} onDismissed={onDismissed} pending={pending} dirty={dirty} onClose={onClose}>
     <SheetWithConfirm><View style={styles.root} testID="routine-targets-sheet">
       <View style={styles.header}>
@@ -61,10 +75,10 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
         <View style={styles.identity}><AppText accessibilityRole="header" variant="title2">{item.exercise.name}</AppText>
           {exerciseIdentity(item.exercise) ? <AppText muted variant="subheadline">{exerciseIdentity(item.exercise)}</AppText> : null}</View>
         <View style={styles.table}>
-          <View style={styles.setRow} accessibilityElementsHidden>
+          {large ? null : <View style={styles.setRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             <AppText muted style={styles.number} variant="caption">#</AppText>
-            {['KG', 'REPS'].map(label => <AppText key={label} muted style={styles.cell} variant="caption">{label}</AppText>)}
-          </View>
+            <View style={styles.fields}>{columns.map(column => <AppText key={column.field} muted numeric style={styles.cell} variant="caption">{column.title}</AppText>)}</View>
+          </View>}
           {draft.sets.map((set, index) => { const ordinal = setOrdinal(draft.sets, index), label = ordinal.warmup ? 'Calentamiento' : `Serie ${ordinal.number}`;
             return <Animated.View key={setKeys[index]} style={styles.setGap}
             entering={addedSet === setKeys[index] ? (reduceMotion ? FadeIn.duration(motionDurations.fast) : FadeInUp.duration(motionDurations.base)) : undefined}
@@ -82,11 +96,13 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
             </View>}>
             <View style={styles.setRow} testID={`routine-set-${index + 1}`}>
               {/* A warm-up shows «C» in grey; the working sets keep 1, 2, 3. */}
-              <AppText muted numeric style={styles.number} variant="footnote" accessibilityLabel={label}>{ordinal.warmup ? 'C' : ordinal.number}</AppText>
-              {(['targetWeightKg', 'targetReps'] as const).map(field => <TextField key={field} label={`${label}, ${field === 'targetWeightKg' ? 'peso' : 'reps'}`}
-                hideLabel numeric disabled={pending} keyboardType={field === 'targetWeightKg' ? 'decimal-pad' : 'number-pad'} selectTextOnFocus placeholder="—"
-                value={set[field]} onChangeText={value => updateSet(index, field, value)} error={errors[`sets.${index}.${field}`]}
-                style={styles.cell} inputStyle={styles.input} />)}
+              <View style={styles.ordinal}><AppText muted numeric style={styles.number} variant="footnote" accessibilityLabel={label}>{ordinal.warmup ? 'C' : ordinal.number}</AppText></View>
+              <View style={large ? styles.fieldsStacked : styles.fields}>
+                {columns.map(({ field, title, spoken, keyboard }) => <TextField key={field} label={title} accessibilityLabel={`${label}, ${spoken}`}
+                  hideLabel={!large} numeric disabled={pending} keyboardType={keyboard} selectTextOnFocus placeholder="—"
+                  value={set[field]} onChangeText={value => updateSet(index, field, value)} error={errors[`sets.${index}.${field}`]}
+                  style={large ? undefined : styles.cell} inputStyle={errors[`sets.${index}.${field}`] ? styles.inputInvalid : styles.input} />)}
+              </View>
             </View>
           </Swipeable></Animated.View>; })}
           <Animated.View layout={reduceMotion ? undefined : LinearTransition.duration(motionDurations.base)}>
@@ -168,8 +184,12 @@ const styles = StyleSheet.create({
   root: { flex: 1 }, header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, padding: spacing.lg },
   history: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: brandTokens.layout.minTouch, borderRadius: radius.full, paddingHorizontal: spacing.sm },
   content: { gap: spacing.xl, paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl }, identity: { gap: spacing.xs }, table: { gap: spacing.xs },
-  setGap: { paddingVertical: spacing.xs }, setRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }, number: { width: brandTokens.space.lg, textAlign: 'center', paddingTop: spacing.sm },
+  setGap: { paddingVertical: spacing.xs }, setRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs }, number: { minWidth: brandTokens.space.lg, textAlign: 'center' },
+  ordinal: { minHeight: brandTokens.layout.inputHeight, justifyContent: 'center' },
+  fields: { flex: 1, flexDirection: 'row', gap: spacing.xs }, fieldsStacked: { flex: 1, gap: spacing.xs },
   cell: { flex: 1, minWidth: 0, textAlign: 'center' }, input: { ...brandTokens.typeScale.title2, textAlign: 'center', paddingHorizontal: spacing.xs, borderWidth: 0 },
+  // The field keeps its outline only when its value is wrong: the message alone does not say which box.
+  inputInvalid: { ...brandTokens.typeScale.title2, textAlign: 'center', paddingHorizontal: spacing.xs, borderWidth: 1 },
   actions: { flexDirection: 'row', alignItems: 'center' },
   remove: { alignSelf: 'center', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.xs, paddingHorizontal: spacing.md, marginLeft: spacing.sm, minHeight: brandTokens.layout.inputHeight, borderRadius: radius.button },
   rest: { borderRadius: radius.card, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },

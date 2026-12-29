@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Keyboard, ScrollView } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { detailFixture } from '@/api/routine-editor.fixture';
 import { draftFromTargets, type TargetsDraft } from './routine-editor-model';
 import { RoutineTargetsSheet } from './routine-targets-sheet';
 
+// The library's default text size is large; these read the sheet at the normal size unless a test says otherwise.
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }) }));
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('./routine-editor-sheet', () => ({ RoutineEditorSheet: ({ children }: { children: React.ReactNode }) => children }));
@@ -28,19 +31,19 @@ jest.mock('./routine-rest-picker', () => {
       onPress={() => onChange({ ...initialDraft.current, restMin: '2:30', restMax: '3:00' })} />;
   } };
 });
-function setup(dark = false, count = 3, extra: Partial<TargetsDraft> = {}, weightMode = 'Peso total') {
+function setup(dark = false, count = 3, extra: Partial<TargetsDraft> = {}, weightMode = 'Peso total', errors: Record<string, string> = {}) {
   const item = { ...detailFixture.items[0]!, exercise: { ...detailFixture.items[0]!.exercise, weightMode } };
   const saved = jest.fn<(draft: TargetsDraft) => void>();
   function Harness() {
     const initial = draftFromTargets(detailFixture.items[0]!.targets);
     const [draft, setDraft] = useState<TargetsDraft>({ ...initial, ...extra, sets: Array.from({ length: count }, (_, index) => ({ ...initial.sets[0]!, targetReps: String(index + 1) })) });
-    return <RoutineTargetsSheet item={item} draft={draft} dirty pending={false} errors={{}} open onDismissed={() => undefined}
+    return <RoutineTargetsSheet item={item} draft={draft} dirty pending={false} errors={errors} open onDismissed={() => undefined}
       onChange={setDraft} onSave={() => saved(draft)} onClose={() => undefined} onHistory={() => undefined} />;
   }
   const view = render(<OwnlevelThemeProvider initialMode={dark ? 'dark' : 'light'}><Harness /></OwnlevelThemeProvider>);
   return { ...view, saved };
 }
-beforeEach(() => { jest.restoreAllMocks(); });
+beforeEach(() => { jest.restoreAllMocks(); mockFontScale = 1; });
 describe('routine targets interactions', () => {
   it('reveals Notes when the keyboard finishes opening, and leaves other fields alone', async () => {
     let keyboardShown: (() => void) | undefined;
@@ -126,5 +129,34 @@ describe('#994 · rango de repeticiones', () => {
   it('is not offered by a server without ranges nor in exercises by time', () => {
     const old = setup(); expect(old.queryByRole('button', { name })).toBeNull(); old.unmount();
     expect(setup(false, 1, { repsRange: { min: 8, max: 12 } }, 'Tiempo (segundos)').queryByRole('button', { name })).toBeNull();
+  });
+});
+
+describe('#814 · D2: numeric targets', () => {
+  it.each([['Peso total', 'KG', 'peso'], ['Peso corporal', 'KG', 'peso'], ['Lingotes (no kg)', 'PLACAS', 'placas'], ['Tiempo (segundos)', 'SEG', 'segundos']])('%s: the load column says what is typed there', (mode, title, spoken) => {
+    const view = setup(false, 1, {}, mode);
+    expect(view.getByText(title, { includeHiddenElements: true })).toBeTruthy();
+    fireEvent.changeText(view.getByLabelText(`Serie 1, ${spoken}`), '42,5');
+    fireEvent.press(view.getByRole('button', { name: 'Guardar objetivos' }));
+    expect(view.saved.mock.calls.at(-1)![0].sets[0]!.targetWeightKg).toBe('42,5'); view.unmount();
+  });
+  it('reads the range next to the reps, only where the exercise is counted in reps', () => {
+    const view = setup(false, 1, { repsRange: { min: 8, max: 12 } });
+    expect(view.getByText('REPS · 8–12', { includeHiddenElements: true })).toBeTruthy(); view.unmount();
+    const timed = setup(false, 1, { repsRange: { min: 8, max: 12 } }, 'Tiempo (segundos)');
+    expect(timed.getByText('REPS', { includeHiddenElements: true })).toBeTruthy(); timed.unmount();
+  });
+  it('outlines the field that is wrong, and only that one', () => {
+    const view = setup(false, 1, {}, 'Peso total', { 'sets.0.targetReps': 'Repeticiones no es válido.' });
+    const width = (name: string) => StyleSheet.flatten(view.getByLabelText(name).props.style).borderWidth;
+    expect(width('Serie 1, reps')).toBe(1); expect(width('Serie 1, peso')).toBe(0);
+    expect(view.getByRole('alert')).toBeTruthy(); view.unmount();
+  });
+  it.each([[1, false], [1.6, true]])('at text size %s the two values keep a title of their own when they stack', (fontScale, stacked) => {
+    mockFontScale = fontScale;
+    const view = setup(false, 2);
+    expect(view.queryByText('#', { includeHiddenElements: true }) === null).toBe(stacked);
+    expect(view.getAllByText('KG', { includeHiddenElements: true })).toHaveLength(stacked ? 2 : 1);
+    expect(view.getByLabelText('Serie 2, peso')).toBeTruthy(); view.unmount();
   });
 });
