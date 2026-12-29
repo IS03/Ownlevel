@@ -1,6 +1,6 @@
 # Rango de repeticiones y paso mínimo de carga: estudio previo (Entrenamiento 2.0 P2, ideas 7 + 12)
 
-Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **alternativa B elegida por el PO el 24/12/2026. Etapa 1 en main ([#914](https://github.com/IS03/Ownlevel/pull/914)), sin QA física; etapa 2 autorizada por el PO el 29/12/2026 e implementada en [#994](https://github.com/IS03/Ownlevel/issues/994), con la migración sin aplicar en remoto**. Aplicarla pide autorización aparte. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
+Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **alternativa B elegida por el PO el 24/12/2026. Etapa 1 en main ([#914](https://github.com/IS03/Ownlevel/pull/914)), sin QA física; etapa 2 autorizada por el PO el 29/12/2026 e en main ([#995](https://github.com/IS03/Ownlevel/pull/995)), con la migración aplicada en producción ese día, sin build ni QA física**. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
 
 # Idea
 
