@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
+import { ChartScrub } from './chart-scrub';
 import { haptics } from '@/platform/haptics';
 import { AppText, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 
@@ -47,7 +48,10 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
   const lift = mode === 'dots' ? 4 : 0;
   const y = (v: number) => mode === 'bars' ? (plotHeight * v) / (high - low) : high === low ? (plotHeight - room) / 2 : lift + ((v - low) / (high - low)) * (plotHeight - DOT - room - lift);
   const baseline = mode === 'bars' ? y(-low) : 0;
-  return <View testID={testID} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.chart, { minHeight: plotHeight + 28 }, inspection && { flex: 1 }]}>
+  // Every bucket has the same width, empty ones too: dragging reads them like tapping does.
+  const keyAt = (x: number) => points[Math.max(0, Math.min(n - 1, Math.floor(x / (width / Math.max(1, n)))))]?.key ?? null;
+  return <ChartScrub scrubID={`${testID}-scrub`} enabled={!!inspection && n > 0} selected={inspection?.selectedKey ?? null} keyAt={keyAt} onSelect={key => inspection?.onSelect(key)}
+    testID={testID} onLayout={e => setWidth(e.nativeEvent.layout.width)} style={[styles.chart, { minHeight: plotHeight + 28 }, inspection && { flex: 1 }]}>
     {inspection && low < 0 ? <View pointerEvents="none" style={[styles.target, { top: plotHeight - baseline, borderColor: colors.border }]} /> : null}
     {/* A dashed border on one side draws solid on iOS: the target is a real dashed line. */}
     {mode === 'bars' && target != null && (target !== 0 || inspection) ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none"
@@ -84,7 +88,7 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
         ? <Pressable key={p.key} testID={`${testID}-${p.key}-${kind}`} accessibilityRole="button" accessibilityLabel={a11y} accessibilityHint={p.hint} onPress={p.onPress} style={[styles.slot, { paddingHorizontal: n > 20 ? 1 : 3 }]}>{body}</Pressable>
         : <View key={p.key} testID={`${testID}-${p.key}-${kind}`} accessible accessibilityLabel={a11y} style={[styles.slot, { paddingHorizontal: n > 20 ? 1 : 3 }]}>{body}</View>;
     })}
-  </View>;
+  </ChartScrub>;
 }
 const styles = StyleSheet.create({
   chart: { flexDirection: 'row', minHeight: H + 28 },

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import type { ProgressSpark, ProgressSparkPoint } from '@/api/progress';
 import { AppText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
+import { ChartScrub } from './chart-scrub';
 import { ChartReadout, type ChartReading } from './chart-reading';
 import { haptics } from '@/platform/haptics';
 import { type DateRange, daysBetween, shortRange } from './progress-range';
@@ -43,19 +44,32 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
     detail: detail ?? (mode === 'dots' ? 'Último registro del intervalo' : unit === 'series' ? 'Total del intervalo' : 'Promedio por día utilizado del intervalo') });
   const overview: ChartReading = { title: 'Comparación de períodos', value: 'Tocá una barra', detail: 'Consultá su intervalo y valor.', placeholder: true };
 
+  /** Where each interval sits in its lane: the left edge of its touch target, by its own calendar position. */
+  const leftOf = (p: ProgressSparkPoint, within: DateRange) => {
+    const x = (daysBetween(within.start, p.start) - 1 + daysBetween(p.start, p.end) / 2) / daysBetween(within.start, within.end);
+    return Math.max(0, Math.min(plotWidth - brandTokens.layout.minTouch, x * (plotWidth - brandTokens.layout.minTouch)));
+  };
+  const idOf = (lane: typeof lanes[number], p: ProgressSparkPoint) => `${lane.key}:${p.start}:${p.end}`;
+  const nearest = (lane: typeof lanes[number], at: number) => {
+    const far = (p: ProgressSparkPoint) => Math.abs(leftOf(p, lane.range) + brandTokens.layout.minTouch / 2 - at);
+    const best = lane.points.reduce<ProgressSparkPoint | null>((found, p) => !found || far(p) < far(found) ? p : found, null);
+    return best ? idOf(lane, best) : null;
+  };
+  // A lane wider than the screen scrolls sideways, and there the drag belongs to the scroll: it is read by tapping.
+  const scrolls = plotWidth > width;
+
   return <View testID={testID} style={styles.chart} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
     <ChartReadout testID={`${testID}-readout`} reading={selected ? read(selected, selected.lane) : overview}
       candidates={[overview, ...lanes.flatMap(l => l.points.map(p => read(p, l)))]} onClear={selected ? () => onSelect(null) : undefined} />
     {Number.isFinite(low) && Number.isFinite(high) ? <AppText muted numeric variant="caption">Escala compartida · {formatValue(low, unit)} a {formatValue(high, unit)}</AppText> : null}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ width: plotWidth }}>
+    <ScrollView horizontal scrollEnabled={scrolls} showsHorizontalScrollIndicator={false} contentContainerStyle={{ width: plotWidth }}>
       <View style={{ width: plotWidth, gap: spacing.md }}>
         {lanes.map(lane => <View key={lane.key} style={{ gap: spacing.xs }}>
           <View style={[styles.labels, fontScale > 1.3 && styles.stacked]}><AppText variant="caption" style={{ color: lane.color }}>{lane.label}</AppText><AppText numeric muted variant="caption">{shortRange(lane.range, current.end)}</AppText></View>
-          <View style={{ height: plotHeight }}>
+          <ChartScrub scrubID={`${testID}-${lane.key}-scrub`} enabled={!scrolls && lane.points.length > 0} selected={selection} keyAt={at => nearest(lane, at)} onSelect={onSelect} style={{ height: plotHeight }}>
             {lane.points.map(p => {
-              const key = `${lane.key}:${p.start}:${p.end}`;
-              const x = (daysBetween(lane.range.start, p.start) - 1 + daysBetween(p.start, p.end) / 2) / daysBetween(lane.range.start, lane.range.end);
-              const left = Math.max(0, Math.min(plotWidth - brandTokens.layout.minTouch, x * (plotWidth - brandTokens.layout.minTouch)));
+              const key = idOf(lane, p);
+              const left = leftOf(p, lane.range);
               const y = p.value === null ? 0 : position(p.value);
               return <Pressable key={key} testID={`${testID}-${lane.key}-${p.start}-${p.value === null ? 'missing' : p.value === 0 ? 'zero' : 'mark'}`}
                 accessibilityRole="button" accessibilityLabel={`${lane.label}, ${shortRange(p, current.end)}: ${value(p)}`} accessibilityState={{ selected: key === selection }}
@@ -68,7 +82,7 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
               </Pressable>;
             })}
             {!lane.points.some(p => p.value !== null) ? <AppText muted variant="footnote">{empty ? empty[lane.key === 'reference' ? 'reference' : 'current'] : lane.key === 'reference' && spark.reference === null ? 'Serie de referencia no disponible' : 'Sin datos en este período'}</AppText> : null}
-          </View>
+          </ChartScrub>
         </View>)}
       </View>
     </ScrollView>

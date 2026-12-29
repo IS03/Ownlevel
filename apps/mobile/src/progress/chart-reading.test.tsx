@@ -1,4 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { expect, it, jest } from '@jest/globals';
 import { StyleSheet, View } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
@@ -6,6 +8,8 @@ import { ChartReadout, type ChartReading } from './chart-reading';
 import { ComparisonChart } from './comparison-chart';
 import { ChartBar } from './chart-marks';
 import { FittedChart } from './fitted-chart';
+import { PeriodChart } from './period-chart';
+import { haptics } from '@/platform/haptics';
 import type { ProgressSpark } from '@/api/progress';
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
@@ -48,4 +52,37 @@ it('draws signed comparison bars from the shared zero baseline', () => {
   expect(bars[0].props.height).toBeGreaterThan(0);
   expect(bars[0].props.height).toBe(bars[1].props.height);
   expect(bars[0].props.negative).toBe(true); expect(bars[1].props.negative).toBe(false);
+});
+
+/** A sideways drag over a plot, as the native recognizer reports it. */
+const drag = (id: string, ...xs: number[]) => act(() => { fireGestureHandler(getByGestureTestId(id),
+  [{ state: State.BEGAN, x: xs[0] }, ...xs.map(x => ({ state: State.ACTIVE, x })), { state: State.END, x: xs.at(-1) }]); });
+const days = [1, 2, 3].map(n => ({ key: `${n}`, start: `2026-11-0${n}`, end: `2026-11-0${n}`, value: n === 2 ? null : n, text: `${n} L` }));
+
+it('#814 · D5: dragging reads the nearest point once each, keeps the last one and never clears the one already selected', () => {
+  const selected = jest.fn();
+  render(<OwnlevelThemeProvider><FittedChart mode="bars" selectedKey="1" onSelect={selected} testID="drag" range={{ start: '2026-11-01', end: '2026-11-03' }} points={days} /></OwnlevelThemeProvider>);
+  jest.mocked(haptics.selection).mockClear();
+  drag('drag-scrub', 16, 16, 150, 150, 290);
+  expect(selected.mock.calls).toEqual([['2'], ['3']]);
+  expect(haptics.selection).toHaveBeenCalledTimes(2);
+});
+it('#814 · D5: period buckets are read by dragging only where they can be inspected', () => {
+  const selected = jest.fn();
+  const points = days.map(p => ({ key: p.key, label: p.key, value: p.value, text: p.text }));
+  const view = render(<OwnlevelThemeProvider><PeriodChart testID="period" mode="bars" points={points} inspection={{ selectedKey: null, onSelect: selected }} /></OwnlevelThemeProvider>);
+  drag('period-scrub', 10, 150, 299, 900);
+  expect(selected.mock.calls).toEqual([['1'], ['2'], ['3']]);
+  view.unmount(); selected.mockClear();
+  render(<OwnlevelThemeProvider><PeriodChart testID="plain" mode="bars" points={points} /></OwnlevelThemeProvider>);
+  drag('plain-scrub', 10, 150);
+  expect(selected).not.toHaveBeenCalled();
+});
+it('#814 · D5: a comparison lane is read by dragging, each on its own dates', () => {
+  const range = { start: '2026-11-01', end: '2026-11-02' }, selected = jest.fn();
+  const day = (date: string, value: number) => ({ start: date, end: date, value });
+  const spark = { current: [day(range.start, 10), day(range.end, 20)], reference: [day(range.start, 5)] } as ProgressSpark;
+  render(<OwnlevelThemeProvider><ComparisonChart spark={spark} current={range} reference={range} mode="bars" unit="series" testID="lanes" selection={null} onSelect={selected} /></OwnlevelThemeProvider>);
+  drag('lanes-current-scrub', 0, 280);
+  expect(selected.mock.calls).toEqual([['current:2026-11-01:2026-11-01'], ['current:2026-11-02:2026-11-02']]);
 });
