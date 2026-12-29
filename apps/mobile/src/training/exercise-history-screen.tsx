@@ -6,6 +6,7 @@ import { useMobileApi } from '@/api';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
 import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { SessionPreviewLink } from './session-preview';
 import { isTimeMode } from '@/api/weight-modes';
 import { haptics } from '@/platform/haptics';
 import { ChartReadout, type ChartReading } from '@/progress/chart-reading';
@@ -183,8 +184,9 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
     <AppText muted variant="caption" style={[styles.kicker, styles.section]} accessibilityRole="header">Sesiones</AppText>
     {sessions.length === 0 ? <EmptyState title={routineId ? `Todavía no lo hiciste en ${selectedName}` : 'Todavía no lo hiciste'} description="Las sesiones terminadas aparecen acá."
       action={routineId ? <LinkRow label="Ver todas" onPress={() => onRoutineChange(null)} /> : undefined} />
-      : <View>{sessions.map((session, index) => <SessionLine key={session.sessionId} session={session} label={markText(session.mark)} unit={unit} first={index === 0}
-        onPress={() => router.push(`/(tabs)/train/history/${session.sessionId}`)} />)}</View>}
+      : <View>{sessions.map((session, index) => <SessionPreviewLink key={session.sessionId} client={client} sessionId={session.sessionId} href={`/(tabs)/train/history/${session.sessionId}`}>
+        <SessionLine session={session} label={markText(session.mark)} unit={unit} first={index === 0}
+          onPress={() => router.push(`/(tabs)/train/history/${session.sessionId}`)} /></SessionPreviewLink>)}</View>}
     {hasMore && limit < 100 ? <LinkRow kind="disclosure" label={state.refreshing ? 'Cargando…' : 'Ver más'} disabled={state.refreshing}
       onPress={() => setLimit(current => Math.min(current + 20, 100))} /> : null}
   </HistoryScroll></ScrollHeaderScreen></>;

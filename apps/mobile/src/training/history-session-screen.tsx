@@ -155,7 +155,10 @@ function HistorySessionContent({ client, sessionId, onHome }: { client: MobileAp
     : <CompletedSessionScreen api={api} sessionId={sessionId} onHome={onHome} initialPresentation={initialPresentation} />;
 }
 function HistorySessionWithVariants({ client, userId, api, sessionId, onHome, initialPresentation }: { client: MobileApiClient; userId: string; api: CompletedSessionApi; sessionId: string; onHome: () => void; initialPresentation?: SessionPresentation }) {
-  const configurations = useExerciseConfigurations(client, userId, sessionId);
+  // A long press on a row preloads this screen without showing it: nothing is read or resent until it is in front.
+  const [seen, setSeen] = useState(false);
+  useFocusEffect(useCallback(() => { setSeen(true); }, []));
+  const configurations = useExerciseConfigurations(client, userId, sessionId, seen);
   return <CompletedSessionScreen api={api} sessionId={sessionId} onHome={onHome} initialPresentation={initialPresentation} configurations={configurations} />;
 }
 const styles = StyleSheet.create({ headerTitle: { alignItems: 'center' }, actions: { gap: spacing.sm } });

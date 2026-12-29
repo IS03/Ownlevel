@@ -12,10 +12,11 @@ import { sessionIntentKey } from './active-session-controller';
 import { RoutineSheetButton } from './routine-sheet-button';
 
 /** #367: one journal per session. Optional: a failure here never blocks training. */
-export function useExerciseConfigurations(client: MobileApiClient, userId: string, sessionId: string) {
+/** `enabled` holds the first refresh, which also resends an unconfirmed answer, until the screen is really in front (D9 preloads it). */
+export function useExerciseConfigurations(client: MobileApiClient, userId: string, sessionId: string, enabled = true) {
   const journal = useMemo(() => new ExerciseConfigurationJournal(activeSessionStorage, exerciseConfigurationApi(client, sessionId), userId, sessionId, sessionIntentKey),
     [client, sessionId, userId]);
-  useEffect(() => { void journal.refresh(); }, [journal]);
+  useEffect(() => { if (enabled) void journal.refresh(); }, [journal, enabled]);
   return journal;
 }
 

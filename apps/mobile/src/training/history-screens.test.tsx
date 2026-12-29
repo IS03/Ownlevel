@@ -54,6 +54,8 @@ jest.mock('expo-router', () => {
       const focused = useSyncExternalStore(listener => { mockFocusListeners.add(listener); return () => { mockFocusListeners.delete(listener); }; }, () => mockScreenFocused);
       useEffect(() => { if (focused) return callback(); }, [callback, focused]);
     },
+    // #814 · D9: the preview link only adds the long press; here its row renders as is.
+    Link: Object.assign(Container, { Trigger: Container, Preview: () => null }),
     Stack: { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction }) } };
 });
 jest.mock('./exercise-segmented', () => jest.requireActual('./exercise-segmented.tsx'));

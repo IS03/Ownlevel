@@ -1,10 +1,10 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, renderHook } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
 import type { ConfigurationInput, ConfigurationValue, ConfigurationsResponse } from '../../../../src/lib/mobile-api/training-exercise-configuration-contract';
-import { ExerciseVariantRow, SessionVariants, variantComposerStacked, variantsAttention } from './exercise-variant';
+import { ExerciseVariantRow, SessionVariants, variantComposerStacked, useExerciseConfigurations, variantsAttention } from './exercise-variant';
 
 jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => ({ __esModule: true, default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }));
@@ -148,4 +148,14 @@ describe('optional exercise variant', () => {
     expect(view.getByText(/hace falta una sesión anterior con la misma variante/)).toBeTruthy();
     expect(view.queryByText(/compará|se compara ahora/)).toBeNull();
   });
+});
+
+it('#814 · D9: a preloaded screen neither reads nor resends until it is in front', async () => {
+  const client = {} as never;
+  const view = renderHook(({ seen }: { seen: boolean }) => useExerciseConfigurations(client, 'user', 'session', seen), { initialProps: { seen: false } });
+  const untouched = view.result.current.getSnapshot();
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  expect(view.result.current.getSnapshot()).toBe(untouched);
+  view.rerender({ seen: true });
+  await waitFor(() => expect(view.result.current.getSnapshot()).not.toBe(untouched));
 });
