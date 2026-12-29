@@ -1,3 +1,4 @@
+import { isRepsRange, type RepsRange } from './routine-editor';
 import { parseRoutineColor } from './routine-color';
 import { parseRecordReference, type SessionRecordReference } from '../../../../src/lib/mobile-api/training-record-reference';
 import type { MobileApiClient } from './client';
@@ -44,6 +45,8 @@ export type SessionExerciseDto = {
   restMaxSecondsSnapshot: number | null;
   nextAdjustmentSnapshot: SessionExercisePayloadDto['decision'];
   nextAdjustmentNoteSnapshot: string | null;
+  /** #994 · The routine's range when the session started, null when it had none. Absent: the server does not know ranges. */
+  repsRangeSnapshot?: RepsRange | null;
   updatedAt: string;
   payload: SessionExercisePayloadDto;
 };
@@ -162,13 +165,14 @@ export function canonicalSessionExercisePayload(payload: SessionExercisePayloadD
 function parseExercise(value: unknown): SessionExerciseDto | undefined {
   if (!record(value, ['id', 'exerciseId', 'routineExerciseId', 'order', 'nameSnapshot', 'muscleGroupSnapshot',
     'muscleGroupLabelSnapshot', 'implementSnapshot', 'weightModeSnapshot', 'restMinSecondsSnapshot', 'restMaxSecondsSnapshot',
-    'nextAdjustmentSnapshot', 'nextAdjustmentNoteSnapshot', 'updatedAt', 'payload']) ||
+    'nextAdjustmentSnapshot', 'nextAdjustmentNoteSnapshot', 'repsRangeSnapshot', 'updatedAt', 'payload']) ||
     !id(value.id) || !id(value.exerciseId) || (value.routineExerciseId !== null && !id(value.routineExerciseId)) ||
     !Number.isSafeInteger(value.order) || (value.order as number) < 1 || typeof value.nameSnapshot !== 'string' || !value.nameSnapshot.trim() ||
     (value.muscleGroupSnapshot !== null && !GROUPS.has(value.muscleGroupSnapshot as string)) ||
     !text(value.muscleGroupLabelSnapshot) || !text(value.implementSnapshot) || !text(value.weightModeSnapshot) ||
     !number(value.restMinSecondsSnapshot, 3600, true) || !number(value.restMaxSecondsSnapshot, 3600, true) ||
-    !DECISIONS.has(value.nextAdjustmentSnapshot as string) || !text(value.nextAdjustmentNoteSnapshot) || !timestamp(value.updatedAt)) return undefined;
+    !DECISIONS.has(value.nextAdjustmentSnapshot as string) || !text(value.nextAdjustmentNoteSnapshot) || !timestamp(value.updatedAt) ||
+    ('repsRangeSnapshot' in value && !isRepsRange(value.repsRangeSnapshot))) return undefined;
   const payload = parseSessionExercisePayload(value.payload);
   if (!payload) return undefined;
   return { ...value, payload } as SessionExerciseDto;
@@ -247,7 +251,7 @@ function path(sessionId: string, exerciseId?: string): `/${string}` {
 }
 export function fetchSessionDetail(client: MobileApiClient, sessionId: string, signal?: AbortSignal): Promise<MobileApiRequestResult<SessionDetailDto>> {
   // request(GET) preserves a true 404, unlike the generic read() surface.
-  return client.request({ method: 'GET', path: `${path(sessionId)}?routineAdditions=1&setKinds=1&recordReference=1`, signal, parse: (value) => {
+  return client.request({ method: 'GET', path: `${path(sessionId)}?routineAdditions=1&setKinds=1&recordReference=1&repsRange=1`, signal, parse: (value) => {
     const result = parseSessionDetail(value);
     return result?.session.id === sessionId ? result : undefined;
   } });

@@ -124,6 +124,9 @@ export type WorkoutSessionExercise = {
   weight_mode_snapshot: string | null;
   rest_min_seconds_snapshot: number | null;
   rest_max_seconds_snapshot: number | null;
+  /** #994 · Optional: reads that list their columns may not ask for them. */
+  target_reps_min_snapshot?: number | null;
+  target_reps_max_snapshot?: number | null;
   planned_sets_count: number;
   next_adjustment_snapshot: TrainingAdjustment;
   next_adjustment_note_snapshot: string | null;

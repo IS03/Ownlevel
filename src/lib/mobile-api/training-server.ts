@@ -24,6 +24,7 @@ import {
   MobileApiValidationError,
 } from "./auth";
 import type {
+  MobileTrainingRepsRange,
   MobileTrainingExercisesResponse,
   MobileTrainingExercisesWithFavoritesResponse,
   MobileTrainingExercisesWithLinksResponse,
@@ -418,10 +419,14 @@ export async function reorderMobileTrainingRoutines(
   return response;
 }
 
+/** What only some clients ask for, on top of the detail. */
+type RoutineExtras = { setKinds?: boolean; repsRange?: boolean };
+
 export async function readMobileTrainingRoutineDetail(
   id: unknown,
   context: MobileSupabaseAuthenticatedContext,
   setKinds = false,
+  repsRange = false,
 ): Promise<MobileTrainingRoutineDetailResponse> {
   const routineId = parseMobileTrainingId(id, "La rutina");
   const { data, error } = await context.supabase.rpc(
@@ -430,31 +435,60 @@ export async function readMobileTrainingRoutineDetail(
   );
   if (error) throwTrainingMutationError(error);
   const detail = parseDatabaseResponse(parseMobileTrainingRoutineDetailResponse, data);
-  return setKinds ? withRoutineSetKinds(detail, context) : detail;
+  return withRoutineExtras(detail, context, { setKinds, repsRange });
 }
 
-/**
- * #537 · Each routine set's kind, only for clients that ask for it (`setKinds=1`). The detail function keeps its output
- * (installed parsers validate exact keys), so the kinds are read apart, together with the template version: a kind of
- * another version is never returned (it would be saved back over the right one). `known` are the kinds the client just
- * sent; when every set has one there is nothing to read.
- */
+/** #537 · Each routine set's kind. `known` are the kinds the client just sent; see `withRoutineExtras`. */
 export async function withRoutineSetKinds(
   detail: MobileTrainingRoutineDetailResponse,
   context: MobileSupabaseAuthenticatedContext,
   known?: ReadonlyMap<string, "work" | "warmup">,
 ): Promise<MobileTrainingRoutineDetailResponse> {
+  return withRoutineExtras(detail, context, { setKinds: true }, known);
+}
+
+type RoutineExtrasRow = {
+  template_version: unknown;
+  routine_exercises: {
+    id: string; target_reps_min?: number | null; target_reps_max?: number | null;
+    routine_exercise_sets?: { set_number: number; set_kind: unknown }[] | null;
+  }[] | null;
+};
+
+/**
+ * Set kinds (#537, `setKinds=1`) and rep ranges (#994, `repsRange=1`), only for clients that ask for them. The detail
+ * function keeps its output (installed parsers validate exact keys), so they are read apart, in one query, together with
+ * the template version: a value of another version is never returned (it would be saved back over the right one). The
+ * known ones are what the client just sent; when nothing is missing there is nothing to read.
+ */
+async function withRoutineExtras(
+  detail: MobileTrainingRoutineDetailResponse,
+  context: MobileSupabaseAuthenticatedContext,
+  { setKinds = false, repsRange = false }: RoutineExtras,
+  knownKinds?: ReadonlyMap<string, "work" | "warmup">,
+  knownRanges?: ReadonlyMap<string, MobileTrainingRepsRange | null>,
+): Promise<MobileTrainingRoutineDetailResponse> {
+  if (!setKinds && !repsRange) return detail;
   const keyOf = (routineExerciseId: string, setNumber: number) => `${routineExerciseId.toLowerCase()}:${setNumber}`;
-  const kinds = new Map<string, unknown>(known);
-  const missing = detail.items.some(item => item.targets.sets.some(set => !kinds.has(keyOf(item.routineExerciseId, set.setNumber))));
-  if (missing) {
+  const kinds = new Map<string, unknown>(knownKinds);
+  const ranges = new Map<string, MobileTrainingRepsRange | null>(knownRanges);
+  const readKinds = setKinds && detail.items.some(item => item.targets.sets.some(set => !kinds.has(keyOf(item.routineExerciseId, set.setNumber))));
+  const readRanges = repsRange && detail.items.some(item => !ranges.has(item.routineExerciseId.toLowerCase()));
+  if (readKinds || readRanges) {
+    const columns = ["id", ...(readRanges ? ["target_reps_min", "target_reps_max"] : []), ...(readKinds ? ["routine_exercise_sets(set_number, set_kind)"] : [])];
     const { data, error } = await context.supabase.from("routines")
-      .select("template_version, routine_exercises(id, routine_exercise_sets(set_number, set_kind))")
+      .select(`template_version, routine_exercises(${columns.join(", ")})`)
       .eq("id", detail.routine.id).eq("user_id", context.userId).maybeSingle();
-    if (error) throw new Error("Routine set kinds unavailable", { cause: error });
-    const row = data as { template_version: unknown; routine_exercises: { id: string; routine_exercise_sets: { set_number: number; set_kind: unknown }[] | null }[] | null } | null;
-    if (!row || Number(row.template_version) !== detail.routine.templateVersion) throw new Error("Routine set kinds changed during the read");
+    if (error) throw new Error("Routine set kinds or rep ranges unavailable", { cause: error });
+    const row = data as unknown as RoutineExtrasRow | null;
+    if (!row || Number(row.template_version) !== detail.routine.templateVersion) throw new Error("Routine set kinds or rep ranges changed during the read");
     for (const relation of row.routine_exercises ?? []) {
+      const id = relation.id.toLowerCase();
+      if (readRanges && !ranges.has(id)) {
+        const { target_reps_min: min, target_reps_max: max } = relation;
+        if (typeof min === "number" && typeof max === "number") ranges.set(id, { min, max });
+        else if (min === null && max === null) ranges.set(id, null);
+      }
       for (const set of relation.routine_exercise_sets ?? []) {
         const key = keyOf(relation.id, set.set_number);
         if (!kinds.has(key)) kinds.set(key, set.set_kind);
@@ -463,11 +497,15 @@ export async function withRoutineSetKinds(
   }
   return {
     ...detail,
-    items: detail.items.map(item => ({ ...item, targets: { ...item.targets, sets: item.targets.sets.map(set => {
-      const setKind = kinds.get(keyOf(item.routineExerciseId, set.setNumber));
-      if (setKind !== "work" && setKind !== "warmup") throw new Error("Routine set kind unavailable");
-      return { ...set, setKind };
-    }) } })),
+    items: detail.items.map(item => {
+      const range = ranges.get(item.routineExerciseId.toLowerCase());
+      if (repsRange && range === undefined) throw new Error("Routine rep range unavailable");
+      return { ...item, targets: { ...item.targets, ...(repsRange ? { repsRange: range } : {}), sets: setKinds ? item.targets.sets.map(set => {
+        const setKind = kinds.get(keyOf(item.routineExerciseId, set.setNumber));
+        if (setKind !== "work" && setKind !== "warmup") throw new Error("Routine set kind unavailable");
+        return { ...set, setKind };
+      }) : item.targets.sets } };
+    }),
   };
 }
 
@@ -498,6 +536,7 @@ export async function replaceMobileTrainingRoutineTemplate(
   payload: unknown,
   context: MobileSupabaseAuthenticatedContext,
   setKinds = false,
+  repsRange = false,
 ): Promise<MobileTrainingRoutineDetailResponse> {
   const routineId = parseMobileTrainingId(id, "La rutina");
   const input = parseMobileTrainingRoutineTemplate(payload);
@@ -511,15 +550,17 @@ export async function replaceMobileTrainingRoutineTemplate(
   );
   if (error) throwTrainingMutationError(error);
   const detail = parseDatabaseResponse(parseMobileTrainingRoutineDetailResponse, data);
-  if (!setKinds) return detail;
-  // The routine was just written with the kinds that were sent: they answer without another read.
+  if (!setKinds && !repsRange) return detail;
+  // The routine was just written with the kinds and ranges that were sent: they answer without another read.
   const sent = new Map<string, "work" | "warmup">();
+  const sentRanges = new Map<string, MobileTrainingRepsRange | null>();
   for (const item of input.items) {
     const relation = item.routineExerciseId ?? detail.items.find(row => row.exercise.id.toLowerCase() === item.exerciseId.toLowerCase())?.routineExerciseId;
     if (!relation) continue;
+    if (item.targets.repsRange !== undefined) sentRanges.set(relation.toLowerCase(), item.targets.repsRange);
     for (const set of item.targets.sets) if (set.setKind) sent.set(`${relation.toLowerCase()}:${set.setNumber}`, set.setKind);
   }
-  return withRoutineSetKinds(detail, context, sent);
+  return withRoutineExtras(detail, context, { setKinds, repsRange }, sent, sentRanges);
 }
 
 export async function startMobileTrainingSession(

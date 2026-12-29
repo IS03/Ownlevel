@@ -248,12 +248,17 @@ export type MobileTrainingRoutineSetDto = {
   setKind?: "work" | "warmup";
 };
 
+/** #994 · Reference the person chose for the exercise («8–12»). It never replaces nor moves the target of a set. */
+export type MobileTrainingRepsRange = { min: number; max: number };
+
 export type MobileTrainingRoutineTargetsDto = {
   nextAdjustment: MobileTrainingAdjustment;
   nextAdjustmentNote: string | null;
   restMinSeconds: number | null;
   restMaxSeconds: number | null;
   notes: string | null;
+  /** #994 · Absent when saving keeps the stored range, null clears it. Returned only with `repsRange=1`. */
+  repsRange?: MobileTrainingRepsRange | null;
   sets: MobileTrainingRoutineSetDto[];
 };
 

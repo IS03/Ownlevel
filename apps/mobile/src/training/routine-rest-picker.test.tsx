@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { detailFixture } from '@/api/routine-editor.fixture';
 import { draftFromTargets } from './routine-editor-model';
-import { RoutineRestPicker } from './routine-rest-picker.ios';
+import { RoutineRestPicker } from './routine-rest-picker';
 jest.mock('expo', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { ...jest.requireActual<object>('expo'), requireNativeView: (_module: string, name: string) => function NativeView({ children, ...props }: { children?: ReactNode }) {

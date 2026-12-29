@@ -14,6 +14,10 @@ jest.mock('react-native-gesture-handler/ReanimatedSwipeable', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return { __esModule: true, default: ({ children, renderRightActions }: { children: React.ReactNode; renderRightActions: () => React.ReactNode }) => <View>{children}{renderRightActions()}</View> };
 });
+jest.mock('./routine-reps-range-picker', () => {
+  const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { RoutineRepsRangePicker: ({ onChange }: { onChange: (range: { min: number; max: number }) => void }) => <Pressable accessibilityRole="button" accessibilityLabel="Ruedas del rango" onPress={() => onChange({ min: 8, max: 12 })} /> };
+});
 // Simulate a wheel retaining the draft it was built with before other inputs change.
 jest.mock('./routine-rest-picker', () => {
   const { Pressable } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -24,12 +28,13 @@ jest.mock('./routine-rest-picker', () => {
       onPress={() => onChange({ ...initialDraft.current, restMin: '2:30', restMax: '3:00' })} />;
   } };
 });
-function setup(dark = false, count = 3) {
+function setup(dark = false, count = 3, extra: Partial<TargetsDraft> = {}, weightMode = 'Peso total') {
+  const item = { ...detailFixture.items[0]!, exercise: { ...detailFixture.items[0]!.exercise, weightMode } };
   const saved = jest.fn<(draft: TargetsDraft) => void>();
   function Harness() {
     const initial = draftFromTargets(detailFixture.items[0]!.targets);
-    const [draft, setDraft] = useState({ ...initial, sets: Array.from({ length: count }, (_, index) => ({ ...initial.sets[0]!, targetReps: String(index + 1) })) });
-    return <RoutineTargetsSheet item={detailFixture.items[0]!} draft={draft} dirty pending={false} errors={{}} open onDismissed={() => undefined}
+    const [draft, setDraft] = useState<TargetsDraft>({ ...initial, ...extra, sets: Array.from({ length: count }, (_, index) => ({ ...initial.sets[0]!, targetReps: String(index + 1) })) });
+    return <RoutineTargetsSheet item={item} draft={draft} dirty pending={false} errors={{}} open onDismissed={() => undefined}
       onChange={setDraft} onSave={() => saved(draft)} onClose={() => undefined} onHistory={() => undefined} />;
   }
   const view = render(<OwnlevelThemeProvider initialMode={dark ? 'dark' : 'light'}><Harness /></OwnlevelThemeProvider>);
@@ -105,4 +110,21 @@ it('#891: the targets sheet has its own ✓, so no «Listo» bar', () => {
   const view = setup();
   expect(view.getByLabelText('Serie 1, peso').props.inputAccessoryViewID).toBeUndefined();
   expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
+});
+
+describe('#994 · rango de repeticiones', () => {
+  const name = 'Cambiar rango de repeticiones';
+  it.each([false, true])('is a row, empty at first; choosing it leaves the reps of each set alone (dark=%s)', dark => {
+    const view = setup(dark, 3, { repsRange: null });
+    expect(view.getByRole('button', { name }).props.accessibilityValue).toEqual({ text: 'Sin rango' });
+    fireEvent.press(view.getByRole('button', { name })); fireEvent.press(view.getByRole('button', { name: 'Ruedas del rango' }));
+    expect(view.getByText('8–12')).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Guardar objetivos' }));
+    const draft = view.saved.mock.calls.at(-1)![0];
+    expect(draft.repsRange).toEqual({ min: 8, max: 12 }); expect(draft.sets.map(set => set.targetReps)).toEqual(['1', '2', '3']); expect(draft.nextAdjustment).toBe('custom');
+  });
+  it('is not offered by a server without ranges nor in exercises by time', () => {
+    const old = setup(); expect(old.queryByRole('button', { name })).toBeNull(); old.unmount();
+    expect(setup(false, 1, { repsRange: { min: 8, max: 12 } }, 'Tiempo (segundos)').queryByRole('button', { name })).toBeNull();
+  });
 });

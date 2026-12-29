@@ -13,6 +13,7 @@ import { toWorkoutStartActiveSession } from "../phase2/workout-start";
 import type { ReadResult } from "../resilient-read";
 import { MobileApiValidationError } from "./auth";
 import type {
+  MobileTrainingRepsRange,
   MobileReadResult,
   MobileRoutineColorKey,
   MobileTrainingExerciseDto,
@@ -374,6 +375,15 @@ export function parseMobileTrainingRoutineIdentity(
   };
 }
 
+function repsRange(value: unknown): MobileTrainingRepsRange | null {
+  if (value === null) return null;
+  const range = strictObject(value, "El rango de repeticiones", ["min", "max"]);
+  const min = requiredInteger(range.min, "El mínimo del rango", 1);
+  const max = requiredInteger(range.max, "El máximo del rango", 1);
+  if (min > max || max > 1000) throw new MobileApiValidationError("El rango de repeticiones no es válido.");
+  return { min, max };
+}
+
 export function parseMobileTrainingRoutineTemplate(
   value: unknown,
 ): MobileTrainingRoutineTemplatePayload {
@@ -407,6 +417,7 @@ export function parseMobileTrainingRoutineTemplate(
       "restMaxSeconds",
       "notes",
       "sets",
+      "repsRange",
     ]);
     if (typeof targetInput.nextAdjustment !== "string") {
       throw new MobileApiValidationError("El ajuste no es válido.");
@@ -458,6 +469,8 @@ export function parseMobileTrainingRoutineTemplate(
         "El descanso máximo",
       ),
       notes: nullableText(targetInput.notes, "Las notas"),
+      // #994: absent (installed apps) keeps the stored range.
+      ...("repsRange" in targetInput ? { repsRange: repsRange(targetInput.repsRange) } : {}),
       sets,
     };
     try {

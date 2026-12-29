@@ -14,12 +14,22 @@ export type RoutineSet = {
   setKind?: 'work' | 'warmup';
 };
 
+/** #994 · The range the person chose for the exercise («8–12»): a reference next to the target of each set, never a change to it. */
+export type RepsRange = { min: number; max: number };
+export const REPS_RANGE_MAX = 1000;
+export function isRepsRange(value: unknown): value is RepsRange | null {
+  return value === null || (record(value) && Object.keys(value).length === 2 && Number.isInteger(value.min) && Number.isInteger(value.max) &&
+    (value.min as number) >= 1 && (value.max as number) <= REPS_RANGE_MAX && (value.min as number) <= (value.max as number));
+}
+
 export type RoutineTargets = {
   nextAdjustment: 'maintain' | 'increase_weight' | 'increase_reps' | 'custom';
   nextAdjustmentNote: string | null;
   restMinSeconds: number | null;
   restMaxSeconds: number | null;
   notes: string | null;
+  /** Present when the server knows it (`repsRange=1`), null when there is none; absent keeps the stored one. */
+  repsRange?: RepsRange | null;
   sets: RoutineSet[];
 };
 
@@ -98,7 +108,8 @@ function parseTargets(value: unknown): RoutineTargets | undefined {
     !nullableText(value.nextAdjustmentNote) || !nullableText(value.notes) ||
     !number(value.restMinSeconds, 3600, true) || !number(value.restMaxSeconds, 3600, true) ||
     (typeof value.restMinSeconds === 'number' && typeof value.restMaxSeconds === 'number' &&
-      value.restMinSeconds > value.restMaxSeconds)) return undefined;
+      value.restMinSeconds > value.restMaxSeconds) ||
+    ('repsRange' in value && !isRepsRange(value.repsRange))) return undefined;
   const sets = parseSets(value.sets);
   if (!sets) return undefined;
   return { ...value, sets } as RoutineTargets;
@@ -157,7 +168,7 @@ export async function fetchRoutineDetail(
   signal?: AbortSignal,
 ): Promise<MobileApiReadResult<RoutineDetailLoad>> {
   // GET uses request so a real 404 survives; read() intentionally collapses it.
-  const result = await client.request({ method: 'GET', path: `${path(id)}?setKinds=1`, parse: parseRoutineDetail, signal });
+  const result = await client.request({ method: 'GET', path: `${path(id)}?setKinds=1&repsRange=1`, parse: parseRoutineDetail, signal });
   if (result.status === 'ok') return { status: 'ok', data: { kind: 'detail', detail: result.data }, meta: result.meta };
   if (result.status === 'not_found') return { status: 'ok', data: { kind: 'not_found' }, meta: result.meta };
   if (result.status === 'auth_required' || result.status === 'unauthorized' || result.status === 'unavailable') return result;
@@ -177,5 +188,5 @@ export function replaceRoutineTemplate(
   id: string,
   payload: RoutineTemplatePayload,
 ): Promise<MobileApiMutationResult<RoutineDetail>> {
-  return client.request({ method: 'PUT', path: `${path(id)}/template?setKinds=1`, body: payload, parse: parseRoutineDetail });
+  return client.request({ method: 'PUT', path: `${path(id)}/template?setKinds=1&repsRange=1`, body: payload, parse: parseRoutineDetail });
 }

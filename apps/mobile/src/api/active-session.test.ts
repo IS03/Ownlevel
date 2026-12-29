@@ -220,7 +220,7 @@ describe('routine additions adoption', () => {
     await saveSessionExercise(client(fetch), sessionId, relationId, { expectedUpdatedAt: timestamp, payload });
     // Detail and read-back ask for set kinds; the save answers no sets. Nobody asks for load patterns.
     const urls = fetch.mock.calls.map(([url]) => String(url));
-    expect(urls[0]!.endsWith('?routineAdditions=1&setKinds=1&recordReference=1')).toBe(true);
+    expect(urls[0]!.endsWith('?routineAdditions=1&setKinds=1&recordReference=1&repsRange=1')).toBe(true);
     expect(urls[1]!.endsWith('?routineAdditions=1&setKinds=1')).toBe(true);
     expect(urls[2]!.endsWith('?routineAdditions=1')).toBe(true);
   });
