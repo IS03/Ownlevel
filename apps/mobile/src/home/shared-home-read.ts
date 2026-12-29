@@ -35,7 +35,7 @@ export function prepareHome(client: MobileApiClient, day: string) {
 }
 
 export function useSharedTodayRead(client: MobileApiClient | null, today: () => string, visible: () => boolean) {
-  return useHomeRead(client, today, visible, sharedTodayRead);
+  return useSharedDayRead(client, today, visible, sharedTodayRead);
 }
 
 /**
@@ -46,15 +46,17 @@ export function useSharedTodayRead(client: MobileApiClient | null, today: () => 
  * - `ensure('initial')` reuses a fresh, valid reading; `ensure('manual' | 'foreground')` always reads (joining a read
  *   already in flight).
  * - `reload()` after a settled write: never joins a read that may predate it (see ConfirmedReadCache.reload).
+ * - `revalidate()` to catch up with a settled write: the same, unless the other screen already read it after that write.
  * - `focus()` while the screen is on screen: a write of its domains then revalidates it at once (as other families).
  * - 401/403 discard the confirmed reading (no protected data shown as confirmed); the provider clears the whole cache
  *   when the account changes.
  */
 export function useSharedHomeRead(client: MobileApiClient | null, today: () => string, visible: () => boolean) {
-  return useHomeRead(client, today, visible, sharedHomeRead);
+  return useSharedDayRead(client, today, visible, sharedHomeRead);
 }
 
-function useHomeRead<T>(client: MobileApiClient | null, today: () => string, visible: () => boolean,
+/** The same reuse for any reading kept per account and Córdoba day. A null client asks for nothing. */
+export function useSharedDayRead<T>(client: MobileApiClient | null, today: () => string, visible: () => boolean,
   read: (client: MobileApiClient, day: string) => RetainedRead<T>) {
   const cache = client ? confirmedReads(client) : null;
   // The Córdoba day keys the reading. Past midnight a read must land in the new day's reading, not the old one: a
@@ -82,6 +84,8 @@ function useHomeRead<T>(client: MobileApiClient | null, today: () => string, vis
     : cache && entry ? cache.ensure(entry, trigger) : resource.refresh(trigger), [cache, dayChanged, entry, resource]);
   const reload = useCallback(() => dayChanged() ? Promise.resolve()
     : cache && entry ? cache.reload(entry) : resource.reload('manual'), [cache, dayChanged, entry, resource]);
+  const revalidate = useCallback(() => dayChanged() ? Promise.resolve()
+    : cache && entry ? cache.revalidate(entry) : resource.reload('manual'), [cache, dayChanged, entry, resource]);
   /** Marks the reading as on screen; returns the blur. */
   const focus = useCallback(() => cache && entry ? cache.focus(entry) : () => {}, [cache, entry]);
 
@@ -97,5 +101,5 @@ function useHomeRead<T>(client: MobileApiClient | null, today: () => string, vis
     return () => { subscription.remove(); detach(); };
   }, [cache, entry, ensure, resource]);
 
-  return { state, resource, ensure, reload, focus, refresh: useCallback(() => ensure('manual'), [ensure]) };
+  return { state, resource, snapshot: getSnapshot, ensure, reload, revalidate, focus, refresh: useCallback(() => ensure('manual'), [ensure]) };
 }

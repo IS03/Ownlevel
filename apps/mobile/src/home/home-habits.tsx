@@ -17,8 +17,8 @@ export function habitDirection(item: ProgressMetricHabit): string | null {
   return item.comparison.change === 'increased' ? '↗' : item.comparison.change === 'decreased' ? '↘' : null;
 }
 
-export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, weekStart }: {
-  habits: HomeResource<ProgressHabitWeek>; now?: number; onOpen: (metricId: string) => void; onMetrics: () => void; onRetry: () => void; today: string; weekStart: string;
+export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, weekStart, when = 'esta semana' }: {
+  habits: HomeResource<ProgressHabitWeek>; now?: number; onOpen: (metricId: string) => void; onMetrics: () => void; onRetry: () => void; today: string; weekStart: string; when?: string;
 }) {
   const { colors } = useOwnlevelTheme();
   const definitions=useMetricPresentations();
@@ -35,7 +35,7 @@ export function HomeHabits({ habits, now, onOpen, onMetrics, onRetry, today, wee
         <SkeletonText variant="body" width="46%" /><SkeletonText variant="caption" width="34%" />
       </View>)}
     </Skeleton>
-    : <BlockError message="No pudimos cargar Hábitos de esta semana." onRetry={onRetry} testID="home-habits-error" />;
+    : <BlockError message={`No pudimos cargar Hábitos de ${when}.`} onRetry={onRetry} testID="home-habits-error" />;
   const stale = habits.status === 'unavailable';
   if (data.items.length === 0) return <View style={styles.empty} testID="home-habits-empty">
     <AppText variant="headline">Tus hábitos, semana a semana</AppText>

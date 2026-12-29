@@ -8,7 +8,7 @@ import type { NutritionReport } from '@/api/nutrition-report';
 import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
-import type { HomeTrainingWeek } from './home-data';
+import type { TrainingWeek } from '@/training/training-week';
 import { calorieSplit } from './home-nutrition';
 import { registerMetrics } from './home-register';
 import type { HomeResource } from './home-resource';
@@ -96,7 +96,7 @@ const sessionAt = (id: string, logDate: string, completedSets: number, minutes: 
 const weekSessions = [
   sessionAt('s1', '2026-10-05', 18, 52), sessionAt('s2', '2026-10-06', 12, 30), sessionAt('s3', '2026-10-06', 8, 28), sessionAt('s4', '2026-10-08', 16, 47),
 ];
-const trainingWeek: HomeTrainingWeek = { weekStart: WEEK, everTrained: true, sessions: weekSessions, recent: weekSessions, historyComplete: false };
+const trainingWeek: TrainingWeek = { weekStart: WEEK, everTrained: true, sessions: weekSessions, recent: weekSessions, historyComplete: false };
 
 function renderHome(overrides: Partial<HomeDashboardProps> = {}, theme: ThemeMode = 'light') {
   const handlers = {

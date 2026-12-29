@@ -17,11 +17,12 @@ import { useSharedHomeRead } from '@/home/shared-home-read';
 import { haptics } from '@/platform/haptics';
 
 import { buildTrainingMonth } from './calendar';
-import { HUB_READ_DOMAINS, TrainingHubCache, hubReadExpired, shiftHubMonth, useHubRead } from './training-hub-data';
+import { HUB_READ_DOMAINS, TrainingHubCache, hubReadExpired, observedSessions, shiftHubMonth, useHubRead } from './training-hub-data';
 import { settledWritesFor } from '@/api/confirmed-read-cache';
 import { TrainingHubSkeleton, TrainingHubDashboard, knownTrainedDays } from './training-hub-dashboard';
 import { monthCells, pickerYears, weekMarks } from './training-hub-model';
 import { useStartConfirmPointerEvents } from './start-confirm-lock';
+import { useSharedTrainingWeek } from './training-week';
 import { TrainingWeekCalendar } from './training-week-calendar';
 import { useNewSession } from './use-new-session';
 import { useSessionStarter } from './use-session-starter';
@@ -47,7 +48,8 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
   const visible = useRef(false);
   const onScreen = useCallback(() => visible.current, []);
   // /home is the retained reading shared with Inicio (#303 C2): one confirmed there under 30 s ago answers here.
-  const sharedHome = useSharedHomeRead(client, useCallback(() => homeDay(now()).today, [now]), onScreen);
+  const currentDay = useCallback(() => homeDay(now()).today, [now]);
+  const sharedHome = useSharedHomeRead(client, currentDay, onScreen);
   const home = homeResource(sharedHome.state);
   const currentCalendar = useHubRead(cache.month(month), onScreen);
   // The previous month is only prefetched while the month is open, for its first "Mes anterior".
@@ -55,7 +57,9 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
   useHubRead(cache.month(previousMonth), onScreen);
   const shownMonth = calendar.open ? calendar.month : month;
   const shownCalendar = useHubRead(cache.month(shownMonth), onScreen);
-  const week = useHubRead(cache.week(today), onScreen);
+  // The week's sessions are shared the same way.
+  const sharedWeek = useSharedTrainingWeek(client, currentDay, onScreen);
+  const week = homeResource(sharedWeek.state);
   const dates = weekDates(mondayOf(today));
   // The strip only marks days up to today: those fall in today's month or, early in a month, in the week's first one.
   // A week ending in the next month leaves its days there ahead of today, so that month is not read.
@@ -80,9 +84,12 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
     writes.current = settled;
     // A read already in flight can predate the settled write: never join it as the new truth.
     // Coming back (onlyStale) reuses a fresh, valid /home reading, also one Inicio confirmed; otherwise it is read.
-    const homeRead = changed.home ? sharedHome.reload() : sharedHome.ensure(onlyStale ? 'initial' : trigger);
+    const shared = (read: Pick<typeof sharedHome, 'ensure' | 'reload' | 'revalidate'>, moved: boolean) =>
+      !moved ? read.ensure(onlyStale ? 'initial' : trigger) : onlyStale ? read.revalidate() : read.reload();
+    const homeRead = shared(sharedHome, changed.home);
+    void shared(sharedWeek, changed.training);
     const resources = new Set([cache.month(month), cache.month(previousMonth), cache.month(shownMonth),
-      cache.month(firstWeekMonth), cache.week(today)]);
+      cache.month(firstWeekMonth)]);
     resources.forEach(resource => {
       if (changed.training) void resource.reload(trigger);
       else if (!onlyStale || hubReadExpired(resource)) void resource.refresh(trigger);
@@ -139,7 +146,7 @@ export function TrainingScreen({ now = systemNow }: { now?: () => Date }) {
       scrollEdge edgeExtra={CALENDAR_TOP_GAP + 56}
       refreshControl={<RefreshControl onRefresh={pull} refreshing={pulling}
         tintColor={colors.primary} colors={[colors.primary]} progressBackgroundColor={colors.surface} testID="training-refresh-control" />} testID="training-screen">
-      {home.status === 'loading' && currentCalendar.status === 'loading' ? <TrainingHubSkeleton /> : <TrainingHubDashboard calendar={currentCalendar} home={home} now={clock.getTime()} observedSessions={cache.observedSessions(today)}
+      {home.status === 'loading' && currentCalendar.status === 'loading' ? <TrainingHubSkeleton /> : <TrainingHubDashboard calendar={currentCalendar} home={home} now={clock.getTime()} observedSessions={observedSessions(week.data, today)}
         onContinue={id => toSession(id)} onLibrary={onLibrary} onCompare={params => router.push({ pathname: '/(tabs)/train/insights', params })} onOpenDay={openDay} onPlay={id => starter.start({ routineId: id })} onRefresh={refresh}
         onRoutine={id => router.push(`/(tabs)/train/routines/${id}`)} onSession={id => router.push(`/(tabs)/train/history/${id}`)}
         onStart={newSession.open} today={today} week={week} />}

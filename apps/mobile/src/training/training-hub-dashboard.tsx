@@ -10,7 +10,7 @@ import { elapsedMinutes, headerDate, WEEKDAY_LETTERS } from '@/home/home-day';
 import type { HomeResource } from '@/home/home-resource';
 import { HomeSectionTitle } from '@/home/home-ui';
 
-import type { HubWeek } from './training-hub-data';
+import type { TrainingWeek } from './training-week';
 import { comparisonEntry, dayBlock, routineLastDone, type ComparisonEntry, type HubDayMark } from './training-hub-model';
 import { trainingRoutineColor } from './routine-colors';
 import { StartConfirm } from './start-confirm';
@@ -171,7 +171,7 @@ export function TrainingHubSkeleton() {
  * never changes it (the history only holds finished sessions).
  */
 function DayBlock({ date, onOpenDay, onSession, onStart, onRetry, week }: {
-  date: string; onOpenDay: (date: string) => void; onSession: (id: string) => void; onStart: () => void; onRetry: () => void; week: HomeResource<HubWeek>;
+  date: string; onOpenDay: (date: string) => void; onSession: (id: string) => void; onStart: () => void; onRetry: () => void; week: HomeResource<TrainingWeek>;
 }) {
   const { colors } = useOwnlevelTheme();
   if (!week.data) {
@@ -316,7 +316,7 @@ function RoutineRow({ onOpen, onPlay, routine, sessions, today }: {
 export function TrainingHubDashboard({ calendar, home, now, observedSessions, onCompare, onLibrary, onOpenDay, onPlay, onContinue,
   onRefresh, onRoutine, onSession, onStart, today, week }: {
   calendar: HomeResource<MobileTrainingResponse>; home: HomeResource<MobileHomeResponse>;
-  now: number; observedSessions: TrainingHistorySession[]; today: string; week: HomeResource<HubWeek>;
+  now: number; observedSessions: TrainingHistorySession[]; today: string; week: HomeResource<TrainingWeek>;
   onContinue: (id: string) => void; onLibrary: (target: 'routines' | 'exercises' | 'history' | 'insights') => void; onCompare: (target: CompareTarget) => void;
   onOpenDay: (date: string) => void; onPlay: (id: string) => void; onRefresh: () => void; onRoutine: (id: string) => void; onSession: (id: string) => void;
   onStart: () => void;

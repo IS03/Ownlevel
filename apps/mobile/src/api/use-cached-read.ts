@@ -64,6 +64,8 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
   const refresh = useCallback(() => cache && entry ? cache.ensure(entry, 'manual') : resource.refresh('manual'), [cache, entry, resource]);
   /** After a confirmed write: never settle on a read that started before it. */
   const reload = useCallback(() => cache && entry ? cache.reload(entry) : resource.reload('manual'), [cache, entry, resource]);
+  /** Catching up with a settled write: joins or reuses a read that started after it (see ConfirmedReadCache.revalidate). */
+  const revalidate = useCallback(() => cache && entry ? cache.revalidate(entry) : resource.reload('manual'), [cache, entry, resource]);
   /** A read of the same protected data was denied elsewhere on the screen: nothing confirmed here stays. */
   const revoke = useCallback((result: MobileApiDeniedResult) => {
     if (cache && entry) cache.deny(entry, result); else resource.revoke(result);
@@ -85,5 +87,5 @@ export function useCachedRead<T>(client: MobileApiClient | null, family: ReadFam
   const previous = state.status === 'loading' ? held?.current : undefined;
   /** The reading as it is now (after an await, the rendered `state` may be one render behind). */
   const snapshot = useCallback(() => resource.getSnapshot(), [resource]);
-  return { state, data: (current ?? previous)?.data, isPrevious: !!previous, refresh, reload, revoke, snapshot };
+  return { state, data: (current ?? previous)?.data, isPrevious: !!previous, refresh, reload, revalidate, revoke, snapshot };
 }

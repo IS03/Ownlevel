@@ -340,6 +340,31 @@ describe("GET /progress/habits (additive calendar-week read)", () => {
     expect((await habitsGET(request("progress/habits?includeToday=yes"))).status).toBe(400);
   });
 
+  it("with week=previous answers the whole closed week before, against the one before it; today never counts", async () => {
+    clock.today = "2026-10-14";
+    metricDefinitions = definitions();
+    values = [
+      { metric_id: ids.water, metric_date: "2026-09-29", value: 1 }, // the week it is compared with
+      { metric_id: ids.water, metric_date: "2026-09-30", value: 1 },
+      { metric_id: ids.water, metric_date: "2026-10-05", value: 2 }, { metric_id: ids.water, metric_date: "2026-10-11", value: 4 },
+      { metric_id: ids.water, metric_date: "2026-10-12", value: 999 }, { metric_id: ids.water, metric_date: "2026-10-14", value: 999 },
+      { metric_id: ids.steps, metric_date: "2026-10-06", value: 0 },
+    ];
+    const data = await json(await habitsGET(request("progress/habits?week=previous")), parseProgressHabitWeek);
+    expect(data).toMatchObject({ today: "2026-10-14", week: "previous", weekStart: "2026-10-05", weekEnd: "2026-10-11",
+      previousWeekStart: "2026-09-28", previousWeekEnd: "2026-10-04", completedDays: 7 });
+    expect("includesToday" in data).toBe(false);
+    const item = (id: string) => data.items.find(row => row.id === id)!;
+    expect(item(ids.water)).toMatchObject({ average: 3, coverage: { registered: 2, eligible: 7 }, comparison: { previous: 1 } });
+    expect(item(ids.steps)).toMatchObject({ average: 0, coverage: { registered: 1, eligible: 7 } });
+    expect(item(ids.sleep)).toMatchObject({ average: null, coverage: { registered: 0, eligible: 7 } });
+    // It cannot pass for the current week, nor the current one for it.
+    expect(parseProgressHabitWeek({ ...data, week: undefined })).toBeUndefined();
+    expect(parseProgressHabitWeek({ ...await json(await habitsGET(request("progress/habits")), parseProgressHabitWeek), week: "previous" })).toBeUndefined();
+    for (const query of ["week=current", "week=previous&includeToday=1", "week=previous&week=previous"])
+      expect((await habitsGET(request(`progress/habits?${query}`))).status).toBe(400);
+  });
+
   it("requires bearer identity and rejects arbitrary identity or range parameters", async () => {
     expect((await habitsGET(request("progress/habits", ""))).status).toBe(401);
     expect(authenticateMobileAccessToken).not.toHaveBeenCalled();

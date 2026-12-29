@@ -32,6 +32,7 @@ import { homeDay } from './home-day';
 import { homeLayout } from './home-layout';
 import type { HomePreferences } from './home-preferences';
 import { useHomePreferences } from './home-preferences-storage';
+import { HomePullProvider, type PullReads } from './home-previous-week';
 import type { HomeMealEntry } from './home-nutrition';
 import type { HomeProgressTarget } from './home-progress';
 import type { HomeRegisterTarget } from './home-register';
@@ -110,7 +111,9 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   const resources = useHomeResources(client, now, preferences.hidden);
   const { refresh } = resources;
   const reveal = useReveal();
-  const pull = usePullRefresh(refresh);
+  // The week before, while it is the one on screen, is asked for again with the rest.
+  const [pullReads] = useState<PullReads>(() => new Set());
+  const pull = usePullRefresh(useCallback(() => Promise.all([refresh(), ...[...pullReads].map(read => read())]), [pullReads, refresh]));
   const configuration = useNutritionConfiguration(resources.invalidate);
   // Quick load of a daily metric right here (same sheet as Nutrición › Tu día).
   const metricEntry = useHomeMetricEntry(resources.invalidate);
@@ -134,8 +137,9 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
   }, [router]);
 
   // "Arrancar rutina" / "+ Nueva sesión": the shared native sheet (same as Training). The start
-  // flow owns verification, idempotency and conflicts; Home only follows the session it reports.
-  const starter = useSessionStarter({ onSession: id => { refresh(); router.push(`/(tabs)/train/session/${id}`); } });
+  // flow owns verification, idempotency and conflicts; Home only follows the session it reports: its card comes from
+  // /home. What else the session moves is read when Inicio is on screen again.
+  const starter = useSessionStarter({ onSession: id => { resources.followSession(); router.push(`/(tabs)/train/session/${id}`); } });
   const newSession = useNewSession({ client, home, onCreateRoutine: () => router.push('/(tabs)/train/routines'), onRetryRoutines: () => { void refresh(); }, start: starter.start, today: day.today });
 
   const actions = useMemo(() => ({
@@ -149,9 +153,9 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
       haptics.selection();
       router.push({ pathname: '/(tabs)/progress/trends/metrics', params: { metric: metricId } });
     },
-    onOpenCalories: () => {
+    onOpenCalories: (range?: { from: string; to: string }) => {
       haptics.selection();
-      router.push({ pathname: '/(tabs)/progress/trends/nutrition', params: { from: day.weekStart, to: day.today } });
+      router.push({ pathname: '/(tabs)/progress/trends/nutrition', params: range ?? { from: day.weekStart, to: day.today } });
     },
     onOpenCompletedSession: (id: string) => { haptics.selection(); if (client) void prefetchSessionSummary(client, id); router.push({ pathname: '/(tabs)/train/history/[id]', params: { id } }); },
     onOpenDay: (date: string) => { haptics.selection(); router.push({ pathname: '/(tabs)/train/history', params: { date } }); },
@@ -202,7 +206,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
         scrollEdge
         testID={home.data ? 'home-screen' : home.status === 'unavailable' ? 'home-partial' : 'home-loading'}
       >
-        <HomeDashboard
+        <HomePullProvider value={pullReads}><HomeDashboard
           {...actions}
           avatarUrl={sessionAvatarUrl(session?.user.user_metadata)}
           calories={homeResource(resources.calories.state)}
@@ -221,7 +225,7 @@ function HydratedHome({ now = currentTime, preferences }: { now?: () => Date; pr
           today={homeResource(resources.today.state)}
           metricDefinitions={metricEntry.definitions} metricBusyId={metricEntry.loading} metricsLocked={metricEntry.locked}
           training={homeResource(resources.training.state)}
-        />
+        /></HomePullProvider>
       </ScrollScreen>
       {newSession.element}
       {starter.element}

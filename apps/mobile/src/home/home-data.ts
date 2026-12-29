@@ -3,64 +3,23 @@ import { useFocusEffect } from 'expo-router';
 
 import { useApiResource } from '@/api';
 import type { MobileApiClient } from '@/api/client';
+import type { ApiResourceState } from '@/api/resource';
 import { READ_FAMILY_DOMAINS, settledWritesFor, type WriteDomain } from '@/api/confirmed-read-cache';
 import { useNutritionReportResource } from '@/nutrition/report-resource';
 import { fetchProgressHabitWeek, fetchProgressBody, fetchProgressTrainingRecords } from '@/api/progress';
-import type { MobileApiReadResult } from '@/api/results';
-import { fetchTrainingHistory, type TrainingHistorySession } from '@/api/training-history';
 
-import { rememberingSessions } from '@/training/recent-sessions';
+import { useSharedTrainingWeek } from '@/training/training-week';
 import { homeDay } from './home-day';
 import type { HomeModule } from './home-preferences';
 import { useSharedHomeRead, useSharedTodayRead } from './shared-home-read';
 import { prefetchPanorama } from '@/progress/panorama-resource';
 import { prefetchNutritionWeek } from '@/nutrition/day-resource';
 
-/**
- * Completed sessions of the current week (Monday → today) plus whether the user ever trained.
- * `recent` keeps every session read on the way (newest first) and `historyComplete` says
- * whether that is the whole history: the start sheet's "Última vez" comes from here.
- */
-export type HomeTrainingWeek = {
-  weekStart: string; sessions: TrainingHistorySession[]; everTrained: boolean;
-  recent: TrainingHistorySession[]; historyComplete: boolean;
-};
-
 const unavailable = {
   status: 'unavailable' as const,
   reason: 'invalid_response' as const,
   meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const },
 };
-
-// History pages are newest first; the current week fits in the first page almost always.
-const MAX_WEEK_PAGES = 4;
-
-export const loadTrainingWeek = (client: MobileApiClient, weekStart: string, signal?: AbortSignal) => rememberingSessions(client, () => readTrainingWeek(client, weekStart, signal));
-async function readTrainingWeek(
-  client: MobileApiClient, weekStart: string, signal?: AbortSignal,
-): Promise<MobileApiReadResult<HomeTrainingWeek>> {
-  const sessions: TrainingHistorySession[] = [];
-  const recent: TrainingHistorySession[] = [];
-  let cursor: string | null = null;
-  let everTrained = false;
-  for (let page = 0; page < MAX_WEEK_PAGES; page++) {
-    const result = await fetchTrainingHistory(client, cursor, signal);
-    if (result.status !== 'ok') return result;
-    if (result.data.sessions.length > 0) everTrained = true;
-    let reachedOlder = false;
-    recent.push(...result.data.sessions);
-    for (const session of result.data.sessions) {
-      if (session.logDate >= weekStart) sessions.push(session);
-      else reachedOlder = true;
-    }
-    cursor = result.data.nextCursor;
-    if (reachedOlder || !cursor) {
-      return { status: 'ok', data: { weekStart, sessions, everTrained, recent, historyComplete: !cursor }, meta: result.meta };
-    }
-  }
-  // More history than the page budget inside one week: do not show partial week totals.
-  return unavailable;
-}
 
 /**
  * The write domains each Home read depends on (server sources in parentheses). A settled write of another domain does
@@ -77,7 +36,7 @@ export const HOME_READ_DOMAINS = {
   calories: ['nutrition', 'body', 'training'],
   // /progress/habits: daily_metric_values + user_metrics (values are written through the nutrition day route).
   habits: ['metrics', 'nutrition'],
-  // Training history pages.
+  // Training history pages (shared with Entrenar).
   training: ['training'],
   // /progress/body: profile weight, weight history and measurements.
   progressBody: ['body'],
@@ -114,6 +73,27 @@ export function shouldRefreshOnFocus(last: { at: number; day: string } | null, n
 }
 
 /**
+ * A shared reading as the module shows it. Hiding the module leaves the reading to the other screens, so what is retained may be old
+ * when the module comes back. It stays loading here until a reading is confirmed (or reused as fresh, or fails), as the module's
+ * other reads do.
+ */
+function useOwnedState<T>(on: boolean, { snapshot, state }: { snapshot: () => ApiResourceState<T>; state: ApiResourceState<T> }): ApiResourceState<T> {
+  const [held, setHeld] = useState(!on);
+  if (!on && !held) setHeld(true);
+  // After the reading's own effect, which has already asked for it if it was not fresh.
+  useEffect(() => {
+    if (!on || !held) return;
+    let current = true;
+    void Promise.resolve().then(() => {
+      const now = snapshot();
+      if (current && now.status !== 'loading' && !(now.status === 'ready' && now.refreshing)) setHeld(false);
+    });
+    return () => { current = false; };
+  }, [held, on, snapshot, state]);
+  return held ? HELD : state;
+}
+
+/**
  * Home's reads, issued in parallel; each block renders from its own state. The reads of a hidden module are not asked for, at any
  * moment, and what they had is dropped: shown again, the module reads from zero instead of passing an old value for the current one.
  */
@@ -137,26 +117,12 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
   const today = useSharedTodayRead(client, currentDay, foreground);
   const reportDay = homeDay(now());
   const report = useNutritionReportResource(reads('calories') ? client : null, { period: 'custom', from: reportDay.weekStart, to: reportDay.today });
-  // The report is shared: hiding the module leaves it to Nutrición, so what is retained may be old when the module comes back. It
-  // stays loading here until a reading is confirmed (or reused as fresh, or fails), as the module's other reads do.
-  const reportOn = reads('calories'), { snapshot: reportNow, state: reportState } = report;
-  const [held, setHeld] = useState(!reportOn);
-  if (!reportOn && !held) setHeld(true);
-  // After the report's own effect, which has already asked for it if it was not fresh.
-  useEffect(() => {
-    if (!reportOn || !held) return;
-    let current = true;
-    void Promise.resolve().then(() => {
-      const state = reportNow();
-      if (current && state.status !== 'loading' && !(state.status === 'ready' && state.refreshing)) setHeld(false);
-    });
-    return () => { current = false; };
-  }, [held, reportNow, reportOn, reportState]);
-  const calories = held ? { ...report, state: HELD } : report;
+  // One history reading for Inicio and Entrenar: the week, whether the user ever trained and the sessions Preparar sesión estimates from.
+  const week = useSharedTrainingWeek(reads('training') ? client : null, currentDay, foreground);
+  const calories = { ...report, state: useOwnedState(reads('calories'), report) };
+  const training = { ...week, state: useOwnedState(reads('training'), week) };
   const habits = useApiResource(useCallback((signal: AbortSignal) =>
     client ? fetchProgressHabitWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { enabled: reads('habits'), refreshOnForeground: foreground });
-  const training = useApiResource(useCallback((signal: AbortSignal) =>
-    client ? loadTrainingWeek(client, homeDay(now()).weekStart, signal) : Promise.resolve(unavailable), [client, now]), { enabled: reads('training'), refreshOnForeground: foreground });
   const progressBody = useApiResource(useCallback((signal: AbortSignal) =>
     client ? fetchProgressBody(client, { period: '7' }, signal) : Promise.resolve(unavailable), [client]), { enabled: reads('progressBody'), refreshOnForeground: foreground });
   const progressRecords = useApiResource(useCallback((signal: AbortSignal) =>
@@ -165,10 +131,12 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
   // Latest refresh/reload of each read, by name: the focus logic reaches them through a ref. `refresh(true)` comes from
   // the focus (interval, new day): the shared /home reading is reused if Entrenar confirmed it under 30 s ago and no
   // write invalidated it since; pull-to-refresh always reads.
-  type Actions = { refresh: (fromFocus?: boolean) => Promise<void>; reload: () => Promise<void> };
+  // `revalidate` (shared readings, from the focus): what another screen already read after the write answers here too.
+  type Actions = { refresh: (fromFocus?: boolean) => Promise<void>; reload: () => Promise<void>; revalidate?: () => Promise<void> };
   const actions: Record<HomeRead, Actions> = {
-    home: { refresh: fromFocus => home.ensure(fromFocus ? 'initial' : 'manual'), reload: home.reload },
-    today, calories, habits, training, progressBody, progressRecords,
+    home: { ...home, refresh: fromFocus => home.ensure(fromFocus ? 'initial' : 'manual') },
+    training: { ...week, refresh: fromFocus => week.ensure(fromFocus ? 'initial' : 'manual') },
+    today, calories, habits, progressBody, progressRecords,
   };
   const actionsRef = useRef(actions), activeRef = useRef(active);
   useEffect(() => { actionsRef.current = actions; activeRef.current = active; });
@@ -182,7 +150,10 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     const moved = new Set(homeReadsMovedSince(lastFocus.current?.writes, revisionsOf(client)));
     markRefreshed();
     // A pending read may predate the write; refresh() would join it and accept stale data.
-    return Promise.all(activeRef.current.map(read => moved.has(read) ? actionsRef.current[read].reload() : actionsRef.current[read].refresh(fromFocus)));
+    return Promise.all(activeRef.current.map(read => {
+      const { refresh, reload, revalidate } = actionsRef.current[read];
+      return !moved.has(read) ? refresh(fromFocus) : fromFocus && revalidate ? revalidate() : reload();
+    }));
   }, [client, markRefreshed]);
   const pullRefresh = useCallback(() => refreshNow(), [refreshNow]);
   const focusHome = home.focus;
@@ -202,7 +173,7 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     // A hidden read keeps no value to be behind of: it counts as caught up too.
     lastFocus.current = { ...last, writes: current };
     if (moved.length) {
-      void Promise.all(moved.map(read => actionsRef.current[read].reload()));
+      void Promise.all(moved.map(read => (actionsRef.current[read].revalidate ?? actionsRef.current[read].reload)()));
     } else warmOnFocus.current();
     return blur;
   }, [client, focusHome, markRefreshed, now, refreshNow, wanted]));
@@ -231,5 +202,5 @@ export function useHomeResources(client: MobileApiClient | null, now: () => Date
     return () => { stopWarming.current?.(); stopWarming.current = null; };
   }, [client, homeSettled, warmDay]);
 
-  return { ...resources, active, refresh: pullRefresh, invalidate };
+  return { ...resources, active, followSession: home.reload, refresh: pullRefresh, invalidate };
 }
