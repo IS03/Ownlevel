@@ -409,3 +409,15 @@ describe("#537 set kind (warm-up / working set)", () => {
     }
   });
 });
+
+describe("#994 rep range snapshot", () => {
+  const ranged = (min: number | null, max: number | null) => ({ ...detail, exercises: [{ ...detail.exercises[0], target_reps_min_snapshot: min, target_reps_max_snapshot: max }] }) as WorkoutSessionDetail;
+  const read = (value: WorkoutSessionDetail, repsRange = true) => sessionDetailDto(value, { status: "unavailable" }, false, undefined, false, undefined, repsRange).exercises[0];
+  it("is projected only with the opt-in, null when there was none, and left out when the database does not have it yet", () => {
+    expect("repsRangeSnapshot" in read(ranged(8, 12), false)).toBe(false);
+    expect(read(ranged(8, 12)).repsRangeSnapshot).toEqual({ min: 8, max: 12 });
+    expect(read(ranged(null, null)).repsRangeSnapshot).toBeNull();
+    expect("repsRangeSnapshot" in read(detail)).toBe(false);
+  });
+  it("never enters the payload of the sets", () => { expect(read(ranged(8, 12)).payload).toEqual(read(detail).payload); });
+});

@@ -27,7 +27,7 @@ describe('Mobile routine editor API', () => {
     } as never);
     const client = { request } as unknown as MobileApiClient;
     expect(await fetchRoutineDetail(client, ID)).toMatchObject({ status: 'ok', data: { kind: 'not_found' } });
-    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', path: `/api/mobile/v1/training/routines/${ID}?setKinds=1` }));
+    expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'GET', path: `/api/mobile/v1/training/routines/${ID}?setKinds=1&repsRange=1` }));
   });
 
   it('uses one canonical PATCH and one full-template PUT', async () => {
@@ -45,7 +45,7 @@ describe('Mobile routine editor API', () => {
       body: { name: 'PUSH B', color: 'rose', expectedUpdatedAt: detailFixture.routine.updatedAt },
     }));
     expect(request).toHaveBeenNthCalledWith(2, expect.objectContaining({
-      method: 'PUT', path: `/api/mobile/v1/training/routines/${ID}/template?setKinds=1`,
+      method: 'PUT', path: `/api/mobile/v1/training/routines/${ID}/template?setKinds=1&repsRange=1`,
       body: expect.objectContaining({ expectedTemplateVersion: 3 }),
     }));
     expect(request).toHaveBeenCalledTimes(2);
@@ -64,5 +64,15 @@ describe('#537 · tipo de serie en la rutina', () => {
     expect(parseRoutineDetail(withKind('warmup'))?.items[0]?.targets.sets[0]?.setKind).toBe('warmup');
     expect(parseRoutineDetail(withKind('cooldown'))).toBeUndefined();
     expect(parseRoutineDetail(detailFixture)?.items[0]?.targets.sets.every(set => !('setKind' in set))).toBe(true);
+  });
+});
+
+describe('#994 · rango de repeticiones en el contrato', () => {
+  const withRange = (repsRange: unknown) => ({ ...detailFixture, items: detailFixture.items.map(item => ({ ...item, targets: { ...item.targets, repsRange } })) });
+  it('keeps a range, none and absence apart, and rejects a malformed one', () => {
+    expect(parseRoutineDetail(withRange({ min: 8, max: 12 }))?.items[0]?.targets.repsRange).toEqual({ min: 8, max: 12 });
+    expect(parseRoutineDetail(withRange(null))?.items[0]?.targets.repsRange).toBeNull();
+    expect('repsRange' in parseRoutineDetail(detailFixture)!.items[0]!.targets).toBe(false);
+    for (const invalid of [{ min: 12, max: 8 }, { min: 0, max: 8 }, { min: 8 }, { min: 8, max: 1001 }, '8-12']) expect(parseRoutineDetail(withRange(invalid))).toBeUndefined();
   });
 });

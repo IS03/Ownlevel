@@ -47,7 +47,8 @@ export async function GET(request: NextRequest, route: RoutineRouteContext) {
       read: (context) =>
         measurePerformance(
           { ...performanceBase, operation: "mobile.training.routine.detail", layer: "database" },
-          () => readMobileTrainingRoutineDetail(id, context, request.nextUrl.searchParams.get("setKinds") === "1"),
+          () => readMobileTrainingRoutineDetail(id, context, request.nextUrl.searchParams.get("setKinds") === "1",
+            request.nextUrl.searchParams.get("repsRange") === "1"),
         ),
     },
   );

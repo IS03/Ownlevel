@@ -1,6 +1,6 @@
 # Rango de repeticiones y paso mínimo de carga: estudio previo (Entrenamiento 2.0 P2, ideas 7 + 12)
 
-Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **alternativa B elegida por el PO el 24/12/2026. Etapa 1 en main ([#914](https://github.com/IS03/Ownlevel/pull/914)), sin QA física; etapa 2 sin autorizar**, se decide después de usar la etapa 1 en el iPhone. Este documento no autoriza migraciones ni cambios de servidor. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
+Fecha: 24/12/2026. Base: `f9d8488a` más [#908](https://github.com/IS03/Ownlevel/pull/908). Estado: **alternativa B elegida por el PO el 24/12/2026. Etapa 1 en main ([#914](https://github.com/IS03/Ownlevel/pull/914)), sin QA física; etapa 2 autorizada por el PO el 29/12/2026 e implementada en [#994](https://github.com/IS03/Ownlevel/issues/994), con la migración sin aplicar en remoto**. Aplicarla pide autorización aparte. Origen: ideas 7 y 12 y decisión D3 de [training-2.0.md](../research/training-2.0.md).
 
 # Idea
 
@@ -132,7 +132,16 @@ No existe ningún mínimo, máximo ni paso guardado en la base.
 
 1. ¿Va la alternativa B? **Sí**, 24/12/2026, solo la etapa 1 por ahora.
 2. ¿El paso puede vivir solo en el dispositivo, como la calculadora de discos? **Sí**, 24/12/2026, por cuenta.
-3. ¿Un solo rango por ejercicio alcanza? **Pendiente**, junto con la etapa 2.
+3. ¿Un solo rango por ejercicio alcanza? **Sí**, 29/12/2026.
+
+## Etapa 2, como quedó
+
+- **Dónde se elige:** Objetivos del ejercicio, fila «Rango de reps» debajo de las series. Se abre con dos ruedas, como Descanso. «Sin rango» de fábrica; los dos extremos o ninguno.
+- **Dónde se lee:** en Preparar sesión («60 kg × 8–12») y en la sesión, al lado de la serie pendiente («Serie 1 de 3 · 8–12 reps»). No se muestra en calentamiento ni en ejercicios por tiempo.
+- **Series con objetivos distintos, o un objetivo fuera del rango:** se dicen los dos («60 kg × 14 · rango 8–12»). No se corrige ninguno.
+- **Contrato:** `repsRange` en los objetivos (ausente conserva, `null` borra) y `repsRangeSnapshot` en la sesión, solo con `repsRange=1`. Si el servidor no lo manda, la app no ofrece la fila.
+- **Base:** `target_reps_min` y `target_reps_max` en `routine_exercises`, con su foto `_snapshot` en `workout_session_exercises`. Migración `20261229210000_training_rep_range_expand.sql`, con rollback.
+- **Orden de salida:** primero la migración, después el servidor, después la app. Al revés, la app nueva no puede abrir la rutina.
 
 ## Dónde entra en roadmap
 

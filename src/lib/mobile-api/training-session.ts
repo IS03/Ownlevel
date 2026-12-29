@@ -1,7 +1,7 @@
 import type { SetKind, WorkoutExercisePayload, WorkoutSessionDetail, WorkoutSessionExerciseDetail } from "../phase2/types";
 import { validateCompletedSessionCorrection, validateSessionMetadata, validateWorkoutExercisePayload } from "../phase2/training-validation";
 import { MobileApiValidationError } from "./auth";
-import type { MobileReadResult, MobileRoutineColorKey, MobileTrainingMuscleGroup } from "./contracts";
+import type { MobileReadResult, MobileRoutineColorKey, MobileTrainingRepsRange, MobileTrainingMuscleGroup } from "./contracts";
 import type { SessionLoadPatterns } from "./training-load-pattern-contract";
 import type { SessionRecordReference } from "./training-record-reference";
 import { parseMobileIdempotencyKey, parseMobileTrainingExerciseMutation, parseMobileTrainingId } from "./training";
@@ -40,6 +40,8 @@ export type SessionExerciseDto = {
   restMaxSecondsSnapshot: number | null;
   nextAdjustmentSnapshot: SessionExercisePayloadDto["decision"];
   nextAdjustmentNoteSnapshot: string | null;
+  /** #994 · The routine's range when the session started. Only with `repsRange=1`: installed parsers validate exact keys. */
+  repsRangeSnapshot?: MobileTrainingRepsRange | null;
   updatedAt: string;
   payload: SessionExercisePayloadDto;
 };
@@ -224,7 +226,8 @@ export function sessionPayloadDto(payload: WorkoutExercisePayload, setKinds = fa
     })),
   };
 }
-export function sessionExerciseDto(exercise: WorkoutSessionExerciseDetail, routineAdditions = false, setKinds = false): SessionExerciseDto {
+export function sessionExerciseDto(exercise: WorkoutSessionExerciseDetail, routineAdditions = false, setKinds = false, repsRange = false): SessionExerciseDto {
+  const { target_reps_min_snapshot: min, target_reps_max_snapshot: max } = exercise;
   return {
     id: exercise.id, exerciseId: exercise.exercise_id, routineExerciseId: exercise.routine_exercise_id,
     order: exercise.exercise_order, nameSnapshot: exercise.nombre_snapshot,
@@ -232,6 +235,7 @@ export function sessionExerciseDto(exercise: WorkoutSessionExerciseDetail, routi
     implementSnapshot: exercise.implement_snapshot, weightModeSnapshot: exercise.weight_mode_snapshot,
     restMinSecondsSnapshot: exercise.rest_min_seconds_snapshot, restMaxSecondsSnapshot: exercise.rest_max_seconds_snapshot,
     nextAdjustmentSnapshot: exercise.next_adjustment_snapshot, nextAdjustmentNoteSnapshot: exercise.next_adjustment_note_snapshot,
+    ...(repsRange && min !== undefined && max !== undefined ? { repsRangeSnapshot: min === null || max === null ? null : { min, max } } : {}),
     updatedAt: exercise.updated_at,
     payload: sessionPayloadDto({
       is_completed: exercise.sets.some((set) => set.is_completed), decision: exercise.decision,
@@ -241,7 +245,7 @@ export function sessionExerciseDto(exercise: WorkoutSessionExerciseDetail, routi
   };
 }
 export function sessionDetailDto(detail: WorkoutSessionDetail, quickHistory: SessionDetailDto["quickHistory"], routineAdditions = false,
-  loadPatterns?: SessionLoadPatterns, setKinds = false, recordReference?: SessionRecordReference): SessionDetailDto {
+  loadPatterns?: SessionLoadPatterns, setKinds = false, recordReference?: SessionRecordReference, repsRange = false): SessionDetailDto {
   const s = detail.session;
   return {
     session: {
@@ -255,7 +259,7 @@ export function sessionDetailDto(detail: WorkoutSessionDetail, quickHistory: Ses
         treadmillSpeedKmh: s.treadmill_speed_kmh, treadmillInclinePercent: s.treadmill_incline_percent, notes: s.notes,
       },
     },
-    exercises: detail.exercises.map(exercise => sessionExerciseDto(exercise, routineAdditions, setKinds)), quickHistory,
+    exercises: detail.exercises.map(exercise => sessionExerciseDto(exercise, routineAdditions, setKinds, repsRange)), quickHistory,
     ...(loadPatterns ? { loadPatterns } : {}),
     ...(recordReference ? { recordReference } : {}),
   };
