@@ -3,8 +3,9 @@ import { AccessibilityInfo, ActivityIndicator, StyleSheet, View } from 'react-na
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { layout, motion } from './brand';
-import { AppIcon, appIconSize } from './icons';
-import { useReduceMotion } from './motion';
+import { appIconSize } from './icons';
+import { FeedbackIcon } from './feedback-icon';
+import { useReduceMotion, useTurnedOn } from './motion';
 import { PressFeedback } from './press-feedback';
 import { AppText, Button } from './primitives';
 import { radius } from './tokens';
@@ -34,6 +35,7 @@ export function SaveButton({ label, accessibilityLabel, state, error, disabled, 
 }) {
   const { colors } = useOwnlevelTheme(), reduced = useReduceMotion();
   const [width, setWidth] = useState(0);
+  const confirmed = useTurnedOn(state === 'done');
   const shrink = useSharedValue(0);
   const working = state === 'saving' || state === 'done';
   useEffect(() => {
@@ -60,7 +62,7 @@ export function SaveButton({ label, accessibilityLabel, state, error, disabled, 
         accessibilityState={{ disabled: off, busy: state === 'saving' }} disabled={off} onPress={onPress} testID={testID} hitSlop={SMALL_SLOP}
         style={[styles.small, { backgroundColor: colors.action, opacity: disabled && !working ? 0.4 : 1 }]}>
         <AppText variant="subheadline" style={[styles.smallLabel, { color: ink, opacity: working ? 0 : 1 }]}>{label}</AppText>
-        {working ? <View style={styles.over}>{state === 'saving' ? <ActivityIndicator color={ink} size="small" /> : <AppIcon name="checkmark" color={ink} size={appIconSize.row} />}</View> : null}
+        {working ? <View style={styles.over}>{state === 'saving' ? <ActivityIndicator color={ink} size="small" /> : <FeedbackIcon play={confirmed} name="checkmark" color={ink} size={appIconSize.row} />}</View> : null}
       </PressFeedback>
     </View>;
   }
@@ -71,7 +73,7 @@ export function SaveButton({ label, accessibilityLabel, state, error, disabled, 
   return <View style={styles.row} onLayout={event => { if (!width) setWidth(event.nativeEvent.layout.width); }}>
     <Animated.View accessible accessibilityRole="button" accessibilityLabel={state === 'saving' ? 'Guardando' : 'Guardado'}
       accessibilityState={{ disabled: true, busy: state === 'saving' }} style={[styles.pill, { backgroundColor: colors.action }, pill]} testID={testID}>
-      {state === 'saving' ? <ActivityIndicator color={colors.onAction} /> : <AppIcon name="checkmark" color={colors.onAction} size={appIconSize.tabBar} />}
+      {state === 'saving' ? <ActivityIndicator color={colors.onAction} /> : <FeedbackIcon play={confirmed} name="checkmark" color={colors.onAction} size={appIconSize.tabBar} />}
     </Animated.View>
   </View>;
 }

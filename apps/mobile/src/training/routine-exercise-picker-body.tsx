@@ -1,6 +1,6 @@
 import { ActivityIndicator, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileTrainingExercise } from '@/api/exercises';
-import { AppIcon, AppText, Chip, ListGroup, PressFeedback, TextField, appIconSize, brandTokens, radius, spacing, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, Chip, ListGroup, PressFeedback, TextField, appIconSize, brandTokens, radius, spacing, useOwnlevelTheme, type AppIconName, FeedbackIcon, useTurnedOn } from '@/design-system';
 import { MUSCLE_GROUP_OPTIONS, exerciseSummary } from './exercise-library-model';
 import type { RoutineExercisePickerBodyProps } from './routine-exercise-picker-body.types';
 
@@ -22,8 +22,9 @@ function ExerciseRow({ exercise, props }: { exercise: MobileTrainingExercise; pr
   const existing = props.existing.has(exercise.id), selected = props.selected.includes(exercise.id), summary = exerciseSummary(exercise);
   const stateLabel = props.session ? 'En la sesión' : 'En la rutina';
   const adding = props.adding?.id === exercise.id ? props.adding : null;
+  const added = useTurnedOn(!!adding?.done);
   const off = props.disabled || existing;
-  const trailing = adding ? adding.done ? <AppIcon name="check" size={appIconSize.row} color={colors.primary} /> : <ActivityIndicator color={colors.primary} />
+  const trailing = adding ? adding.done ? <FeedbackIcon play={added} name="check" size={appIconSize.row} color={colors.primary} /> : <ActivityIndicator color={colors.primary} />
     : existing ? <View style={styles.state}>
       <AppIcon name="check" size={14} color={colors.textMuted} /><AppText muted variant="footnote">{stateLabel}</AppText>
     </View>

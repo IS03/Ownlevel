@@ -86,6 +86,8 @@ export type AppIconProps = {
   color: string;
   name: AppIconName;
   size?: number;
+  /** One symbol bounce (iOS). Use `FeedbackIcon`, which decides when; other platforms ignore it. */
+  bounce?: boolean;
 };
 
 /** IDENTIDAD.md § Íconos (not part of tokens.ts): tab bar 24, rows and buttons 20, next to Body text 17. */

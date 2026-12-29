@@ -1,7 +1,7 @@
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent, type ViewToken } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { LinkRow, AppIcon, AppText, Button, PressFeedback, Skeleton, SkeletonRows, Surface, brandTokens, radius, useOwnlevelTheme, useFieldSurface, type PressFeedbackProps } from '@/design-system';
+import { LinkRow, AppIcon, AppText, Button, PressFeedback, Skeleton, SkeletonRows, Surface, brandTokens, radius, useOwnlevelTheme, useFieldSurface, type PressFeedbackProps, FeedbackIcon, useTurnedOn } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { QuickOption } from '@/api/nutrition-quick';
 import type { QuickController, QuickState } from './quick-controller';
@@ -55,6 +55,7 @@ function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style,
 
 const QuickRow = memo(function QuickRow({ option, added, pending, locked, onReview, onAdd, pin, menu }: RowProps) {
   const { colors } = useOwnlevelTheme();
+  const confirmed = useTurnedOn(added);
   return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
     <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background" variant="row">
       {/* #467/#481 hierarchy, unchanged: a regular name, secondary detail and value. */}
@@ -69,7 +70,7 @@ const QuickRow = memo(function QuickRow({ option, added, pending, locked, onRevi
     <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
         {/* At rest a thin ring (19 of them in a column read as one quiet rhythm); a soft champagne check once added. */}
         <View style={[styles.addDisc, added ? { backgroundColor: colors.brandSubtle } : { borderWidth: 1.5, borderColor: colors.border }]} testID="quick-add-disc">
-          {pending ? <ActivityIndicator color={colors.primary} /> : <AppIcon name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
+          {pending ? <ActivityIndicator color={colors.primary} /> : <FeedbackIcon play={confirmed} name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
         </View>
       </PressFeedback>
   </View>;
@@ -95,6 +96,7 @@ function GoneRow({ row, onRelease }: { row: Extract<PinnedRow, { kind: 'unavaila
 const PinTile = memo(function PinTile({ option, added, pending, locked, onReview, onAdd, pin, menu }: RowProps) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface('tile');
+  const confirmed = useTurnedOn(added);
   return <View style={[styles.tile, fieldSurface]} testID={`quick-pin-tile-${option.source.id}`}>
     <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.tileText} variant="card">
       <AppText numberOfLines={2} variant="footnote" style={{ fontWeight: '600' }}>{option.name}</AppText>
@@ -103,7 +105,7 @@ const PinTile = memo(function PinTile({ option, added, pending, locked, onReview
       <AppText muted numeric variant="caption">{shown(option.calories)} kcal</AppText>
       <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
         <View style={[styles.tileDisc, { backgroundColor: colors.brandSubtle }]}>
-          {pending ? <ActivityIndicator color={colors.primary} /> : <AppIcon name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
+          {pending ? <ActivityIndicator color={colors.primary} /> : <FeedbackIcon play={confirmed} name={added ? 'checkmark' : 'plus'} size={17} color={colors.primary} />}
         </View>
       </PressFeedback>
     </View>
