@@ -320,6 +320,11 @@ describe('Inicio as the account chose it', () => {
     expect(view.getAllByTestId(/^home-register-metric-[a-z]+$/u).map(circle => circle.props.testID)).toEqual(['home-register-metric-c', 'home-register-metric-b']);
     expect(view.getByTestId('home-register-more')).toBeTruthy();
   });
+  it('a day without meals keeps its 0 kcal on screen, without a balance worked out from it', () => {
+    const view = choose({ balance: true }, { home: ready(home({ nutrition: { energyBalanceKcal: -2300, calories: 0, proteinG: 0, mealCount: 0, missingMeals: { calories: 0, proteinG: 0 } } })) });
+    expect(view.getByTestId('home-calories').props.accessibilityLabel).toMatch(/^Calorías consumidas: 0 de /u);
+    expect(view.getByTestId('home-balance-value', { includeHiddenElements: true })).toHaveTextContent('—');
+  });
   it('the estimated balance is off until chosen', () => {
     expect(show({ home: ready(home({ nutrition: { energyBalanceKcal: -300 } })) }).queryByTestId('home-balance')).toBeNull();
   });
@@ -330,6 +335,8 @@ describe('Inicio as the account chose it', () => {
     [{ energyBalanceKcal: null }, '—', 'Balance estimado: sin datos suficientes'],
     [{ energyBalanceKcal: -2300, calories: 0, proteinG: 0, mealCount: 0, missingMeals: { calories: 0, proteinG: 0 } }, '—', 'Balance estimado: sin datos suficientes'],
     [{ energyBalanceKcal: -2300, calories: 0, mealCount: 2, missingMeals: { calories: 2, proteinG: 0 } }, '—', 'Balance estimado: sin datos suficientes'],
+    // A meal of 0 kcal is a confirmed intake: its balance is real.
+    [{ energyBalanceKcal: -2300, calories: 0, proteinG: 0, mealCount: 1, missingMeals: { calories: 0, proteinG: 0 } }, '↘ 2.300 kcal', 'Balance estimado: 2.300 kcal menos que tu gasto estimado del día'],
   ] as [Partial<Nutrition>, string, string][])('balance %j', (nutrition, text, label) => {
     const view = choose({ balance: true }, { home: ready(home({ nutrition })) }, 'dark');
     expect(view.getByLabelText(label)).toBeTruthy();
