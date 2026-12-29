@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { View, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { haptics } from '@/platform/haptics';
@@ -12,6 +12,11 @@ const listeners = new Set<() => void>();
 function hold(next: object | null) { if (holder !== next) { holder = next; listeners.forEach(listener => listener()); } }
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
 const held = () => holder !== null;
+/** The point the finger is on. A closure, not a ref: the gesture is built during render and only reads it while dragging. */
+function pointMemory() {
+  let at: string | null = null;
+  return { start: (key: string | null) => { at = key; }, moveTo: (key: string) => { if (key === at) return false; at = key; return true; } };
+}
 export const useScrubbing = () => useSyncExternalStore(subscribe, held, held);
 
 /**
@@ -25,15 +30,15 @@ export function ChartScrub({ scrubID, selected, keyAt, onSelect, enabled = true,
   keyAt: (x: number) => string | null; onSelect: (key: string) => void;
 }) {
   const [self] = useState(() => ({}));
-  const picked = useRef<string | null>(null);
+  const [picked] = useState(pointMemory);
   const read = (x: number) => {
     const key = Number.isFinite(x) ? keyAt(x) : null;
-    if (key === null || key === picked.current) return;
-    picked.current = key; haptics.selection(); onSelect(key);
+    if (key === null || !picked.moveTo(key)) return;
+    haptics.selection(); onSelect(key);
   };
   const release = () => { if (holder === self) hold(null); };
   const pan = Gesture.Pan().withTestId(scrubID).enabled(enabled).runOnJS(true).activeOffsetX([-SLOP, SLOP]).failOffsetY([-SLOP, SLOP])
-    .onStart(event => { picked.current = selected; hold(self); read(event.x); })
+    .onStart(event => { picked.start(selected); hold(self); read(event.x); })
     .onUpdate(event => read(event.x))
     .onFinalize(release);
   useEffect(() => () => { if (holder === self) hold(null); }, [self]);
