@@ -247,7 +247,8 @@ function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure
           </PressFeedback>
         )}
       </View>
-      {balance ? <Balance partial={(missing.calories ?? 0) > 0} value={noCalories ? null : n.energyBalanceKcal} /> : null}
+      {/* A day without meals reads 0 kcal, but it is not a confirmed intake: no balance from it. A meal of 0 kcal is a real zero. */}
+      {balance ? <Balance partial={(missing.calories ?? 0) > 0} value={noCalories || empty ? null : n.energyBalanceKcal} /> : null}
       <Legend band={band} carbsG={empty ? 0 : dayNutrient(today, date, 'carbsG')} complete={summary !== null && partial === null} fatG={empty ? 0 : dayNutrient(today, date, 'fatG')} proteinG={noProtein ? null : n.proteinG} />
       {partial ? <AppText muted numeric style={styles.note} testID="home-nutrition-partial" variant="footnote">{partial}</AppText> : null}
       {empty ? null : macrosFailed ? <BlockError message="No pudimos cargar carbos y grasas." onRetry={onRetry} style={styles.note} testID="home-macros-error" />
