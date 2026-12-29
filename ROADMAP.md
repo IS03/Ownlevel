@@ -31,6 +31,49 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 ## 3. Plan post-issues
 
+## Checkpoint operativo vigente — 29/12/2026 · Cierre de los 2.0 (alcance aprobado por el PO)
+
+**Decisión del PO del 29/12/2026:** cerrar primero las evoluciones 2.0 seleccionadas, antes de retomar F2 restante, F3, F5 y, posteriormente, Apple Salud. F4 Biblioteca 2.0 entra en este cierre. Esta replanificación temporal prevalece sobre el orden histórico R1 para este ciclo; conserva el alcance, las dependencias y los gates de cada fase, sin cancelar las demás. Los checkpoints anteriores quedan como antecedentes. Solo iOS; conservar Web existente y contratos compartidos. No rediseñar Inicio ni la navegación general.
+
+**Estado de partida:** última tanda de navegación y sesión activa #992 integrada; 0 PR abiertos al consultar antes de esta actualización. QA física general #805 pendiente, no equivale a código pendiente. El checkout del Mac no fue inspeccionado. Los IDs de esta tabla son referencias de planificación (no números de issue); buscar y reutilizar issues existentes, abrir solo los ejecutables necesarios al activar cada incremento.
+
+### Cola aprobada (17 mejoras; un solo frente de código)
+
+| Orden | ID | Entrega | Límites / dependencia |
+| --- | --- | --- | --- |
+| 1 | E1 | Rango opcional de reps por ejercicio | [Estudio P2](docs/product/specs/training-p2-rep-range-load-step.md), etapa 2; un rango por ejercicio como MVP propuesto, no por serie. Preservar número real precargado y edición manual «Próxima vez», sin progresión automática. Si se requiere persistencia nueva, EXPAND aditivo, pruebas de compatibilidad y autorización separada para aplicar en remoto. |
+| 2 | E3 | Identificar grupos musculares elegidos para avisos en Progreso › Músculos | Reutilizar [#785](https://github.com/IS03/Ownlevel/issues/785); no duplicar selección ya mejorada ni modificar scheduler sin causa demostrada. |
+| 3 | I3 | Consultar semana anterior en Inicio | Integrar en componente semanal existente sin nueva tarjeta, mantener layout y datos del rango correcto. |
+| 4 | I4 | Optimizar lecturas de Inicio | Paridad, consumidores, caché, invalidación y medición antes de retirar solicitudes; no alterar prestaciones ni inventar ahorros. [Inicio 2.0](docs/product/research/home-2.0.md). |
+| 5 | D2 | Campos numéricos de objetivos de rutina | Después de E1; conservar disposición útil, teclado, accesibilidad y semántica. |
+| 6 | D5 | Primitivas comunes de gráficos y lectura al deslizar | #14/#15 del [estudio Diseño 2.0](docs/product/research/design-2.0.md); preservar escalas, huecos, cero, semántica, scroll y VoiceOver. |
+| 7 | D7 | Grupos Liquid Glass | Solo controles relacionados; después de Entrenamiento 2.0, usar capacidades soportadas y fallback seguro. |
+| 8 | D8 | Símbolos animados | Interacciones relevantes, capacidades existentes, fallback estático y Reduce Motion; sin duplicar hápticos. |
+| 9 | D9 | Vistas previas al mantener pulsado | Destinos relevantes, preservando acciones visibles accesibles y sin autoejecutar. D2–D9 seleccionados aquí se concilian con [#814](https://github.com/IS03/Ownlevel/issues/814), sin reabrir lo ya hecho. |
+| 10 | N4 | Buscador del historial de comidas | [Nutrición 2.0 bloque 2](docs/product/specs/nutrition-2.0-plan.md), consulta paginada por cuenta, detalle y reutilización voluntaria; no IA ni sugerencias. |
+| 11 | N6 | Crear alimentos dentro de Plato | Mantener borrador, cantidades y retorno, reutilizar editor y guardado explícito. |
+| 12 | N7 | Guardar varios registros como comida compuesta | Reutilizar guardadas compuestas sin introducir rendimiento, porciones, peso cocido ni medidas caseras; preflight de snapshots, nutrientes ausentes, versiones, identidad y compatibilidad. Detener si el contrato no permite conservar esos datos: no implementar N1–N3 por dependencia implícita. |
+| 13 | B1 | Ficha, técnica y anatomía | F4.3 y alcance fijado para ficha, recursos autorizados, mapa propio accesible, técnica curada; gate de medición Release/QA visual previo según [spec F4](docs/product/specs/exercise-library.md). |
+| 14 | B2 | Rendimiento personal | F4.4: reutilizar historial, récords, notas y gráficos existentes; sin nuevo motor, no imputar métricas en catálogo desvinculado. |
+| 15 | B3 | Ejercicios alternativos | F4.5: opciones curadas, sin equivalencia automática de cargas. |
+| 16 | B4 | Sustitución en sesión/rutina | F4.5: preflight y EXPAND separado si hace falta; preservar series hechas, identidad y modos históricos, CAS/idempotencia, sin copiar cargas. No confundir agregar destino con reemplazar. |
+| 17 | B5 | Activación de catálogo | F4.6, solo tras gates de licencia, empaquetado, rendimiento Release en iPhone, compatibilidad y QA; F4_CATALOG_ENABLED sigue apagado hasta autorización y evidencia. |
+
+Agrupar incrementos coherentes, no exigir 17 PR. La selección es una aprobación de alcance de producto; el primer frente a activar es E1 → E3, con preflight y autorización de ejecución por tramo. No iniciar los demás por inercia. Ajustes técnicos pequeños delegados al PM; decisiones materiales, migraciones remotas, dependencias nativas nuevas, merge, deploy, builds, firma e instalación conservan autorización separada.
+
+### Fuera de esta etapa (14 mejoras; no implementar)
+
+- Diseño: D1 Guardar de comidas guardadas, D3 editor día del plan, D4 período personalizado, D6 navbar que se contrae (código ya integrado apagado, no activar), D10 zoom.
+- Inicio: I1 planificación de entrenamientos, I2 días de descanso, I5 comidas previstas en Inicio.
+- Entrenamiento: E2 ampliar «Tu semana». No recuperar «Para hoy», rotación automática, sugerencias de progresión ni P3 descartado.
+- Nutrición: N1 porciones, N2 peso cocido, N3 unidades caseras, N5 «Para vos», N8 días tipo.
+- Biblioteca: ninguna exclusión nueva; mantener restricciones del spec.
+- Fuera del ciclo: F2 restante, F3, F5 y Apple Salud. Web 2.0, Apple Watch y laboratorio descartado no se reabren.
+
+### Cierre
+
+Cuando los incrementos estén integrados y el PO autorice, compilar la última versión de OWNLEVEL Diario, renovar firma e instalar encima de la app existente, sin desinstalar ni sustituir por Dev. QA física consolidada, con excepción del gate previo de F4.3 que puede requerir una build intermedia expresamente autorizada. Registrar evidencia real por capa en #805 y documentación Diario; no confundir integración con instalación ni aceptación física. Después, retomar las fases funcionales restantes por decisión de Dirección/PO.
+
 ### F0 — Estabilización y Diario
 
 **QA física de navegación y sesión activa · 28/12/2026:** seis ajustes Mobile iOS de la aplicación Diario integrados en `main` mediante [PR #992](https://github.com/IS03/Ownlevel/pull/992), squash `bd3aab4f`: [#986](https://github.com/IS03/Ownlevel/issues/986) acceso a la sesión unido a la barra, [#987](https://github.com/IS03/Ownlevel/issues/987) degradado inferior, [#988](https://github.com/IS03/Ownlevel/issues/988) teclado de kilos y reps, [#989](https://github.com/IS03/Ownlevel/issues/989) controles rápidos Liquid Glass, [#990](https://github.com/IS03/Ownlevel/issues/990) checks inmediatos y [#991](https://github.com/IS03/Ownlevel/issues/991) expansión estable. Issues de implementación cerrados y pruebas automatizadas ejecutadas; sin build, instalación ni QA física de esta versión. #805 conserva la aceptación física. No modifica Web, datos ni contrato.
