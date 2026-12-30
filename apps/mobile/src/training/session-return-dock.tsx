@@ -22,22 +22,25 @@ export function SessionRestAccessory({ navigation, inline = false }: { navigatio
   </Pressable>;
 }
 
-/** Older iOS/Android keep a single glass control above their existing system bar. */
+/**
+ * Older iOS/Android keep a single glass control above their existing system bar. As on iOS 26, the way back is only for other sections,
+ * and a running rest stays visible in Entrenar too (outside the workout, which shows its own).
+ */
 export function SessionReturnDock({ navigation }: { navigation: SessionNavigation }) {
   const insets = useSafeAreaInsets();
   const { colors } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
-  if (!navigation.showReturn || !navigation.session || navigation.keyboardVisible) return null;
+  if (!navigation.session || navigation.keyboardVisible || (!navigation.showReturn && !navigation.showRest)) return null;
   return <Animated.View testID="session-return-dock" pointerEvents="box-none"
     entering={reduceMotion ? undefined : FadeInLeft.duration(brandTokens.motion.duration.base).withInitialValues({ opacity: 1 })}
     style={[styles.dock, { bottom: insets.bottom + brandTokens.layout.tabBarHeight + spacing.sm }]}>
     <View pointerEvents="box-none" style={styles.row}>
       {navigation.showRest ? <GlassSurface interactive style={styles.timerGlass}><SessionRestAccessory navigation={navigation} /></GlassSurface> : <View style={styles.flex} pointerEvents="none" />}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Volver a la rutina en curso: ${navigation.session.name}`}
+      {navigation.showReturn ? <Pressable accessibilityRole="button" accessibilityLabel={`Volver a la rutina en curso: ${navigation.session.name}`}
         accessibilityHint={navigation.unavailable ? 'Última sesión conocida. Abrila para comprobar su estado.' : 'Continuá la sesión que dejaste en curso.'}
         onPress={navigation.openSession} style={({ pressed }) => pressedStyle(pressed, reduceMotion)}>
         <GlassSurface interactive style={styles.circle}><AppIcon name="dumbbell" size={24} color={colors.primary} /></GlassSurface>
-      </Pressable>
+      </Pressable> : null}
     </View>
   </Animated.View>;
 }
