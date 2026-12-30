@@ -273,8 +273,9 @@ export function clearConfirmedReads(client: MobileApiClient) { scopes.get(client
 /** Settled writes include ambiguous outcomes. This never retries or confirms the write. */
 export function invalidateConfirmedReads(client: MobileApiClient, path: string) {
   const route = path.split('?')[0];
-  // A meal preview is a POST that only computes: it changes nothing a retained read shows.
-  if (/^\/api\/mobile\/v1\/nutrition\/days\/[^/]+\/meal-preview$/.test(route)) return;
+  // A meal preview is a POST that only computes: it changes nothing a retained read shows. The history search is a read
+  // sent as POST, so its text stays out of the address.
+  if (/^\/api\/mobile\/v1\/nutrition\/days\/[^/]+\/meal-preview$/.test(route) || route === '/api/mobile/v1/nutrition/history-search') return;
   const changed: Domain[] = /^\/api\/mobile\/v1\/training(?:\/|$)/.test(route) ? ['training']
     : /^\/api\/mobile\/v1\/body(?:\/|$)/.test(route) ? ['body']
     : /^\/api\/mobile\/v1\/profile\/physical$/.test(route) ? ['body', 'nutrition', 'metrics']
