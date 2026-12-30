@@ -62,7 +62,15 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 - #987, #988, #989 y #991 no se reprodujeron en simulador y #990 anima; sin cambios de código. La duración de la animación de los tildes no se toca hasta evaluarla en el iPhone, igual que el háptico.
 - Mobile en `545d5388`: typecheck, lint y config check correctos; 5.268 pruebas aprobadas.
 
-Siguiente paso: Frente 02 ([#1015](https://github.com/IS03/Ownlevel/issues/1015) y [#1012](https://github.com/IS03/Ownlevel/issues/1012)), autorizado por Dirección.
+### Estado del Frente 02 — Entrenamiento y Cuerpo (30/12/2026)
+
+**En revisión de Dirección, sin integrar.** Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8218601736).
+
+- [#1015](https://github.com/IS03/Ownlevel/issues/1015) · [PR #1026](https://github.com/IS03/Ownlevel/pull/1026): la hoja de cierre queda con una sola acción y encabezado jerarquizado; series, duración y volumen van compactos y el degradado de marca queda solo para un récord real. Animación de cierre, récords, cálculos y guardado sin cambios.
+- [#1012](https://github.com/IS03/Ownlevel/issues/1012) · [PR #1027](https://github.com/IS03/Ownlevel/pull/1027): regiones y campos alineados, «Siguiente» y «Listo» sin bloque sólido, el campo enfocado siempre a la vista y cursor con el acento de marca (también en los demás formularios que usan los campos comunes). Guías, modelo y registros parciales sin cambios.
+- Mobile con ambas ramas combinadas: typecheck, lint y config check correctos; 5.280 pruebas aprobadas.
+
+Siguiente paso: revisión de Dirección. El Frente 03 no está iniciado.
 
 ### Tema / identidad: decisión aún abierta
 
