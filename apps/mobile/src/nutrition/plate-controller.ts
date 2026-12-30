@@ -2,7 +2,7 @@ import type { MobileApiReadResult, MobileApiRequestResult } from '@/api/results'
 import type { FoodsResponse, PersonalFood } from '@/api/nutrition-food';
 import { sameQuickSelection, type QuickIntent, type QuickOption, type QuickOptions, type QuickPreview, type QuickResponse, type QuickSelection } from '@/api/nutrition-quick';
 import type { MobileNutritionDayResponse, NutritionDayMeal } from '@/api/nutrition-day';
-import { plateDraft, plateable, selectionFromPlate, sourceId, sourceName, stepped, withSource, PLATE_TITLE_MAX, type PlateDraft, type PlateSource } from './plate-model';
+import { plateDraft, plateable, PLATE_MAX, selectionFromPlate, sourceId, sourceName, stepped, withSource, PLATE_TITLE_MAX, type PlateDraft, type PlateSource } from './plate-model';
 import type { PlateIntentRepository, StoredPlateIntent } from './plate-storage';
 import type { DeviceCopy } from './device-copy';
 import { loadableDay } from './day-format';
@@ -121,6 +121,21 @@ export class PlateController {
     this.update({ draft: next, preview: null, previewLoading: false, errors: {}, message: null, ...patch });
   }
   add(source: PlateSource) { const d = this.state.draft; if (d && this.editable && plateable(source)) this.edit(withSource(d, source)); }
+  /**
+   * N6: a food created from the plate goes into it, after what is already there. False when it cannot (no calories, or
+   * the plate is full): it is in the person's foods either way, and the plate is left as it was.
+   */
+  addCreated(food: PersonalFood) {
+    const d = this.state.draft;
+    if (!d) return false;
+    this.foodsGeneration++;
+    this.update({ foods: [...(this.state.foods ?? []).filter(other => other.id !== food.id), food], foodsLoading: false });
+    void this.loadFoods();
+    const source: PlateSource = { kind: 'food', food };
+    if (!this.editable || !plateable(source) || d.items.length >= PLATE_MAX) return false;
+    this.edit(withSource(d, source));
+    return true;
+  }
   remove(id: string) {
     const d = this.state.draft;
     if (!d || !this.editable) return;
