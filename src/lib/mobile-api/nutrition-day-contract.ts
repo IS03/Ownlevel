@@ -110,6 +110,8 @@ function meal(value: unknown): NutritionDayMeal | undefined {
     entryKind: value.entryKind as NutritionDayMeal["entryKind"], sourceType: value.sourceType as NutritionDayMeal["sourceType"],
     precision: value.precision as NutritionDayMeal["precision"], mealLabel: value.mealLabel as NutritionDayMeal["mealLabel"] };
 }
+/** One meal as the day reading ships it; also what the history search returns. */
+export const parseNutritionDayMeal = (value: unknown): NutritionDayMeal | undefined => meal(value);
 export function parseNutritionDayData(value: unknown): NutritionDayData | undefined {
   if (!record(value) || !Array.isArray(value.meals)) return undefined;
   if (value.dayState === "missing") return value.summary === null && value.context === null && value.meals.length === 0

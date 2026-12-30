@@ -13,6 +13,11 @@ import { MealTiming } from './meal-timing';
 import { MealDateControl } from './meal-date-control';
 import { SaveButton } from './save-button';
 import { searchable } from './quick-model';
+import { NutritionGlassButton } from './day-controls';
+import { FoodEditor } from './food-editor';
+import type { FoodController, FoodState } from './food-controller';
+
+type Foods = { controller: FoodController; state: FoodState };
 
 const count = (n: number) => `${n} ${n === 1 ? 'ingrediente' : 'ingredientes'}`;
 const TABS = [{ value: 'foods' as const, label: 'Alimentos' }, { value: 'saved' as const, label: 'Comidas guardadas' }];
@@ -104,19 +109,19 @@ function PlateReviewActions({ label, saving, locked, blocked, onRegister, onEmpt
  * «+», then − / + in place); the plate floats at the bottom until it is opened to review the amounts, the name, the
  * moment and «Guardar en mis comidas». Closing keeps the plate for next time.
  */
-export function PlateEditor({ controller, state, externalLocked = false }: { controller: PlateController; state: PlateState; externalLocked?: boolean }) {
+export function PlateEditor({ controller, state, externalLocked = false, food }: { controller: PlateController; state: PlateState; externalLocked?: boolean; food?: Foods }) {
   const [retained, setRetained] = useState<PlateState | null>(null);
   if (state.open && retained !== state) setRetained(state);
   const shown = state.open ? state : retained;
   if (!shown) return null;
-  return <PlateEditorContent controller={controller} state={state.open ? state : { ...shown, open: false }} externalLocked={externalLocked}
+  return <PlateEditorContent controller={controller} state={state.open ? state : { ...shown, open: false }} externalLocked={externalLocked} food={food}
     visible={state.open} onClosed={() => {
       if (state.open) return;
       setRetained(null);
     }} />;
 }
 
-function PlateEditorContent({ controller, state, externalLocked, visible, onClosed }: { controller: PlateController; state: PlateState; externalLocked: boolean; visible: boolean; onClosed: () => void }) {
+function PlateEditorContent({ controller, state, externalLocked, food, visible, onClosed }: { controller: PlateController; state: PlateState; externalLocked: boolean; food: Foods | undefined; visible: boolean; onClosed: () => void }) {
   const { colors } = useOwnlevelTheme();
   const fieldSurface = useFieldSurface();
   const draft = state.draft;
@@ -131,6 +136,16 @@ function PlateEditorContent({ controller, state, externalLocked, visible, onClos
     const timer = setTimeout(() => void controller.requestPreview(), 300);
     return () => clearTimeout(timer);
   }, [controller, review, locked, state.open, state.preview, state.previewLoading, state.message, draft]);
+  // N6: a food created from here goes into the plate. The plate under the form is never touched by creating it.
+  const foodController = food?.controller;
+  const creating = !!food?.state.inside && food.state.open;
+  useEffect(() => foodController?.subscribeInside(created => {
+    if (controller.addCreated(created)) return;
+    Alert.alert('Alimento guardado', plateable({ kind: 'food', food: created })
+      ? `«${created.name}» quedó en tus alimentos. El plato ya tiene ${PLATE_MAX} ingredientes.`
+      : `«${created.name}» quedó en tus alimentos. Sin calorías cargadas no se puede sumar al plato.`);
+  }), [foodController, controller]);
+  useEffect(() => { if (!state.open && creating) foodController?.close(); }, [state.open, creating, foodController]);
   const query = searchable(state.search.trim());
   const sources = useMemo<PlateSource[]>(() => state.tab === 'foods'
     ? (state.foods ?? []).map(food => ({ kind: 'food' as const, food }))
@@ -162,22 +177,32 @@ function PlateEditorContent({ controller, state, externalLocked, visible, onClos
         {/* Sand on sand: the native segmented control would draw its selection in white. */}
         <SegmentedControl accessibilityLabel="Qué sumar al plato" value={state.tab} options={TABS} onChange={tab => controller.showTab(tab)} />
         <MealSearch label={foodsTab ? 'Buscar en tus alimentos' : 'Buscar en tus comidas'} value={state.search} onChange={value => controller.query(value)} />
+        {/* Its name starts as what was searched only when nothing matched: an existing one is already in the list. */}
+        {foodsTab && food ? <NutritionGlassButton wide icon="plus" label="Nuevo alimento"
+          onPress={locked ? undefined : () => food.controller.createInside(shownSources.length ? '' : state.search)} /> : null}
         {status}
         {loading ? <Skeleton label={foodsTab ? 'Cargando tus alimentos' : 'Cargando tus comidas'} testID="plate-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}
         {failed ? <View style={styles.inline}><AppText accessibilityRole="alert" style={styles.fill}>{have ? 'No pudimos actualizar esta lista. Mostramos la última.' : 'No pudimos cargar esta lista.'}</AppText>
           <Button label="Reintentar" variant="quiet" onPress={() => void (foodsTab ? controller.loadFoods() : controller.loadSaved())} /></View> : null}
       </View>}
-      ListEmptyComponent={have ? <AppText muted style={styles.emptyText}>{query ? 'No encontramos nada con esa búsqueda.' : foodsTab ? 'Todavía no tenés alimentos. Crealos en Alimento por cantidad.' : 'Todavía no tenés comidas guardadas.'}</AppText> : null}
+      ListEmptyComponent={have ? <AppText muted style={styles.emptyText}>{query ? 'No encontramos nada con esa búsqueda.' : foodsTab ? 'Todavía no tenés alimentos. Creá el primero con «Nuevo alimento».' : 'Todavía no tenés comidas guardadas.'}</AppText> : null}
       renderItem={({ item: source }) => <PickRow source={source} item={inPlate.get(sourceId(source))} locked={locked} onAdd={add} controller={controller} />} />
     {draft.items.length && !review ? <PlateBar state={state} onOpen={() => { haptics.selection(); controller.showReview(); }} /> : null}
   </View>;
 
   const confirmed = state.preview?.snapshot;
   const kcalOf = (item: PlateItem) => state.preview?.items.find(row => row.id === sourceId(item.source))?.calories ?? itemEstimate(item)?.calories;
-  return <MealSheet list={picker} listHidden={review} compactReviewFooter visible={visible} onClosed={onClosed} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
+  // A swipe down on the food form leaves the form (its draft is kept), never the plate.
+  const leaveFood = () => {
+    const now = food?.controller.getSnapshot();
+    if (!now || now.phase === 'pending' || now.phase === 'loading') return;
+    if (now.intent) food!.controller.close(); else food!.controller.shelve();
+  };
+  return <MealSheet overlay={creating ? <FoodEditor controller={food!.controller} state={food!.state} /> : null}
+    list={picker} listHidden={review} compactReviewFooter visible={visible} onClosed={onClosed} title={draft.title.trim() && review ? draft.title.trim() : 'Plato'}
     subtitle={review ? count(draft.items.length) : draft.items.length ? undefined : 'Elegí qué va en el plato'}
-    onClose={review && !state.intent ? () => controller.showPicker() : () => controller.close()} onDismiss={() => controller.close()} back={review && !state.intent}
-    dismissable={!running} running={running} testID="plate-editor"
+    onClose={review && !state.intent ? () => controller.showPicker() : () => controller.close()} onDismiss={creating ? leaveFood : () => controller.close()} back={review && !state.intent}
+    dismissable={!running && !creating} running={running} testID="plate-editor"
     reviewFooter={review ? <PlateReviewActions saving={saving} locked={locked} blocked={locked || !state.preview || state.previewLoading}
       label={`Registrar plato${confirmed ? ` · ${shown(confirmed.calories)} kcal` : estimate?.calories != null ? ` · ${shown(estimate.calories)} kcal` : ''}`}
       onRegister={() => void controller.save()} onEmpty={state.intent ? undefined : empty} /> : undefined}

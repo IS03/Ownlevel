@@ -46,8 +46,9 @@ export function FoodEditor({
 }: {
   controller: FoodController;
   state: FoodState;
-  quick: { controller: QuickController; state: QuickState };
-  onChoose: (food: PersonalFood) => void;
+  /** Absent inside another sheet (`state.inside`), which only creates a food and registers nothing. */
+  quick?: { controller: QuickController; state: QuickState };
+  onChoose?: (food: PersonalFood) => void;
 }) {
   useBlocksExternalEntry(state.open);
   const reduced = useReduceMotion(),
@@ -56,18 +57,18 @@ export function FoodEditor({
     locked = state.phase !== 'idle' || !!state.intent;
   const saveState = useSaveButtonState(state.phase, state.message);
   useEffect(() => {
-    if (state.open && state.mode === 'register' && !quick.state.open) controller.close();
-  }, [state.open, state.mode, quick.state.open, controller]);
+    if (state.open && state.mode === 'register' && !quick?.state.open) controller.close();
+  }, [state.open, state.mode, quick?.state.open, controller]);
   if (!state.open) return null;
   const close = () => {
-    if (pending || quick.state.phase === 'pending') return;
-    const dirty = state.mode === 'register' ? quick.controller.dirty() : controller.dirty();
+    if (pending || quick?.state.phase === 'pending') return;
+    const dirty = state.mode === 'register' ? quick?.controller.dirty() : controller.dirty();
     const exit = () => {
-      if (state.mode === 'register') quick.controller.close();
+      if (state.mode === 'register') quick?.controller.close();
       controller.discard();
       controller.close();
     };
-    if (dirty && !state.intent && !quick.state.intent)
+    if (dirty && !state.intent && !quick?.state.intent)
       Alert.alert('¿Descartar cambios?', 'Conservá el editor abierto si querés seguir revisando.', [
         { text: 'Seguir revisando', style: 'cancel' },
         { text: 'Descartar', style: 'destructive', onPress: exit },
@@ -82,10 +83,12 @@ export function FoodEditor({
     if (controller.dirty())
       Alert.alert('¿Descartar cambios?', 'Estos cambios del alimento no están guardados.', [
         { text: 'Cancelar', style: 'cancel' },
-        { text: 'Descartar', style: 'destructive', onPress: () => { controller.discard(); controller.back(); } },
+        { text: 'Descartar', style: 'destructive', onPress: () => { controller.discard(); leave(); } },
       ]);
-    else controller.back();
+    else leave();
   };
+  // Inside another sheet there is no catalog to go back to: leaving the form returns to that sheet.
+  const leave = () => (state.inside ? controller.close() : controller.back());
   const action = (op: 'archive' | 'reactivate' | 'delete', food = state.editing) => {
     if (!food || locked) return;
     Alert.alert(
@@ -120,8 +123,8 @@ export function FoodEditor({
   // gesture may still hold an earlier version of this function.
   const swipeClose = () => {
     const now = controller.getSnapshot();
-    if (now.phase === 'pending' || now.phase === 'loading' || quick.controller.getSnapshot().phase === 'pending') return;
-    if (now.mode === 'register') { quick.controller.close(); controller.close(); return; }
+    if (now.phase === 'pending' || now.phase === 'loading' || quick?.controller.getSnapshot().phase === 'pending') return;
+    if (now.mode === 'register') { quick?.controller.close(); controller.close(); return; }
     if (now.mode === 'browse') controller.close(); else controller.shelve();
   };
   const input = (key: keyof FoodDraft, label = foodLabels[key], big = false) => (
@@ -148,7 +151,7 @@ export function FoodEditor({
   );
   const editor = (
     <LibrarySheet
-      embedded={!!state.date}
+      embedded={!!state.date || state.inside}
       title={browse ? 'Alimentos' : state.mode === 'create' ? 'Nuevo alimento' : 'Editar alimento'}
       browse={browse}
       testID="food-editor"
@@ -177,7 +180,7 @@ export function FoodEditor({
             {notice.notice}
             {!browse && draft ? (
               <SaveButton
-                label="Guardar"
+                label={state.inside ? 'Guardar y sumar al plato' : 'Guardar'}
                 state={saveState}
                 error={state.message}
                 disabled={saveDisabled}
@@ -310,7 +313,7 @@ export function FoodEditor({
     </LibrarySheet>
   );
   // Keep one native modal throughout the day picker → create → picker flow.
-  return state.date || state.mode === 'register' ? (
+  return !state.inside && quick && onChoose && (state.date || state.mode === 'register') ? (
     <Modal animationType={reduced ? 'fade' : 'slide'} presentationStyle="pageSheet" visible onRequestClose={swipeClose}
       allowSwipeDismissal={!pending && quick.state.phase !== 'pending' && !state.intent && !quick.state.intent
         && !(state.mode === 'register' && quick.controller.dirty())}>

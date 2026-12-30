@@ -58,6 +58,7 @@ import { useCopyNotice, usePlanNotice, useRecipeNotice } from './use-copy-notice
 import { canMakeRecipe } from './recipe-model';
 import { RecipeSheet } from './recipe-sheet';
 import { useRecipeController } from './use-recipe-controller';
+import { HistorySearchSheet } from './history-search-sheet';
 import { usePlanController, usePlannedMeals } from './use-plan-controller';
 import { eatable, plannable, planRange } from './plan-model';
 import { PlannedSheet, type PlannedTarget } from './planned-sheet';
@@ -75,13 +76,13 @@ function NutritionDaySkeleton() {
   </Skeleton>;
 }
 
-function NutritionDayView({ revision, date, today, bottomClearance, onSelect, onServerToday, onAdd, addChoices, addControl, highlightedMeal, removal, onManageFoods, onManageSaved, onConfigure, mealActions, plannedActions, onCopy, onRecipe, onActivity, onContext, onMetric }: {
+function NutritionDayView({ revision, date, today, bottomClearance, onSelect, onServerToday, onAdd, addChoices, addControl, highlightedMeal, removal, onManageFoods, onManageSaved, onConfigure, mealActions, plannedActions, onCopy, onRecipe, onHistory, onActivity, onContext, onMetric }: {
   plannedActions?: PlannedActions;
   /** Bumped after a confirmed write: the day re-reads in place, so its numbers can move to the new values. */
   revision: number;
   date: string; today: string; onSelect: (date: string) => void; onServerToday: (date: string) => void;
   bottomClearance: number;
-  onAdd?: () => void; mealActions?: MealActions; onCopy?: (request: CopyRequest) => void; onRecipe?: (request: CopyRequest) => void;
+  onAdd?: () => void; mealActions?: MealActions; onCopy?: (request: CopyRequest) => void; onRecipe?: (request: CopyRequest) => void; onHistory?: () => void;
   onConfigure?: () => void; addChoices?: ReactNode; addControl?: ReactNode; highlightedMeal?: string; removal?: MealRemoval; onManageFoods?: () => void; onManageSaved?: () => void;
   onMetric?: (data: MobileNutritionDayResponse, metric: NutritionDayMetric) => void;
   onActivity?: (data: MobileNutritionDayResponse) => void; onContext?: DayContextAction;
@@ -137,7 +138,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
         <GlassGroup style={styles.controls} testID="nutrition-day-controls">
           <NutritionSupplementsPill surface={supplements} onPress={() => setSupplementsOpen(true)} />
           <NutritionGlassButton icon="calendar" label="Elegir fecha" onPress={() => setSelector(true)} />
-          <NutritionDayMenu onCopy={onCopy && copyable(day).length ? () => onCopy({ sourceDate: date, title: 'Copiar día', meals: day }) : undefined} onRecipe={onRecipe && canMakeRecipe(day) ? () => onRecipe({ sourceDate: date, title: 'Guardar como receta', meals: day }) : undefined} onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
+          <NutritionDayMenu onCopy={onCopy && copyable(day).length ? () => onCopy({ sourceDate: date, title: 'Copiar día', meals: day }) : undefined} onRecipe={onRecipe && canMakeRecipe(day) ? () => onRecipe({ sourceDate: date, title: 'Guardar como receta', meals: day }) : undefined} onHistory={onHistory} onSaved={onManageSaved} onFoods={onManageFoods} onPlan={onConfigure} onEnergy={() => router.push('/settings/energy')} onPhysical={() => router.push('/settings/physical')} onSupplements={() => router.push('/nutrition/supplements' as never)} />
         </GlassGroup>
       </View>
     </View>
@@ -189,6 +190,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   const recipes = useRecipeController(client, userId, invalidate);
   const [recipe, setRecipe] = useState<CopyRequest | null>(null);
   const recipeNotice = useRecipeNotice(recipes?.controller);
+  const [searchingHistory, setSearchingHistory] = useState(false);
   const quickController=quick?.controller;
   const invalidateQuick=useCallback(()=>{if(quickController)void quickController.loadOptions();},[quickController]);
   const saved=useSavedController(client,userId,invalidateQuick);
@@ -256,7 +258,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     const owners = [meals, writes, quick, foods, saved, config, plate, copies, plans, recipes];
     if (owners.some(owner => !owner || owner.state.phase === 'loading')) return 'wait';
     // A pending attempt keeps the day as it is, with its recovery visible; an open form is never replaced.
-    if (!editable || search || copying || recipe || planned || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
+    if (!editable || search || copying || recipe || searchingHistory || planned || meals?.state.editor || quick?.state.open || foods?.state.open || plate?.state.open || saved?.state.open) return 'done';
     // It waited past midnight: land on the day it was asked for and let the person add from there.
     if (request.date !== today) { setSelected(request.date); return 'done'; }
     showToday();
@@ -315,6 +317,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
         ...(eatable(date, today) ? { eat: meal => setPlanned({ meal, date, mode: 'eat' }) } : {}) } : undefined}
       onCopy={editable ? setCopying : undefined}
       onRecipe={editable ? setRecipe : undefined}
+      onHistory={client ? () => setSearchingHistory(true) : undefined}
       onMetric={editable ? metricEntry.open : undefined}
       onActivity={editable ? data => writes.controller.open('metrics', data) : undefined}
       onContext={editable ? (data, field) => { setContextField(field); writes.controller.open('context', data); } : undefined} />
@@ -322,12 +325,14 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
       onEdit={option => { quick.controller.close(); void saved?.controller.openEdit(option.source.id); }} /> : null}
     {search && quick && foods && meals && plate && plans ? <AddSearchSheet plans={plans} search={search} onChange={setSearch} quick={quick} foods={foods} pinnedIds={pinnedIds}
       onManual={title => meals.controller.openTitled(search.date, title)} /> : null}
-    {foods && quick ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
-    {plate ? <PlateEditor controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
+    {foods && quick && !foods.state.inside ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
+    {plate ? <PlateEditor food={foods ?? undefined} controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
     {saved?<SavedEditor controller={saved.controller} state={saved.state}/>:null}
     {planned && plans ? <PlannedSheet key={`${planned.meal.id}:${planned.mode}`} target={planned} controller={plans.controller} state={plans.state} onClose={() => setPlanned(null)} /> : null}
     {copying && copies && plans ? <CopySheet plans={plans} request={copying} controller={copies.controller} state={copies.state} onClose={() => setCopying(null)} /> : null}
     {recipe && recipes ? <RecipeSheet request={recipe} controller={recipes.controller} state={recipes.state} onClose={() => setRecipe(null)} /> : null}
+    {searchingHistory ? <HistorySearchSheet client={client} onClose={() => setSearchingHistory(false)} onOpenDay={day => setSelected(day === today ? null : day)}
+      onCopy={editable ? (sourceDate, meal) => setCopying({ sourceDate, title: 'Copiar comida', meals: [meal] }) : undefined} /> : null}
     {writes && metricEntry.entry && writes.state.draft ? <MetricEntrySheet id={metricEntry.entry.id} controller={writes.controller} state={writes.state} onClose={metricEntry.close} /> : null}
     {/* An undo from the notice never shows the full metrics editor; only a write that really needs recovery does. */}
     {writes && !metricEntry.entry && !(metricEntry.undoing && dayWriteInFlight(writes.state)) ? <DayWriteEditor controller={writes.controller} state={writes.state} contextField={contextField} /> : null}
