@@ -47,8 +47,9 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 | 3 | Nutrición | #1016 (H07–H09) | Buscador global con fijadas/guardadas/recientes/alimentos, índice alfabético superpuesto, diseño coherente de Rápido/Cantidad/Plato; preservar flujos y borradores. |
 | 4 | Suplementos | #1017 (H11–H14) | Editor, tomas, selector de hora, feedback en botón, ficha individual con engranaje arriba, resumen/calendario/historial y scroll hasta última fila. Priorizar el bloqueo de scroll y feedback de guardado dentro del frente. |
 | 5 | Identidad visual | #1013 (H15) | **Integrado, con QA física pendiente en #1020.** Azul nocturno, claro y oscuro, aprobado por Dirección como identidad definitiva (30/12/2026, [#1039](https://github.com/IS03/Ownlevel/pull/1039)). Sin selector de paletas ni rediseño de la estructura. |
-| 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | Después de Identidad visual y antes de Biblioteca 2.0. Confirmar un registro, cerrar la hoja y seguir usando la app mientras se guarda, con una cápsula global de estado. [Reglas y preflight](docs/product/specs/registro-no-bloqueante.md). **En curso: implementación autorizada por Dirección (30/12/2026), en [#1040](https://github.com/IS03/Ownlevel/pull/1040). Diseño, alcance y experiencia aprobados; corrección de concurrencia en métricas aplicada, a la espera de la aprobación definitiva. QA física pendiente en #1020.** |
-| 6 | Biblioteca 2.0 | #1018 (B1–B5 + H02) | Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. No duplicar H02. |
+| 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | **Integrado, con QA física pendiente en #1020** ([#1040](https://github.com/IS03/Ownlevel/pull/1040), `08939d69`, 30/12/2026). Confirmar un registro, cerrar la hoja y seguir usando la app, con una cápsula global de estado. [Reglas, preflight y limitaciones](docs/product/specs/registro-no-bloqueante.md). |
+| 5 ter | Entrenamiento activo | [#1041](https://github.com/IS03/Ownlevel/issues/1041) | **Siguiente; sin iniciar, requiere autorización.** Rediseño de la sesión activa: tabla de series, calculadora de discos, gesto lateral para quitar y reordenamiento de ejercicios. Sin cambiar cargas, cálculos, guardado ni descanso. Antes de Biblioteca 2.0. |
+| 6 | Biblioteca 2.0 | [#1018](https://github.com/IS03/Ownlevel/issues/1018) (B1–B5 + H02) | **Sin iniciar.** Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. Incluye unificar ejercicios personales y catálogo con continuidad íntegra del historial y las comparaciones: requisito de B1/B2 y condición de aceptación de B5. No duplicar H02. |
 | 7 | Aceptación consolidada y deuda | #1020, #1019 | QA progresiva y final con SHA Diario real; medir residuales #689, avisos #785 y checklist #805. Deuda de pruebas no bloqueante, no ocultar fallos. |
 
 La QA física atraviesa todos los frentes; no esperar al final si hay una hipótesis que exige verificación en el dispositivo. Implementar en PRs pequeños por frente; confirmar cada avance y no volver a crear un rediseño masivo. Checks focalizados + validación Mobile; mantener compatibilidad Web, datos, seguridad y cero vs ausencia. No hacer builds por issue; consolidar cuando el PO autorice, salvo gate obligatorio del catálogo.
@@ -100,6 +101,22 @@ Incidencias observadas en simulador, sin corregir en este frente:
 - **Preexistente:** la hoja abierta se cierra sola al cambiar tamaño de texto o transparencia desde el sistema; también ocurre con el código anterior.
 
 Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
+
+### Estado del Frente 05 bis — Registro no bloqueante (30/12/2026)
+
+**Integrado en main** ([#1038](https://github.com/IS03/Ownlevel/issues/1038)) con GO definitivo de Dirección: [PR #1040](https://github.com/IS03/Ownlevel/pull/1040) (`08939d69`). Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8235529389).
+
+- Comida rápida, alimento por cantidad, Plato, comida a mano y métricas siguen guardándose con la hoja cerrada. La tilde aparece solo con la confirmación del servidor.
+- Métricas: una sola escritura a la vez por cuenta, reservada antes de leer el intento guardado.
+- Validación local del árbol integrado: typecheck, lint y config check correctos; 5.395 pruebas aprobadas. La corrección de concurrencia no se probó en simulador ni en iPhone.
+- Limitaciones vigentes: un registro pendiente por familia; un segundo borrador solo en memoria. Dirección decidió no sumar por ahora una cola persistente. [Detalle](docs/product/specs/registro-no-bloqueante.md#limitaciones-vigentes).
+
+### Decisiones de Dirección para los próximos frentes (30/12/2026)
+
+Ninguno está iniciado ni autorizado a programarse. El alcance completo y la aceptación viven en cada issue.
+
+- **Frente 05 ter, [#1041](https://github.com/IS03/Ownlevel/issues/1041).** Tabla de series más compacta, con la serie actual, las hechas y las pendientes distinguibles sin depender del color. Calculadora de discos con total, barra y composición por lado, sin inventar discos ni redondear en silencio. Fila elevada ligera al reordenar y acción «Quitar» compacta al deslizar, sin borrados ni reordenamientos accidentales. Diagnosticar primero los controles que se ven vacíos en modo claro.
+- **Frente 06, [#1018](https://github.com/IS03/Ownlevel/issues/1018).** Un ejercicio personal vinculado y su equivalente del catálogo son una sola ficha: ilustraciones, músculos y técnica del catálogo, con el historial, los récords, las rutinas y las notas de la persona. Elegirlo desde la biblioteca continúa ese historial, sin copiar series ni crear otro ejercicio, y sin falsa primera vez ni falso récord. No se comparan variantes, implementos ni formas de anotar la carga incompatibles. Los duplicados los resuelve la persona, sin fusionar por nombre. Empieza por un preflight de identidad y datos; no se asume que haga falta una migración, y cualquier cambio de contrato o persistencia se aprueba aparte. El gate A/B no cambia.
 
 ### Tema / identidad: azul nocturno
 
