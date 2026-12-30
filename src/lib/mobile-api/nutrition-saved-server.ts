@@ -4,7 +4,7 @@ import { authenticateMobileMutationAccessToken } from './supabase';
 import { mobileBearerToken, MobileApiUnauthorizedError, MobileApiValidationError } from './auth';
 import { readMobileJson, mobileApiResponseHeaders } from './http';
 import { mealUuid } from './nutrition-meal-contract';
-import { parsePersonalSavedMeal, parseSavedIntent, parseSavedReceipt, parseSavedConflict } from './nutrition-saved-contract';
+import { parsePersonalSavedMeal, parseSavedIntent, parseSavedReceipt, parseSavedConflict, parseRecipeIntent, parseRecipeConflict } from './nutrition-saved-contract';
 import { filterSavedMealCatalog } from '@/lib/nutrition/saved-meal-core';
 export function mobileSavedMeal(raw:Record<string,unknown>) {
  const items=Array.isArray(raw.items)?raw.items.map(i=>({id:i.id,label:i.label,quantity:i.quantity,unit:i.unit,baseQuantity:i.base_quantity,
@@ -38,5 +38,24 @@ export async function nutritionSavedResponse(request:Request,mode:'list'|'detail
  }catch(error){if(error instanceof MobileApiUnauthorizedError){status=401;body={error:'UNAUTHORIZED'};}
   else if(error instanceof MobileApiValidationError){status=400;body={error:'VALIDATION_ERROR',message:error.message};}
   else console.warn('[mobile.nutrition.saved] unavailable');}
+ return NextResponse.json(body,{status,headers:mobileApiResponseHeaders(request)});
+}
+/** #1004 · N7: the RPC reads the meals, writes the recipe and keeps the receipt; a replayed receipt is the same answer. */
+export async function nutritionRecipeResponse(request:Request) {
+ let status=503,body:unknown={error:'DATA_UNAVAILABLE'};
+ try {
+  const auth=await authenticateMobileMutationAccessToken(mobileBearerToken(request.headers.get('authorization')));
+  const intent=parseRecipeIntent(await readMobileJson(request));
+  if(!intent)throw new MobileApiValidationError('Revisá el nombre y las comidas de la receta.');
+  const {data,error}=await auth.supabase.rpc('mobile_create_recipe_from_meals',{p_intent:intent});
+  if(error?.code==='PT401')throw new MobileApiUnauthorizedError();
+  if(error){if(['22023','22007','22008','22P02','22003','23514'].includes(error.code))throw new MobileApiValidationError('Revisá el nombre y las comidas de la receta.');throw new Error('Recipe write unavailable');}
+  const row=Array.isArray(data)&&data.length===1?data[0]:null;
+  if(row?.response_status===201){const receipt=parseSavedReceipt(row.response_body);if(!receipt||receipt.operation!=='create')throw new Error('Invalid receipt');status=201;body=receipt;}
+  else if(row?.response_status===409||row?.response_status===404){const conflict=parseRecipeConflict(row.response_body);if(!conflict)throw new Error('Invalid conflict');status=row.response_status;body=conflict;}
+  else throw new Error('Invalid receipt');
+ }catch(error){if(error instanceof MobileApiUnauthorizedError){status=401;body={error:'UNAUTHORIZED'};}
+  else if(error instanceof MobileApiValidationError){status=400;body={error:'VALIDATION_ERROR',message:error.message};}
+  else console.warn('[mobile.nutrition.recipe] unavailable');}
  return NextResponse.json(body,{status,headers:mobileApiResponseHeaders(request)});
 }

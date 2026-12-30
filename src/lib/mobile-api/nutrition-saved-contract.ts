@@ -63,3 +63,19 @@ export function parseSavedReceipt(v:unknown):SavedReceipt|undefined {
 export function parseSavedConflict(v:unknown):{error:string;message:string}|undefined {
  return record(v)&&typeof v.message==='string'&&['SAVED_CHANGED','SAVED_UNAVAILABLE','SAVED_NAME_EXISTS','SAVED_FOOD_CHANGED','SAVED_FOOD_UNAVAILABLE','IDEMPOTENCY_KEY_REUSED'].includes(String(v.error))?{error:String(v.error),message:v.message}:undefined;
 }
+
+/** #1004 · N7: several registered meals kept as one composite saved meal. Each meal is one ingredient; the meals do not change. */
+export const RECIPE_MEALS_MIN = 2, RECIPE_MEALS_MAX = 50, RECIPE_NAME_MAX = 120;
+export type RecipeIntent = { idempotencyKey:string; name:string; meals:{ id:string; updatedAt:string }[] };
+export function parseRecipeIntent(v:unknown):RecipeIntent|undefined {
+ if(!record(v)||Object.keys(v).length!==3||typeof v.idempotencyKey!=='string'||!/^[A-Za-z0-9._:-]{1,128}$/.test(v.idempotencyKey)
+  ||typeof v.name!=='string'||!v.name.trim()||v.name.trim().replace(/\s+/g,' ').length>RECIPE_NAME_MAX
+  ||!Array.isArray(v.meals)||v.meals.length<RECIPE_MEALS_MIN||v.meals.length>RECIPE_MEALS_MAX)return;
+ const meals:RecipeIntent['meals']=[];
+ for(const m of v.meals){if(!record(m)||Object.keys(m).length!==2||!mealUuid(m.id)||!mealVersion(m.updatedAt))return;meals.push({id:m.id.toLowerCase(),updatedAt:m.updatedAt});}
+ if(new Set(meals.map(m=>m.id)).size!==meals.length)return;
+ return {idempotencyKey:v.idempotencyKey,name:v.name.trim().replace(/\s+/g,' '),meals};
+}
+export function parseRecipeConflict(v:unknown):{error:string;message:string}|undefined {
+ return record(v)&&typeof v.message==='string'&&['NOT_FOUND','HISTORICAL_SUMMARY_NOT_SAVABLE','MEALS_CHANGED','MEAL_WITHOUT_CALORIES','SAVED_NAME_EXISTS','IDEMPOTENCY_KEY_REUSED'].includes(String(v.error))?{error:String(v.error),message:v.message}:undefined;
+}
