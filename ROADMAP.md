@@ -71,7 +71,16 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 - Mediciones de foco obsoletas (cambio rápido de campo, hoja cerrada) descartadas, con prueba.
 - Mobile con ambas ramas combinadas: typecheck, lint y config check correctos; 5.284 pruebas aprobadas.
 
-Siguiente paso: Frente 03 ([#1016](https://github.com/IS03/Ownlevel/issues/1016)), autorizado por Dirección.
+### Estado del Frente 03 — Nutrición y navegación (30/12/2026)
+
+**En revisión de Dirección, sin integrar** ([#1016](https://github.com/IS03/Ownlevel/issues/1016)). Tres PR apilados, a fusionar en orden. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8219728901).
+
+- [PR #1029](https://github.com/IS03/Ownlevel/pull/1029): índice alfabético flotante de Liquid Glass en Rápido, reutilizable.
+- [PR #1030](https://github.com/IS03/Ownlevel/pull/1030): Buscar muestra fijadas, recientes y la biblioteca A–Z de comidas, recetas y alimentos, con filtro por tipo y sin pedidos nuevos. No usa el historial de N4.
+- [PR #1031](https://github.com/IS03/Ownlevel/pull/1031): una misma fila en Buscar, Rápido, Alimento y Plato, y «Nuevo alimento» compacto. N6, borrador, cantidades y fecha sin cambios.
+- Límite: «Recientes» usa la lista que ya entrega el servidor (hasta 10 comidas cargadas a mano, 60 días, sin hoy). Ampliarla requiere cambiar el contrato.
+
+Siguiente paso: revisión de Dirección. El Frente 04 no está iniciado.
 
 ### Tema / identidad: decisión aún abierta
 
