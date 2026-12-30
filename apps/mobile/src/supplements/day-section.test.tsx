@@ -12,7 +12,8 @@ import { NutritionSupplements, NutritionSupplementsPill } from './nutrition-sect
 import type { SupplementSurface } from './use-day';
 import { DAY, dayOf, daySupplementOf, eventId, eventOf, foodId, mealId, occRevision, occurrenceOf, operationId, revision, slotKey, supplementId, version } from './fixture.test-helper';
 
-const mockController = { submit: jest.fn(), recover: jest.fn(), loadDay: jest.fn(), dismissNotice: jest.fn(), load: jest.fn(), refreshDay: jest.fn(), watchDay: jest.fn(() => jest.fn()) };
+let mockSnapshot: SupplementState;
+const mockController = { getSnapshot: () => mockSnapshot, submit: jest.fn(), recover: jest.fn(), loadDay: jest.fn(), dismissNotice: jest.fn(), load: jest.fn(), refreshDay: jest.fn(), watchDay: jest.fn(() => jest.fn()) };
 const controller = mockController as unknown as SupplementController;
 let mockMeals: { id: string; title: string | null; description: string | null; calories: number | null; entryKind: 'meal' | 'legacy_daily_summary' }[] = [];
 let mockNutritionStatus: 'ready' | 'loading' | 'unavailable' | 'stale' = 'ready';
@@ -44,7 +45,9 @@ const idle = (patch: Partial<SupplementState> = {}): SupplementState => ({ load:
 const entryOf = (day = dayOf(), patch: Partial<DayEntry> = {}): DayEntry => ({ load: 'ready', day, outdated: false, ...patch });
 const wrap = (ui: React.ReactElement) => <OwnlevelThemeProvider initialMode="light">{ui}</OwnlevelThemeProvider>;
 const show = (ui: React.ReactElement) => render(wrap(ui));
-const surface = (entry: DayEntry | undefined, state = idle()): SupplementSurface => ({ controller, state, entry, date: DAY });
+/** What the controller holds is what the surface shows: the queue reads the day again from it before each write. */
+const holds = (entry: DayEntry | undefined, state: SupplementState, date = entry?.day?.date ?? DAY) => { mockSnapshot = { ...state, days: entry ? { ...state.days, [date]: entry } : state.days }; };
+const surface = (entry: DayEntry | undefined, state = idle()): SupplementSurface => { holds(entry, state); return { controller, state, entry, date: DAY }; };
 
 const second = '52200000-0000-4000-8000-000000000002';
 const slot2 = '52200000-0000-4000-8000-0000000000a2';
@@ -55,7 +58,7 @@ const twoDay = () => dayOf({
   summary: { scheduled: 2, resolved: 0, registered: 0, partialOpen: 0, skipped: 0, unregistered: 2, pendingContext: 0 },
 });
 const linkedDay = () => dayOf({ supplements: [daySupplementOf({ name: 'Creatina', version: linkedVersion })] });
-const sheet = (entry: DayEntry | undefined, state = idle(), date = DAY) => <DayRegisterSheet controller={controller} date={date} entry={entry} onClose={jest.fn()} state={state} />;
+const sheet = (entry: DayEntry | undefined, state = idle(), date = DAY) => { holds(entry, state, date); return <DayRegisterSheet controller={controller} date={date} entry={entry} onClose={jest.fn()} state={state} />; };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -212,7 +215,8 @@ describe('Nutrición section', () => {
   });
   it('shows an unsettled write', () => {
     const view = show(<NutritionSupplements onManage={mockManage} surface={surface(entryOf(), idle({ write: 'pending' }))} />);
-    expect(view.getByText('Guardando…')).toBeTruthy();
+    expect(view.queryByText('Guardando…')).toBeNull();
+    expect(view.getByTestId(`nutrition-supplement-mark-${supplementId}-${slotKey}`).props.accessibilityState?.disabled).toBe(true);
   });
 });
 
@@ -500,8 +504,10 @@ describe('context', () => {
     expect(view.queryByLabelText('Descanso')).toBeNull();
     expect(view.getByText('Día de entrenamiento · por tu sesión')).toBeTruthy();
   });
-  it('no selector when nothing depends on the day type', () => {
-    expect(show(sheet(entryOf())).queryByLabelText('Descanso')).toBeNull();
+  it('no selector, and no «Sin definir», when nothing depends on the day type', () => {
+    const view = show(sheet(entryOf()));
+    expect(view.queryByLabelText('Descanso')).toBeNull();
+    expect(view.queryByText('Sin definir')).toBeNull();
   });
 });
 
@@ -522,7 +528,7 @@ describe('barriers in the UI', () => {
   it('while a write is in flight nothing else can be started', () => {
     const view = show(sheet(entryOf(), idle({ write: 'pending' })));
     expect(view.getByTestId(`supplement-quick-${supplementId}-${slotKey}`).props.accessibilityState?.disabled).toBe(true);
-    expect(view.getByText('Guardando…')).toBeTruthy();
+    expect(view.queryByText('Guardando…')).toBeNull();
   });
   it('an unsettled write inside the sheet offers its recovery', () => {
     const view = show(sheet(entryOf(), idle({ write: 'uncertain' })));
