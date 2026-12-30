@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { MobileApiClient } from '@/api/client';
 import type { NutritionDayMeal } from '@/api/nutrition-day';
 import { HISTORY_QUERY_MAX } from '@/api/nutrition-history';
-import { AppText, BlockError, Button, Heading, LinkRow, PressFeedback, Skeleton, SkeletonRows, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, BlockError, Button, LinkRow, PressFeedback, Skeleton, SkeletonRows, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { copyable } from './copy-model';
 import { amount, displayNutritionDate } from './day-format';
 import { mealTitle } from './meal-detail-sheet';
@@ -55,7 +55,7 @@ export function HistorySearchSheet({ client, onClose, onCopy, onOpenDay }: {
       {search.status === 'failed' ? <BlockError message="No pudimos buscar en tu historial." onRetry={search.retry} testID="history-search-failed" /> : null}
       {search.status === 'ready' && !search.days.length ? <AppText muted accessibilityLiveRegion="polite" testID="history-search-empty">{`No encontramos «${search.query}» en tu historial.`}</AppText> : null}
       {search.days.map(day => <View key={day.date}>
-        <Heading level={2}>{displayNutritionDate(day.date)}</Heading>
+        <AppText accessibilityRole="header" muted variant="footnote" style={styles.dayLabel}>{displayNutritionDate(day.date)}</AppText>
         {day.meals.map(item => <PressFeedback key={item.id} variant="row" radius={radius.inner} accessibilityRole="button" testID={`history-result-${item.id}`}
           accessibilityLabel={`${mealTitle(item)}, ${amount(item.calories, 'kilocalorías')}, ${displayNutritionDate(day.date)}`} onPress={() => setChosen({ date: day.date, meal: item })}
           style={[shared.row, styles.result, { borderColor: colors.border }, stacked && styles.stacked]}>
@@ -72,6 +72,6 @@ export function HistorySearchSheet({ client, onClose, onCopy, onOpenDay }: {
   </MealSheet>;
 }
 const styles = StyleSheet.create({
-  block: { gap: spacing.md }, result: { borderBottomWidth: StyleSheet.hairlineWidth },
+  block: { gap: spacing.md }, dayLabel: { fontWeight: '600' }, result: { borderBottomWidth: StyleSheet.hairlineWidth },
   stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: brandTokens.space.xs }, stackedText: { alignSelf: 'stretch', gap: 2 },
 });
