@@ -83,7 +83,7 @@ export const azulNocturno = {
     bandTextMuted: '#A9B2C2',
     accentStrong: '#C9B68A',
     fieldLight: { sheen: '46,59,79', base: '37,48,65', deep: '32,42,57', glow: '201,182,138' },
-    partial: 0.55,
+    partial: 0.6,
     outline: 'rgba(169,178,194,0.6)',
   },
   // Las tarjetas son más claras que el fondo, sin llegar a blanco.
@@ -112,8 +112,8 @@ export const azulNocturno = {
     bandTextMuted: '#4C5563',
     accentStrong: '#574825',
     fieldLight: { sheen: '253,254,255', base: '249,251,253', deep: '238,242,248', glow: '201,182,138' },
-    partial: 0.7,
-    outline: 'rgba(76,85,99,0.72)',
+    partial: 0.75,
+    outline: 'rgba(76,85,99,0.76)',
   },
 } as const satisfies BrandPalette;
 

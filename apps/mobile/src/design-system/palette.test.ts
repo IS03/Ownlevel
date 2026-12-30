@@ -35,11 +35,16 @@ describe.each(palettes.flatMap(([name, palette]) => (['light', 'dark'] as const)
     expect(contrast(hex(colors.onAction), hex(colors.action))).toBeGreaterThanOrEqual(4.5);
     for (const end of [colors.heroFrom, colors.heroTo]) expect(contrast(hex(colors.onHero), hex(end))).toBeGreaterThanOrEqual(4.5);
   });
-  it('partial and no-data marks stand out from the page, and a partial day is not a complete one', () => {
-    const partial = over(colors.accent, surfaces.bg, scheme.partial);
-    expect(contrast(partial, surfaces.bg)).toBeGreaterThanOrEqual(3);
-    expect(contrast(partial, hex(colors.accent))).toBeGreaterThanOrEqual(1.5);
-    for (const back of [surfaces.bg, surfaces.glow]) expect(contrast(over(scheme.outline, back), back)).toBeGreaterThanOrEqual(3);
+  it('partial and no-data marks stand out on every surface, and a partial day is not a complete one', () => {
+    // Bars are drawn in the accent, or in the neutral for a compared period, over any of these surfaces.
+    for (const [name, back] of Object.entries(surfaces)) {
+      for (const ink of [colors.accent, colors.textMuted]) {
+        const partial = over(ink, back, scheme.partial);
+        expect({ name, ink, ok: contrast(partial, back) >= 3 }).toEqual({ name, ink, ok: true });
+        expect({ name, ink, ok: contrast(partial, hex(ink)) >= 1.5 }).toEqual({ name, ink, ok: true });
+      }
+      expect({ name, ok: contrast(over(scheme.outline, back), back) >= 3 }).toEqual({ name, ok: true });
+    }
   });
   it('the intensity scale only grows, from the empty day to the accent', () => {
     const steps = scheme.intensity.map(step => contrast(hex(step), surfaces.surface));

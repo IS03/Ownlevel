@@ -27,7 +27,7 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
   /** Opt-in for Métricas: inspect even empty buckets. The whole period fits the width (never a sideways scroll). */
   inspection?: { selectedKey: string | null; onSelect: (key: string) => void };
 }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, scheme } = useOwnlevelTheme();
   const [width, setWidth] = useState(300);
   const plotHeight = compact ? brandTokens.layout.minTouch : H;
   const known = points.map(p => p.value).filter((v): v is number => v !== null);
@@ -61,7 +61,7 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
     {points.map((p, i) => {
       // Bars are all champagne (soft only while in progress); dots stress the latest record, as in the sketches.
       const full = mode === 'bars' ? !p.soft : i === lastKnown && !p.soft;
-      const color = colors.primary, opacity = full ? 1 : 0.4;
+      const color = colors.primary, opacity = full ? 1 : scheme.partial;
       const mark = p.value === null ? null
         : mode === 'dots' ? <>
           <View style={[styles.dot, { bottom: y(p.value), backgroundColor: color, opacity }]} />

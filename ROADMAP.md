@@ -46,8 +46,8 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 | 2 | Entrenamiento y Cuerpo | #1015 (H04–H05), #1012 (H06) | Finalización sin acción redundante, encabezado y resumen equilibrados sin tocar animación/record; editor de medidas alineado, teclado y scroll. |
 | 3 | Nutrición | #1016 (H07–H09) | Buscador global con fijadas/guardadas/recientes/alimentos, índice alfabético superpuesto, diseño coherente de Rápido/Cantidad/Plato; preservar flujos y borradores. |
 | 4 | Suplementos | #1017 (H11–H14) | Editor, tomas, selector de hora, feedback en botón, ficha individual con engranaje arriba, resumen/calendario/historial y scroll hasta última fila. Priorizar el bloqueo de scroll y feedback de guardado dentro del frente. |
-| 5 | Identidad visual | #1013 (H15) | Azul nocturno elegido por Dirección (30/12/2026). Implementación en un PR aparte para revisión de Dirección, sin selector de paletas ni rediseño de la estructura. |
-| 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | Después de Identidad visual y antes de Biblioteca 2.0. Confirmar un registro, cerrar la hoja y seguir usando la app mientras se guarda, con una cápsula global de estado. Empieza por el preflight del issue. **No iniciado y sin autorización de implementación.** |
+| 5 | Identidad visual | #1013 (H15) | **Integrado, con QA física pendiente en #1020.** Azul nocturno, claro y oscuro, aprobado por Dirección como identidad definitiva (30/12/2026, [#1039](https://github.com/IS03/Ownlevel/pull/1039)). Sin selector de paletas ni rediseño de la estructura. |
+| 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | Después de Identidad visual y antes de Biblioteca 2.0. Confirmar un registro, cerrar la hoja y seguir usando la app mientras se guarda, con una cápsula global de estado. Empieza por el preflight del issue. **En curso: implementación autorizada por Dirección (30/12/2026), en PR para su revisión.** |
 | 6 | Biblioteca 2.0 | #1018 (B1–B5 + H02) | Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. No duplicar H02. |
 | 7 | Aceptación consolidada y deuda | #1020, #1019 | QA progresiva y final con SHA Diario real; medir residuales #689, avisos #785 y checklist #805. Deuda de pruebas no bloqueante, no ocultar fallos. |
 
@@ -103,7 +103,7 @@ Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
 ### Tema / identidad: azul nocturno
 
-**Dirección eligió azul nocturno (30/12/2026), en claro y oscuro:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). La implementación en Mobile está en el PR de #1013, a la espera de la revisión de Dirección; Web no cambia. La QA física va en [#1020](https://github.com/IS03/Ownlevel/issues/1020). Grafito cálido queda como alternativa documentada. El selector de paletas no está autorizado: primero se valida la identidad base.
+**Dirección eligió azul nocturno (30/12/2026), en claro y oscuro:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). La implementación en Mobile está integrada ([#1039](https://github.com/IS03/Ownlevel/pull/1039)); Web no cambia. La QA física va en [#1020](https://github.com/IS03/Ownlevel/issues/1020). Grafito cálido queda como alternativa documentada. El selector de paletas no está autorizado: primero se valida la identidad base.
 
 Origen: el PO quería reemplazar la sensación plana del fondo negro. Se compararon grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales. Siguen vigentes: separar modo Sistema/Claro/Oscuro de paleta, evitar colores arbitrarios y variantes por pantalla, y mantener la marca y la jerarquía.
 

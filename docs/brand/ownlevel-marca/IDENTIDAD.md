@@ -201,7 +201,7 @@ Cálido y argentino. Frases cortas, alguna exclamación, nunca exagerado.
 
 - Cada línea lleva su nombre al final, sin leyenda aparte.
 - **Intensidad y calendario:** escala de 5 pasos, del día vacío al acento.
-- **Día parcial:** el mismo color, más suave: 55 % en oscuro y 70 % en claro. Llega a 3:1 sobre el fondo y no se confunde con un día completo.
+- **Día parcial:** el mismo color, más suave y parejo, sin degradado: 60 % en oscuro y 75 % en claro. Llega a 3:1 sobre fondo, luz, tarjeta, elevado y campo y no se confunde con un día completo.
 - **Día sin datos:** anillo punteado en gris neutro. Nunca se dibuja como un cero.
 
 ## Archivos

@@ -2,7 +2,7 @@
 
 Frente 05 · [#1013](https://github.com/IS03/Ownlevel/issues/1013) · 30/12/2026 · solo Mobile iOS.
 
-**Estado: azul nocturno implementado en Mobile en el PR de [#1013](https://github.com/IS03/Ownlevel/issues/1013), en revisión de Dirección.** Es la identidad principal, en claro y oscuro (Dirección, 30/12/2026). Los valores vigentes están en [IDENTIDAD.md](../../brand/ownlevel-marca/IDENTIDAD.md) y `tema/tokens.ts`; §2 a §8 son el registro de cómo se llegó. Grafito cálido queda documentado en [§9](#9-tokens), sin implementar. Resultado de la comparación en [§8](#8-ronda-2-resultado) e implementación en [§13](#13-implementación).
+**Estado: azul nocturno integrado en Mobile ([#1039](https://github.com/IS03/Ownlevel/pull/1039)).** Dirección lo aprobó como identidad definitiva, en claro y oscuro (30/12/2026). Los valores vigentes están en [IDENTIDAD.md](../../brand/ownlevel-marca/IDENTIDAD.md) y `tema/tokens.ts`; §2 a §8 son el registro de cómo se llegó. Grafito cálido queda documentado en [§9](#9-tokens), sin implementar. Resultado de la comparación en [§8](#8-ronda-2-resultado) e implementación en [§13](#13-implementación).
 
 ## 1. Conclusiones
 
@@ -317,3 +317,4 @@ Todo se vio en el simulador: falta el iPhone, con su panel OLED y su brillo real
 - **Texto grande:** la fecha de Inicio pasa a otra línea y «Ejercicios» se apila con «+ Agregar».
 - **Etapas:** en oscuro, déficit usa #A8935F, porque el acento claro ya no se distinguía del fondo.
 - **Pantalla de carga:** toma el fondo nuevo en la próxima build autorizada. El ícono no cambia.
+- **Parciales, revisión previa al merge:** la barra parcial se aclaraba hacia la base y ahí quedaba en 2,5:1. Ahora es pareja, con opacidad de 75 % en claro y 60 % en oscuro, y el neutro claro pasa de 72 % a 76 %. Llegan a 3:1 en las cinco superficies.
