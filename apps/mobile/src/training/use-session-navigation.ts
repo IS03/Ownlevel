@@ -9,6 +9,8 @@ const absent: SessionPresence = { session: null, timer: null, unavailable: false
 const getAbsent = () => absent;
 const noSubscription = () => () => {};
 
+const IN_TRAINING = /^\/train(\/|$)/;
+
 /** Navigation observes the existing owner-scoped session; it never creates a controller or writes. */
 export function useSessionNavigation() {
   const store = useSessionPresenceStore();
@@ -26,9 +28,9 @@ export function useSessionNavigation() {
   const sessionId = presence.session?.id ?? null;
   return {
     ...presence, seconds, inSession, keyboardVisible,
-    // The detached "back to the workout" tab: an active workout you are outside of. The tab set
-    // changes in place (expo-router patched not to remount the tabs), so UIKit animates it.
-    showReturn: !!sessionId && !inSession,
+    // The detached "back to the workout" tab: an active workout, seen from another section (#1011). Entrenar
+    // already offers the way back, so there the bar keeps its full width. The tab set changes in place (expo-router patched not to remount the tabs), so UIKit animates it.
+    showReturn: !!sessionId && !IN_TRAINING.test(pathname),
     showRest: !!presence.session && !!presence.timer && seconds > 0 && !inSession && !keyboardVisible,
     openSession: () => {
       if (presence.session) router.navigate({ pathname: '/(tabs)/train/session/[id]', params: { id: presence.session.id } });
