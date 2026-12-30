@@ -200,9 +200,11 @@ export function summaryView(summary: DaySummary): SummaryView {
 /** The takes Nutrición's card can mark: due and still open (nothing registered, or a part of the dose), in the order of the day. */
 export const isOpen = ({ occurrence: o }: DayRow) => o.eligible && (o.state === 'unregistered' || o.state === 'partial');
 export const openTakes = (day: SupplementDay): DayRow[] => cardTakes(day, () => false);
-/** Those, plus the ones just marked from the card: they stay in their place with the check instead of moving the rest. */
+/** Registered in full, by the server's reading: the only state a check stands for. An omitted or partial take is not one. */
+export const isRegistered = ({ occurrence: o }: DayRow) => o.state === 'registered';
+/** Those, plus the ones marked from the card that are still registered: they stay in their place with the check instead of moving the rest. */
 export const cardTakes = (day: SupplementDay, marked: (row: DayRow) => boolean): DayRow[] => groupByMoment(dayRows(day)).flatMap(group => group.rows)
-  .filter(row => isOpen(row) || marked(row));
+  .filter(row => isOpen(row) || (isRegistered(row) && marked(row)));
 
 /** Nutrición's card in one line: «2 de 4 tomados · falta Zinc». Partial takes are still missing; an omitted one is said, never counted as taken. */
 export function cardStatus(day: SupplementDay): string {

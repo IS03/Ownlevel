@@ -4,7 +4,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText, Button, GlassPressTarget, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme, useTurnedOn } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
-import { cardStatus, cardTakes, hasLink, isOpen, nutritionBlock, type DayRow } from './day-model';
+import { cardStatus, cardTakes, hasLink, isRegistered, nutritionBlock, type DayRow } from './day-model';
 import { DayRegisterSheet, PendingWrite } from './day-section';
 import { doseText, supplementIcon } from './model';
 import { TakeButton, TakeCheck } from './take-button';
@@ -149,9 +149,9 @@ function Header({ status, hint, onPress, onManage }: { status: string | null; hi
 function TakeRow({ row, disabled, write, onMark, onRecover }: { row: DayRow; disabled: boolean; write: TakeWrite | null; onMark: () => void; onRecover: () => void }) {
   const { colors } = useOwnlevelTheme();
   const { occurrence: o, supplement } = row;
-  const done = !isOpen(row), turned = useTurnedOn(done);
+  const done = isRegistered(row), turned = useTurnedOn(done);
   const partial = o.state === 'partial';
-  const dose = partial ? `Faltan ${doseText(o.remaining, o.unit, o.customUnitLabel)}` : doseText(o.dose, o.unit, o.customUnitLabel);
+  const dose = partial ? `Faltan ${doseText(o.remaining, o.unit, o.customUnitLabel)}` : doseText(done ? o.consumed : o.dose, o.unit, o.customUnitLabel);
   const working = write?.status === 'sending' || write?.status === 'queued', uncertain = write?.status === 'uncertain';
   const off = disabled || working;
   const message = uncertain ? 'No sabemos si se guardó. Comprobar no lo duplica.' : write?.status === 'failed' ? write.message : null;
