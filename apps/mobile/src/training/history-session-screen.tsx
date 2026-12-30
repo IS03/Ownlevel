@@ -59,7 +59,10 @@ export function CompletedSessionScreen({ api, sessionId, initialDetail, initialP
   const load = useCallback((signal: AbortSignal) => api.presentation ? api.presentation() : loadSessionPresentation(api, signal), [api]);
   // One coordinated presentation per focus; production reuses the bounded confirmed cache, invalidated by training writes.
   const { state, reload } = useRead(load, initialPresentation ?? (initialDetail ? { detail: initialDetail } : undefined), { loadOnMount: false });
-  useFocusEffect(useCallback(() => { void reload(); }, [reload]));
+  // D9: a long press on a row preloads this screen behind the preview. There, setting options throws (it would take the app down),
+  // so the header is only set once the screen has been in front.
+  const [shown, setShown] = useState(false);
+  useFocusEffect(useCallback(() => { setShown(true); void reload(); }, [reload]));
   const [discarding, setDiscarding] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: 'danger' | 'warning' } | null>(null);
   // An unconfirmed discard is retried with the same key (exact replay, no second effect).
@@ -67,12 +70,13 @@ export function CompletedSessionScreen({ api, sessionId, initialDetail, initialP
   const [compactTitle, setCompactTitle] = useState(false);
   const headerSession = state.status === 'ready' ? state.data.detail.session : undefined;
   useLayoutEffect(() => {
+    if (!shown) return;
     navigation.setOptions({ title: headerSession?.status === 'discarded' ? 'Sesión eliminada' : '', headerLargeTitleEnabled: false,
       headerTitle: () => headerSession?.status === 'discarded' ? <AppText variant="headline">Sesión eliminada</AppText> : compactTitle && headerSession ? <View accessible accessibilityLabel={`${headerSession.name}, ${headerSession.logDate.slice(8)}/${headerSession.logDate.slice(5, 7)}`} style={[styles.headerTitle, { maxWidth: width - 2 * (brandTokens.layout.minTouch + brandTokens.layout.screenPadding) }]}>
         <AppText variant="headline" numberOfLines={fontScale > 1.3 ? undefined : 1}>{headerSession.name}</AppText>
         <AppText muted numeric variant="caption">{headerSession.logDate.slice(8)}/{headerSession.logDate.slice(5, 7)}</AppText>
       </View> : null });
-  }, [navigation, compactTitle, headerSession, width, fontScale]);
+  }, [navigation, shown, compactTitle, headerSession, width, fontScale]);
   const returnHeader = <><ReturnToHistoryDay /><ReturnToExerciseChart /></>;
   if (state.status !== 'ready') return <ReadStateScreen header={returnHeader} state={state} onRetry={() => void reload()} testID="history-session" notFoundTitle="Sesión no disponible"
     loading={<><View><SkeletonText variant="largeTitle" width="64%" /><SkeletonText variant="subheadline" width="42%" /></View><SkeletonSection><SkeletonRows count={4} card /></SkeletonSection></>} />;
@@ -155,7 +159,10 @@ function HistorySessionContent({ client, sessionId, onHome }: { client: MobileAp
     : <CompletedSessionScreen api={api} sessionId={sessionId} onHome={onHome} initialPresentation={initialPresentation} />;
 }
 function HistorySessionWithVariants({ client, userId, api, sessionId, onHome, initialPresentation }: { client: MobileApiClient; userId: string; api: CompletedSessionApi; sessionId: string; onHome: () => void; initialPresentation?: SessionPresentation }) {
-  const configurations = useExerciseConfigurations(client, userId, sessionId);
+  // Preloaded by a row preview, not yet shown: the variant journal resends an unconfirmed answer when it starts, so it waits.
+  const [seen, setSeen] = useState(false);
+  useFocusEffect(useCallback(() => { setSeen(true); }, []));
+  const configurations = useExerciseConfigurations(client, userId, sessionId, seen);
   return <CompletedSessionScreen api={api} sessionId={sessionId} onHome={onHome} initialPresentation={initialPresentation} configurations={configurations} />;
 }
 const styles = StyleSheet.create({ headerTitle: { alignItems: 'center' }, actions: { gap: spacing.sm } });

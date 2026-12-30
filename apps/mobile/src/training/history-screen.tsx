@@ -8,7 +8,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchTrainingDay, fetchTrainingHistory, fetchTrainingHistoryExercises, fetchTrainingHistoryMonth, type TrainingHistoryExercise, type TrainingHistorySession } from '@/api/training-history';
 import { AppIcon, AppText, BlockError, EmptyState, PressFeedback, Surface, TextField, brandTokens, spacing, useOwnlevelTheme, Skeleton, SkeletonText } from '@/design-system';
 import { formatDuration } from '@/home/format';
-import { historyReturnParams } from '@/history/navigation';
+import { SessionPreviewLink, useHistorySessionHref } from './session-preview';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { buildTrainingMonth, isoDateForDate } from './calendar';
 import { monthCells, pickerYears, weekMarks } from './training-hub-model';
@@ -77,6 +77,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 
 /** HI2: one chosen day — its totals and sessions, with "Ver todo" back to the full list. */
 function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApiClient | null; date: string; today: string; onAll: () => void; onOpen: (id: string) => void; }) {
+  const hrefOf = useHistorySessionHref();
   const { colors } = useOwnlevelTheme(), compact = useCompactRows();
   const load = useCallback((signal: AbortSignal) => client ? fetchTrainingDay(client, date, signal) : Promise.resolve(UNAVAILABLE), [client, date]);
   const { state, reload } = useFocusedRead(load);
@@ -97,7 +98,8 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
         <Stat value={String(summary.completedSets)} label="series" />
         {volume ? <Stat value={volume} label="volumen" /> : null}
       </View>
-      <View>{sessions.map((session, index) => <SessionRow key={session.id} session={session} divided={index > 0} onPress={() => onOpen(session.id)} />)}</View>
+      <View>{sessions.map((session, index) => <SessionPreviewLink key={session.id} client={client} sessionId={session.id} href={hrefOf(session.id)} exercises={session.exercisesCompleted}>
+        <SessionRow session={session} divided={index > 0} onPress={() => onOpen(session.id)} /></SessionPreviewLink>)}</View>
     </>}
   </View>;
 }
@@ -105,6 +107,7 @@ function DaySessions({ client, date, today, onAll, onOpen }: { client: MobileApi
 type More = { base: unknown; sessions: TrainingHistorySession[]; cursor: string | null; loading: boolean; failed: boolean };
 /** HI1: every finished session, grouped by day with the day's totals. */
 function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: MobileApiClient | null; today: string; refreshKey: number; endKey: number; onOpen: (id: string) => void; }) {
+  const hrefOf = useHistorySessionHref();
   const load = useCallback((signal: AbortSignal) => client ? fetchTrainingHistory(client, null, signal) : Promise.resolve(UNAVAILABLE), [client]);
   const { state, reload } = useFocusedRead(load);
   const compact = useCompactRows();
@@ -131,7 +134,8 @@ function AllSessions({ client, today, refreshKey, endKey, onOpen }: { client: Mo
       : groupSessionsByDate(sessions).map(group => <View key={group.date} style={[styles.group, compact && styles.compactGroup]}>
         <View style={[styles.dayHeader, compact && styles.compactHeader]}><AppText variant="title2">{historyDayLabel(group.date, today)}</AppText>
           <AppText muted numeric variant="footnote">{dayTotalsLabel(group.sessions)}</AppText></View>
-        <View>{group.sessions.map((session, index) => <SessionRow key={session.id} session={session} divided={index > 0} onPress={() => onOpen(session.id)} />)}</View>
+        <View>{group.sessions.map((session, index) => <SessionPreviewLink key={session.id} client={client} sessionId={session.id} href={hrefOf(session.id)} exercises={session.exercisesCompleted}>
+          <SessionRow session={session} divided={index > 0} onPress={() => onOpen(session.id)} /></SessionPreviewLink>)}</View>
       </View>)}
     {extra?.failed ? <BlockError message="No pudimos cargar más sesiones." onRetry={() => void loadMore()} testID="history-more-error" />
       : extra?.loading ? <AppText muted variant="caption" style={styles.loadingMore}>Cargando más sesiones…</AppText> : null}
@@ -248,7 +252,7 @@ function ExercisesTab({ refreshKey, sort, onOpen }: { refreshKey: number; sort: 
 export function HistoryScreen({ now = () => new Date() }: { now?: () => Date }) {
   const router = useRouter();
   const params = useLocalSearchParams();
-  const origin = historyReturnParams(params);
+  const sessionHref = useHistorySessionHref();
   const { colors } = useOwnlevelTheme();
   const today = isoDateForDate(now());
   const initialDate = validDate(params.date) && params.date <= today ? params.date : null;
@@ -264,7 +268,7 @@ export function HistoryScreen({ now = () => new Date() }: { now?: () => Date }) 
   const change = (next: Tab) => { setTab(next); setVisited(old => ({ ...old, [next]: true })); };
   const { client } = useMobileApi();
   // Prepare the chosen session during navigation; the screen joins the same reads.
-  const openSession = (id: string) => { if (client) void readHistorySession(client, id); router.push(origin ? { pathname: '/(tabs)/train/history/[id]', params: { id, ...origin } } : `/(tabs)/train/history/${id}`); };
+  const openSession = (id: string) => { if (client) void readHistorySession(client, id); router.push(sessionHref(id)); };
   return <>
     <Stack.Screen options={{ title: 'Historial', headerLargeTitleEnabled: Platform.OS === 'ios', headerLargeTitleStyle: { color: colors.text },
       headerStyle: { backgroundColor: Platform.OS === 'ios' ? 'transparent' : colors.background }, headerLargeStyle: { backgroundColor: 'transparent' } }} />

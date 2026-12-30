@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { NutritionDayMeal, NutritionNutrientTotal } from '@/api/nutrition-day';
-import { AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, brandTokens, useAppSheetDismiss, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppSheet, AppText, GlassGroup, GlassSurface, PressFeedback, brandTokens, useAppSheetDismiss, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
 import { amount } from './day-format';
 import { mealShown } from './meal-sheet';
@@ -113,11 +113,11 @@ function DetailBody({ meal, calories, protein, entries, actions }: {
     {readOnlyNote ? <View style={[styles.note, { backgroundColor: colors.surface }]}>
       <AppIcon name="info" color={colors.textMuted} size={17} /><AppText muted variant="subheadline" style={styles.flex}>{readOnlyNote}</AppText>
     </View> : null}
-    {edit || repeat || save ? <View style={styles.actions}>
+    {edit || repeat || save ? <GlassGroup style={styles.actions}>
       {edit ? <Action icon="edit" label="Editar" primary onPress={edit} /> : null}
       {repeat ? <Action icon="repeat" label="Repetir" onPress={repeat} /> : null}
       {save ? <Action icon="bookmark" label="Guardar" onPress={save} /> : null}
-    </View> : null}
+    </GlassGroup> : null}
   </ScrollView>;
 }
 const styles = StyleSheet.create({

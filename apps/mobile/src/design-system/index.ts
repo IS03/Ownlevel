@@ -34,7 +34,7 @@ export type { SelectionOption } from './selection';
 export { LinkRow, ListGroup, ListRow } from './list';
 export { SheetHandle, SheetHeader, SheetSurface } from './sheet';
 export { AppSheet, useAppSheetDismiss, type AppSheetDismiss } from './app-sheet';
-export { motionDurations, pressedStyle, pressScale, useReduceMotion } from './motion';
+export { motionDurations, pressedStyle, pressScale, useReduceMotion, useTurnedOn } from './motion';
 export { focusRingWidth, pressedTextOpacity, pressedVeil, pressedVeilOnFill, pressOutset, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
 export { GlassPressTarget, PressFeedback, type GlassPressTargetProps, type PressFeedbackProps } from './press-feedback';
 export { PullRefreshControl } from './pull-refresh-control';
@@ -49,7 +49,8 @@ export { darkColors, lightColors, radius, sizes, spacing, typography } from './t
 export * as brandTokens from './brand';
 export { atmosphere, fadeGradient, fieldGradient, glowGradient, rgba } from './atmosphere';
 export { useFieldSurface } from './field-surface';
-export { GlassSurface } from './glass';
+export { GlassGroup, GlassSurface } from './glass';
+export { FeedbackIcon } from './feedback-icon';
 export { NoticeStack, TransientNotice } from './transient-notice';
 export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from './notice-host';
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';

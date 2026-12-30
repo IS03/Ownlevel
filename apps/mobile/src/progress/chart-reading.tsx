@@ -3,6 +3,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppIcon, AppText, PressFeedback, brandTokens, motionDurations, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
+import { useScrubbing } from './chart-scrub';
 
 export type ChartReading = { title: string; value: string; detail: string; note?: string; placeholder?: boolean };
 
@@ -17,6 +18,11 @@ export function ChartReadout({ reading, candidates, testID, accessibilityLabel, 
   const [measured, setMeasured] = useState({ key: sizeKey, height: 0 });
   if (measured.key !== sizeKey) setMeasured({ key: sizeKey, height: 0 });
   const height = measured.key === sizeKey ? measured.height : 0;
+  // A new reading fades in; while a finger runs over the plot it changes in place, or it would never be legible.
+  const scrubbing = useScrubbing();
+  const text = `${reading.title}|${reading.value}|${reading.detail}|${reading.note ?? ''}`;
+  const [faded, setFaded] = useState({ text, turn: 0 });
+  if (faded.text !== text) setFaded({ text, turn: scrubbing ? faded.turn : faded.turn + 1 });
   const fields = (item: ChartReading, measurement = false) => <View style={styles.fields}>
     <AppText numeric muted variant="caption">{item.title}</AppText>
     <AppText numeric variant={item.placeholder ? 'subheadline' : 'title1'}>{item.value}</AppText>
@@ -31,7 +37,7 @@ export function ChartReadout({ reading, candidates, testID, accessibilityLabel, 
         }}>{fields(item, true)}</View>)}
       </View>
       <View testID={testID} accessible accessibilityLiveRegion="polite" accessibilityLabel={accessibilityLabel ?? `${reading.title}, ${reading.value.replace('\n', ', ')}, ${reading.detail}${reading.note ? `, ${reading.note}` : ''}`}>
-        <Animated.View key={fade ? `${reading.title}|${reading.value}|${reading.detail}|${reading.note ?? ''}` : undefined}
+        <Animated.View key={fade ? faded.turn : undefined}
           entering={fade ? FadeIn.duration(motionDurations.fast) : undefined}>{fields(reading)}</Animated.View>
       </View>
     </View>

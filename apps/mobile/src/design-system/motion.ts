@@ -25,6 +25,16 @@ export function useReduceMotion(): boolean {
   return reduced;
 }
 
+/**
+ * True once `on` went from off to on while this component was on screen. What was already so when it appeared, or was only
+ * learnt later (undefined first), is not a change.
+ */
+export function useTurnedOn(on: boolean | undefined): boolean {
+  const [seen, setSeen] = useState({ on, turned: false });
+  if (seen.on !== on) setSeen({ on, turned: seen.on === false && on === true });
+  return seen.turned;
+}
+
 /** Pressed feedback for controls: scale to 95 %, or a fade when Reduce Motion is on. */
 export function pressedStyle(pressed: boolean, reduceMotion: boolean) {
   if (!pressed) return null;

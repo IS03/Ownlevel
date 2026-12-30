@@ -54,6 +54,8 @@ jest.mock('expo-router', () => {
       const focused = useSyncExternalStore(listener => { mockFocusListeners.add(listener); return () => { mockFocusListeners.delete(listener); }; }, () => mockScreenFocused);
       useEffect(() => { if (focused) return callback(); }, [callback, focused]);
     },
+    // #814 · D9: the preview link only adds the long press; here its row renders as is.
+    Link: Object.assign(Container, { Trigger: Container, Preview: () => null }),
     Stack: { Screen: () => null, Toolbar: Object.assign(Container, { Menu: Container, MenuAction }) } };
 });
 jest.mock('./exercise-segmented', () => jest.requireActual('./exercise-segmented.tsx'));
@@ -692,6 +694,15 @@ describe('Ejercicios más claros · un ejercicio', () => {
     expect(within(view.getByTestId('exercise-history-marks')).getByText('20 kg × 12')).toBeTruthy();
     expect(within(view.getByTestId('exercise-history-marks')).getByText('Récord')).toBeTruthy();
     expect(view.getByLabelText('Reps de tu mejor serie en cada sesión, sobre su peso. 17,5 kg: 12. 20 kg: 11, 12.')).toBeTruthy();
+    // #814 · D5: tapping or dragging reads one session with its date; nothing else is asked to the server.
+    const plot = () => view.getByTestId('exercise-history-plot');
+    fireEvent(plot(), 'layout', { nativeEvent: { layout: { width: 300 } } });
+    fireEvent(plot(), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    expect(plot().props.accessibilityLabel).toContain('12 reps, Tu mejor serie, 17,5 kg');
+    expect(view.getByTestId('exercise-history-cursor', { includeHiddenElements: true })).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Quitar selección del gráfico' }));
+    fireEvent.press(plot(), { nativeEvent: { locationX: 299 } });
+    expect(plot().props.accessibilityLabel).toContain('12 reps, Tu mejor serie, 20 kg');
     expect(view.getByLabelText(/^Martes, 17 de noviembre, PULL\. Mejor serie 20 kg × 12\. Series: 12, 12, 12, todas con 20 kg$/)).toBeTruthy();
   });
 });

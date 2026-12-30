@@ -1,5 +1,5 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { AppIcon, GlassPressTarget, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, FeedbackIcon, GlassPressTarget, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useTurnedOn } from '@/design-system';
 import { triggerMetricHaptic } from '@/platform/haptics';
 
 /** Lugar de la estrella en una fila: antes de la flecha, sin mover nada cuando los favoritos llegan después. */
@@ -8,11 +8,12 @@ export const FAVORITE_SLOT = brandTokens.layout.minTouch;
 /** Estrella de favorito: apagada en reposo, champagne al marcar. `favorite` sin definir = no se sabe: no se dibuja. */
 export function FavoriteStar({ name, favorite, disabled = false, onToggle, style }: { name: string; favorite: boolean | undefined; disabled?: boolean; onToggle: () => void; style?: StyleProp<ViewStyle> }) {
   const { colors } = useOwnlevelTheme();
+  const marked = useTurnedOn(favorite);
   if (favorite === undefined) return null;
   // En una fila el lugar ocupa todo el alto; el botón queda redondo y centrado.
   return <View pointerEvents="box-none" style={[styles.slot, style]}><PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={favorite ? `Sacar ${name} de favoritos` : `Marcar ${name} como favorito`}
     accessibilityState={{ selected: favorite, disabled }} disabled={disabled} onPress={onToggle} testID="favorite-star" style={styles.star}>
-    <AppIcon name={favorite ? 'starFilled' : 'star'} size={20} color={favorite ? colors.primary : colors.textMuted} />
+    <FeedbackIcon play={marked} name={favorite ? 'starFilled' : 'star'} size={20} color={favorite ? colors.primary : colors.textMuted} />
   </PressFeedback></View>;
 }
 

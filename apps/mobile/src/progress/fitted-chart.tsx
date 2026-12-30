@@ -5,12 +5,13 @@ import { AppText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/desig
 import { formatValue } from './progress-format';
 import { nutritionValue } from './nutrition-values';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
+import { ChartScrub } from './chart-scrub';
 import { haptics } from '@/platform/haptics';
 import { addDays, daysBetween, shortRange, type DateRange } from './progress-range';
 
 type BarValue = { value: number | null; target?: number | null; partial?: boolean; soft?: boolean };
 export type FittedPoint = DateRange & BarValue & { key: string; text: string; kind?: string; companion?: BarValue };
-/** One full-period plot. Touch chooses the closest real date; VoiceOver steps through the same observations. */
+/** One full-period plot. Touching or dragging chooses the closest real date; VoiceOver steps through the same observations. */
 export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, animateBars = true, maxBarWidth = spacing.xl, selectedDate, alignExtrema = false }: {
   points: FittedPoint[]; range: DateRange; mode: 'bars' | 'dots'; selectedKey: string | null; onSelect: (key: string) => void;
   /** Linked plots select exact calendar dates, even where one of the series has a gap. */
@@ -47,16 +48,14 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
     points.forEach((p, i) => { if (Math.abs(x(p.start, p.end) - at) < Math.abs(x(points[nearest].start, points[nearest].end) - at)) nearest = i; });
     return nearest;
   };
-  const pickAt = (at: number, toggle = true) => {
-    if (!Number.isFinite(at)) return;
-    if (linked) {
-      const ratio = widthForDates ? Math.max(0, Math.min(1, (at - padX) / widthForDates)) : 0;
-      pick(addDays(range.start, Math.round(ratio * daySpan)), toggle);
-    } else {
-      const point = points[nearestAt(at)];
-      if (point) pick(point.key, toggle);
-    }
+  /** The date under a horizontal position (linked plots) or the point nearest to it. */
+  const keyAt = (at: number) => {
+    if (!Number.isFinite(at)) return null;
+    if (!linked) return points[nearestAt(at)]?.key ?? null;
+    const ratio = widthForDates ? Math.max(0, Math.min(1, (at - padX) / widthForDates)) : 0;
+    return addDays(range.start, Math.round(ratio * daySpan));
   };
+  const pickAt = (at: number, toggle = true) => { const key = keyAt(at); if (key !== null) pick(key, toggle); };
   const step = (delta: number) => {
     if (linked && selected < 0 && selectedDate) {
       const point = delta > 0 ? points.find(p => p.start > selectedDate) : [...points].reverse().find(p => p.end < selectedDate);
@@ -84,6 +83,7 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const hasScale = values.length > 0 && Number.isFinite(low) && Number.isFinite(high);
   return <View testID={testID} style={styles.wrap} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     {(showScale || (showExtrema && !paintExtrema)) && hasScale ?<AppText numeric muted variant="caption">Escala · {number(low)} – {number(high)}</AppText>:null}
+    <ChartScrub scrubID={`${testID}-scrub`} selected={linked ? selectedDate : selectedKey} keyAt={keyAt} onSelect={onSelect} enabled={points.length > 0}>
     <Pressable testID={`${testID}-plot`} accessibilityRole="adjustable" accessibilityLabel={`${label ? `${label}. ` : ''}${inspected?.text ?? (selectedDate ? `${dated(selectedDate)}, sin dato en esta fecha.` : 'Gráfico del período completo. Deslizá hacia arriba o abajo para recorrer los datos.')}`}
       accessibilityActions={[{name:'increment',label:'Dato siguiente'},{name:'decrement',label:'Dato anterior'}]}
       onAccessibilityAction={event => step(event.nativeEvent.actionName === 'decrement' ? -1 : 1)}
@@ -125,6 +125,7 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
         {number(value)}
       </AppText>) : null}
     </Pressable>
+    </ChartScrub>
     <View style={styles.axis}>{paired
       ? ['Inicio', 'Fin'].map(tick => <AppText key={tick} muted variant="caption">{tick}</AppText>)
       : [...new Set(ticks)].map(d => <AppText key={d} muted numeric variant="caption" style={styles.tick}>{dated(d)}</AppText>)}</View>

@@ -1,9 +1,10 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { AccessibilityInfo, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 
 import { palette } from './brand';
 import { useOwnlevelTheme } from './theme';
+import { spacing } from './tokens';
 
 /** Liquid Glass (iOS 26+) is used only when the API exists at runtime (some iOS 26 betas lack it). */
 function liquidGlassSupported(): boolean {
@@ -50,4 +51,15 @@ export function GlassSurface({ children, style, testID, tint, visible = true, in
       {children}
     </View>
   );
+}
+
+/**
+ * Neighbouring glass controls of one action share a container (iOS 26): they sample the same background and blend as one when
+ * they touch. The spacing stays under the gap between them, so at rest each keeps its own shape; the native effect is only
+ * created when a spacing is given. Elsewhere, and with Reduce Transparency, a plain view with the same layout. Controls only.
+ */
+export function GlassGroup({ children, style, testID }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; testID?: string }>) {
+  const reduceTransparency = useReduceTransparency();
+  if (liquidGlassSupported() && !reduceTransparency) return <GlassContainer spacing={spacing.xs} style={style} testID={testID}>{children}</GlassContainer>;
+  return <View style={style} testID={testID}>{children}</View>;
 }

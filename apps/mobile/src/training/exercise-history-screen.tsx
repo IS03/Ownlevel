@@ -6,7 +6,11 @@ import { useMobileApi } from '@/api';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
 import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { SessionPreviewLink } from './session-preview';
 import { isTimeMode } from '@/api/weight-modes';
+import { haptics } from '@/platform/haptics';
+import { ChartReadout, type ChartReading } from '@/progress/chart-reading';
+import { ChartScrub } from '@/progress/chart-scrub';
 import { exerciseSetLabel } from './exercise-detail-model';
 import { GroupChip } from './group-chip';
 import { HistoryScroll, ReadStateScreen, StaleNotice } from './history-components';
@@ -63,6 +67,7 @@ const CHART_H = 150, TOP = 18, BOTTOM = 34, DOT = 3.5;
 function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistorySession[]; unit: string; timed: boolean }) {
   const { colors } = useOwnlevelTheme();
   const [width, setWidth] = useState(0);
+  const [selected, setSelected] = useState<string | null>(null);
   const { points, bands } = repsOverWeights(sessions);
   const reps = points.map(point => point.reps).filter((value): value is number => value !== null);
   if (points.length < 2 || reps.length < 2) return null;
@@ -70,10 +75,29 @@ function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistor
   const x = (index: number) => slot * index + slot / 2, y = (value: number) => TOP + (1 - (value - min) / (max - min)) * (CHART_H - TOP - BOTTOM);
   const weightText = (weight: number | null) => weight === null ? 'sin peso' : `${number(weight)} ${unit}`;
   const spoken = timed ? `Segundos de tu mejor serie en cada sesión: ${points.map(point => point.reps === null ? 'sin dato' : number(point.reps)).join(', ')}.` : `Reps de tu mejor serie en cada sesión, sobre su peso. ${bands.map(band => `${weightText(band.weight)}: ${points.slice(band.start, band.end + 1).map(point => point.reps === null ? 'sin dato' : number(point.reps)).join(', ')}`).join('. ')}.`;
-  return <View style={styles.chart} accessible accessibilityRole="image" accessibilityLabel={spoken} testID="exercise-history-reps">
-    <AppText muted variant="footnote">{timed ? 'Segundos' : 'Reps'} de tu mejor serie</AppText>
-    <View style={{ height: CHART_H }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
-      {width ? <Svg width={width} height={CHART_H}>
+  const index = points.findIndex(point => point.sessionId === selected);
+  const reading = (point: typeof points[number]): ChartReading => ({
+    title: shortDate(point.date),
+    value: point.reps === null ? 'Sin dato' : `${number(point.reps)} ${timed ? 's' : point.reps === 1 ? 'rep' : 'reps'}`,
+    detail: timed ? 'Tu mejor serie de esa sesión' : `Tu mejor serie, ${weightText(point.weight)}`,
+  });
+  const overview: ChartReading = { title: `${timed ? 'Segundos' : 'Reps'} de tu mejor serie`, value: 'Tocá o deslizá', detail: 'Cada punto es una sesión.', placeholder: true };
+  const keyAt = (at: number) => slot ? points[Math.max(0, Math.min(points.length - 1, Math.floor(at / slot)))]!.sessionId : null;
+  const toggle = (key: string | null) => { if (key === null) return; haptics.selection(); setSelected(current => current === key ? null : key); };
+  const step = (delta: number) => {
+    const next = index < 0 ? (delta > 0 ? 0 : points.length - 1) : Math.max(0, Math.min(points.length - 1, index + delta));
+    if (next !== index) toggle(points[next]!.sessionId);
+  };
+  return <View style={styles.chart} testID="exercise-history-reps">
+    <ChartReadout testID="exercise-history-reading" reading={index >= 0 ? reading(points[index]!) : overview} candidates={[overview, ...points.map(reading)]}
+      clearPresentation="inline" onClear={index >= 0 ? () => setSelected(null) : undefined} />
+    <ChartScrub scrubID="exercise-history-scrub" selected={selected} keyAt={keyAt} onSelect={setSelected}>
+    <Pressable testID="exercise-history-plot" accessibilityRole="adjustable" accessibilityLabel={index >= 0 ? Object.values(reading(points[index]!)).join(', ') : spoken}
+      accessibilityActions={[{ name: 'increment', label: 'Sesión siguiente' }, { name: 'decrement', label: 'Sesión anterior' }]}
+      onAccessibilityAction={event => step(event.nativeEvent.actionName === 'decrement' ? -1 : 1)}
+      onPress={event => toggle(keyAt(event.nativeEvent.locationX))} style={{ height: CHART_H }} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
+      {width ? <Svg width={width} height={CHART_H} pointerEvents="none">
+        {index >= 0 ? <Line testID="exercise-history-cursor" x1={x(index)} x2={x(index)} y1={0} y2={CHART_H - BOTTOM + 14} stroke={colors.textMuted} strokeWidth={1} /> : null}
         {bands.map((band, index) => {
           const last = index === bands.length - 1, left = slot * band.start + 1, w = slot * (band.end - band.start + 1) - 2;
           return <G key={band.start}>
@@ -91,7 +115,8 @@ function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistor
         {points.map((point, index) => point.reps !== null && (index === points.length - 1 || bands.some(band => band.start === index))
           ? <SvgText key={`t${point.sessionId}`} x={x(index)} y={y(point.reps) - 8} fontSize={11} textAnchor="middle" fill={colors.text}>{number(point.reps)}</SvgText> : null)}
       </Svg> : null}
-    </View>
+    </Pressable>
+    </ChartScrub>
     <View style={styles.axis}><AppText muted numeric variant="caption">{shortDate(points[0]!.date)}</AppText><AppText muted numeric variant="caption">{shortDate(points.at(-1)!.date)}</AppText></View>
   </View>;
 }
@@ -159,8 +184,9 @@ function ExerciseHistoryContent({ exerciseId, routineId, options, overallBest, n
     <AppText muted variant="caption" style={[styles.kicker, styles.section]} accessibilityRole="header">Sesiones</AppText>
     {sessions.length === 0 ? <EmptyState title={routineId ? `Todavía no lo hiciste en ${selectedName}` : 'Todavía no lo hiciste'} description="Las sesiones terminadas aparecen acá."
       action={routineId ? <LinkRow label="Ver todas" onPress={() => onRoutineChange(null)} /> : undefined} />
-      : <View>{sessions.map((session, index) => <SessionLine key={session.sessionId} session={session} label={markText(session.mark)} unit={unit} first={index === 0}
-        onPress={() => router.push(`/(tabs)/train/history/${session.sessionId}`)} />)}</View>}
+      : <View>{sessions.map((session, index) => <SessionPreviewLink key={session.sessionId} client={client} sessionId={session.sessionId} href={`/(tabs)/train/history/${session.sessionId}`}>
+        <SessionLine session={session} label={markText(session.mark)} unit={unit} first={index === 0}
+          onPress={() => router.push(`/(tabs)/train/history/${session.sessionId}`)} /></SessionPreviewLink>)}</View>}
     {hasMore && limit < 100 ? <LinkRow kind="disclosure" label={state.refreshing ? 'Cargando…' : 'Ver más'} disabled={state.refreshing}
       onPress={() => setLimit(current => Math.min(current + 20, 100))} /> : null}
   </HistoryScroll></ScrollHeaderScreen></>;
