@@ -1,9 +1,10 @@
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type NativeScrollEvent, type ScrollViewProps, type ViewProps } from 'react-native';
+import { StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type ScrollViewProps, type ViewProps } from 'react-native';
 import { Gesture, GestureDetector, type NativeGesture } from 'react-native-gesture-handler';
-import Animated, { makeMutable, measure, runOnJS, scrollTo, useAnimatedProps, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useFrameCallback,
+import Animated, { ReduceMotion, interpolate, makeMutable, measure, runOnJS, scrollTo, useAnimatedProps, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useFrameCallback,
   useSharedValue, withSpring, withTiming, type AnimatedRef, type SharedValue } from 'react-native-reanimated';
-import { AppText, radius, sizes, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, brandTokens, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { useReduceTransparency } from '@/design-system/glass';
 import { haptics } from '@/platform/haptics';
 
 export const DRAG_DELAY = 400;
@@ -145,13 +146,23 @@ export function NativeReorderList({ ids, children, onLift, onDrop, onCancel }: {
   // coverage. Yoga lays out visible rows even before any drag measurements.
   return <ListContext.Provider value={value}><View>{layoutIds.map(id => byId.get(id))}</View></ListContext.Provider>;
 }
-export function NativeReorderItem({ id, children, gap = spacing.sm }: { id: string; children: ReactNode; gap?: number }) {
+/**
+ * `floating`: held, the row rises on its own surface, wider than the row so its text keeps an inner margin. For rows without a fill
+ * of their own; the others keep the one they paint. `separator`: the hairline under the row, which fades while it is held.
+ */
+export function NativeReorderItem({ id, children, gap = spacing.sm, floating = false, separator = false }: { id: string; children: ReactNode; gap?: number; floating?: boolean; separator?: boolean }) {
   const list = useContext(ListContext);
   if (!list) throw new Error('NativeReorderItem requires a list');
-  return <ReorderItem list={list} id={id} gap={gap}>{children}</ReorderItem>;
+  return <ReorderItem list={list} id={id} gap={gap} floating={floating} separator={separator}>{children}</ReorderItem>;
 }
-function ReorderItem({ list, id, gap, children }: { list: DragList; id: string; gap: number; children: ReactNode }) {
-  const scale = useSharedValue(1), offset = useSharedValue(0);
+function ReorderItem({ list, id, gap, floating, separator, children }: { list: DragList; id: string; gap: number; floating: boolean; separator: boolean; children: ReactNode }) {
+  const reduceMotion = useReduceMotion();
+  const scale = useSharedValue(1), offset = useSharedValue(0), raised = useSharedValue(0);
+  // A fade, so it stays with Reduce Motion; the scale does not.
+  useAnimatedReaction(() => list.active.value === id, (held, before) => {
+    if (held !== (before ?? false)) raised.set(withTiming(held ? 1 : 0, { duration: brandTokens.motion.duration.fast, reduceMotion: ReduceMotion.Never }));
+  });
+
   useAnimatedReaction(() => {
     const lifted = list.active.value === id;
     const translation = (lifted ? list.top.value : itemTop(list.order.value, list.heights.value, id)) - itemTop(list.base.value, list.heights.value, id);
@@ -164,19 +175,59 @@ function ReorderItem({ list, id, gap, children }: { list: DragList; id: string; 
     const lifted = list.active.value === id;
     // The held card follows the finger directly; the reaction moves the rest.
     const translateY = lifted ? list.top.value - itemTop(list.base.value, list.heights.value, id) : offset.value;
-    return { transform: [{ translateY }, { scale: scale.value }],
-      zIndex: lifted ? 20 : 0, elevation: lifted ? 8 : 0, shadowOpacity: lifted ? 0.16 : 0,
+    return { transform: [{ translateY }, { scale: reduceMotion ? 1 : scale.value }],
+      // Still above its neighbours while it settles into its place.
+      zIndex: lifted ? 20 : raised.value > 0 ? 10 : 0, elevation: lifted && !floating ? 8 : 0, shadowOpacity: lifted && !floating ? 0.16 : 0,
       opacity: scale.value < 1 ? 0.94 : 1 };
   });
   const value = useMemo(() => ({ list, id, scale }), [list, id, scale]);
   return <ItemContext.Provider value={value}><Animated.View testID={`drag-item-${id}`} style={[styles.item, { paddingBottom: gap }, style]}
     onLayout={event => recordItemHeight(list.heights, id, event.nativeEvent.layout.height)}>
+    {floating ? <FloatingSurface id={id} gap={gap} raised={raised} /> : null}
     {children}
+    {separator ? <RowSeparator raised={raised} /> : null}
   </Animated.View></ItemContext.Provider>;
+}
+/** What holds the lifted row: rounded, nearly opaque (opaque with Reduce Transparency) and with one light shadow. Not glass: it is a row. */
+function FloatingSurface({ id, gap, raised }: { id: string; gap: number; raised: SharedValue<number> }) {
+  const { colors } = useOwnlevelTheme(), reduceTransparency = useReduceTransparency();
+  const shown = useAnimatedStyle(() => ({ opacity: raised.value }));
+  return <Animated.View pointerEvents="none" testID={`drag-surface-${id}`} style={[styles.floating, { bottom: gap, borderColor: colors.border }, shown]}>
+    <View style={[StyleSheet.absoluteFill, styles.floatingFill, { backgroundColor: colors.surface, opacity: reduceTransparency ? 1 : 0.94 }]} />
+  </Animated.View>;
+}
+function RowSeparator({ raised }: { raised: SharedValue<number> }) {
+  const { colors } = useOwnlevelTheme();
+  const shown = useAnimatedStyle(() => ({ opacity: 1 - raised.value }));
+  return <Animated.View pointerEvents="none" style={[styles.separator, { backgroundColor: colors.border }, shown]} />;
 }
 type Swipe = { x: SharedValue<number>; width: SharedValue<number>; disabled: boolean; settled: (open: boolean) => void };
 const SwipeContext = createContext<Swipe | null>(null);
 export type SwipeAction = { label: string; onPress: () => void; destructive?: boolean; disabled?: boolean };
+/**
+ * The destructive action is only the bin; the others need their words. Every one keeps a gap before it, so none touches the row.
+ * `strip`: what stays of the open row, which with the screen margin leaves a full touch target to close it.
+ */
+const ACTION_WIDTH = { destructive: 52, plain: 84, letter: 7, strip: sizes.touchTarget - spacing.lg } as const, ACTION_GAP = spacing.sm;
+/** Letters of the longer line once a label is split in at most two, always between words. */
+const lineLetters = (label: string) => {
+  const words = label.split(' ');
+  return Math.min(...words.map((_, cut) => Math.max(words.slice(0, cut + 1).join(' ').length, words.slice(cut + 1).join(' ').length)));
+};
+/**
+ * How the actions share the row. Their text follows Dynamic Type as far as they all fit: every button holds its words whole and
+ * none leaves the row. `textScale` is the size they can reach. The narrowest iPhone (320 pt, a 288 pt row) fits three at the base size.
+ */
+export function swipeActionLayout(actions: readonly SwipeAction[], rowWidth: number, fontScale: number): { textScale: number; widths: number[]; total: number } {
+  const layout = (textScale: number) => {
+    const widths = actions.map(action => action.destructive ? ACTION_WIDTH.destructive
+      : Math.max(ACTION_WIDTH.plain, Math.ceil(2 * spacing.xs + ACTION_WIDTH.letter * textScale * lineLetters(action.label))));
+    return { textScale, widths, total: widths.reduce((sum, item) => sum + item + ACTION_GAP, 0) };
+  };
+  let result = layout(Math.max(1, fontScale));
+  while (result.textScale > 1 && result.total > rowWidth - ACTION_WIDTH.strip) result = layout(Math.max(1, result.textScale - 0.05));
+  return result;
+}
 // One open row at a time across the app: opening another closes the previous one,
 // and scrolling past a small threshold closes it (see `closeSwipeOnScroll`).
 let openSwipeClose: (() => void) | null = null;
@@ -200,9 +251,9 @@ export function swipeSettlesOpen(start: number, x: number, velocityX: number): b
   if (start < 0) return !(x > start + 24 || velocityX > 250);
   return x < -42 || (velocityX < -500 && x < -8);
 }
-export function NativeSwipeActions({ actions, disabled, children, label, backgroundColor }: { actions: SwipeAction[]; disabled: boolean; children: ReactNode; label: string; backgroundColor?: string }) {
-  const { colors } = useOwnlevelTheme();
-  const x = useSharedValue(0), width = actions.length * 76;
+export function NativeSwipeActions({ actions, disabled, children, label }: { actions: SwipeAction[]; disabled: boolean; children: ReactNode; label: string }) {
+  const screen = useWindowDimensions(), [rowWidth, setRowWidth] = useState<number | null>(null);
+  const x = useSharedValue(0), { textScale, widths, total: width } = swipeActionLayout(actions, rowWidth ?? screen.width - 2 * spacing.lg, screen.fontScale);
   const actionWidth = useSharedValue(width);
   const [open, setOpen] = useState(false);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -225,22 +276,35 @@ export function NativeSwipeActions({ actions, disabled, children, label, backgro
       .onEnd(event => { const stay = swipeSettlesOpen(closeStart.value, x.value, event.velocityX); x.set(withSpring(stay ? -actionWidth.value : 0, spring)); runOnJS(settled)(stay); }),
     Gesture.Tap().maxDistance(10).onEnd((_event, success) => { if (success) { x.set(withSpring(0, spring)); runOnJS(settled)(false); } }),
   ), [actionWidth, closeStart, settled, x]);
-  return <SwipeContext.Provider value={value}><View style={styles.swipe}>
+  return <SwipeContext.Provider value={value}><View testID={`swipe-row-${label}`} onLayout={event => setRowWidth(event.nativeEvent.layout.width)}>
     <View style={styles.actions} accessibilityElementsHidden={!open || disabled} importantForAccessibility={open && !disabled ? 'auto' : 'no-hide-descendants'}>
-      {actions.map(action => <Pressable key={action.label} testID={`swipe-${label}-${action.label}`} accessibilityRole="button"
-        accessibilityLabel={`${action.label} · ${label}`} disabled={disabled || action.disabled || !open}
-        onPress={() => { settled(false); x.set(withSpring(0, spring)); action.onPress(); }}
-        style={[styles.action, { backgroundColor: action.destructive ? colors.danger : colors.brandSubtle, opacity: action.disabled ? 0.4 : 1 }]}>
-        <AppText variant="caption" style={{ color: action.destructive ? colors.surface : colors.primary, textAlign: 'center' }}>{action.label}</AppText>
-      </Pressable>)}
+      {actions.map((action, index) => <SwipeActionButton key={action.label} action={action} row={label} x={x} width={widths[index]!} textScale={textScale}
+        before={widths.slice(index + 1).reduce((total, item) => total + item + ACTION_GAP, 0)} disabled={disabled || action.disabled || !open}
+        onPress={() => { settled(false); x.set(withSpring(0, spring)); action.onPress(); }} />)}
     </View>
-    <Animated.View style={[{ backgroundColor: backgroundColor ?? colors.surface }, style]}>
+    <Animated.View style={style}>
       {children}
       {/* Open, the whole row answers: its handle may have slid out of view. A short move right or a tap closes it. */}
       {open && !disabled ? <GestureDetector gesture={closer}><Animated.View style={StyleSheet.absoluteFill} testID={`swipe-close-${label}`}
         accessible accessibilityRole="button" accessibilityLabel={`Cerrar acciones · ${label}`} onAccessibilityTap={close} /></GestureDetector> : null}
     </Animated.View>
   </View></SwipeContext.Provider>;
+}
+/** Each action appears as the row uncovers its own place: `before` is what has to be uncovered first. */
+function SwipeActionButton({ action, before, disabled, onPress, row, textScale, width, x }: { action: SwipeAction; before: number; disabled: boolean; onPress: () => void; row: string; textScale: number; width: number; x: SharedValue<number> }) {
+  const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion();
+  const appear = useAnimatedStyle(() => {
+    const shown = interpolate(-x.value, [before + ACTION_GAP, before + ACTION_GAP + width], [0, 1], 'clamp');
+    return { opacity: shown, transform: [{ scale: reduceMotion ? 1 : 0.7 + 0.3 * shown }] };
+  });
+  return <Animated.View style={[{ width, marginLeft: ACTION_GAP }, appear]}>
+    <PressFeedback variant="control" radius={radius.button} testID={`swipe-${row}-${action.label}`} accessibilityRole="button" accessibilityLabel={`${action.label} · ${row}`}
+      disabled={disabled} accessibilityState={{ disabled }} onPress={onPress}
+      style={[styles.action, { backgroundColor: action.destructive ? colors.dangerSoft : colors.surfaceRaised }, action.disabled && styles.unavailable]}>
+      {action.destructive ? <AppIcon name="trash" color={colors.danger} size={20} />
+        : <AppText variant="caption" maxFontSizeMultiplier={textScale} numberOfLines={2} style={styles.actionText}>{action.label}</AppText>}
+    </PressFeedback>
+  </Animated.View>;
 }
 export function NativeDragHandle({ disabled, onTap, holdDelay = DRAG_DELAY, children, testID, ...props }: ViewProps & { disabled: boolean; onTap?: () => void; holdDelay?: number }) {
   const item = useContext(ItemContext), swipe = useContext(SwipeContext);
@@ -319,6 +383,12 @@ export function DragScrollView({ children, onScroll, onContentSizeChange, scroll
 }
 const styles = StyleSheet.create({
   item: { shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
-  swipe: { overflow: 'hidden', borderRadius: radius.md }, actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row' },
-  action: { width: 76, minHeight: sizes.touchTarget, paddingHorizontal: spacing.xs, justifyContent: 'center', alignItems: 'center' },
+  // Not clipped: the row slides to the edge of the screen instead of being cut at the margin.
+  actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
+  action: { minHeight: sizes.touchTarget, borderRadius: radius.button, paddingHorizontal: spacing.xs, justifyContent: 'center', alignItems: 'center' },
+  actionText: { textAlign: 'center' }, unavailable: { opacity: 0.4 },
+  floating: { position: 'absolute', top: 0, left: -spacing.sm, right: -spacing.sm, borderRadius: radius.inner, borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  floatingFill: { borderRadius: radius.inner },
+  separator: { position: 'absolute', left: 0, right: 0, bottom: 0, height: StyleSheet.hairlineWidth },
 });

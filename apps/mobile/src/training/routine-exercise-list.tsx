@@ -26,7 +26,7 @@ export function RoutineExerciseList({ items, disabled, onOpen, onRemove, onCommi
       {items.map((item, index) => {
         const id = item.routineExerciseId, identity = exerciseIdentity(item.exercise);
         return <NativeReorderItem key={id} id={id} gap={0}>
-          <NativeSwipeActions backgroundColor={colors.background} label={item.exercise.name} disabled={disabled || dragging}
+          <NativeSwipeActions label={item.exercise.name} disabled={disabled || dragging}
             actions={[{ label: 'Quitar', destructive: true, onPress: () => onRemove(id) }]}>
             <NativeDragHandle testID={`exercise-row-${id}`} disabled={disabled} onTap={() => onOpen(id)} accessibilityRole="button"
               accessibilityLabel={`Editar ${item.exercise.name}`} accessibilityHint="Tocá para editar. Mantené apretado y arrastrá para mover."

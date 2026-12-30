@@ -1,8 +1,12 @@
 import { act, render } from '@testing-library/react-native';
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { AccessibilityInfo, Text, View } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import { advanceSessionHeader, INITIAL_SESSION_HEADER, SessionScrollHeader, settleSectionTitle } from './session-scroll-header';
+
+let mockFontScale = 1;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFontScale }) }));
+afterEach(() => { mockFontScale = 1; });
 
 describe('session scroll header', () => {
   it('hides on descent, returns after a small accumulated ascent anywhere, then hides on descent', () => {
@@ -34,6 +38,22 @@ describe('session scroll header', () => {
     expect(view.getByRole('progressbar').props.accessibilityValue).toEqual({ min: 0, max: 24, now: 3 });
     view.rerender(wrap(true, true)); await act(async () => {});
     expect(view.getByLabelText('Finalizar entrenamiento')).toBeVisible(); expect(view.getByText('11 min · 3/24 series')).toBeVisible();
+  });
+  it('at the largest sizes going back keeps its arrow and its name, so finishing never leaves the screen', async () => {
+    const header = <OwnlevelThemeProvider><SessionScrollHeader title="PUSH" clock={<Text>11 min</Text>} compact={false} controls pinned={false} disabled={false} top={47} completed={3} total={24} onBack={jest.fn()} onCancel={jest.fn()} onFinish={jest.fn()} onHeight={jest.fn()} /></OwnlevelThemeProvider>;
+    mockFontScale = 1.35; const view = render(header); await act(async () => {});
+    expect(view.getByText('Entrenar')).toBeVisible(); view.unmount();
+    mockFontScale = 3.12; const largest = render(header); await act(async () => {});
+    expect(largest.queryByText('Entrenar')).toBeNull(); expect(largest.getByLabelText('Volver a Entrenar')).toBeVisible();
+    expect(largest.getByText('Finalizar')).toBeVisible();
+  });
+  it('with large text the title gives way to the controls and the time stays, on its own line', async () => {
+    mockFontScale = 2;
+    const header = (controls: boolean) => <OwnlevelThemeProvider><SessionScrollHeader title="PUSH" clock={<Text>11 min</Text>} compact controls={controls} pinned={false} disabled={false} top={47} completed={3} total={24} onBack={jest.fn()} onCancel={jest.fn()} onFinish={jest.fn()} onHeight={jest.fn()} /></OwnlevelThemeProvider>;
+    const view = render(header(false)); await act(async () => {});
+    expect(view.getByText('PUSH')).toBeVisible(); expect(view.getByText('11 min')).toBeVisible();
+    view.rerender(header(true)); await act(async () => {});
+    expect(view.queryByText('PUSH')).toBeNull(); expect(view.getByLabelText('Finalizar entrenamiento')).toBeVisible(); expect(view.getByText('11 min')).toBeVisible();
   });
   it('keeps controls fixed without a slide/scale when Reduce Motion is enabled', async () => {
     const reduce = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);

@@ -11,7 +11,7 @@ import TrainLayout from '../../app/(tabs)/train/_layout';
 import type { MobileApiClient } from '@/api/client';
 import type { SessionDetailDto } from '@/api/active-session';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
-import { AppIcon, GlassSurface, OwnlevelThemeProvider, spacing } from '@/design-system';
+import { AppIcon, GlassSurface, OwnlevelThemeProvider, lightColors, spacing } from '@/design-system';
 import { ActiveSessionController, type ActiveSessionApi } from './active-session-controller';
 import { SessionDraftRepository } from './active-session-storage';
 import { PostWorkoutScreen } from './post-workout-screen';
@@ -22,6 +22,7 @@ import { DRAG_DELAY, LIFT_SCALE, PRESS_SCALE } from './session-native-interactio
 import { exercisePayload } from './active-session-model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadSteps, loadStepsKey } from './load-step-storage';
+import { setNumberScale } from './active-session-exercise-card';
 import { TrainingFeelingsJournal } from '@/api/training-feelings';
 import type { FeelingsInput, FeelingsPort } from '../../../../src/lib/mobile-api/training-feelings-journal';
 import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-feelings-contract';
@@ -199,7 +200,7 @@ describe('native active session screen', () => {
     expect(view.getByRole('button', { name: 'Sumar 2,5 kg a peso de serie 1' })).toBeTruthy();
     controller.dispose(); loadSteps.forget(); await AsyncStorage.clear();
   });
-  it.each([['Tiempo (segundos)', 'Sumar 5 s a segundos de serie 1'], ['Peso corporal', 'Sumar 2,5 kg a peso de serie 1'], ['Lingotes (no kg)', 'Sumar 2,5 placas a peso de serie 1']])('with «%s» a step chosen in kilos no longer applies', async (weightModeSnapshot, plus) => {
+  it.each([['Tiempo (segundos)', 'Sumar 5 s a segundos de serie 1'], ['Peso corporal', 'Sumar 2,5 kg a peso de serie 1'], ['Lingotes (no kg)', 'Sumar 2,5 placas a placas de serie 1']])('with «%s» a step chosen in kilos no longer applies', async (weightModeSnapshot, plus) => {
     loadSteps.forget(); await AsyncStorage.setItem(loadStepsKey('owner'), JSON.stringify({ [EXERCISE_ID]: { step: 1, unit: 'kg' } }));
     const detail = testDetail(); detail.exercises[0] = { ...detail.exercises[0], weightModeSnapshot };
     const { controller, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
@@ -234,7 +235,7 @@ describe('native active session screen', () => {
       expect(trophies(view).map(item => item.props.testID)).toEqual([first]);
       expect(view.getByRole('checkbox', { name: 'Serie 1, completada, récord por ahora. Antes, 37,5 kilos por 8.' })).toBeTruthy();
       expect(view.queryByText('Antes: 37,5 kg × 8', { includeHiddenElements: true })).toBeNull();
-      expect(StyleSheet.flatten(trophies(view)[0].props.style)).toMatchObject({ minHeight: 48, width: 44 });
+      expect(StyleSheet.flatten(trophies(view)[0].props.style)).toMatchObject({ minHeight: 44, width: 44 });
       fireEvent.press(trophies(view)[0]);
       expect(view.getByText('Antes: 37,5 kg × 8', { includeHiddenElements: true })).toBeTruthy();
       await tap(view, 'Serie 2 completada'); // Heavier: one trophy, on that set, and nothing opens by itself.
@@ -376,19 +377,21 @@ describe('native active session screen', () => {
     }
     controller.dispose();
   });
-  it('tells a finished exercise from a pending one, draws inputs on the background without a RIR control', async () => {
+  it('tells a finished exercise from a pending one, draws a pending set as a field and a done one as numbers, without a RIR control', async () => {
     const { controller, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
     await waitFor(() => expect(view.getByLabelText('Peso serie 1 de PRESS')).toBeTruthy());
     expect(view.getByTestId(`exercise-progress-${EXERCISE_ID}`)).toBeTruthy();
     expect(view.queryByTestId(`exercise-progress-done-${EXERCISE_ID}`)).toBeNull();
     expect(StyleSheet.flatten(view.getByTestId(`exercise-progress-${EXERCISE_ID}`).props.style).backgroundColor).toBeUndefined();
     const input = StyleSheet.flatten(view.getByLabelText('Peso serie 1 de PRESS').props.style);
-    expect(input.backgroundColor).toBeUndefined(); expect(input.borderWidth).toBe(1);
+    // A pending set is a field to fill in; a finished one is only its numbers.
+    expect(input.backgroundColor).toBe(lightColors.field); expect(input.borderWidth).toBe(1);
     expect(view.queryByLabelText(/RIR objetivo/)).toBeNull();
     expect(view.getByTestId('set-check-open')).toBeTruthy();
     fireEvent(view.getByRole('checkbox', { name: 'Serie 1 completada' }), 'accessibilityTap');
     await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(view.getByTestId('set-check-done')).toBeTruthy();
+    expect(StyleSheet.flatten(view.getByLabelText('Peso serie 1 de PRESS').props.style).backgroundColor).toBe('transparent');
     expect(view.getByTestId(`exercise-progress-done-${EXERCISE_ID}`)).toBeTruthy();
     controller.dispose();
   });
@@ -657,6 +660,20 @@ describe('native active session screen', () => {
     expect(StyleSheet.flatten(view.getByLabelText('Mover serie 1').props.style).minHeight).toBeGreaterThanOrEqual(44);
     controller.dispose();
   });
+  it.each([['Total con barra', 'KG'], ['Lingotes (no kg)', 'PLACAS'], ['Tiempo (segundos)', 'SEG']])('with «%s» the load column says %s', async (weightModeSnapshot, column) => {
+    const detail = testDetail(); detail.exercises[0] = { ...detail.exercises[0], weightModeSnapshot };
+    const { controller, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
+    expect(within(view.getByTestId('series-column-header', { includeHiddenElements: true })).getByText(column, { includeHiddenElements: true })).toBeTruthy();
+    controller.dispose();
+  });
+  it('marks only the first pending set as the one to do now', async () => {
+    const detail = testDetail(); const first = detail.exercises[0].payload.sets[0];
+    detail.exercises[0].payload.sets = [{ ...first, isCompleted: true }, { ...first, setNumber: 2 }, { ...first, setNumber: 3 }];
+    const { controller, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
+    const fills = controller.getExercise(EXERCISE_ID)!.draft.sets.map(set => StyleSheet.flatten(view.getByTestId(`session-set-${set.localId}`).props.style).backgroundColor);
+    expect(fills).toEqual([undefined, lightColors.brandSubtle, undefined]);
+    controller.dispose();
+  });
   it('reopens the last next-time adjustment without coupling it to today’s result', async () => {
     const detail = testDetail(); detail.exercises[0].routineExerciseId = SECOND_ID;
     const { controller, api, Screen } = fixture(detail); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
@@ -720,6 +737,16 @@ describe('native active session screen', () => {
     expect(api.finish).not.toHaveBeenCalled(); expect(api.add).not.toHaveBeenCalled();
     controller.dispose();
   });
+  it('never lets the text of a load outgrow its field, where iOS would cut its last digits', async () => {
+    const { controller, Screen } = fixture(testDetail()); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
+    // The test screen is 750 pt wide: the cap is there, far from the size in use.
+    expect(view.getByLabelText('Peso serie 1 de PRESS').props.maxFontSizeMultiplier).toBeCloseTo(setNumberScale(750, false));
+    expect(view.getByLabelText('Reps serie 1 de PRESS').props.maxFontSizeMultiplier).toBeCloseTo(setNumberScale(750, false));
+    // «102,25» is 57 pt wide at the base size; a field on a 320 pt phone has 74 pt inside.
+    expect(57 * setNumberScale(320, false)).toBeLessThanOrEqual(74); expect(setNumberScale(320, false)).toBeGreaterThan(1.25);
+    expect(setNumberScale(393, false)).toBeGreaterThan(1.9); expect(setNumberScale(320, true)).toBe(1);
+    controller.dispose();
+  });
   it('drags complete series directly, renumbers once, then swipes reset/delete with a minimum of one', async () => {
     const detail = testDetail(); const first = detail.exercises[0].payload.sets[0];
     detail.exercises[0].payload.sets = [first, { ...first, setNumber: 2, actualWeightKg: 17.5, actualReps: 10, targetRir: 1, notes: 'second' }];
@@ -737,7 +764,13 @@ describe('native active session screen', () => {
     const swipe = (row: string) => act(() => fireGestureHandler(getByGestureTestId(`swipe-set-handle-${row}`), [
       { state: State.BEGAN }, { state: State.ACTIVE, translationX: 0 }, { state: State.ACTIVE, translationX: -120 }, { state: State.END, translationX: -120 },
     ]));
-    swipe(ids[1]); fireEvent.press(view.getByLabelText('Resetear · Serie 1')); await act(async () => { await controller.flush(EXERCISE_ID); });
+    // Closed, no action can be touched; open, removing is a compact bin that still says its name.
+    expect(view.getByTestId('swipe-Serie 1-Eliminar', { includeHiddenElements: true })).toBeDisabled();
+    swipe(ids[1]); const bin = view.getByTestId('swipe-Serie 1-Eliminar');
+    expect(bin.props.accessibilityLabel).toBe('Eliminar · Serie 1'); expect(within(bin).UNSAFE_getByType(AppIcon).props.name).toBe('trash');
+    expect(within(bin).queryByText('Eliminar')).toBeNull(); expect(StyleSheet.flatten(bin.props.style)).toMatchObject({ minHeight: 44, backgroundColor: lightColors.dangerSoft });
+    expect(view.getByTestId(`drag-surface-${ids[0]}`, { includeHiddenElements: true })).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Resetear · Serie 1')); await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(controller.getExercise(EXERCISE_ID)?.draft.sets[0]).toMatchObject({ actualWeightKg: '', actualReps: '', isCompleted: false, targetRir: 1, notes: null });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     swipe(ids[1]); fireEvent.press(view.getByLabelText('Eliminar · Serie 1'));
@@ -1623,7 +1656,7 @@ describe('#645 · cronómetro de una serie por tiempo', () => {
   it('a free bar in kg offers its plates, a machine or another unit does not, and looking writes nothing', async () => {
     const { controller, api, Screen } = fixture(); await controller.refresh(); const view = renderWithPressOpen(<Screen />); await act(async () => {});
     fireEvent.press(view.getByRole('button', { name: 'Discos para 40 kg, Configurar' }));
-    expect(view.getByText('Tu barra y tus discos')).toBeTruthy();
+    expect(view.getByText('Tu equipo')).toBeTruthy();
     fireEvent.press(view.getByRole('button', { name: 'Cerrar discos' })); await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(controller.getExercise(EXERCISE_ID)!.dirty).toBe(false); expect(api.save).not.toHaveBeenCalled();
     view.unmount(); controller.dispose();

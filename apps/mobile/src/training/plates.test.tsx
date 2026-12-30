@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, render } from '@testing-library/react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
 import type { SessionExerciseDraft } from './active-session-model';
 import { loadOf, normalizePlates, platesFor, resultLabel, togglePlate, usesPlates, warmupGuide } from './plates';
@@ -13,7 +13,7 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'owner' } } }) }));
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
 jest.mock('./exercise-choice-menu', () => jest.requireActual('./exercise-choice-menu.tsx'));
-jest.mock('./routine-editor-sheet', () => ({ RoutineEditorSheet: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? children : null }));
+jest.mock('./routine-form-sheet', () => ({ RoutineFormSheet: ({ children, open }: { children: React.ReactNode; open: boolean }) => open ? children : null }));
 
 const common = [20, 10, 5, 2.5, 1.25];
 describe('armado', () => {
@@ -83,7 +83,11 @@ describe('en la sesión', () => {
     mockFontScale = fontScale; await resetPlatesForTests('owner', { bar: 20, plates: common });
     const view = show([set('40', { isCompleted: true, setKind: 'warmup' }), set('', { targetWeightKg: 100 }), set('61')], theme);
     fireEvent.press(view.getByRole('button', { name: 'Discos para 100 kg, 20 más 20 por lado, con tu barra de 20 kg' }));
-    expect(view.getByText('Con tu barra de 20 kg')).toBeTruthy();
+    // The pending load is the one drawn, disc by disc, with its bar and its side.
+    const hero = within(view.getByTestId('plates-hero'));
+    expect(view.getByLabelText('100 kg. 20 más 20 por lado. Con tu barra de 20 kg')).toBeTruthy();
+    expect(hero.getByText('Próxima serie')).toBeTruthy(); expect(hero.getByText('20 + 20 por lado')).toBeTruthy();
+    expect(hero.getAllByTestId('plate', { includeHiddenElements: true })).toHaveLength(2);
     expect(view.getByLabelText('40 kg. 10 por lado')).toBeTruthy();
     expect(view.getByLabelText(/^61 kg\. No se puede armar justo con tus discos\. Más cerca por debajo: 60 kg, 20 por lado\. Más cerca por arriba: 62,5 kg, 20 más 1,25 por lado$/)).toBeTruthy();
     expect(view.queryByTestId('plates-warmup')).toBeNull();
@@ -92,6 +96,20 @@ describe('en la sesión', () => {
     expect(view.getByLabelText('50 kg por 5 reps. 10 más 5 por lado')).toBeTruthy();
     view.untouched();
   });
+  it('a load that cannot be built is never drawn as if it could: only the closest ones are', async () => {
+    await resetPlatesForTests('owner', { bar: 15, plates: [10, 5] });
+    const view = show([set('36')]); fireEvent.press(view.getByTestId('session-plates'));
+    const hero = within(view.getByTestId('plates-hero'));
+    expect(hero.getByLabelText('36 kg. No se puede armar justo con tus discos')).toBeTruthy();
+    expect(hero.getByLabelText('Más cerca por debajo: 35 kg. 10 por lado')).toBeTruthy(); expect(hero.getByLabelText('Más cerca por arriba: 45 kg. 10 más 5 por lado')).toBeTruthy();
+    expect(hero.getAllByTestId('plate', { includeHiddenElements: true })).toHaveLength(3);
+    view.untouched();
+  });
+  it('a side with too many discs is said, not drawn', async () => {
+    await resetPlatesForTests('owner', { bar: 20, plates: [0.5] });
+    const view = show([set('60')]); fireEvent.press(view.getByTestId('session-plates'));
+    expect(view.getByTestId('plates-hero')).toBeTruthy(); expect(view.queryByTestId('plate-bar', { includeHiddenElements: true })).toBeNull();
+  });
   it('a pending set without a load says so instead of borrowing another one', async () => {
     await resetPlatesForTests('owner', { bar: 20, plates: common });
     expect(show([set('60', { isCompleted: true }), set('')]).getByRole('button', { name: 'Discos, Sin carga, con tu barra de 20 kg' })).toBeTruthy();
@@ -99,6 +117,8 @@ describe('en la sesión', () => {
   it('says when the setup could not be saved', async () => {
     await resetPlatesForTests('owner', { bar: 20, plates: common }, async () => { throw new Error('full'); });
     const view = show([set('60')]); fireEvent.press(view.getByTestId('session-plates'));
+    // Ready, the equipment is folded until it is asked for.
+    expect(view.queryByRole('checkbox')).toBeNull(); fireEvent.press(view.getByRole('button', { name: 'Tu equipo, barra de 20 kg' }));
     fireEvent.press(view.getByRole('checkbox', { name: 'Disco de 10 kg' })); await act(async () => {});
     expect(view.getByText(/no pudimos guardarlo en este dispositivo/)).toBeTruthy();
   });

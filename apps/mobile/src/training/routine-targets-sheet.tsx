@@ -12,10 +12,9 @@ import { RoutineRestPicker } from './routine-rest-picker';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { SessionGlassButton } from './session-glass-button';
 import { repsGoalLabel } from './session-today-model';
-import { weightModeUnit } from './history-model';
+import { loadColumn } from './history-model';
 
 /** The load column by what the exercise records in it (#645 seconds, ingot stacks): title on screen and how it is spoken. */
-const LOAD_COLUMN: Record<string, { title: string; spoken: string }> = { kg: { title: 'KG', spoken: 'peso' }, placas: { title: 'PLACAS', spoken: 'placas' }, s: { title: 'SEG', spoken: 'segundos' } };
 
 const PreparedRestPicker = memo(RoutineRestPicker, (before, after) => before.disabled === after.disabled && before.onChange === after.onChange
   && before.draft.restMin === after.draft.restMin && before.draft.restMax === after.draft.restMax);
@@ -53,7 +52,7 @@ export function RoutineTargetsSheet({ item, draft, dirty, pending, errors, onCha
   // With large text the two values of a set go one under the other, each with its own title.
   const large = useWindowDimensions().fontScale > 1.3;
   const timed = item.exercise.weightMode === TIME_MODE;
-  const load = LOAD_COLUMN[weightModeUnit(item.exercise.weightMode) ?? 'kg']!;
+  const load = loadColumn(item.exercise.weightMode);
   // #994: the range is a reference for every set, so it is also read where the reps are typed.
   const range = timed ? undefined : draft.repsRange;
   const columns = [

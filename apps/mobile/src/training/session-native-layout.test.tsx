@@ -1,7 +1,8 @@
 import { fireEvent, render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { Text, TextInput, View } from 'react-native';
-import { NativeReorderItem, NativeReorderList } from './session-native-interactions';
+import { OwnlevelThemeProvider } from '@/design-system';
+import { NativeReorderItem, NativeReorderList, NativeSwipeActions, swipeActionLayout } from './session-native-interactions';
 
 function Rows({ ids = ['first', 'second'] }: { ids?: string[] }) {
   return <View>
@@ -39,4 +40,14 @@ describe('series visibility with incomplete native layout measurements', () => {
     expect(view.getByLabelText('Peso fresh-first')).toBeVisible();
     expect(view.getByLabelText('Peso fresh-second')).toBeVisible();
   });
+});
+
+it('fits the swipe actions to the row it measured, not to the screen', () => {
+  // The test screen is 750 pt wide with text at twice its size: there is room for all of it.
+  const actions = ['Calentamiento', 'Resetear'].map(label => ({ label, onPress: () => undefined }));
+  const view = render(<NativeSwipeActions label="Serie 1" disabled={false} actions={actions}><Text>fila</Text></NativeSwipeActions>, { wrapper: OwnlevelThemeProvider });
+  const size = () => view.getByText('Calentamiento', { includeHiddenElements: true }).props.maxFontSizeMultiplier;
+  expect(size()).toBe(2);
+  fireEvent(view.getByTestId('swipe-row-Serie 1'), 'layout', { nativeEvent: { layout: { width: 240, height: 60 } } });
+  expect(size()).toBeCloseTo(swipeActionLayout(actions, 240, 2).textScale); expect(size()).toBeLessThan(2);
 });

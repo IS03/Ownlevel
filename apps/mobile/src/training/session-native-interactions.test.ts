@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import type { SharedValue } from 'react-native-reanimated';
-import { DRAG_DELAY, dragOrder, isHoldActivation, itemTop, recordItemHeight, slotMotion } from './session-native-interactions';
+import { DRAG_DELAY, dragOrder, isHoldActivation, itemTop, recordItemHeight, slotMotion, swipeActionLayout } from './session-native-interactions';
 
 // Reanimated JS-thread semantics: `.value` reads the UI runtime synchronously,
 // while `.set()`/`.modify()` are only scheduled there (flushed later, in order).
@@ -65,5 +65,31 @@ describe('native drag slot motion', () => {
     expect(slotMotion({ lifted: true, translation: 40, slots: 'b|a/a|b' }, { lifted: false, translation: 96, slots: 'b|a/a|b' })).toBe('spring');
     expect(slotMotion(resting, { lifted: true, translation: 12, slots: 'a|b/a|b' })).toBe('follow');
     expect(slotMotion(null, resting)).toBe('snap');
+  });
+});
+
+describe('swipe actions share the width of the row', () => {
+  const press = () => undefined, words = (...labels: string[]) => labels.map(label => ({ label, onPress: press }));
+  const bin = (label: string) => ({ label, onPress: press, destructive: true });
+  // Every set of actions in the app: a set, a warm-up, a set without kinds, an exercise with its note and changes, a routine row.
+  const rows = {
+    set: [...words('Calentamiento', 'Resetear'), bin('Eliminar')], warmup: [...words('Serie de trabajo', 'Resetear'), bin('Eliminar')],
+    plain: [...words('Resetear'), bin('Eliminar')], exercise: [...words('Agregar nota', 'Descartar cambios'), bin('Quitar')], routine: [bin('Quitar')],
+  };
+  // Row = screen less both margins: 320, 375, 393 and 440 pt phones, from the base size to the largest accessibility one.
+  const cases = Object.keys(rows).flatMap(name => [288, 343, 361, 408].flatMap(width => [0.82, 1, 1.35, 1.8, 2.35, 3.12].map(scale => [name as keyof typeof rows, width, scale] as const)));
+  it.each(cases)('%s fits a %i pt row at text scale %f, with every button touchable and part of the row left to close it', (name, width, scale) => {
+    const layout = swipeActionLayout(rows[name], width, scale);
+    expect(layout.total).toBeLessThanOrEqual(width - 28);
+    expect(Math.min(...layout.widths)).toBeGreaterThanOrEqual(44);
+    expect(layout.textScale).toBeGreaterThanOrEqual(1); expect(layout.textScale).toBeLessThanOrEqual(Math.max(1, scale));
+  });
+  it('grows the text as far as the row allows, and never past the reader\'s size', () => {
+    expect(swipeActionLayout(rows.set, 361, 1).textScale).toBe(1);
+    expect(swipeActionLayout(rows.set, 361, 1.35).textScale).toBe(1.35);
+    const largest = swipeActionLayout(rows.set, 361, 3.12);
+    expect(largest.textScale).toBeGreaterThan(1.5); expect(largest.textScale).toBeLessThan(3.12);
+    // «Calentamiento» keeps its thirteen letters in one line at that size.
+    expect(largest.widths[0]).toBeGreaterThanOrEqual(13 * 7 * largest.textScale);
   });
 });
