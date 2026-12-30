@@ -202,22 +202,24 @@ describe('global session return dock', () => {
     act(() => { show(); }); expect(view.queryByTestId('session-return-dock')).toBeNull();
     act(() => { hide(); }); expect(view.getByTestId('session-return-dock')).toBeTruthy(); view.controller.dispose();
   });
-  it('keeps four native sections and attaches return and rest to the same UIKit accessory', async () => {
+  it('keeps four native sections and detaches the workout tab from the bar only outside Entrenar (#1011)', async () => {
     jest.useFakeTimers(); AppState.currentState = 'active';
     const view = setup(true);
     await act(async () => { await view.getStore().refresh(); await view.controller.refresh(); });
     for (const tab of ['home', 'train', 'nutrition', 'progress']) expect(view.getByTestId(`native-tab-${tab}`)).toBeTruthy();
     expect(view.queryByTestId('session-return-dock')).toBeNull();
     expect(mockRedirect).not.toHaveBeenCalled();
-    expect(view.getByTestId('native-bottom-accessory')).toBeTruthy();
-    expect(view.queryByTestId('native-tab-active-workout')).toBeNull();
-    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
-    mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen());
-    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
-    mockPath = '/train/routines'; view.rerender(view.screen()); // leaving it, from anywhere, brings the tab back
-    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
+    // A workout alone never floats over the bar: its circle is a tab on the bar's own row.
+    for (const path of ['/nutrition', '/progress/body', '/settings', '/training-other', '/home']) {
+      mockPath = path; view.rerender(view.screen());
+      expect(view.getByTestId('native-tab-active-workout')).toBeTruthy(); expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
+    }
+    for (const path of ['/train', '/train/routines', `/train/session/${SESSION_ID}`]) {
+      mockPath = path; view.rerender(view.screen());
+      expect(view.queryByTestId('native-tab-active-workout')).toBeNull(); expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
+    }
     mockPath = '/home'; view.rerender(view.screen());
-    fireEvent.press(view.getByTestId('session-return-accessory'));
+    fireEvent.press(view.getByTestId('native-tab-active-workout'));
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/train/session/[id]', params: { id: SESSION_ID } });
     mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen()); mockPath = '/home'; view.rerender(view.screen());
     let detach!: () => void;
@@ -228,12 +230,37 @@ describe('global session return dock', () => {
     expect(mockNavigate).toHaveBeenCalledTimes(2);
     mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen()); mockPath = '/home'; view.rerender(view.screen());
     act(() => { jest.advanceTimersByTime(120_000); });
-    expect(view.queryByTestId('session-rest-accessory')).toBeNull();
-    expect(view.getByTestId('session-return-accessory')).toBeTruthy();
+    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
+    expect(view.getByTestId('native-tab-active-workout')).toBeTruthy();
     expect(mockTrigger.mock.calls).toEqual([['restEnd']]);
     act(() => { view.controller.skipRest(); });
-    expect(view.getByTestId('native-bottom-accessory')).toBeTruthy();
+    expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
     detach(); view.controller.dispose();
+  });
+  it('older systems keep the running rest in Entrenar, without the way back it already offers (#1011)', async () => {
+    jest.useFakeTimers(); AppState.currentState = 'active';
+    const view = setup(); await act(async () => { await view.getStore().refresh(); await view.controller.refresh(); });
+    mockPath = '/train'; view.rerender(view.screen()); expect(view.queryByTestId('session-return-dock')).toBeNull();
+    let detach!: () => void;
+    act(() => { detach = view.getStore().attach(SESSION_ID, view.controller); view.controller.startRest(EXERCISE_ID); });
+    act(() => { jest.advanceTimersByTime(0); });
+    for (const path of ['/train', '/train/routines']) {
+      mockPath = path; view.rerender(view.screen()); expect(view.getByText('02:00')).toBeTruthy();
+      expect(view.queryByRole('button', { name: 'Volver a la rutina en curso: Sesión libre' })).toBeNull();
+    }
+    fireEvent.press(view.getByTestId('session-rest-accessory')); expect(mockNavigate).toHaveBeenCalledTimes(1);
+    mockPath = `/train/session/${SESSION_ID}`; view.rerender(view.screen()); expect(view.queryByTestId('session-return-dock')).toBeNull();
+    mockPath = '/home'; view.rerender(view.screen());
+    expect(view.getByText('02:00')).toBeTruthy(); expect(view.getByRole('button', { name: 'Volver a la rutina en curso: Sesión libre' })).toBeTruthy();
+    detach(); view.controller.dispose();
+  });
+  it('gives the bar its full width back when the workout ends (#1011)', async () => {
+    const view = setup(true); await act(async () => { await view.getStore().refresh(); });
+    expect(view.getByTestId('native-tab-active-workout')).toBeTruthy();
+    mockRead.mockImplementation(async () => ok({ activeSession: { status: 'ok', data: null }, calendar: { status: 'ok', data: { month: '2026-09', days: [] } } }));
+    invalidateConfirmedReads(mockClient as unknown as MobileApiClient, '/api/mobile/v1/training/sessions/id/finish');
+    await act(async () => { await view.getStore().refresh(); });
+    expect(view.queryByTestId('native-tab-active-workout')).toBeNull(); view.controller.dispose();
   });
   it('reads presence once across five quick route changes, and revalidates after a settled write', async () => {
     mockRead.mockClear(); mockRequest.mockClear();
@@ -261,7 +288,7 @@ describe('global session return dock', () => {
       const response = new Promise<typeof absent>(resolve => { deliver = resolve; });
       mockRead.mockImplementationOnce(() => response);
       invalidateConfirmedReads(mockClient as unknown as MobileApiClient, '/api/mobile/v1/training/sessions/id/finish');
-      mockPath = '/train'; await view.rerenderAsync(view.screen());
+      mockPath = '/progress'; await view.rerenderAsync(view.screen());
       expect(mockRead).toHaveBeenCalledTimes(2);
       expect(view.getStore().getSnapshot().session?.id).toBe(SESSION_ID);
       expect(view.getByTestId('session-return-dock')).toBeTruthy();
@@ -299,7 +326,7 @@ describe('global session return dock', () => {
     const view = setup(true);
     await waitFor(() => expect(mockRead).toHaveBeenCalled());
     await act(async () => { await view.getStore().refresh(); });
-    expect(view.queryByTestId('session-return-accessory')).toBeNull();
+    expect(view.queryByTestId('native-tab-active-workout')).toBeNull();
     expect(view.queryByTestId('native-bottom-accessory')).toBeNull();
     for (const tab of ['home', 'train', 'nutrition', 'progress']) expect(view.getByTestId(`native-tab-${tab}`)).toBeTruthy();
     view.controller.dispose();
