@@ -54,15 +54,15 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 01 — Navegación y estabilidad (30/12/2026)
 
-Implementado y **en revisión de Dirección, sin fusionar**; QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8210091265).
+**Integrado en main** tras la revisión de Dirección; todavía sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8210091265).
 
-- [#1011](https://github.com/IS03/Ownlevel/issues/1011) · [PR #1022](https://github.com/IS03/Ownlevel/pull/1022): vuelve la implementación histórica de la mancuerna, separada a la derecha y en la misma fila de la barra. La regresión venía de `bd3aab4f` (#992), que la había pasado al accesorio que iOS dibuja encima.
-- [#1010](https://github.com/IS03/Ownlevel/issues/1010) · [PR #1023](https://github.com/IS03/Ownlevel/pull/1023): selector sin fechas y carrusel de altura estable. I3/I4 sin cambios.
-- [#1014](https://github.com/IS03/Ownlevel/issues/1014) · [PR #1024](https://github.com/IS03/Ownlevel/pull/1024): «Tu día» cierra arrastrando desde el encabezado y el contenido; las demás hojas conservan su comportamiento.
-- #987, #988, #989 y #991 no se reprodujeron en simulador y #990 anima; sin cambios de código. El háptico de #990 solo se puede aceptar en el iPhone.
-- Mobile, con las tres ramas combinadas: typecheck, lint y config check correctos; 5.264 pruebas aprobadas.
+- [#1011](https://github.com/IS03/Ownlevel/issues/1011) · [PR #1022](https://github.com/IS03/Ownlevel/pull/1022) · `3ffd4784`: vuelve la implementación histórica de la mancuerna, separada a la derecha y en la misma fila de la barra. La regresión venía de `bd3aab4f` (#992), que la había pasado al accesorio que iOS dibuja encima. En iOS anterior a 26, el descanso sigue visible dentro de Entrenar.
+- [#1010](https://github.com/IS03/Ownlevel/issues/1010) · [PR #1023](https://github.com/IS03/Ownlevel/pull/1023) · `2f06c01c`: selector sin fechas, carrusel de altura estable al alternar y VoiceOver con la semana correcta. I3/I4 sin cambios.
+- [#1014](https://github.com/IS03/Ownlevel/issues/1014) · [PR #1024](https://github.com/IS03/Ownlevel/pull/1024) · `545d5388`: «Tu día» cierra arrastrando desde el encabezado y el contenido; las demás hojas conservan su comportamiento.
+- #987, #988, #989 y #991 no se reprodujeron en simulador y #990 anima; sin cambios de código. La duración de la animación de los tildes no se toca hasta evaluarla en el iPhone, igual que el háptico.
+- Mobile en `545d5388`: typecheck, lint y config check correctos; 5.268 pruebas aprobadas.
 
-Siguiente paso: revisión de Dirección. El Frente 02 no está iniciado.
+Siguiente paso: Frente 02 ([#1015](https://github.com/IS03/Ownlevel/issues/1015) y [#1012](https://github.com/IS03/Ownlevel/issues/1012)), autorizado por Dirección.
 
 ### Tema / identidad: decisión aún abierta
 
