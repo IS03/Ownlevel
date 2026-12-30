@@ -6,7 +6,7 @@ import type { RecipeApi } from './recipe-controller';
 import { RecipeController } from './recipe-controller';
 import type { StoredRecipe } from './recipe-storage';
 import type { CopyRequest } from './copy-model';
-import { canMakeRecipe, recipeTotals } from './recipe-model';
+import { canMakeRecipe, recipeIntent, recipeMeals, recipeTotals } from './recipe-model';
 import { RecipeSheet } from './recipe-sheet';
 import { amount } from './day-format';
 import { nutritionFixture } from './day-fixture.test-helper';
@@ -38,7 +38,7 @@ describe('«Guardar como receta» (N7)', () => {
   it('nothing comes chosen; it needs two meals and a name, and sends only their ids and versions', async () => {
     const { create, invalidate, onClose } = await setup();
     expect(screen.queryByLabelText(/^Comida 4/)).toBeNull();
-    expect(screen.getByText('1 comida sin calorías no puede ser parte de una receta.')).toBeTruthy();
+    expect(screen.getByText('1 comida sin calorías cargadas no puede ser parte de una receta.')).toBeTruthy();
     expect(screen.getByText('Elegí al menos 2 comidas')).toBeTruthy();
     choose(1); type('Almuerzo de oficina'); save();
     choose(3); type('   '); save();
@@ -65,6 +65,16 @@ describe('«Guardar como receta» (N7)', () => {
     expect(recipeTotals([meal(1), meal(2, { proteinG: null })]).proteinG).toEqual({ value: null, missing: 1 });
     expect(recipeTotals([meal(1), meal(3)]).proteinG).toEqual({ value: 20, missing: 0 });
     expect(canMakeRecipe([meal(1), meal(4, { calories: null })])).toBe(false);
+  });
+
+  it('an explicit 0 kcal is a value: it can be an ingredient, but a recipe of 0 kcal cannot be saved', async () => {
+    const water = meal(5, { calories: 0 }), coffee = meal(6, { calories: 0 });
+    const meals = [meal(1), water, coffee, meal(4, { calories: null })];
+    expect(recipeMeals(meals).map(m => m.id)).toEqual([meal(1).id, water.id, coffee.id]);
+    expect(recipeTotals([meal(1), water]).calories).toEqual({ value: 200, missing: 0 });
+    const source: CopyRequest = { ...request, meals };
+    expect(recipeIntent(source, new Set([meal(1).id, water.id]), 'Con agua', 'k')?.meals.map(m => m.id)).toEqual([meal(1).id, water.id]);
+    expect(recipeIntent(source, new Set([water.id, coffee.id]), 'Solo agua', 'k')).toBeNull();
   });
 
   it('a lost answer is checked with the same key, and the meals and the name stay', async () => {

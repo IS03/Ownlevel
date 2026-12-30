@@ -35,7 +35,8 @@ export function RecipeSheet({ request, controller, state, onClose }: { request: 
     setChosen(current => { const next = new Set(current); if (!next.delete(id)) next.add(id); return next; });
   };
   const notes = [
-    left ? `${mealCount(left)} sin calorías no ${left === 1 ? 'puede' : 'pueden'} ser parte de una receta.` : null,
+    left ? `${mealCount(left)} sin calorías cargadas no ${left === 1 ? 'puede' : 'pueden'} ser parte de una receta.` : null,
+    picked.length >= RECIPE_MEALS_MIN && totals.calories.value === 0 ? 'Una receta necesita al menos una comida con calorías.' : null,
     picked.length > RECIPE_MEALS_MAX ? `Una receta admite hasta ${RECIPE_MEALS_MAX} comidas.` : null,
     missing ? 'Si a una comida le falta un macro, la receta queda sin ese dato.' : null,
     'Cada comida queda como un ingrediente. Las comidas del día no cambian.',

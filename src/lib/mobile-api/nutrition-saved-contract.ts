@@ -77,5 +77,5 @@ export function parseRecipeIntent(v:unknown):RecipeIntent|undefined {
  return {idempotencyKey:v.idempotencyKey,name:v.name.trim().replace(/\s+/g,' '),meals};
 }
 export function parseRecipeConflict(v:unknown):{error:string;message:string}|undefined {
- return record(v)&&typeof v.message==='string'&&['NOT_FOUND','HISTORICAL_SUMMARY_NOT_SAVABLE','MEALS_CHANGED','MEAL_WITHOUT_CALORIES','SAVED_NAME_EXISTS','IDEMPOTENCY_KEY_REUSED'].includes(String(v.error))?{error:String(v.error),message:v.message}:undefined;
+ return record(v)&&typeof v.message==='string'&&['NOT_FOUND','HISTORICAL_SUMMARY_NOT_SAVABLE','MEALS_CHANGED','MEAL_WITHOUT_CALORIES','RECIPE_WITHOUT_CALORIES','SAVED_NAME_EXISTS','IDEMPOTENCY_KEY_REUSED'].includes(String(v.error))?{error:String(v.error),message:v.message}:undefined;
 }

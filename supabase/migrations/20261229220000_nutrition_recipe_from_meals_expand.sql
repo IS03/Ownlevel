@@ -50,9 +50,12 @@ begin
   elsif exists (select 1 from jsonb_array_elements(p_intent->'meals') e join public.meal_entries m on m.id = (e->>'id')::uuid and m.user_id = u
      where m.deleted_at is not null or m.updated_at is distinct from (e->>'updatedAt')::timestamptz) then
     code := 409; result := ownlevel_private.supp_conflict('MEALS_CHANGED', 'Estas comidas cambiaron desde que las abriste.');
-  elsif exists (select 1 from public.meal_entries m where m.user_id = u and m.id = any(ids) and coalesce(m.final_calories, 0) <= 0) then
-    -- A recipe without its calories could never be registered. Nothing is invented.
-    code := 409; result := ownlevel_private.supp_conflict('MEAL_WITHOUT_CALORIES', 'Una comida sin calorías no puede ser un ingrediente.');
+  elsif exists (select 1 from public.meal_entries m where m.user_id = u and m.id = any(ids) and m.final_calories is null) then
+    -- Unknown is not zero: nothing is invented. An explicit 0 kcal is a value and can be an ingredient.
+    code := 409; result := ownlevel_private.supp_conflict('MEAL_WITHOUT_CALORIES', 'Una comida sin calorías cargadas no puede ser un ingrediente.');
+  elsif (select sum(m.final_calories) from public.meal_entries m where m.user_id = u and m.id = any(ids)) <= 0 then
+    -- A recipe of 0 kcal in total could never be registered.
+    code := 409; result := ownlevel_private.supp_conflict('RECIPE_WITHOUT_CALORIES', 'Una receta necesita al menos una comida con calorías.');
   else
     select jsonb_agg(jsonb_build_object(
         'label', coalesce(nullif(btrim(m.title), ''), nullif(btrim(m.description), ''), 'COMIDA'), 'quantity', 1, 'unit', 'porción', 'base_quantity', 1,

@@ -1,10 +1,10 @@
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
 import { RECIPE_MEALS_MAX, RECIPE_MEALS_MIN, type RecipeIntent } from '@/api/nutrition-saved';
-import { copyable, type CopyRequest } from './copy-model';
+import type { CopyRequest } from './copy-model';
 
 export type RecipeTotal = { value: number | null; missing: number };
-/** A meal that can be an ingredient: a real meal with calories, like the ones that can be copied. */
-export const recipeMeals = (meals: NutritionDayMeal[]) => copyable(meals);
+/** A meal that can be an ingredient: a real meal with known calories. An explicit 0 counts; unknown is not zero. */
+export const recipeMeals = (meals: NutritionDayMeal[]) => meals.filter(meal => meal.entryKind === 'meal' && meal.calories !== null);
 export const canMakeRecipe = (meals: NutritionDayMeal[]) => recipeMeals(meals).length >= RECIPE_MEALS_MIN;
 /**
  * The recipe's total, as the server computes it: a nutrient unknown in any ingredient is unknown in the recipe (never 0,
@@ -20,6 +20,7 @@ export function recipeTotals(meals: NutritionDayMeal[]) {
 /** The chosen meals in the order of the day, each with the version that was on screen. */
 export function recipeIntent(request: CopyRequest, chosen: ReadonlySet<string>, name: string, idempotencyKey: string): RecipeIntent | null {
   const meals = recipeMeals(request.meals).filter(meal => chosen.has(meal.id));
-  if (!name.trim() || meals.length < RECIPE_MEALS_MIN || meals.length > RECIPE_MEALS_MAX) return null;
+  // A recipe of 0 kcal in total could never be registered.
+  if (!name.trim() || meals.length < RECIPE_MEALS_MIN || meals.length > RECIPE_MEALS_MAX || !recipeTotals(meals).calories.value) return null;
   return { idempotencyKey, name: name.trim().replace(/\s+/g, ' '), meals: meals.map(meal => ({ id: meal.id, updatedAt: meal.updatedAt })) };
 }
