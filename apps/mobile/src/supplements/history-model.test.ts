@@ -4,7 +4,7 @@ import { fetchSupplementHistory, historyReadKey, isHistoryRange, parseHistoryAns
 import { secondId, supplement, supplementId, version } from './fixture.test-helper';
 import { dayKinds, historyOf, historyVersion } from './history-fixture.test-helper';
 import {
-  calendarWeeks, canGoBack, canGoForward, cellLabel, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowText, hasExtra, percentText, periodLabel, periodNotes, periodRange,
+  calendarWeeks, canGoBack, canGoForward, cellLabel, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowText, hasExtra, highlights, percentText, periodLabel, periodNotes, periodRange,
   scheduleStanding, shiftMonth, standingText, summaryRows, versionText, type DayKind, type Month, type PeriodMonths,
 } from './history-model';
 import type { HistoryDay } from '@/api/supplements-history';
@@ -351,4 +351,10 @@ describe('one date', () => {
     expect(versionText(historyVersion)).toBe('Todos los días · 2 cápsulas (Mañana, 08:30)');
     expect(versionText({ ...historyVersion, unit: 'custom', customUnitLabel: 'gomita', slots: [{ ...historyVersion.slots[0], dose: 1, localTime: null }] })).toMatch(/1 gomita \(Mañana\)$/);
   });
+});
+
+it('las cifras de la ficha repiten el resumen, sin recalcular nada', () => {
+  const { metrics } = historyOf();
+  const all = Object.fromEntries(summaryRows(metrics).map(row => [row.key, row.value]));
+  for (const item of highlights(metrics)) expect(item.value).toBe(all[item.key]);
 });

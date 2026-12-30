@@ -178,17 +178,15 @@ export function SupplementCreateScreen() {
   const result = draft && today ? validateSupplementDraft(draft, today) : null;
   return (
     <ScrollHeaderScreen title="Nuevo suplemento" fallback={listFallback}>
-    <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-create-screen">
+    <ScrollScreen automaticallyAdjustKeyboardInsets contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} keyboardDismissMode="interactive" testID="supplement-create-screen">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {draft && today ? (
           <>
             <NameIconField disabled={fieldsBusy} error={submitted ? result?.errors.name : undefined} name={draft.name} iconKey={draft.iconKey}
               onName={name => setDraft({ ...draft, name })} onIcon={iconKey => setDraft({ ...draft, iconKey })} />
-            <Separator />
-            <EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />
-            <Separator />
-            <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })} />
+            <ScheduleForm disabled={fieldsBusy} draft={draft.schedule} errors={submitted && result ? result.errors.schedule : { doses: {}, times: {} }} onChange={schedule => setDraft({ ...draft, schedule })}
+              start={<EffectiveDateField disabled={fieldsBusy} error={submitted ? result?.errors.effectiveFrom : undefined} onChange={effectiveFrom => setDraft({ ...draft, effectiveFrom })} today={today} value={draft.effectiveFrom} />} />
             <FixedSave disabled={!canSave(state)} label="Guardar suplemento" state={save.value} error={save.error} testID="supplement-save"
               onPress={() => {
                 setSubmitted(true);
@@ -321,7 +319,7 @@ export function SupplementEditScreen() {
   const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.updatedAt);
   return (
     <ScrollHeaderScreen title="Nombre e ícono" fallback={listFallback}>
-    <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-edit">
+    <ScrollScreen automaticallyAdjustKeyboardInsets contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} keyboardDismissMode="interactive" testID="supplement-edit">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {!supplement ? <EmptyState title="Este suplemento ya no está" description="Se eliminó o cambió." action={<Button label="Volver a la lista" onPress={() => router.dismissTo(base as never)} variant="secondary" />} /> : snapshot ? (
@@ -376,7 +374,7 @@ export function SupplementScheduleScreen() {
   const changed = Boolean(supplement && snapshot && supplement.updatedAt !== snapshot.supplement.updatedAt);
   return (
     <ScrollHeaderScreen title="Cambiar pauta" fallback={listFallback}>
-    <ScrollScreen contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} testID="supplement-schedule">
+    <ScrollScreen automaticallyAdjustKeyboardInsets contentContainerStyle={{ gap: spacing.xl, padding: spacing.lg }} keyboardDismissMode="interactive" testID="supplement-schedule">
       {controller ? <WriteStatus controller={controller} state={state} /> : null}
       <CatalogGate controller={controller} state={state}>
         {!supplement || supplement.archivedAt || !today ? (
@@ -433,9 +431,8 @@ function ScheduleEditor({ controller, state, snapshot, liveToday, blocked }: {
   return (
     <>
       <Heading level={2}>{supplement.name}</Heading>
-      <EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />
-      <Separator />
-      <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote} />
+      <ScheduleForm disabled={state.write !== 'idle'} draft={draft} errors={submitted ? result.errors : { doses: {}, times: {} }} onChange={setDraft} replacedNote={replacedNote}
+        start={<EffectiveDateField disabled={state.write !== 'idle'} error={dateError} onChange={changeDate} today={liveToday} value={date} />} />
       <FixedSave disabled={!canSave(state) || blocked} label="Guardar pauta" state={save.value} error={save.error} testID="supplement-save"
         onPress={() => {
           setSubmitted(true);

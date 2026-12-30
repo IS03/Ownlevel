@@ -161,6 +161,20 @@ export function parseAmount(input: string): number | null {
   const n = Number(t.replace(',', '.'));
   return Number.isFinite(n) && n > 0 && n <= 1_000_000 ? n : null;
 }
+/** One step of − or +: whole units, never under 0,01 nor over the contract's cap, without the noise of binary decimals. null = no step left. */
+export function stepAmount(input: string, by: 1 | -1): string | null {
+  const now = Number(input.trim().replace(',', '.')) || 0;
+  if (by < 0 && !(now > 0.01)) return null;
+  const next = Math.round((now + by) * 10_000) / 10_000;
+  return next > 1_000_000 ? null : decimal(Math.max(0.01, next));
+}
+/** What the takes being edited add up to, once there are several and all of them are valid. */
+export function draftTotalText(d: ScheduleDraft): string | null {
+  const doses = d.slots.map(slot => parseAmount(slot.dose));
+  if (doses.length < 2 || doses.some(dose => dose === null)) return null;
+  const total = Math.round(doses.reduce<number>((sum, dose) => sum + dose!, 0) * 10_000) / 10_000;
+  return `${doses.length} tomas · ${doseText(total, d.unit, normalizeLabel(d.customUnitLabel) || null)} en total`;
+}
 export const normalizeName = (name: string) => name.replace(/\s+/g, ' ').trim();
 const normalizeLabel = normalizeName;
 

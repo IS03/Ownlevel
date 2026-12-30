@@ -125,6 +125,16 @@ describe('Crear suplemento', () => {
       schedule: expect.objectContaining({ frequency: 'daily', unit: 'capsule', nutrition: null, slots: [expect.objectContaining({ slotKey: null, moment: 'morning', dose: 1 })] }),
     }), expect.any(String));
   });
+  it('− and + move the dose of their own take, and the total follows', () => {
+    const view = show(<SupplementCreateScreen />);
+    fireEvent.press(view.getByLabelText('Agregar toma'));
+    fireEvent.press(view.getByLabelText('Sumar cantidad de la toma 2'));
+    expect(view.getAllByLabelText('Cantidad').map(input => input.props.value)).toEqual(['1', '2']);
+    expect(view.getByText('2 tomas · 3 cápsulas en total')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Restar cantidad de la toma 1'));
+    expect(view.getAllByLabelText('Cantidad')[0].props.value).toBe('0,01');
+    expect(view.getByLabelText('Restar cantidad de la toma 1').props.accessibilityState).toMatchObject({ disabled: true });
+  });
   it('can start tomorrow and rejects a bad dose', () => {
     const view = show(<SupplementCreateScreen />);
     fireEvent.changeText(view.getByLabelText('Nombre'), 'Zinc');

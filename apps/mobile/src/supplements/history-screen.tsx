@@ -8,19 +8,21 @@ import { isUuid, SUPPLEMENT_ICON_KEYS } from '@/api/supplements';
 import { fetchSupplementHistory, historyReadKey, type HistoryDay, type SupplementHistory } from '@/api/supplements-history';
 import { useCachedRead } from '@/api/use-cached-read';
 import {
-  AppIcon, AppText, BlockError, Button, EmptyState, Heading, LinkRow, ListGroup, ListRow, PressFeedback, radius, ScrollScreen, SectionHeader,
+  AppIcon, appIconSize, AppText, BlockError, Button, EmptyState, LinkRow, PressFeedback, radius, ScrollScreen, SectionHeader,
   SegmentedControl, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection, spacing, UnavailableState, useOwnlevelTheme,
 } from '@/design-system';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { nutritionToday } from '@/nutrition/day-format';
 import { triggerHaptic } from '@/platform/haptics';
+import { DayMark } from './day-mark';
 import { DayRegisterSheet, PendingWrite } from './day-section';
+import { FormCard } from './form-card';
 import { HistoryCalendar } from './history-calendar';
 import {
-  canGoBack, canGoForward, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowText, dayTitle, monthLabel, monthOf, newestDate, periodLabel, periodNotes, periodRange,
+  canGoBack, canGoForward, clampAnchor, dayFacts, dayKind, DAY_KINDS, dayRowParts, dayRowText, dayTitle, highlights, monthLabel, monthOf, newestDate, periodLabel, periodNotes, periodRange,
   scheduleStanding, shiftMonth, standingText, summaryRows, versionText, type Month, type PeriodMonths, type ScheduleStanding, type SummaryRow,
 } from './history-model';
-import { formatDisplayDate, scheduleSummary, supplementIcon } from './model';
+import { doseText, formatDisplayDate, momentLabels, scheduleSummary, supplementIcon } from './model';
 import { useSupplements } from './provider';
 import { useSupplementSurface } from './use-day';
 
@@ -51,11 +53,52 @@ function Stepper({ label, previous, next }: { label: string; previous: (() => vo
   );
 }
 
+/** The period at a glance: what was recorded first, then takes, days and constancy, each with its own denominator. */
+function Summary({ history }: { history: SupplementHistory }) {
+  const { colors } = useOwnlevelTheme();
+  const stacked = useWindowDimensions().fontScale > 1.3;
+  const [open, setOpen] = useState(false);
+  const rows = summaryRows(history.metrics);
+  const quantities = rows.filter(row => row.key.startsWith('quantity'));
+  // The coverages, and what a figure above leaves unsaid. «Tomas» names the ones that are not whole.
+  const details = rows.filter(row => !quantities.includes(row) && row.key !== 'constancy' && row.detail !== null);
+  const notes = periodNotes(history);
+  return (
+    <View style={styles.section} testID="supplement-history-summary">
+      <SectionHeader subtitle="Solo lo que anotaste. Lo demás queda sin dato." title="Resumen" />
+      <FormCard plain>
+        {quantities.map(row => (
+          <View key={row.key} accessible accessibilityLabel={spoken(row)} testID={`supplement-summary-${row.key}`}>
+            <AppText muted variant="footnote">{row.label}</AppText>
+            <AppText numeric variant="title1">{row.value}</AppText>
+            {row.detail ? <AppText muted numeric variant="footnote">{row.detail}</AppText> : null}
+          </View>
+        ))}
+        <View style={[styles.highlights, stacked && styles.highlightsStacked, { borderColor: colors.border }]}>
+          {highlights(history.metrics).map(item => (
+            <View key={item.key} accessible accessibilityLabel={`${item.label}: ${item.value === '—' ? 'sin dato' : item.value}${item.of ? `, ${item.of}` : ''}`} style={!stacked && styles.highlight} testID={`supplement-summary-${item.key}`}>
+              <AppText numeric variant="title2">{item.value}</AppText>
+              <AppText variant="footnote">{item.label}</AppText>
+              {item.of ? <AppText muted numeric variant="caption">{item.of}</AppText> : null}
+            </View>
+          ))}
+        </View>
+        {/* They change how the figures above are read, so they are never behind the disclosure. */}
+        {notes.map(note => <AppText key={note} muted variant="footnote">{note}</AppText>)}
+      </FormCard>
+      <FormCard>
+        <LinkRow expanded={open} kind="disclosure" label="Detalles del registro" onPress={() => setOpen(!open)} testID="supplement-history-details" />
+        {open ? details.map(row => <Figure key={row.key} row={row} />) : null}
+      </FormCard>
+    </View>
+  );
+}
+const spoken = (row: SummaryRow) => `${row.label}: ${row.value === '—' ? 'sin dato' : row.value}${row.detail ? `. ${row.detail}` : ''}`;
+
 function Figure({ row }: { row: SummaryRow }) {
   const stacked = useWindowDimensions().fontScale > 1.3;
   return (
-    <View accessible accessibilityLabel={`${row.label}: ${row.value === '—' ? 'sin dato' : row.value}${row.detail ? `. ${row.detail}` : ''}`}
-      style={styles.figure} testID={`supplement-summary-${row.key}`}>
+    <View accessible accessibilityLabel={spoken(row)} style={styles.figure} testID={`supplement-detail-${row.key}`}>
       <View style={stacked ? styles.figureStacked : styles.figureLine}>
         <AppText style={stacked ? undefined : styles.figureLabel} variant="subheadline">{row.label}</AppText>
         <AppText numeric style={stacked ? undefined : styles.figureValue} variant="headline">{row.value}</AppText>
@@ -79,24 +122,57 @@ function SelectedDay({ day, history, onOpen }: { day: HistoryDay; history: Suppl
   );
 }
 
-/** The schedule as it stands today: in force, still to come, ended or archived, each said as what it is, with its dates. */
+/** The schedule as it stands today: in force, still to come, ended or archived, each said as what it is. Each take once, its dates last. */
 function Schedule({ standing, today, fallback }: { standing: ScheduleStanding | null; today: string; fallback: string }) {
+  const stacked = useWindowDimensions().fontScale > 1.3;
   if (!standing) return <SectionHeader subtitle={fallback} title="Pauta" />;
   const { title, lines } = standingText(standing, today);
   const version = standing.kind === 'current' || standing.kind === 'upcoming' ? standing.version : standing.last;
   const next = standing.kind === 'current' ? standing.next : null;
   return (
-    <>
-      <SectionHeader subtitle={version && standing.kind !== 'none' ? scheduleSummary(version) : undefined} title={title} />
-      {lines.map(line => <AppText key={line} muted numeric variant="footnote" testID="supplement-history-standing">{line}</AppText>)}
-      {version ? <AppText muted numeric variant="footnote">{versionText(version)}</AppText> : null}
-      {next ? (
-        <View style={styles.next} testID="supplement-history-next-version">
-          <AppText numeric variant="subheadline">{`Próxima pauta, desde el ${formatDisplayDate(next.effectiveFrom)}`}</AppText>
-          <AppText muted numeric variant="footnote">{versionText(next)}</AppText>
+    <View style={styles.section}>
+      <SectionHeader title={title} />
+      <FormCard plain testID="supplement-history-schedule">
+        {version ? <AppText numeric variant="headline">{scheduleSummary(version)}</AppText> : null}
+        {version && version.slots.length > 0 ? (
+          <View style={styles.takes}>
+            {[...version.slots].sort((a, b) => a.position - b.position).map(slot => (
+              <View key={slot.slotKey} accessible style={stacked ? styles.figureStacked : styles.take}>
+                <AppText muted numeric style={!stacked && styles.flex} variant="subheadline">{[momentLabels[slot.moment], slot.localTime].filter(Boolean).join(' · ')}</AppText>
+                <AppText numeric style={!stacked && styles.figureValue} variant="subheadline">{doseText(slot.dose, version.unit, version.customUnitLabel)}</AppText>
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {lines.map(line => <AppText key={line} muted numeric variant="footnote" testID="supplement-history-standing">{line}</AppText>)}
+        {next ? (
+          <View style={styles.next} testID="supplement-history-next-version">
+            <AppText numeric variant="subheadline">{`Próxima pauta, desde el ${formatDisplayDate(next.effectiveFrom)}`}</AppText>
+            <AppText muted numeric variant="footnote">{versionText(next)}</AppText>
+          </View>
+        ) : null}
+      </FormCard>
+    </View>
+  );
+}
+
+/** One date with something recorded: the same mark as the calendar, its state and what was taken. */
+function DateRow({ day, onPress }: { day: HistoryDay; onPress: () => void }) {
+  const { colors } = useOwnlevelTheme();
+  const stacked = useWindowDimensions().fontScale > 1.3;
+  const { state, amounts } = dayRowParts(day);
+  return (
+    <PressFeedback accessibilityLabel={`${dayTitle(day.date)}. ${dayRowText(day)}`} accessibilityRole="button" onPress={onPress} style={styles.date} testID={`supplement-history-date-${day.date}`} variant="row">
+      <DayMark kind={dayKind(day)} />
+      <View style={[styles.flex, !stacked && styles.dateBody]}>
+        <View style={!stacked && styles.flex}>
+          <AppText numeric variant="body">{dayTitle(day.date)}</AppText>
+          <AppText muted variant="footnote">{state}</AppText>
         </View>
-      ) : null}
-    </>
+        {amounts.length > 0 ? <AppText numeric style={!stacked && styles.dateAmount} variant="subheadline">{amounts.join('\n')}</AppText> : null}
+      </View>
+      <AppIcon color={colors.textMuted} name="chevronRight" size={appIconSize.inline} />
+    </PressFeedback>
   );
 }
 
@@ -107,12 +183,7 @@ function Dates({ days, onOpen }: { days: readonly HistoryDay[]; onOpen: (date: s
     <View style={styles.section} testID="supplement-history-dates">
       <SectionHeader subtitle={recorded.length > 0 ? 'Cada toma, con su hora, se ve al abrir la fecha.' : undefined} title="Historial por fecha" />
       {recorded.length === 0 ? <AppText muted variant="subheadline">No hay fechas con registros en este período.</AppText> : (
-        <ListGroup>
-          {recorded.slice(0, shown).map(day => (
-            <ListRow key={day.date} onPress={() => onOpen(day.date)} subtitle={dayRowText(day)} testID={`supplement-history-date-${day.date}`} title={dayTitle(day.date)}
-              accessibilityLabel={`${dayTitle(day.date)}. ${dayRowText(day)}`} />
-          ))}
-        </ListGroup>
+        <FormCard>{recorded.slice(0, shown).map(day => <DateRow key={day.date} day={day} onPress={() => onOpen(day.date)} />)}</FormCard>
       )}
       {recorded.length > shown ? <LinkRow kind="disclosure" label={`Ver más fechas (${recorded.length - shown})`} onPress={() => setShown(shown + DATES_PAGE)} testID="supplement-history-more" /> : null}
     </View>
@@ -125,7 +196,6 @@ function Dates({ days, onOpen }: { days: readonly HistoryDay[]; onOpen: (date: s
  */
 export function SupplementHistoryScreen() {
   const router = useRouter();
-  const { colors } = useOwnlevelTheme();
   const { client } = useMobileApi();
   const { controller, state } = useSupplements();
   const param = useLocalSearchParams<{ id?: string | string[] }>().id;
@@ -194,22 +264,12 @@ export function SupplementHistoryScreen() {
     );
   }
   return (
-    <ScrollHeaderScreen title="Suplemento" fallback={base as never}>
+    <ScrollHeaderScreen title={identity?.name ?? 'Suplemento'} icon={identity ? supplementIcon(icon) : undefined} fallback={base as never}
+      action={{ icon: 'settings', label: 'Configuración', onPress: manage, testID: 'supplement-history-manage' }}>
     <ScrollScreen contentContainerStyle={styles.screen} testID="supplement-history">
-      {identity ? (
-        <View style={styles.identity}>
-          <AppIcon color={colors.textMuted} name={supplementIcon(icon)} size={24} />
-          <View style={styles.flex}>
-            <Heading>{identity.name}</Heading>
-            {archived ? <AppText muted variant="subheadline">Archivado. Su historial sigue acá.</AppText> : null}
-          </View>
-        </View>
-      ) : null}
+      {archived ? <AppText muted variant="subheadline">Archivado. Su historial sigue acá.</AppText> : null}
       <PendingWrite controller={controller} state={state} />
-      <View style={styles.section}>
-        <Schedule fallback={state.load === 'error' ? 'No pudimos cargar la pauta actual.' : 'Cargando…'} standing={standing} today={today} />
-        <LinkRow label="Configuración" onPress={manage} testID="supplement-history-manage" />
-      </View>
+      <Schedule fallback={state.load === 'error' ? 'No pudimos cargar la pauta actual.' : 'Cargando…'} standing={standing} today={today} />
       <View style={styles.section}>
         <SegmentedControl accessibilityLabel="Período" onChange={value => { setMonths(Number(value) as PeriodMonths); setSelected(null); }} options={PERIODS} value={String(months) as '1' | '3' | '12'} />
         <Stepper label={periodLabel(anchor, months)} previous={canGoBack(anchor, months) ? () => move(-1) : null} next={canGoForward(anchor, today) ? () => move(1) : null} />
@@ -217,15 +277,13 @@ export function SupplementHistoryScreen() {
       {history ? (
         <>
           {read.state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos lo último que cargamos." onRetry={() => void read.refresh()} /> : null}
-          <View style={styles.section} testID="supplement-history-summary">
-            <SectionHeader subtitle="Cuenta solo lo que registraste. Lo que no anotaste queda sin dato." title="Resumen" />
-            <View>{summaryRows(history.metrics).map(row => <Figure key={row.key} row={row} />)}</View>
-            {periodNotes(history).map(note => <AppText key={note} muted variant="footnote">{note}</AppText>)}
-          </View>
+          <Summary history={history} />
           <View style={styles.section}>
             <SectionHeader title={months === 1 ? 'Calendario' : `Calendario · ${monthLabel(anchor)}`} />
-            <HistoryCalendar days={history.days} month={anchor} onSelect={setSelected} selected={selected} today={today} />
-            {selectedDay ? <SelectedDay day={selectedDay} history={history} onOpen={() => setOpened(selectedDay.date)} /> : null}
+            <FormCard plain>
+              <HistoryCalendar days={history.days} month={anchor} onSelect={setSelected} selected={selected} today={today} />
+              {selectedDay ? <SelectedDay day={selectedDay} history={history} onOpen={() => setOpened(selectedDay.date)} /> : null}
+            </FormCard>
           </View>
           <Dates key={window_} days={history.days} onOpen={setOpened} />
         </>
@@ -246,9 +304,16 @@ export function SupplementHistoryScreen() {
 const styles = StyleSheet.create({
   screen: { gap: spacing.xl, padding: spacing.lg },
   flex: { flex: 1, minWidth: 0 },
-  identity: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
   section: { gap: spacing.sm },
-  next: { gap: 2, paddingTop: spacing.xs },
+  next: { gap: 2 },
+  takes: { gap: spacing.sm },
+  take: { alignItems: 'baseline', flexDirection: 'row', gap: spacing.md },
+  highlights: { borderTopWidth: StyleSheet.hairlineWidth, flexDirection: 'row', gap: spacing.md, paddingTop: spacing.lg },
+  highlightsStacked: { flexDirection: 'column', gap: spacing.lg },
+  highlight: { flex: 1, gap: 2, minWidth: 0 },
+  date: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm },
+  dateBody: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
+  dateAmount: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
   stepper: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm },
   stepperLabel: { flex: 1, textAlign: 'center' },
   arrow: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
@@ -258,5 +323,5 @@ const styles = StyleSheet.create({
   figureStacked: { gap: 2 },
   figureLabel: { flex: 1 },
   figureValue: { flexShrink: 1, textAlign: 'right' },
-  selected: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, marginTop: spacing.sm, paddingTop: spacing.md },
+  selected: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingTop: spacing.lg },
 });

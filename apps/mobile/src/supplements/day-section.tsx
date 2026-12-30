@@ -1,19 +1,23 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 import type { DaySupplement, SupplementEvent } from '@/api/supplements-day';
 import type { SupplementCatalog } from '@/api/supplements';
-import { AppIcon, AppSheet, AppText, Button, InlineNotice, ListGroup, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme, Skeleton, SkeletonText } from '@/design-system';
+import { AppIcon, AppSheet, AppSheetScrollView, AppText, brandTokens, Button, InlineNotice, ListRow, PressFeedback, SegmentedControl, SheetHeader, spacing, useOwnlevelTheme, Skeleton, SkeletonText } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { DayEntry, SupplementController, SupplementState } from './controller';
 import {
-  additionalOptions, contextChoices, contextText, consumeItem, dayRows, groupByMoment, groupPlan, manualChoice, occurrenceStatus, pendingOf, showContextSelector, skipItem, summaryView,
+  additionalOptions, contextChoices, contextText, dayRows, groupByMoment, groupPlan, manualChoice, occurrenceStatus, pendingOf, showContextSelector, skipItem, summaryView,
   eventNutritionText, eventTimeText, hasLink, findEvent, undoPlan, type DayRow, type ExplicitUnit, type SummaryView,
 } from './day-model';
 import { ActionsBody, AdditionalBody, ConsumeBody, CorrectBody, type ConsumeTarget, type RowAction } from './day-sheets';
 import { doseText, formatDisplayDate, momentLabels, supplementIcon } from './model';
+import { FormCard } from './form-card';
 import { WriteStatus } from './shared';
+import { TakeButton, TakeSlot } from './take-button';
+import { takeKey, useTakeQueue, type TakeQueue, type TakeWrite } from './take-queue';
 
 const RING = 44;
 
@@ -94,7 +98,6 @@ type View_ =
   | { k: 'extra'; supplementId: string; eventId: string }
   | { k: 'additional' };
 
-const rowKey = (row: DayRow) => `${row.supplement.id}:${row.occurrence.slotKey}`;
 const dayText = (date: string, today: string | null) => `${date === today ? 'Hoy · ' : ''}${formatDisplayDate(date)}`;
 
 /** The unit a supplement was last configured with: only a starting point for a take before its first schedule (never dose, equivalence or food). */
@@ -118,6 +121,8 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
 }) {
   const { colors } = useOwnlevelTheme();
   const origin = useId();
+  // The one-tap takes have their own: a confirmation of theirs never closes a step opened meanwhile.
+  const takesOrigin = useId();
   const [date] = useState(surfaceDate);
   const entry = date === surfaceDate ? surfaceEntry : state.days[date];
   useEffect(() => controller?.watchDay(date), [controller, date]);
@@ -134,10 +139,12 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   useEffect(() => {
     if (!completed || completed.seq <= seen.current) return;
     seen.current = completed.seq;
-    if (completed.origin === origin) triggerHaptic('setComplete');
-  }, [completed, origin]);
+    if (completed.origin === origin || completed.origin === takesOrigin) triggerHaptic('setComplete');
+  }, [completed, origin, takesOrigin]);
 
-  const busy = state.write !== 'idle';
+  const takes = useTakeQueue({ controller, state, date, origin: takesOrigin });
+  // Another write is open (not one of these takes): nothing starts until it settles.
+  const busy = state.write !== 'idle' && !takes.running;
   const fresh = entry?.load === 'ready' && !entry.outdated && day !== null;
   // A day that has not arrived yet has no facts: it can be looked at, never written.
   const future = day !== null && date > day.today;
@@ -149,7 +156,6 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   const moved = date !== surfaceDate;
 
   const register = (items: ReturnType<typeof groupPlan>['items']) => { if (usable && items.length > 0) void controller?.submit({ operation: 'register', date, items }, origin); };
-  const quick = (row: DayRow, quantity: number) => register([consumeItem(row, quantity, null)]);
   const back = () => setView({ k: 'list' });
   const past = day !== null && date < day.today;
 
@@ -190,13 +196,13 @@ export function DayRegisterSheet({ date: surfaceDate, entry: surfaceEntry, contr
   // A step whose subject is gone (the day changed under it) shows the list, which holds the current truth.
 
   return (
-    <AppSheet closeLabel="Cerrar suplementos" dismissKeyboardOnClose locked={state.write === 'pending'} onClose={onClose} style={{ backgroundColor: colors.background, maxHeight: '92%' }} testID="supplement-day-sheet">
+    <AppSheet closeLabel="Cerrar suplementos" dismissKeyboardOnClose locked={state.write === 'pending' || takes.running} onClose={onClose} style={{ backgroundColor: colors.background, maxHeight: '92%' }} testID="supplement-day-sheet">
       {view.k === 'list' || !body ? (
         <ListBody busy={busy} controller={controller} date={date} dateText={dateText} day={scoped} scoped={supplementId !== undefined} entry={entry} future={future} fresh={fresh} moved={moved} onAdditional={() => setView({ k: 'additional' })} onClose={onClose}
           onExtra={(supplement, event) => setView({ k: 'extra', supplementId: supplement.id, eventId: event.id })}
           onMore={row => setView({ k: 'actions', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey })}
           onConsume={(row, quantity) => setView({ k: 'consume', supplementId: row.supplement.id, slotKey: row.occurrence.slotKey, quantity, revision: row.occurrence.revision })}
-          onGroup={moment => register(groupPlan(moment).items)} onQuick={quick} state={state} usable={usable} origin={origin} />
+          state={state} takes={takes} usable={usable} origin={origin} />
       ) : body}
     </AppSheet>
   );
@@ -246,10 +252,10 @@ function actionsFor(row: DayRow, day: NonNullable<DayEntry['day']>, ctx: ActionC
   return [...actions, ...eventActions(events, supplement, day, ctx)];
 }
 
-function ListBody({ busy, controller, date, dateText, day, scoped, entry, future, fresh, moved, onAdditional, onClose, onExtra, onMore, onConsume, onGroup, onQuick, state, usable, origin }: {
+function ListBody({ busy, controller, date, dateText, day, scoped, entry, future, fresh, moved, onAdditional, onClose, onExtra, onMore, onConsume, state, takes, usable, origin }: {
   busy: boolean; controller: SupplementController | null; date: string; dateText: string; day: NonNullable<DayEntry['day']> | null; scoped: boolean; entry: DayEntry | undefined; future: boolean; fresh: boolean; moved: boolean;
   onAdditional: () => void; onClose: () => void; onExtra: (supplement: DaySupplement, event: SupplementEvent) => void;
-  onMore: (row: DayRow) => void; onConsume: (row: DayRow, quantity: number) => void; onGroup: (rows: DayRow[]) => void; onQuick: (row: DayRow, quantity: number) => void;
+  onMore: (row: DayRow) => void; onConsume: (row: DayRow, quantity: number) => void; takes: TakeQueue;
   state: SupplementState; usable: boolean; origin: string;
 }) {
   // The day's summary counts every supplement: it is not shown as if it were about the one this sheet is scoped to.
@@ -257,11 +263,15 @@ function ListBody({ busy, controller, date, dateText, day, scoped, entry, future
   const only = scoped ? day?.supplements[0] ?? null : null;
   const rows = day ? dayRows(day) : [];
   const moments = groupByMoment(rows);
+  const insets = useSafeAreaInsets();
+  const large = useWindowDimensions().fontScale > 1.3;
   const canAdd = day ? additionalOptions(day, date).length > 0 : false;
   return (
-    <View style={styles.sheet}>
-      <SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? `${dateText} · ${view.headline}` : dateText} title={only?.name ?? 'Suplementos'} />
-      {controller ? <WriteStatus controller={controller} state={state} /> : null}
+    <View style={styles.list}>
+      <View style={styles.listHeader}><SheetHeader closeLabel="Cerrar suplementos" inset={false} onClose={onClose} subtitle={view ? `${dateText} · ${view.headline}` : dateText} title={only?.name ?? 'Suplementos'} /></View>
+      <AppSheetScrollView contentContainerStyle={[styles.listContent, { paddingBottom: spacing.xl + insets.bottom }]} showsVerticalScrollIndicator={false} style={styles.listScroll} testID="supplement-day-scroll">
+      {/* What went wrong with a take is said on that take; here only what no take of the list can say. */}
+      {controller && !takes.tells(rows) ? <WriteStatus controller={controller} state={state} /> : null}
       {moved ? <AppText muted variant="footnote">La pantalla ya cambió de día. Esta hoja sigue en el {dateText}: cerrala para ver el día nuevo.</AppText> : null}
       {!day ? (
         entry?.load === 'loading' || !entry ? <AppText muted variant="subheadline">Cargando tus tomas…</AppText> : (
@@ -284,24 +294,27 @@ function ListBody({ busy, controller, date, dateText, day, scoped, entry, future
                 onChange={value => { const next = value === 'training' || value === 'rest' ? value : null; void controller?.submit({ operation: 'context', date, context: next, expectedUpdatedAt: day.context.manual?.updatedAt ?? null }, origin); }}
                 options={contextChoices(day)} value={manualChoice(day)} />
             </View>
-          ) : <AppText muted variant="footnote">{contextText(day.context)}</AppText>}
+          ) : day.context.value !== null ? <AppText muted variant="footnote">{contextText(day.context)}</AppText> : null}
           {moments.length === 0 ? <AppText muted variant="subheadline">{scoped && !only ? 'Ese día no tiene tomas ni pauta de este suplemento.' : 'No tenés tomas previstas para este día.'}</AppText> : null}
           {moments.map(group => {
-            const plan = groupPlan(group.rows);
+            // Takes on their way are no longer pending; a group on its way keeps its button, with the spinner.
+            const sending = takes.sendingGroup === group.moment;
+            const waiting = sending ? group.rows : group.rows.filter(row => takes.of(row)?.status !== 'sending' && takes.of(row)?.status !== 'queued');
+            const plan = groupPlan(waiting);
             return (
               <View key={group.moment} style={{ gap: spacing.sm }}>
-                <View style={styles.momentHeader}>
-                  <AppText accessibilityRole="header" style={styles.flex} variant="headline">{momentLabels[group.moment]}</AppText>
+                <View style={[large ? styles.momentLarge : styles.momentHeader, group.rows.length > 1 && styles.momentAction]}>
+                  <AppText accessibilityRole="header" style={!large && styles.flex} variant="headline">{momentLabels[group.moment]}</AppText>
                   {plan.total >= 2 ? (
-                    <Button disabled={busy || !usable} label={plan.remaining > 0 ? `Registrar ${plan.items.length} de ${plan.total} pendientes` : `Registrar ${plan.items.length} pendientes`} numeric
-                      onPress={() => onGroup(group.rows)} testID={`supplement-group-${group.moment}`} variant="secondary" />
+                    <TakeButton busy={sending} disabled={busy || !usable} label={plan.remaining > 0 ? `Registrar ${plan.items.length} de ${plan.total} pendientes` : `Registrar ${plan.items.length} pendientes`} numeric
+                      onPress={() => takes.group(group.moment, waiting)} testID={`supplement-group-${group.moment}`} />
                   ) : null}
                 </View>
                 {plan.remaining > 0 ? <AppText muted numeric variant="footnote">{`Se registran ${plan.items.length} juntas; las otras ${plan.remaining} quedan pendientes para un segundo registro.`}</AppText> : null}
-                {plan.total >= 2 && pendingOf(group.rows).some(hasLink) ? <AppText muted variant="footnote">En grupo se registra solo el suplemento: no suma comidas ni macros.</AppText> : null}
-                <ListGroup>
-                  {group.rows.map(row => <OccurrenceRow busy={busy || !usable} key={rowKey(row)} onConsume={onConsume} onMore={onMore} onQuick={onQuick} row={row} />)}
-                </ListGroup>
+                {plan.total >= 2 && pendingOf(waiting).some(hasLink) ? <AppText muted variant="footnote">En grupo se registra solo el suplemento: no suma comidas ni macros.</AppText> : null}
+                <FormCard>
+                  {group.rows.map(row => <OccurrenceRow disabled={busy || !usable} key={takeKey(row)} onConsume={onConsume} onMore={onMore} onRecover={takes.recover} onTake={takes.take} row={row} write={takes.of(row)} />)}
+                </FormCard>
               </View>
             );
           })}
@@ -309,6 +322,7 @@ function ListBody({ busy, controller, date, dateText, day, scoped, entry, future
           {canAdd ? <Button disabled={busy || !usable} icon="plus" label="Registrar otra toma" onPress={onAdditional} testID="supplement-additional" variant="quiet" /> : null}
         </>
       )}
+      </AppSheetScrollView>
     </View>
   );
 }
@@ -320,44 +334,56 @@ function AdditionalRows({ day, onPress }: { day: NonNullable<DayEntry['day']>; o
   return (
     <View style={{ gap: spacing.sm }}>
       <AppText accessibilityRole="header" variant="headline">Otras tomas</AppText>
-      <ListGroup>
+      <FormCard>
         {extras.map(({ supplement, event }) => (
           <ListRow key={event.id} accessibilityHint="Corregir o deshacer esta toma" icon={supplementIcon(supplement.iconKey)} onPress={() => onPress(supplement, event)} testID={`supplement-extra-${event.id}`}
             subtitle={[eventTimeText(event), eventNutritionText(event.nutrition)].filter(Boolean).join(' · ')}
             title={`${supplement.name} · ${doseText(event.quantity ?? 0, event.unit ?? 'serving', event.customUnitLabel)}`} />
         ))}
-      </ListGroup>
+      </FormCard>
     </View>
   );
 }
 
-/** One take: what it is and where it stands (text + symbol, never color alone), the usual-dose action and «más». */
-function OccurrenceRow({ row, busy, onQuick, onConsume, onMore }: {
-  row: DayRow; busy: boolean; onQuick: (row: DayRow, quantity: number) => void; onConsume: (row: DayRow, quantity: number) => void; onMore: (row: DayRow) => void;
+/**
+ * One take: what it is, where it stands (text + symbol, never color alone) and its action. The button that was pressed carries the
+ * whole registration: spinner, then the check in the same place. What could not be confirmed is said here, on the take itself.
+ */
+function OccurrenceRow({ row, disabled, write, onTake, onConsume, onMore, onRecover }: {
+  row: DayRow; disabled: boolean; write: TakeWrite | null; onTake: (row: DayRow) => void; onConsume: (row: DayRow, quantity: number) => void; onMore: (row: DayRow) => void; onRecover: () => void;
 }) {
   const { colors } = useOwnlevelTheme();
+  const large = useWindowDimensions().fontScale > 1.3;
   const { occurrence, supplement } = row;
   const linked = hasLink(row);
-  const open = occurrence.state === 'unregistered' || occurrence.state === 'partial';
-  const quantity = occurrence.state === 'partial' ? occurrence.remaining : occurrence.dose;
+  const partial = occurrence.state === 'partial';
+  const open = occurrence.state === 'unregistered' || partial;
   const status = occurrenceStatus(occurrence);
-  const label = `${supplement.name}. ${status}`;
   const settled = occurrence.state === 'registered' || occurrence.state === 'partial_remainder_skipped';
+  const action = partial ? 'Completar' : 'Registrar';
+  const working = write?.status === 'sending' || write?.status === 'queued';
+  const message = write?.status === 'uncertain' ? 'No sabemos si se guardó. Comprobar no lo duplica.' : write?.status === 'failed' ? write.message : null;
   return (
-    <View style={styles.occurrence} testID={`supplement-row-${supplement.id}-${occurrence.slotKey}`}>
-      <PressFeedback variant="row" accessibilityHint="Más opciones de esta toma" accessibilityLabel={label} accessibilityRole="button" onPress={() => onMore(row)} style={styles.occurrenceMain} testID={`supplement-more-${supplement.id}-${occurrence.slotKey}`}>
-        <AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={20} />
-        <View style={styles.flex}>
-          <AppText variant="body">{supplement.name}</AppText>
-          <AppText muted numeric variant="footnote">{status}</AppText>
-        </View>
-        {settled ? <AppIcon color={colors.primary} name="check" size={20} /> : null}
-      </PressFeedback>
-      {open && occurrence.eligible ? (
-        <Button accessibilityLabel={`${occurrence.state === 'partial' ? 'Completar' : 'Registrar'} ${supplement.name}${linked ? ', eligiendo qué pasa con Nutrición' : ''}`}
-          disabled={busy} label={occurrence.state === 'partial' ? 'Completar' : 'Registrar'} onPress={() => (linked ? onConsume(row, quantity) : onQuick(row, quantity))}
-          testID={`supplement-quick-${supplement.id}-${occurrence.slotKey}`} variant="secondary" />
-      ) : null}
+    <View testID={`supplement-row-${supplement.id}-${occurrence.slotKey}`}>
+      <View style={large ? styles.occurrenceLarge : styles.occurrence}>
+        <PressFeedback variant="row" accessibilityHint="Más opciones de esta toma" accessibilityLabel={`${supplement.name}. ${status}`} accessibilityRole="button" onPress={() => onMore(row)} style={[styles.occurrenceMain, !large && styles.flex]} testID={`supplement-more-${supplement.id}-${occurrence.slotKey}`}>
+          <AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={20} />
+          <View style={styles.flex}>
+            <AppText variant="body">{supplement.name}</AppText>
+            <AppText muted numeric variant="footnote">{status}</AppText>
+          </View>
+        </PressFeedback>
+        {settled || (open && occurrence.eligible) ? (
+          <TakeSlot done={settled} label="Registrar">
+            {write?.status === 'uncertain' ? <TakeButton accessibilityLabel={`Comprobar ${supplement.name}`} label="Comprobar" onPress={onRecover} testID="supplement-recover" /> : (
+              <TakeButton accessibilityLabel={working ? `Registrando ${supplement.name}` : `${action} ${supplement.name}${linked ? ', eligiendo qué pasa con Nutrición' : ''}`} busy={working}
+                disabled={disabled} label={action} onPress={() => (linked ? onConsume(row, partial ? occurrence.remaining : occurrence.dose) : onTake(row))}
+                testID={`supplement-quick-${supplement.id}-${occurrence.slotKey}`} />
+            )}
+          </TakeSlot>
+        ) : null}
+      </View>
+      {message ? <AppText accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.message} variant="footnote">{message}</AppText> : null}
     </View>
   );
 }
@@ -368,9 +394,16 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
   noticeActions: { flexDirection: 'row', gap: spacing.sm },
   momentHeader: { alignItems: 'center', flexDirection: 'row', gap: spacing.md },
-  occurrence: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 56, paddingHorizontal: spacing.md },
-  occurrenceMain: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.md, minHeight: 56, minWidth: 0 },
-  sheet: { gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xl },
+  momentLarge: { alignItems: 'flex-start', gap: spacing.sm },
+  momentAction: { minHeight: brandTokens.layout.chipHeight },
+  occurrence: { alignItems: 'center', flexDirection: 'row', gap: spacing.sm, minHeight: 60 },
+  occurrenceLarge: { alignItems: 'flex-start', gap: spacing.xs, paddingBottom: spacing.md },
+  message: { paddingBottom: spacing.md, paddingLeft: 20 + spacing.md },
+  occurrenceMain: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 56, minWidth: 0, paddingVertical: spacing.sm },
+  list: { flexShrink: 1 },
+  listHeader: { padding: spacing.lg, paddingBottom: spacing.sm },
+  listScroll: { flexGrow: 0, flexShrink: 1 },
+  listContent: { gap: spacing.xl, padding: spacing.lg, paddingTop: spacing.sm },
   compactHead: { justifyContent: 'center', minHeight: 44 },
   summary: { alignItems: 'center', flexDirection: 'row', gap: spacing.md, minHeight: 56 },
 });

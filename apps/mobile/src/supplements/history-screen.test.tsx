@@ -74,9 +74,6 @@ describe('ficha de suplemento', () => {
     const view = render(ui());
     await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
     expect(view.getByText('Constancia registrada')).toBeTruthy();
-    expect(view.getByText('Cobertura de resolución')).toBeTruthy();
-    expect(view.getByText('Cobertura de observación')).toBeTruthy();
-    expect(view.getByText('Cobertura por días')).toBeTruthy();
     expect(view.getByTestId('supplement-calendar')).toBeTruthy();
     expect(view.getByLabelText('Jueves, 10 de diciembre. Registro completo')).toBeTruthy();
     expect(view.getByLabelText('Domingo, 13 de diciembre. Consumo adicional')).toBeTruthy();
@@ -85,6 +82,43 @@ describe('ficha de suplemento', () => {
     expect(view.queryByTestId('supplement-history-date-2026-12-09')).toBeNull();
     expect(paths()).toHaveLength(1);
     expect(mockController.loadDay).not.toHaveBeenCalled();
+  });
+  it('keeps the coverages behind «Detalles del registro», with their whole explanation', async () => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    const coverages = ['Cobertura de resolución', 'Cobertura de observación', 'Cobertura por días'];
+    for (const name of coverages) expect(view.queryByText(name)).toBeNull();
+    fireEvent.press(view.getByTestId('supplement-history-details'));
+    for (const name of coverages) expect(view.getByText(name)).toBeTruthy();
+    expect(view.getByTestId('supplement-detail-takes')).toBeTruthy();
+    fireEvent.press(view.getByTestId('supplement-history-details'));
+    for (const name of coverages) expect(view.queryByText(name)).toBeNull();
+    expect(paths()).toHaveLength(1);
+  });
+  it('without records the figures read «sin dato», never zero', async () => {
+    serve(range => ok(historyOf({ ...range, days: [] })));
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    for (const key of ['quantity', 'takes', 'days', 'constancy']) expect(view.getByTestId(`supplement-summary-${key}`).props.accessibilityLabel).toContain('sin dato');
+  });
+  it('draws consumption outside the schedule beside the state of its day', async () => {
+    serve(range => ok(historyOf({ ...range, days: [{ ...dayKinds.complete('2026-12-10'), consumedOffSchedule: true }, dayKinds.complete('2026-12-11')] })));
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-calendar')).toBeTruthy());
+    expect(view.getAllByTestId('day-mark-extra', { includeHiddenElements: true })).toHaveLength(1);
+    expect(view.getByText('Consumo adicional')).toBeTruthy();
+  });
+  it('Configuración is one control of the header, not a row of the ficha', async () => {
+    const view = render(ui());
+    expect(view.getByLabelText('Configuración')).toBeTruthy();
+    expect(view.queryByText('Configuración')).toBeNull();
+    fireEvent.press(view.getByTestId('supplement-history-manage'));
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/nutrition/supplements/[id]/manage', params: { id: supplementId } });
+  });
+  it('says each take of the schedule once, with its dose', async () => {
+    const view = render(ui());
+    await waitFor(() => expect(view.getByTestId('supplement-history-summary')).toBeTruthy());
+    expect(view.getAllByText(/Todos los días/)).toHaveLength(1);
   });
   it('selecting a date shows its facts and the schedule of that date, without reading anything', async () => {
     const older = { ...historyVersion, effectiveTo: '2026-12-11', slots: [{ ...historyVersion.slots[0], dose: 3 }] };
