@@ -92,8 +92,14 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 
 - La confirmación se abre dentro de la misma hoja, y volver conserva el texto buscado.
 - Tocar «Agregar comida» o «+ Comida» abre el mismo menú: Buscar, seguido de los cuatro métodos anteriores en el mismo orden. Buscar abre la hoja ya integrada; no hay pulsación larga ni accesos duplicados a métodos dentro de la hoja.
-- **«Para vos» (B2-3, B2-4) y buscar en el historial (18): pendientes de autorización.** No hay código ni migración preparada.
-- Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró en ese bloque. Se implementó el 29/12/2026 como N6 ([#1004](https://github.com/IS03/Ownlevel/issues/1004), [#1005](https://github.com/IS03/Ownlevel/pull/1005), en revisión), junto con buscar en el historial (18, [#1006](https://github.com/IS03/Ownlevel/pull/1006)) y guardar varios registros como receta ([#1007](https://github.com/IS03/Ownlevel/pull/1007), con migración sin aplicar).
+- **«Para vos» (B2-3, B2-4): pendiente de autorización.** No hay código ni migración preparada.
+- Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró en ese bloque. Se integró el 29/12/2026 como N6 (abajo).
+
+**Frente 04 (integrado el 29/12/2026, [#1004](https://github.com/IS03/Ownlevel/issues/1004); QA física pendiente en [#805](https://github.com/IS03/Ownlevel/issues/805))**
+
+- **Crear un alimento dentro de Plato (3, N6)**, [#1005](https://github.com/IS03/Ownlevel/pull/1005). Mismo editor de alimentos; el plato en curso no se toca y el alimento queda sumado. Con 0 kcal se suma; con calorías desconocidas se guarda y se avisa que no puede sumarse.
+- **Buscar en el historial (18, N4)**, [#1006](https://github.com/IS03/Ownlevel/pull/1006). Desde el menú del día; título y descripción, sin distinguir tildes, de a 20 días con resultados; detalle, «Copiar a…» y «Ver ese día». Sin migración.
+- **Guardar varios registros como receta (5, N7)**, [#1007](https://github.com/IS03/Ownlevel/pull/1007). Comida guardada compuesta, sin porciones ni rendimiento; cada registro es un ingrediente y los originales no cambian. Un macro desconocido queda desconocido; un 0 kcal explícito es válido, y quedan afuera las calorías desconocidas y una receta de 0 kcal en total. Migración `nutrition_recipe_from_meals_expand`, aplicada.
 
 **Problema.** Para cargar hay que elegir primero el método y después buscar adentro. Lo mismo puede estar en Rápido o en Por cantidad, y cada uno tiene su propia búsqueda.
 
@@ -289,7 +295,8 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 | 5 | Medidas caseras | Sí |
 | 6 | Copiar momento o día (integrada) | Sí, aplicada |
 | 7 | Plan del día y «Lo comí» (integrada) | Sí, aplicada |
-| Aparte | «Para vos»; guardar varias como una; días tipo | Sí; a definir; sí |
+| — | Crear alimento en Plato, buscar en el historial y guardar varias como receta (integradas, Frente 04) | Solo la receta, aplicada |
+| Aparte | «Para vos»; días tipo | Sí; sí |
 
 Cada una lleva su propio encargo, issue y PR. Las que migran siguen EXPAND → ADOPT → OBSERVE → CONTRACT y necesitan autorización para producción.
 
