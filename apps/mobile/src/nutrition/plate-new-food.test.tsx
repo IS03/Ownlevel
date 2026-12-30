@@ -129,6 +129,19 @@ describe('N6 · a new food without leaving Plato', () => {
     expect(items(plate)).toEqual([['PAN LACTAL', '2']]);
   });
 
+  it('an explicit 0 kcal is not a missing value: the food goes into the plate', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    try {
+      const { plate, view, foodApi } = await fixture({ calories: 0 });
+      await act(async () => { fireEvent.press(view.getByText('Nuevo alimento')); });
+      fill(view, 'Hummus', '0'); await save(view);
+      await waitFor(() => expect(view.queryByTestId('food-editor')).toBeNull());
+      expect(foodApi.write.mock.calls[0][0].fields).toMatchObject({ calories: 0 });
+      expect(items(plate).map(([name]) => name)).toEqual(['PAN LACTAL', 'HUMMUS']);
+      expect(alert).not.toHaveBeenCalled();
+    } finally { alert.mockRestore(); }
+  });
+
   it('a food without calories is saved but cannot go into the plate, and says so', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
