@@ -313,8 +313,8 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
       onEdit={option => { quick.controller.close(); void saved?.controller.openEdit(option.source.id); }} /> : null}
     {search && quick && foods && meals && plate && plans ? <AddSearchSheet plans={plans} search={search} onChange={setSearch} quick={quick} foods={foods} pinnedIds={pinnedIds}
       onManual={title => meals.controller.openTitled(search.date, title)} /> : null}
-    {foods && quick ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
-    {plate ? <PlateEditor controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
+    {foods && quick && !foods.state.inside ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
+    {plate ? <PlateEditor food={foods ?? undefined} controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
     {saved?<SavedEditor controller={saved.controller} state={saved.state}/>:null}
     {planned && plans ? <PlannedSheet key={`${planned.meal.id}:${planned.mode}`} target={planned} controller={plans.controller} state={plans.state} onClose={() => setPlanned(null)} /> : null}
     {copying && copies && plans ? <CopySheet plans={plans} request={copying} controller={copies.controller} state={copies.state} onClose={() => setCopying(null)} /> : null}

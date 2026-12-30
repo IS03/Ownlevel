@@ -93,7 +93,7 @@ El orden es el pedido por el PO. El bloque 1 y el MVP del 2 no necesitan migraci
 - La confirmación se abre dentro de la misma hoja, y volver conserva el texto buscado.
 - Tocar «Agregar comida» o «+ Comida» abre el mismo menú: Buscar, seguido de los cuatro métodos anteriores en el mismo orden. Buscar abre la hoja ya integrada; no hay pulsación larga ni accesos duplicados a métodos dentro de la hoja.
 - **«Para vos» (B2-3, B2-4) y buscar en el historial (18): pendientes de autorización.** No hay código ni migración preparada.
-- Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró. Queda anotada en [#949](https://github.com/IS03/Ownlevel/issues/949).
+- Idea 3, crear un alimento desde el Plato sin perder el borrador: no entró en ese bloque. Se implementó el 29/12/2026 como N6 ([#1004](https://github.com/IS03/Ownlevel/issues/1004), [#1005](https://github.com/IS03/Ownlevel/pull/1005), en revisión), junto con buscar en el historial (18, [#1006](https://github.com/IS03/Ownlevel/pull/1006)) y guardar varios registros como receta ([#1007](https://github.com/IS03/Ownlevel/pull/1007), con migración sin aplicar).
 
 **Problema.** Para cargar hay que elegir primero el método y después buscar adentro. Lo mismo puede estar en Rápido o en Por cantidad, y cada uno tiene su propia búsqueda.
 
