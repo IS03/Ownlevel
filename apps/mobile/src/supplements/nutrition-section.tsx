@@ -1,12 +1,14 @@
 import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useEffect, useId, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppText, Button, GlassPressTarget, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppIcon, AppText, Button, GlassPressTarget, GlassSurface, PressFeedback, Skeleton, SkeletonText, brandTokens, radius, spacing, useOwnlevelTheme, useTurnedOn } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
-import { cardStatus, consumeItem, hasLink, nutritionBlock, openTakes, type DayRow } from './day-model';
+import { cardStatus, cardTakes, hasLink, isOpen, nutritionBlock, type DayRow } from './day-model';
 import { DayRegisterSheet, PendingWrite } from './day-section';
 import { doseText, supplementIcon } from './model';
+import { TakeButton, TakeCheck } from './take-button';
+import { takeKey, useTakeQueue, type TakeWrite } from './take-queue';
 import type { SupplementSurface } from './use-day';
 
 /** Takes that can be marked without opening the day's sheet; the rest are one tap away in it. */
@@ -52,6 +54,7 @@ export function NutritionSupplements({ surface, onManage, openFromPill = false, 
     setOpen(id && entry.day.supplements.some(s => s.id === id) ? { supplementId: id } : {});
     return 'done';
   });
+  const queue = useTakeQueue({ controller, state, date, origin });
   // A take marked from the card confirms like in the sheet: the haptic comes with the server's answer.
   const { completed } = state;
   const seen = useRef(completed?.seq ?? 0);
@@ -73,21 +76,21 @@ export function NutritionSupplements({ surface, onManage, openFromPill = false, 
   const summary = block.kind === 'summary' ? block : null;
   // The same gate as the sheet: only a fresh reading of a day that already arrived can be written.
   const usable = !!summary && !summary.stale && date <= summary.day.today;
-  const takes = summary && date <= summary.day.today ? openTakes(summary.day) : [];
+  const takes = summary && date <= summary.day.today ? cardTakes(summary.day, queue.done) : [];
   const mark = (row: DayRow) => {
     const { supplement, occurrence } = row;
     const quantity = occurrence.state === 'partial' ? occurrence.remaining : occurrence.dose;
     if (hasLink(row)) setOpen({ consume: { supplementId: supplement.id, slotKey: occurrence.slotKey, quantity, revision: occurrence.revision } });
-    else void controller.submit({ operation: 'register', date, items: [consumeItem(row, quantity, null)] }, origin);
+    else queue.take(row);
   };
   const status = summary ? `${cardStatus(summary.day)}${summary.stale ? ' · sin actualizar' : ''}` : null;
   return (
     <Card testID="nutrition-supplements-section">
       <Header hint="Abre el registro de tomas" onManage={onManage} onPress={summary ? () => setOpen({}) : undefined} status={status} />
-      <PendingWrite controller={controller} state={state} />
+      {queue.tells(takes.slice(0, SHOWN)) ? null : <PendingWrite controller={controller} state={state} />}
       {takes.length > 0 ? (
         <Takes>
-          {takes.slice(0, SHOWN).map(row => <TakeRow disabled={!usable || state.write !== 'idle'} key={`${row.supplement.id}:${row.occurrence.slotKey}`} onMark={() => mark(row)} row={row} />)}
+          {takes.slice(0, SHOWN).map(row => <TakeRow disabled={!usable || (state.write !== 'idle' && !queue.running)} key={`${date}:${takeKey(row)}`} onMark={() => mark(row)} onRecover={queue.recover} row={row} write={queue.of(row)} />)}
           {takes.length > SHOWN ? <Button label={`Ver ${takes.length - SHOWN} más`} numeric onPress={() => setOpen({})} testID="nutrition-supplements-more" variant="quiet" /> : null}
         </Takes>
       ) : null}
@@ -139,23 +142,36 @@ function Header({ status, hint, onPress, onManage }: { status: string | null; hi
   );
 }
 
-/** One open take: its name and dose, and the circle that marks it. Only the circle writes, so reading or scrolling never does. */
-function TakeRow({ row, disabled, onMark }: { row: DayRow; disabled: boolean; onMark: () => void }) {
+/**
+ * One take: its name and dose, and the circle that marks it. Only the circle writes, so reading or scrolling never does. The circle
+ * becomes the spinner and then the check; the take stays in its place, and what was not confirmed is said under it.
+ */
+function TakeRow({ row, disabled, write, onMark, onRecover }: { row: DayRow; disabled: boolean; write: TakeWrite | null; onMark: () => void; onRecover: () => void }) {
   const { colors } = useOwnlevelTheme();
   const { occurrence: o, supplement } = row;
+  const done = !isOpen(row), turned = useTurnedOn(done);
   const partial = o.state === 'partial';
   const dose = partial ? `Faltan ${doseText(o.remaining, o.unit, o.customUnitLabel)}` : doseText(o.dose, o.unit, o.customUnitLabel);
+  const working = write?.status === 'sending' || write?.status === 'queued', uncertain = write?.status === 'uncertain';
+  const off = disabled || working;
+  const message = uncertain ? 'No sabemos si se guardó. Comprobar no lo duplica.' : write?.status === 'failed' ? write.message : null;
   return (
-    <View style={styles.head}>
-      <View style={styles.icon}><AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={17} /></View>
-      <View style={styles.text}>
-        <AppText variant="body">{supplement.name}</AppText>
-        <AppText muted numeric variant="footnote">{dose}</AppText>
+    <View>
+      <View style={styles.head}>
+        <View style={styles.icon}><AppIcon color={colors.textMuted} name={supplementIcon(supplement.iconKey)} size={17} /></View>
+        <View accessible={done} accessibilityLabel={done ? `${supplement.name}, ${dose}, registrada` : undefined} style={styles.text}>
+          <AppText variant="body">{supplement.name}</AppText>
+          <AppText muted numeric variant="footnote">{dose}</AppText>
+        </View>
+        {done ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.touch}><TakeCheck turned={turned} /></View>
+          : uncertain ? <TakeButton accessibilityLabel={`Comprobar ${supplement.name}`} label="Comprobar" onPress={onRecover} testID="supplement-recover" /> : (
+            <PressFeedback accessibilityHint={hasLink(row) ? 'Elegís qué pasa con Nutrición' : undefined} accessibilityLabel={working ? `Registrando ${supplement.name}` : `${partial ? 'Completar' : 'Marcar'} ${supplement.name}, ${dose}`} accessibilityRole="button"
+              accessibilityState={{ disabled: off, busy: working }} disabled={off} onPress={onMark} radius={radius.full} style={[styles.touch, disabled && !working && styles.off]} testID={`nutrition-supplement-mark-${supplement.id}-${o.slotKey}`} variant="control">
+              {working ? <ActivityIndicator color={colors.primary} size="small" /> : <View style={[styles.circle, { borderColor: colors.primary }]} />}
+            </PressFeedback>
+          )}
       </View>
-      <PressFeedback accessibilityHint={hasLink(row) ? 'Elegís qué pasa con Nutrición' : undefined} accessibilityLabel={`${partial ? 'Completar' : 'Marcar'} ${supplement.name}, ${dose}`} accessibilityRole="button"
-        accessibilityState={{ disabled }} disabled={disabled} onPress={onMark} radius={radius.full} style={[styles.touch, disabled && styles.off]} testID={`nutrition-supplement-mark-${supplement.id}-${o.slotKey}`} variant="control">
-        <View style={[styles.circle, { borderColor: colors.primary }]} />
-      </PressFeedback>
+      {message ? <AppText accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.message} variant="footnote">{message}</AppText> : null}
     </View>
   );
 }
@@ -170,5 +186,6 @@ const styles = StyleSheet.create({
   takes: { borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.xs, paddingTop: spacing.md },
   touch: { alignItems: 'center', height: brandTokens.layout.minTouch, justifyContent: 'center', width: brandTokens.layout.minTouch },
   off: { opacity: 0.4 },
+  message: { paddingBottom: spacing.sm, paddingLeft: 36 + spacing.sm },
   circle: { borderRadius: radius.full, borderWidth: 1.5, height: 24, width: 24 },
 });

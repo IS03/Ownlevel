@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useId, type PropsWithChildren } from 'react';
+import { useCallback, useId, useState, type PropsWithChildren } from 'react';
 import { View } from 'react-native';
 
 import { AppText, Button, InlineNotice, InlineUnavailable, Skeleton, SkeletonRows, spacing, Surface } from '@/design-system';
@@ -38,17 +38,24 @@ export function CatalogGate({ controller, state, children }: PropsWithChildren<{
   return <InlineUnavailable message="No pudimos cargar tus suplementos. Tus datos están a salvo." actionLabel="Reintentar" onAction={() => void controller.load()} />;
 }
 
-/** Result of the last write: a pending/uncertain write is resolved with its own key, never blindly retried. */
+/**
+ * Result of the last write: an uncertain write is resolved with its own key, never blindly retried. A write in course is told by the
+ * control that started it (its button), so it adds no notice here and nothing moves (#1017).
+ */
 export function WriteStatus({ controller, state }: { controller: SupplementController; state: SupplementState }) {
   const { notice } = state;
+  // «Comprobar» keeps its place, with the spinner in it, while it asks again.
+  const [recovering, setRecovering] = useState(false);
+  const checking = recovering && state.write === 'pending';
+  const recover = async () => { setRecovering(true); await controller.recover(); setRecovering(false); };
+  if (!checking && (state.write === 'pending' || (state.write !== 'uncertain' && !notice))) return null;
   return (
     <View style={{ gap: spacing.md }}>
-      {state.write === 'pending' ? <InlineNotice message="Guardando…" tone="busy" /> : null}
-      {state.write === 'uncertain' ? (
+      {state.write === 'uncertain' || checking ? (
         <Surface accessibilityRole="alert" style={{ gap: spacing.md }}>
           <AppText variant="headline">Falta confirmar un cambio</AppText>
           <AppText muted variant="subheadline">{notice?.message ?? 'No sabemos si se guardó. Comprobar reenvía el mismo cambio, sin duplicarlo.'}</AppText>
-          <Button label="Comprobar" onPress={() => void controller.recover()} testID="supplement-recover" variant="secondary" />
+          <Button disabled={checking} label="Comprobar" loading={checking} onPress={() => void recover()} testID="supplement-recover" variant="secondary" />
         </Surface>
       ) : null}
       {state.write === 'blocked' && notice?.kind === 'error' ? (
@@ -56,7 +63,7 @@ export function WriteStatus({ controller, state }: { controller: SupplementContr
           <Button label="Comprobar de nuevo" onPress={() => void controller.recover()} testID="supplement-recover" variant="quiet" />
         </InlineNotice>
       ) : null}
-      {state.write !== 'uncertain' && state.write !== 'blocked' && notice ? (
+      {state.write === 'idle' && notice ? (
         <InlineNotice message={notice.message} tone={notice.kind === 'error' ? 'error' : 'neutral'} />
       ) : null}
     </View>

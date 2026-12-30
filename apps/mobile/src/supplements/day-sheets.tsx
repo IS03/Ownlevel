@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { useMobileApi } from '@/api';
 import { SUPPLEMENT_UNITS, type SupplementUnit } from '@/api/supplements';
@@ -210,13 +210,16 @@ export type RowAction = { key: string; label: string; subtitle?: string; disable
 export function ActionsBody({ title, subtitle, actions, onBack, state, controller }: {
   title: string; subtitle: string; actions: RowAction[]; onBack: () => void; state: SupplementState; controller: SupplementController | null;
 }) {
+  const { colors } = useOwnlevelTheme();
+  const [pressed, setPressed] = useState<string | null>(null);
   return (
     <View style={{ gap: spacing.lg, padding: spacing.lg, paddingBottom: spacing.xl }}>
       <SheetHeader backLabel="Volver" inset={false} onBack={onBack} subtitle={subtitle} title={title} />
       {controller && state.write !== 'idle' ? <WriteStatus controller={controller} state={state} /> : null}
       <FormGroup>
         {actions.map(action => (
-          <ListRow key={action.key} chevron={false} disabled={action.disabled || state.write !== 'idle'} onPress={action.onPress} subtitle={action.subtitle} testID={`supplement-action-${action.key}`} title={action.label} />
+          <ListRow key={action.key} chevron={false} disabled={action.disabled || state.write !== 'idle'} onPress={() => { setPressed(action.key); action.onPress(); }}
+            trailing={pressed === action.key && state.write === 'pending' ? <ActivityIndicator color={colors.primary} size="small" /> : undefined} subtitle={action.subtitle} testID={`supplement-action-${action.key}`} title={action.label} />
         ))}
       </FormGroup>
     </View>
