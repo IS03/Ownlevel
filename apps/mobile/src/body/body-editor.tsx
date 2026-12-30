@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BODY_MEASUREMENT_FIELDS, BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useOwnlevelTheme, DoneTextInput, SheetWithConfirm } from '@/design-system';
+import { LinkRow, AppIcon, AppSheet, AppText, Button, GlassSurface, FieldRow, FormGroup, PressFeedback, brandTokens, radius, spacing, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, DoneTextInput, SheetWithConfirm } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { BodyDateField } from './body-date-field';
 import { MeasurementFields } from './body-measurement-form';
 import { formatBodyDate, formatCm, formatKg, measurementBadges } from './body-model';
 import type { MeasurementEditor, WeightEditor } from './body-storage';
+import { useRevealFocused } from './keyboard-reveal';
 import { WEIGHT_REFERENCE_TEXT, weightFieldWidth, type MeasuredReference } from './weight-field-width';
 
 /** Close (✕) and save (✓) glass controls, the same as every other editor sheet in the app. */
@@ -147,21 +148,22 @@ function WeightForm({ editor, state, controller, closing }: { editor: WeightEdit
  * Many fields: the app sheet bounded above the keyboard (the same as "Cambiar un día" in Etapas). The ✕ / ✓ header
  * stays pinned and only the form scrolls; dragging it down with changes asks first and never bounces back.
  */
-function LongSheet({ state, controller, children, header, testID, scrollRef }: { scrollRef: RefObject<ScrollView | null>; state: BodyState; controller: BodyController; children: ReactNode; header: (close: () => void) => ReactNode; testID: string }) {
+function LongSheet({ state, controller, children, header, testID }: { state: BodyState; controller: BodyController; children: ReactNode; header: (close: () => void) => ReactNode; testID: string }) {
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets();
   const { locked, beforeDismiss } = useClose(state, controller);
   const ios = Platform.OS === 'ios';
   return <AppSheet onClose={() => controller.close()} closeLabel="Cerrar carga de medidas" locked={locked} beforeDismiss={beforeDismiss} dismissKeyboardOnClose
     nativeKeyboard={ios} keyboardViewport={ios} keyboardTopInset={insets.top + spacing.md} keyboardInset={Math.max(insets.bottom, 16) - 8}
     style={{ backgroundColor: colors.background, maxHeight: ios ? '100%' : '92%', flexShrink: 1 }} testID={testID}>
-    <LongSheetBody header={header} scrollRef={scrollRef}>{children}</LongSheetBody>
+    <LongSheetBody header={header}>{children}</LongSheetBody>
   </AppSheet>;
 }
-function LongSheetBody({ header, children, scrollRef }: { scrollRef: RefObject<ScrollView | null>; header: (close: () => void) => ReactNode; children: ReactNode }) {
-  const dismiss = useAppSheetDismiss(), insets = useSafeAreaInsets();
+function LongSheetBody({ header, children }: { header: (close: () => void) => ReactNode; children: ReactNode }) {
+  const dismiss = useAppSheetDismiss(), insets = useSafeAreaInsets(), bottom = Math.max(insets.bottom, 16);
+  const reveal = useRevealFocused(Platform.OS === 'ios' ? bottom - 8 : 0, useReduceMotion());
   return <KeyboardAvoidingView enabled={Platform.OS === 'android'} behavior="height" style={styles.shrink}>
     <View style={styles.pageHeader}>{header(() => dismiss())}</View>
-    <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.shrink} contentContainerStyle={[styles.content, { paddingBottom: Math.max(insets.bottom, 16) + sizes.touchTarget + spacing.xl }]}
+    <ScrollView {...reveal} showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} style={styles.shrink} contentContainerStyle={[styles.content, { paddingBottom: bottom + spacing.xl }]}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" testID="body-editor">{children}</ScrollView>
   </KeyboardAvoidingView>;
 }
@@ -174,16 +176,15 @@ export function MeasurementEditorSheet({ editor, state, controller, initialField
   const suspect = baseline?.qualityStatus === 'suspect';
   const legacy = baseline ? (['armCm', 'thighCm'] as const).filter(f => baseline[f] !== null) : [];
   const today = state.read.overview?.today ?? '';
-  const scrollRef = useRef<ScrollView>(null);
   const [details, setDetails] = useState(!!editor.draft.condition || !!editor.draft.notes);
   const hasMeasurement = BODY_MEASUREMENT_FIELDS.some(field => editor.draft[field].trim()) || legacy.length > 0;
-  return <LongSheet scrollRef={scrollRef} state={state} controller={controller} testID="body-measurement-sheet" header={close => <Header title={baseline ? 'Editar medición' : 'Registrar medidas'}
+  return <LongSheet state={state} controller={controller} testID="body-measurement-sheet" header={close => <Header title={baseline ? 'Editar medición' : 'Registrar medidas'}
     subtitle="Completá solo lo que mediste" close={{ onPress: close, disabled: busy || !!state.intent }}
     save={{ label: suspect ? 'Guardar y verificar' : 'Guardar', onPress: () => { Keyboard.dismiss(); void controller.saveMeasurement(); }, disabled: !editable || !hasMeasurement || (!!baseline && !suspect && !controller.dirty()), pending: busy, animate: true }} />}>
     {baseline ? measurementBadges(baseline).map(badge => <AppText key={badge.text} variant="footnote" style={{ color: badge.tone === 'warning' ? colors.text : colors.textMuted }}>{badge.text}</AppText>) : null}
     {suspect ? <AppText muted variant="footnote">Al guardar la corrección, la medición se marca como verificada y vuelve a contar en el análisis.</AppText> : null}
       <BodyDateField value={editor.draft.date} today={today} editable={editable} onChange={v => controller.change('date', v)} error={state.errors.date} compactLabel />
-      <MeasurementFields scrollRef={scrollRef} initialField={initialField} editor={editor} state={state} controller={controller} editable={editable} />
+      <MeasurementFields initialField={initialField} editor={editor} state={state} controller={controller} editable={editable} />
       <LinkRow kind="disclosure" expanded={details} label={details ? 'Ocultar condición y notas' : 'Agregar condición o notas'} onPress={() => setDetails(v => !v)} />
       {details || state.errors.condition || state.errors.notes ? <FormGroup>
         <FieldRow wide label="Condición" value={editor.draft.condition} onChangeText={v => controller.change('condition', v)} error={state.errors.condition}

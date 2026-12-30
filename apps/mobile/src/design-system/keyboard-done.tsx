@@ -21,9 +21,10 @@ export function SheetWithConfirm({ children }: PropsWithChildren) {
 /**
  * «Listo» above an iOS numeric keyboard (Diseño 2.0, #13). It only closes the keyboard: nothing is saved or changed. A field that
  * brings its own accessory keeps it, a sheet with its own ✓ (`SheetWithConfirm`) shows none, and Android keeps its keyboard's own key. `leading` puts the field's own controls on the same bar;
- * with `wrapLeading` it takes its own line when both do not fit (very large text), instead of breaking words.
+ * with `wrapLeading` it takes its own line when both do not fit (very large text), instead of breaking words. `glass` drops the solid bar:
+ * the controls float over the content, with a ✓, or with the word («label») on sheets whose header already has a ✓ that saves.
  */
-export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode, wrapLeading = false, glass = false): { id: string | undefined; accessory: ReactElement | null } {
+export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], own: string | undefined, leading?: ReactNode, wrapLeading = false, glass: boolean | 'label' = false): { id: string | undefined; accessory: ReactElement | null } {
   const generated = useId();
   const { colors } = useOwnlevelTheme();
   const confirms = useContext(SheetConfirms);
@@ -36,8 +37,8 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
       <Bar style={[styles.bar, wrapLeading && styles.wrap, glass && styles.glassBar, { backgroundColor: glass ? 'transparent' : colors.surface }]}>
         {leading ? <View style={wrapLeading ? styles.leadingWrap : styles.leading}>{leading}</View> : null}
         {glass ? <GlassPressTarget height={layout.minTouch} radius={layout.minTouch / 2} accessibilityRole="button" accessibilityLabel="Cerrar teclado"
-          onPress={() => Keyboard.dismiss()} style={styles.glassDone} glassStyle={styles.glassDoneFace}>
-          <AppIcon name="checkmark" color={colors.primary} size={20} />
+          onPress={() => Keyboard.dismiss()} style={glass === 'label' ? undefined : styles.glassDone} glassStyle={glass === 'label' ? styles.glassLabel : styles.glassDoneFace}>
+          {glass === 'label' ? <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText> : <AppIcon name="checkmark" color={colors.primary} size={20} />}
         </GlassPressTarget> : <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Cerrar teclado" onPress={() => Keyboard.dismiss()} style={styles.button}>
           <AppText variant="headline" style={{ color: colors.primary }}>Listo</AppText>
         </PressFeedback>}
@@ -63,6 +64,7 @@ const styles = StyleSheet.create({
   glassBar: { gap: spacing.md, paddingVertical: spacing.xs },
   glassDone: { width: layout.minTouch },
   glassDoneFace: { width: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
+  glassLabel: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
   wrap: { flexWrap: 'wrap' },
   leading: { flex: 1 },
   /** No `flexShrink`: with both, Yoga measures it as 0 wide and the bar never wraps. */

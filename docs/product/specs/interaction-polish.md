@@ -46,7 +46,7 @@ Orden: 02 → 01 → 03 → 04a → 04b → 05 → 06 → 07. 02 es el arreglo m
 
 ## Después
 
-- pulido-07 (D5), en main desde el 24/12/2026 ([PR #938](https://github.com/IS03/Ownlevel/pull/938)), sin QA física: bento en Progreso › Mis vistas y en el resumen al terminar un entreno; degradado hero de marca en récord y entreno terminado; imagen de la ficha de catálogo que se estira al tirar (parallax). Pulso en precargas descartado por D3.
+- pulido-07 (D5), en main desde el 24/12/2026 ([PR #938](https://github.com/IS03/Ownlevel/pull/938)), sin QA física: bento en Progreso › Mis vistas y en el resumen al terminar un entreno; degradado hero de marca en récord y entreno terminado (desde [#1015](https://github.com/IS03/Ownlevel/issues/1015), solo en el récord: las cifras del resumen van compactas y sin superficie); imagen de la ficha de catálogo que se estira al tirar (parallax). Pulso en precargas descartado por D3.
 - Residuales de #814 que no son de este frente (FieldRow en editores, «Listo» en kg/reps, decisiones #2/#4/#5/#13/#17/#19/#21/#22) siguen ahí.
 - #829 (Guardar y selectores de energía/fatiga) y #729 (historial rápido) pueden ir en la misma tanda de pulido.
 
@@ -73,7 +73,7 @@ Web; cambiar la paleta; colores de atmósfera nuevos (D8 de Diseño 2.0); glass 
 |---|---|---|---|
 | Bento | Puntual | Progreso › Mis vistas (ya es grilla de mosaicos) y resumen post-entreno (piezas de distinto peso) | Inicio: el PO eligió «Hoy, en orden» (Inicio 2.0) y Diseño 2.0 descartó el tablero de tarjetas (D1). |
 | Glassmorphism | Ya está, solo controles | Barra, botones flotantes, segmentados, temporizador | Tarjetas, filas, listas, hero: regla de marca y contraste. |
-| Gradient mesh | Solo logros | Degradado hero de marca `#DCCBA3 → #A8935F` en récord y entreno terminado | Fondos de pantallas diarias: D8 no oficializa colores de atmósfera nuevos. |
+| Gradient mesh | Solo logros | Degradado hero de marca `#DCCBA3 → #A8935F` solo en un récord real (#1015) | Fondos de pantallas diarias: D8 no oficializa colores de atmósfera nuevos. |
 | Parallax | Uno o dos lugares | Imagen de la ficha de catálogo que se estira al tirar | Listas y Inicio: mareo y costo; apagado con «Reducir movimiento». |
 | Neumorphism | Afuera | — | Relieve por sombras sobre arena da bordes ~1,2:1, por debajo del 3:1 de controles; choca con Liquid Glass. Se confirma la opinión de Dirección. |
 
