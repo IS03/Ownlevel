@@ -85,14 +85,20 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 04 — Suplementos (30/12/2026)
 
-**En revisión de Dirección, sin fusionar** ([#1017](https://github.com/IS03/Ownlevel/issues/1017)). Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8222337644). Tres PR apilados, a integrar en orden:
+**Integrado en main** ([#1017](https://github.com/IS03/Ownlevel/issues/1017)), aprobado por Dirección con correcciones. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8222337644).
 
-- [PR #1033](https://github.com/IS03/Ownlevel/pull/1033): editor agrupado y hora de la toma compacta.
-- [PR #1034](https://github.com/IS03/Ownlevel/pull/1034): registro por botón, con carga y tilde en la propia fila. La cola de tomas en espera vive solo en memoria.
-- [PR #1035](https://github.com/IS03/Ownlevel/pull/1035): ficha con pauta, resumen, calendario e historial. Cálculos y definiciones sin cambios.
-- Validación local de las tres juntas: typecheck, lint y config check correctos; 5.328 pruebas, 5.326 aprobadas en la corrida completa. Las 2 restantes (Inicio y Entrenamiento) pasaron al repetir sus archivos por separado.
+- [PR #1033](https://github.com/IS03/Ownlevel/pull/1033) (`f9fc0db3`): editor agrupado, hora de la toma compacta y «Guardar» flotante. Ese pie solo lo usan las tres pantallas de Suplementos con Guardar (alta, nombre e ícono, cambiar pauta); comprobado en simulador con barra de pestañas y scroll al final en la más larga y con teclado, sin superposiciones.
+- [PR #1034](https://github.com/IS03/Ownlevel/pull/1034) (`b906fb6b`): registro por botón, con carga y tilde en la propia fila. Corrección de Dirección: esperas, errores y confirmaciones quedan ligados a su fecha, y el tilde de la tarjeta de Nutrición solo aparece si la lectura del día dice «registrada». La cola vive en memoria; el controlador durable no cambió.
+- [PR #1035](https://github.com/IS03/Ownlevel/pull/1035) (`47f6d2ec`): ficha con pauta, resumen, calendario e historial. Cálculos y definiciones sin cambios.
+- Validación local del árbol integrado: typecheck, lint y config check correctos; 5.336 pruebas, 5.335 aprobadas en la corrida completa. La restante (`day-screen.test.tsx`, Nutrición) pasó al repetir su archivo (78/78). En la corrida anterior habían fallado otras dos, de Inicio y Entrenamiento, que también pasaron por separado: son intermitentes, con causa sin determinar.
+- Excepción documentada: el check de Vercel de #1034 falló primero por el límite diario de despliegues y después quedó en cola. Main no exige checks y los tres PR solo tocan `apps/mobile`; se integró con la validación local, sin reintentos.
 
-Siguiente paso: revisión de Dirección. El Frente 05 no está iniciado.
+Incidencias observadas en simulador, sin corregir en este frente:
+
+- **Sin diagnosticar:** dos cierres de OWNLEVEL Dev («Attempt to recycle a mounted view») al recargar Metro, uno de ellos con el código anterior a este frente. Sin recarga no se reprodujo.
+- **Preexistente:** la hoja abierta se cierra sola al cambiar tamaño de texto o transparencia desde el sistema; también ocurre con el código anterior.
+
+Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
 ### Tema / identidad: decisión aún abierta
 
