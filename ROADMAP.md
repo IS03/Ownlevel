@@ -52,6 +52,18 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 La QA física atraviesa todos los frentes; no esperar al final si hay una hipótesis que exige verificación en el dispositivo. Implementar en PRs pequeños por frente; confirmar cada avance y no volver a crear un rediseño masivo. Checks focalizados + validación Mobile; mantener compatibilidad Web, datos, seguridad y cero vs ausencia. No hacer builds por issue; consolidar cuando el PO autorice, salvo gate obligatorio del catálogo.
 
+### Estado del Frente 01 — Navegación y estabilidad (30/12/2026)
+
+Implementado y **en revisión de Dirección, sin fusionar**; QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8210091265).
+
+- [#1011](https://github.com/IS03/Ownlevel/issues/1011) · [PR #1022](https://github.com/IS03/Ownlevel/pull/1022): vuelve la implementación histórica de la mancuerna, separada a la derecha y en la misma fila de la barra. La regresión venía de `bd3aab4f` (#992), que la había pasado al accesorio que iOS dibuja encima.
+- [#1010](https://github.com/IS03/Ownlevel/issues/1010) · [PR #1023](https://github.com/IS03/Ownlevel/pull/1023): selector sin fechas y carrusel de altura estable. I3/I4 sin cambios.
+- [#1014](https://github.com/IS03/Ownlevel/issues/1014) · [PR #1024](https://github.com/IS03/Ownlevel/pull/1024): «Tu día» cierra arrastrando desde el encabezado y el contenido; las demás hojas conservan su comportamiento.
+- #987, #988, #989 y #991 no se reprodujeron en simulador y #990 anima; sin cambios de código. El háptico de #990 solo se puede aceptar en el iPhone.
+- Mobile, con las tres ramas combinadas: typecheck, lint y config check correctos; 5.264 pruebas aprobadas.
+
+Siguiente paso: revisión de Dirección. El Frente 02 no está iniciado.
+
 ### Tema / identidad: decisión aún abierta
 
 El PO quiere reemplazar la sensación plana del fondo negro; no ha elegido paleta ni autorizado un selector de temas. Propuesta de Dirección: comparar grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales, escoger una identidad base común y evaluar si vale la pena ofrecer 2–3 paletas curadas en Ajustes › Apariencia. Separar modo Sistema/Claro/Oscuro de paleta. Evitar colores arbitrarios y variantes por pantalla independientes. Mantener marca, jerarquía, contraste, Liquid Glass solo en controles y semántica neutra; los tokens actuales siguen vigentes hasta aprobar el cambio. Si se aprueba, actualizar IDENTIDAD.md y los tokens canónicos antes de adaptar pantallas iOS; preservar Web sin evolución.
