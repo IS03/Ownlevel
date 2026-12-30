@@ -47,6 +47,16 @@ describe('UIKit page control bridge', () => {
     expect(view.onScrub).not.toHaveBeenCalled();
   });
 
+  it('names the week on screen for VoiceOver and moves with its adjustable gestures (#1010)', () => {
+    const onSelect = jest.fn();
+    const view = render(<OwnlevelThemeProvider initialMode="light"><HomePageControl labels={labels} offset={new Animated.Value(0)} onScrub={jest.fn()}
+      onSelect={onSelect} page={2} summary="Resumen de la semana pasada" width={361} /></OwnlevelThemeProvider>);
+    const spoken = view.getByRole('adjustable', { name: 'Resumen de la semana pasada' });
+    expect(spoken.props.accessibilityValue).toEqual({ text: 'Página 3 de 3: Por día' });
+    fireEvent(spoken, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } }); expect(onSelect).not.toHaveBeenCalled();
+    fireEvent(spoken, 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } }); expect(onSelect).toHaveBeenCalledWith(1);
+  });
+
   it('ignores malformed or out-of-range native events', () => {
     const view = control();
     for (const page of [-1, 3, 1.5, Number.NaN]) fireEvent(view.getByTestId('home-week-native-page-control'), 'pageChange', { nativeEvent: { page } });

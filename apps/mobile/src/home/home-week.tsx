@@ -1,19 +1,18 @@
-import { useState } from 'react';
+import { useState, type PropsWithChildren } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { ProgressHabitWeek } from '@/api/progress';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { AnimatedNumber, AppText, BlockError, ExampleFrame, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
+import { AnimatedNumber, AppText, BlockError, ExampleFrame, LoadedFade, PressFeedback, SkeletonBlock, brandTokens, spacing, useOwnlevelTheme, Skeleton } from '@/design-system';
 
 import { addIsoDays, formatInteger, formatTrainingMinutes, plural } from './format';
 import { HomeHabits } from './home-habits';
 import { HomeCarousel } from './home-carousel';
 import type { TrainingWeek } from '@/training/training-week';
-import { shortRange } from '@/progress/progress-range';
 import { usePreviousHabits, usePreviousNutrition, usePreviousTraining } from './home-previous-week';
 import { HomeWeekTitle } from './home-week-title';
-import { weekTitle } from './home-week-title-text';
+import { WEEK_CHOICES, weekTitle } from './home-week-title-text';
 import { WEEKDAY_LETTERS, weekDates } from './home-day';
 import type { HomeResource } from './home-resource';
 import { HomeBar, HomeSection, StaleNote, staleLabel } from './home-ui';
@@ -125,12 +124,20 @@ function TrainingTotals({ detail, sessions, when }: { detail: string; sessions: 
 
 type PreviousProps = { now?: number; today: string; weekStart: string };
 const PREVIOUS = 'la semana pasada';
+/** The first time, the week is asked for on the spot: its silhouette gives way with the shared fade instead of a flash (#1010). */
+function PreviousPage({ children, resource }: PropsWithChildren<{ resource: HomeResource<unknown> }>) {
+  return <LoadedFade loading={resource.data === undefined && resource.status === 'loading'} placeholder={children}>{children}</LoadedFade>;
+}
 
 /** The same block for the closed week, out of its own sessions. A missing duration is said, never added as zero. */
 function PreviousTraining({ now, onOpenDay, onRetry, today, training, weekStart }: PreviousProps & { onOpenDay: (date: string) => void; onRetry: () => void; training: HomeResource<TrainingWeek> }) {
-  const { resource, retry } = usePreviousTraining(training, weekStart, onRetry), { data } = resource;
+  const { resource, retry } = usePreviousTraining(training, weekStart, onRetry);
+  return <PreviousPage resource={resource}><PreviousTrainingSummary now={now} onOpenDay={onOpenDay} onRetry={retry} resource={resource} today={today} /></PreviousPage>;
+}
+function PreviousTrainingSummary({ now, onOpenDay, onRetry, resource, today }: { now?: number; onOpenDay: (date: string) => void; onRetry: () => void; resource: HomeResource<TrainingWeek>; today: string }) {
+  const { data } = resource;
   if (!data) return resource.status === 'loading' ? <TrainingSkeleton />
-    : <View style={styles.summary} testID="home-week-training"><BlockError message={`No pudimos cargar ${PREVIOUS}.`} onRetry={retry} testID="home-week-training-error" /></View>;
+    : <View style={styles.summary} testID="home-week-training"><BlockError message={`No pudimos cargar ${PREVIOUS}.`} onRetry={onRetry} testID="home-week-training-error" /></View>;
   const dates = weekDates(data.weekStart), { sessions } = data;
   const minutes = sessions.some(session => session.durationMilliseconds === null) ? null
     : sessions.reduce((sum, session) => sum + Math.round(session.durationMilliseconds! / 60_000), 0);
@@ -143,11 +150,11 @@ function PreviousTraining({ now, onOpenDay, onRetry, today, training, weekStart 
 }
 function PreviousNutrition({ now, onOpen, today, weekStart }: PreviousProps & { onOpen: (range: { from: string; to: string }) => void }) {
   const { resource, retry } = usePreviousNutrition(weekStart), from = addIsoDays(weekStart, -7), to = addIsoDays(weekStart, -1);
-  return <NutritionSummary calories={resource} end={to} now={now} onOpen={() => onOpen({ from, to })} onRetry={retry} today={today} weekStart={from} when={PREVIOUS} />;
+  return <PreviousPage resource={resource}><NutritionSummary calories={resource} end={to} now={now} onOpen={() => onOpen({ from, to })} onRetry={retry} today={today} weekStart={from} when={PREVIOUS} /></PreviousPage>;
 }
 function PreviousHabits({ now, onMetrics, onOpen, today, weekStart }: PreviousProps & { onMetrics: () => void; onOpen: (metricId: string) => void }) {
   const { resource, retry } = usePreviousHabits(weekStart);
-  return <HomeHabits habits={resource} now={now} onMetrics={onMetrics} onOpen={onOpen} onRetry={retry} today={today} weekStart={addIsoDays(weekStart, -7)} when={PREVIOUS} />;
+  return <PreviousPage resource={resource}><HomeHabits habits={resource} now={now} onMetrics={onMetrics} onOpen={onOpen} onRetry={retry} today={today} weekStart={addIsoDays(weekStart, -7)} when={PREVIOUS} /></PreviousPage>;
 }
 
 /** `end`: the last day the report covers, today while the week is open. */
@@ -274,12 +281,11 @@ export function HomeWeek({
   // The chosen week by its own Monday: when the week turns, it is no longer the one before and the block goes back to the current one.
   const [chosen, setChosen] = useState<string | null>(null);
   const lastWeek = addIsoDays(weekStart, -7), previous = chosen === lastWeek;
-  const choices = [{ label: weekTitle(false), value: false }, { label: `${weekTitle(true)} · ${shortRange({ start: lastWeek, end: addIsoDays(weekStart, -1) }, today)}`, value: true }];
   const firstTime = training.data !== undefined && !training.data.everTrained;
   return (
     <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title={weekTitle(previous)}
-      heading={<HomeWeekTitle choices={choices} onChange={next => setChosen(next ? lastWeek : null)} previous={previous} />}>
-      <HomeCarousel pages={[
+      heading={<HomeWeekTitle choices={WEEK_CHOICES} onChange={next => setChosen(next ? lastWeek : null)} previous={previous} />}>
+      <HomeCarousel period={previous ? 'previous' : 'current'} summary={previous ? 'Resumen de la semana pasada' : 'Resumen de esta semana'} pages={[
         { label: 'Entrenos', content: previous ? <PreviousTraining now={now} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} weekStart={weekStart} /> : firstTime ? (
           <>
             <ExampleWeek dates={dates} today={today} />
