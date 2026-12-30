@@ -10,10 +10,12 @@ export type MealApi = { mutate: (intent: MealMutationIntent) => Promise<MobileAp
 /** `headless`: a delete started from the day (undo, swipe) that never shows the editor; its recovery still can. */
 type Editor = { sourceDate: string; mealId: string | null; expectedUpdatedAt: string | null; draft: MealDraft; original: MealDraft; headless?: boolean; timingReference?: MealTimingReference };
 export type MealEditorState = { phase: 'loading' | 'idle' | 'pending' | 'uncertain' | 'duplicate' | 'conflict' | 'blocked' | 'confirmed';
+  /** #1038: sent with its sheet already gone. Stays on through a failure, so the capsule can say it, until it is settled or reviewed. */
+  background: boolean;
   editor: Editor | null; intent: StoredMealIntent | null; message: string | null;
   errors: Partial<Record<keyof MealDraft, string>>; truth: NutritionDayMeal | null; truthDate: string | null };
 export class MealController {
-  private state: MealEditorState = { phase: 'loading', editor: null, intent: null, message: null, errors: {}, truth: null, truthDate: null };
+  private state: MealEditorState = { phase: 'loading', background: false, editor: null, intent: null, message: null, errors: {}, truth: null, truthDate: null };
   private listeners = new Set<() => void>();
   private busy = false;
   private disposed = false;
@@ -34,7 +36,7 @@ export class MealController {
     } catch { this.update({ phase: 'blocked', message: 'No pudimos leer el intento local. Revisá el almacenamiento antes de continuar.' }); }
   }
   open(day: string, meal?: NutritionDayMeal) {
-    if (this.state.phase !== 'idle' || this.state.intent || (meal && !mealEditable(meal))) return;
+    if (this.state.phase !== 'idle' || this.state.background || this.state.intent || (meal && !mealEditable(meal))) return;
     const date = meal ? day : loadableDay(day);
     const draft = mealDraft(date, meal);
     const timingReference = meal ? { date, consumedAt: meal.consumedAt, timeKnown: meal.timeKnown,
@@ -52,7 +54,7 @@ export class MealController {
   }
   /** #645 · Back to a manual meal left «para después»: a new meal, as it was left (unsaved, so it reads as changed). */
   resume(left: MealDraft) {
-    if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.editor) return false;
+    if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.background || this.state.editor) return false;
     const day = parseInputNutritionDate(left.date);
     if (!day) return false;
     const date = loadableDay(day), { consumedAt: _time, consumedAtSource: _source, ...rest } = left;
@@ -62,7 +64,7 @@ export class MealController {
   }
   /** Opens "A mano" prefilled from any meal (also ChatGPT/imported ones): it creates a new manual meal, never edits the source. */
   repeat(date: string, meal: NutritionDayMeal) {
-    if (this.state.phase !== 'idle' || this.state.intent || this.busy || meal.entryKind !== 'meal') return;
+    if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.background || meal.entryKind !== 'meal') return;
     const draft = repeatMealDraft(date, meal);
     this.update({ editor: { sourceDate: date, mealId: null, expectedUpdatedAt: null, draft, original: draft }, errors: {}, message: null, truth: null, truthDate: null });
   }
@@ -86,16 +88,19 @@ export class MealController {
   dirty() { const e = this.state.editor; return !!e && JSON.stringify(e.draft) !== JSON.stringify(e.original); }
   close() {
     if (this.busy) return;
-    if (this.state.intent) this.update({ editor: null });
-    else this.update({ editor: null, phase: this.state.phase === 'blocked' ? 'blocked' : 'idle', errors: {}, message: this.state.phase === 'blocked' ? this.state.message : null, truth: null, truthDate: null });
+    if (this.state.intent) this.update({ background: false, editor: null });
+    else this.update({ background: false, editor: null, phase: this.state.phase === 'blocked' ? 'blocked' : 'idle', errors: {}, message: this.state.phase === 'blocked' ? this.state.message : null, truth: null, truthDate: null });
   }
+  /** Back to the form with what was sent, as it was left: a refusal, a conflict or a possible duplicate to review. */
+  review() { if (this.state.background && !this.busy && this.state.editor) this.update({ background: false }); }
   showRecovery() {
     const stored = this.state.intent;
     if (!stored || this.busy) return;
     const i = stored.intent;
-    this.update({ editor: { sourceDate: i.sourceDate, mealId: i.mealId, expectedUpdatedAt: i.expectedUpdatedAt, draft: stored.draft, original: stored.draft } });
+    this.update({ background: false, editor: { sourceDate: i.sourceDate, mealId: i.mealId, expectedUpdatedAt: i.expectedUpdatedAt, draft: stored.draft, original: stored.draft } });
   }
-  async save(forceDuplicate = false, deleting = false) {
+  /** `background`: the sheet closes once the intent is stored on this device (never before), and the write goes on without it. */
+  async save(forceDuplicate = false, deleting = false, background = false) {
     const e = this.state.editor;
     if (this.disposed || !e || this.busy || this.state.intent || !['idle','duplicate'].includes(this.state.phase)) return;
     const validation = validateMealDraft(e.draft);
@@ -109,7 +114,7 @@ export class MealController {
       mealId: e.mealId, expectedUpdatedAt: e.expectedUpdatedAt, idempotencyKey: this.newKey(), fields: deleting ? null : validation.fields!, forceDuplicate };
     const stored: StoredMealIntent = { version: 1, intent, draft: e.draft };
     this.busy = true; this.update({ phase: 'pending', errors: {}, message: null });
-    try { await this.repository.write(stored); this.update({ intent: stored }); await this.send(stored); }
+    try { await this.repository.write(stored); this.update({ intent: stored, ...(background ? { background: true } : {}) }); await this.send(stored); }
     catch { this.update({ phase: 'blocked', message: 'No pudimos guardar el intento local. No enviamos una operación nueva. Comprobá el almacenamiento.' }); }
     finally { this.busy = false; }
   }
@@ -160,7 +165,7 @@ export class MealController {
     await this.repository.clear(stored.intent.idempotencyKey);
     this.confirmedListeners.forEach(f => f(stored));
     // Success is told by the day's notice (confirmed listeners), not by a message left under the add button.
-    this.update({ phase: 'idle', intent: null, editor: null, message: null, errors: {}, truth: null, truthDate: null });
+    this.update({ phase: 'idle', background: false, intent: null, editor: null, message: null, errors: {}, truth: null, truthDate: null });
   }
   private async readConflict(date: string, id: string) {
     try {
@@ -173,7 +178,7 @@ export class MealController {
   cancelDuplicate() { if (!this.busy && !this.state.intent && this.state.phase === 'duplicate') this.update({ phase: 'idle', message: null }); }
   reviseCreate() { if (!this.busy && !this.state.intent && !this.state.editor?.mealId && this.state.phase === 'conflict') this.update({ phase: 'idle' }); }
   async undo(meal: NutritionDayMeal, date: string) {
-    if (this.busy || this.state.phase !== 'idle' || this.state.intent) return;
+    if (this.busy || this.state.phase !== 'idle' || this.state.intent || this.state.background) return;
     this.open(date, meal);
     if (this.state.editor) this.update({ editor: { ...this.state.editor, headless: true } });
     await this.save(false, true);

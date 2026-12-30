@@ -18,7 +18,7 @@ export function DayWriteEditor({controller,state,contextField}:{controller:DayWr
   const locked=!!state.intent||['pending','loading','blocked','confirmed'].includes(state.phase),running=state.phase==='pending';
   const close=()=>{
     if(running)return;
-    if(!state.intent&&controller.dirty())Alert.alert('¿Descartar cambios?','Tu borrador no se guardará.',[
+    if((!state.intent||state.waiting)&&controller.dirty())Alert.alert('¿Descartar cambios?','Tu borrador no se guardará.',[
       {text:'Seguir editando',style:'cancel'},{text:'Descartar',style:'destructive',onPress:()=>controller.close()},
     ]);else controller.close();
   };
@@ -60,8 +60,8 @@ export function DayWriteEditor({controller,state,contextField}:{controller:DayWr
         </Surface>:null}
         {state.phase==='idle'?<Button label="Guardar cambios" disabled={locked} onPress={()=>void controller.save()}/>:null}
         {state.phase==='pending'?<Button disabled label="Procesando…" onPress={()=>{}}/>:null}
-        {['uncertain','confirmed','blocked'].includes(state.phase)?<Button label={state.intent?.receipt?'Actualizar fecha confirmada':'Comprobar intento guardado'} onPress={()=>void controller.recover()}/>:null}
-        <Button label={state.intent?'Volver al día · conservar intento':'Cancelar'} disabled={running} onPress={close} variant="quiet"/>
+        {['uncertain','confirmed','blocked'].includes(state.phase)?<Button label={state.waiting?'Comprobar el registro anterior':state.intent?.receipt?'Actualizar fecha confirmada':'Comprobar intento guardado'} onPress={()=>void controller.recover()}/>:null}
+        <Button label={state.intent&&!state.waiting?'Volver al día · conservar intento':'Cancelar'} disabled={running} onPress={close} variant="quiet"/>
       </ScrollScreen>
     </KeyboardAvoidingView>
   </Modal>;

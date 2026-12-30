@@ -458,6 +458,74 @@ describe('Native Nutrition day', () => {
     expect(view.queryByTestId('manual-meal-editor')).toBeNull(); expect(view.queryByText('Comida eliminada.')).toBeNull();
     expect((mockRequest.mock.calls[1][0].body as { operation: string }).operation).toBe('delete');
   });
+  describe('#1038: saving goes on without its sheet', () => {
+    holdNotice();
+    const saved = { status: 'ok', data: { status: 'saved', mealId: '41100000-0000-4000-8000-000000000002', sourceDate: '2026-10-02', destinationDate: '2026-10-02', updatedAt: '2026-10-02T13:00:00Z' }, meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' } };
+    /** Sends a meal whose answer waits, and returns it. */
+    const send = async (view: ReturnType<typeof render>) => {
+      let answer!: (r: unknown) => void;
+      mockRequest.mockImplementationOnce(() => new Promise(resolve => { answer = resolve as (r: unknown) => void; }));
+      await view.findByText('Agregar comida', { includeHiddenElements: true });
+      fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
+      fireEvent.changeText(view.getByLabelText('Título'), 'Milanesa'); fireEvent.changeText(view.getByLabelText('Calorías'), '640');
+      await act(async () => { fireEvent.press(view.getByText(/Agregar al día ·/)); });
+      return (r: unknown) => act(async () => { answer(r); });
+    };
+    beforeEach(() => { jest.spyOn(AsyncStorage, 'setItem').mockImplementation((key, value) => AsyncStorage.multiSet([[key, value]])); mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never); });
+
+    it('closes at once, says it is saving, and turns into the confirmation with «Deshacer» only when it answers', async () => {
+      const view = render(element()), answer = await send(view);
+      expect(view.queryByTestId('manual-meal-editor')).toBeNull(); expect(view.getByLabelText('Guardando comida…. MILANESA · 640 kcal')).toBeTruthy();
+      expect(view.queryByText('Comida registrada')).toBeNull(); expect(view.queryByLabelText('Deshacer comida agregada')).toBeNull();
+      await answer(saved);
+      expect(await view.findByText('Comida registrada')).toBeTruthy(); expect(view.getByLabelText('Deshacer comida agregada')).toBeTruthy(); expect(view.queryByText('Guardando comida…')).toBeNull();
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+    });
+    it('meanwhile a metric can be saved too: two records in one capsule, and each keeps its own answer', async () => {
+      const view = render(element()), answer = await send(view);
+      fireEvent.press(await view.findByLabelText(/^Agua: 0 L/)); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '3');
+      let metric!: (r: unknown) => void; mockRequest.mockImplementationOnce(() => new Promise(resolve => { metric = resolve as (r: unknown) => void; }));
+      await act(async () => { fireEvent.press(view.getByLabelText('Guardar Agua')); });
+      expect(view.getByText('Guardando 2 registros…')).toBeTruthy(); expect(mockRequest).toHaveBeenCalledTimes(2);
+      // The last one answers first.
+      await act(async () => { metric({ status: 'ok', data: { status: 'saved', operation: 'metrics', date: mockToday }, meta: saved.meta }); });
+      expect(await view.findByText('Guardando comida…')).toBeTruthy(); expect(view.getByRole('button', { name: 'Ver 1 registro más' })).toBeTruthy();
+      await answer(saved); expect(await view.findByText('Comida registrada')).toBeTruthy();
+    });
+    it('a refused metric names itself and never holds a meal back', async () => {
+      const view = render(element());
+      fireEvent.press(await view.findByLabelText(/^Agua: 0 L/)); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '3');
+      mockRequest.mockResolvedValueOnce({ status: 'conflict', code: 'METRICS_CHANGED', message: 'Cambió.', meta: { durationMs: 1, httpStatus: 409, outcome: 'conflict' } });
+      await act(async () => { fireEvent.press(view.getByLabelText('Guardar Agua')); });
+      expect(await view.findByText('Cambió en otro lado. No se guardó')).toBeTruthy(); expect(view.getByText('Agua: 3 L')).toBeTruthy();
+      const answer = await send(view); await answer(saved);
+      expect(view.getByText('Cambió en otro lado. No se guardó')).toBeTruthy(); expect(view.getByRole('button', { name: 'Ver 1 registro más' })).toBeTruthy();
+    });
+    it('another day on screen: it still says when it is saved, naming the day, and «Deshacer» waits there', async () => {
+      const view = render(element()), answer = await send(view);
+      fireEvent.press(view.getByTestId('nutrition-week-2026-10-01')); await view.findByText('Comida 2026-10-01');
+      expect(view.getByText('Guardando comida…')).toBeTruthy(); await answer(saved);
+      expect(await view.findByText(/^Comida registrada · /)).toBeTruthy(); expect(view.queryByLabelText('Deshacer comida agregada')).toBeNull();
+      fireEvent.press(view.getByTestId('nutrition-week-2026-10-02')); expect(await view.findByLabelText('Deshacer comida agregada')).toBeTruthy();
+    });
+    it('a refusal never disappears: «Revisar» brings the sheet back with what was typed, and sends nothing', async () => {
+      const view = render(element()), answer = await send(view);
+      await answer({ status: 'validation', code: 'INVALID', message: 'Revisá los datos.', meta: { ...saved.meta, outcome: 'validation' } });
+      expect(await view.findByText('No se guardó')).toBeTruthy(); expect(view.queryByTestId('manual-meal-editor')).toBeNull();
+      await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Revisar lo que no se guardó' })); });
+      expect(view.getByLabelText('Título').props.value).toBe('Milanesa'); expect(view.getByLabelText('Calorías').props.value).toBe('640'); expect(mockRequest).toHaveBeenCalledTimes(1);
+    });
+    it('another account never sees it, nor its late answer', async () => {
+      const view = render(element()), answer = await send(view);
+      mockUser = 'other'; mockClient = screenClient(); view.rerender(element());
+      await waitFor(() => expect(view.queryByText('Guardando comida…')).toBeNull()); await answer(saved);
+      expect(view.queryByText(/registrada/)).toBeNull();
+    });
+    it('closed mid-way, the app comes back saying it does not know, and checks only when asked', async () => {
+      const first = render(element()); await send(first); first.unmount();
+      const view = render(element()); expect(await view.findByText('Comprobar intento guardado')).toBeTruthy(); expect(view.queryByText('Guardando comida…')).toBeNull(); expect(mockRequest).toHaveBeenCalledTimes(1);
+    });
+  });
   it('swiping the meal notice only hides it (#472): the meal stays, no delete is sent and the undo is gone', async () => {
     mockRead.mockImplementation(async () => ok(mockToday) as never);
     const saved = { status: 'ok', data: { status: 'saved', mealId: '41100000-0000-4000-8000-000000000002', sourceDate: mockToday, destinationDate: mockToday, updatedAt: `${mockToday}T13:00:00Z` }, meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' } };
@@ -530,13 +598,11 @@ describe('Native Nutrition day', () => {
       meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' } } as never);
     const view = render(element()); await view.findByText('Agregar comida', { includeHiddenElements: true }); fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
     fireEvent.changeText(view.getByLabelText('Calorías'), '250'); fireEvent.press(view.getByText(/Agregar al día ·/));
-    await view.findByText('Comprobar intento guardado');
-    fireEvent.press(view.getByText('Volver al día · conservar intento')); await view.findByText('Revisar intento guardado');
+    // #1038: the sheet left with the write; the capsule keeps saying it is not known, and never checks by itself.
+    await view.findByText('No sabemos si se guardó'); expect(view.queryByTestId('manual-meal-editor')).toBeNull();
     await act(async () => { appStateListeners.forEach(f => f('background')); appStateListeners.forEach(f => f('active')); });
     expect(mockRequest).toHaveBeenCalledTimes(1);
-    fireEvent.press(view.getByText('Revisar intento guardado'));
-    expect(view.getByLabelText('Calorías').props.value).toBe('250');
-    await act(async () => { fireEvent.press(view.getByText('Comprobar intento guardado')); }); expect(await view.findByTestId('nutrition-meal-notice')).toBeTruthy(); expect(view.queryByText('Comida guardada.')).toBeNull();
+    await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Comprobar si se guardó' })); }); expect(await view.findByTestId('nutrition-meal-notice')).toBeTruthy(); expect(view.queryByText('Comida guardada.')).toBeNull();
     expect(mockRequest).toHaveBeenCalledTimes(2);
     expect(mockRequest.mock.calls[1][0].body).toEqual(mockRequest.mock.calls[0][0].body);
   });
@@ -838,7 +904,7 @@ describe('Native Nutrition day', () => {
       fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
       fireEvent.changeText(view.getByLabelText('Título'), title); fireEvent.changeText(view.getByLabelText('Calorías'), '250');
       await act(async () => { fireEvent.press(view.getByText(/Agregar al día ·/)); });
-      await view.findByLabelText(`${title} · 250 kcal`);
+      await view.findByLabelText(`Comida registrada. ${title} · 250 kcal`);
       // The editor's close animation runs on real timers: slow under a full parallel run, never a logic wait.
       await waitFor(() => expect(view.queryByTestId('manual-meal-editor')).toBeNull(), { timeout: 10000 });
     }
@@ -849,13 +915,13 @@ describe('Native Nutrition day', () => {
     };
     it('a second confirmed meal replaces the first: no way back to it, and the result never revives it', async () => {
       const view = await twoMeals();
-      expect(view.getByLabelText('SEGUNDA · 250 kcal')).toBeTruthy(); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
+      expect(view.getByLabelText('Comida registrada. SEGUNDA · 250 kcal')).toBeTruthy(); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
       expect(view.queryByRole('button', { name: /anterior/i })).toBeNull();
       mockRequest.mockResolvedValueOnce(receipt(idB, '13:10:00', 'deleted') as never);
       await act(async () => { fireEvent.press(view.getByLabelText('Deshacer comida agregada')); });
       expect(await view.findByText('Deshecho')).toBeTruthy();
       await waitFor(() => expect(view.queryByText('Deshecho')).toBeNull(), { timeout: 3000 });
-      expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull(); expect(view.queryByTestId('nutrition-meal-notice')).toBeNull();
+      expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull(); expect(view.queryByTestId('nutrition-meal-notice')).toBeNull();
       expect(mockRequest).toHaveBeenCalledTimes(3);
     }, 40000);
     it('the visible Deshacer undoes the second meal, not the first', async () => {
@@ -868,7 +934,7 @@ describe('Native Nutrition day', () => {
     it('swiping the notice away hides it, sends nothing and reveals no older one', async () => {
       const view = await twoMeals();
       swipeAway();
-      expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull(); expect(view.queryByTestId('nutrition-meal-notice')).toBeNull();
+      expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull(); expect(view.queryByTestId('nutrition-meal-notice')).toBeNull();
       expect(mockRequest).toHaveBeenCalledTimes(2);
     }, 40000);
     it('a pending save does not hide an uncertain intent: the recovery stays reachable and the shown Deshacer waits, disabled', async () => {
@@ -878,16 +944,13 @@ describe('Native Nutrition day', () => {
       await view.findByText('Agregar comida', { includeHiddenElements: true });
       fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
       fireEvent.changeText(view.getByLabelText('Calorías'), '300'); fireEvent.press(view.getByText(/Agregar al día ·/));
-      await view.findByText('Comprobar intento guardado');
-      expect(view.getByRole('button', { name: 'Deshacer comida agregada' }).props.accessibilityState).toMatchObject({ disabled: true });
-      fireEvent.press(view.getByText('Volver al día · conservar intento')); await view.findByText('Revisar intento guardado');
-      expect(view.getByLabelText('PRIMERA · 250 kcal')).toBeTruthy();
-      expect(view.getByRole('button', { name: 'Deshacer comida agregada' }).props.accessibilityState).toMatchObject({ disabled: true });
-      fireEvent.press(view.getByRole('button', { name: 'Deshacer comida agregada' })); expect(mockRequest).toHaveBeenCalledTimes(2);
+      // One capsule: what is not known leads, and the older confirmation gives way without its Deshacer being reachable.
+      await view.findByText('No sabemos si se guardó');
+      expect(view.queryByRole('button', { name: 'Deshacer comida agregada' })).toBeNull(); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
+      expect(mockRequest).toHaveBeenCalledTimes(2);
       // The explicit recovery confirms the second meal: it replaces the first.
-      fireEvent.press(view.getByText('Revisar intento guardado'));
-      await act(async () => { fireEvent.press(view.getByText('Comprobar intento guardado')); });
-      await waitFor(() => expect(view.getByLabelText('Comida · 300 kcal')).toBeTruthy()); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
+      await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Comprobar si se guardó' })); });
+      await waitFor(() => expect(view.getByLabelText('Comida registrada. Comida · 300 kcal')).toBeTruthy()); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
       expect(view.getByRole('button', { name: 'Deshacer comida agregada' }).props.accessibilityState).toMatchObject({ disabled: false });
     }, 40000);
     it('an undo that ends in a conflict sends nothing else: the controller stays in charge (its editor locks Deshacer)', async () => {
@@ -912,7 +975,7 @@ describe('Native Nutrition day', () => {
       failing.mockRestore();
       expect(await view.findByText(/No pudimos guardar el intento local/)).toBeTruthy(); expect(view.getByTestId('manual-meal-editor')).toBeTruthy();
       expect(mockRequest).toHaveBeenCalledTimes(1);
-      expect(view.getByLabelText('PRIMERA · 250 kcal')).toBeTruthy();
+      expect(view.getByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeTruthy();
       expect(view.getByRole('button', { name: 'Deshacer comida agregada' }).props.accessibilityState).toMatchObject({ disabled: true });
     }, 40000);
   });
@@ -941,7 +1004,7 @@ describe('Native Nutrition day', () => {
       fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
       fireEvent.changeText(view.getByLabelText('Título'), title); fireEvent.changeText(view.getByLabelText('Calorías'), '250');
       await act(async () => { fireEvent.press(view.getByText(/Agregar al día ·/)); });
-      await view.findByLabelText(`${title} · 250 kcal`);
+      await view.findByLabelText(`Comida registrada. ${title} · 250 kcal`);
       // The editor's close animation runs on real timers: slow under a full parallel run, never a logic wait.
       await waitFor(() => expect(view.queryByTestId('manual-meal-editor')).toBeNull(), { timeout: 10000 });
     }
@@ -959,7 +1022,7 @@ describe('Native Nutrition day', () => {
       await deleteB(view, receipt(idB, '13:10:00', 'deleted'));
       expect(await view.findByText('Deshecho')).toBeTruthy(); expect(panel(view)).toBeNull();
       expect(mockRequest).toHaveBeenCalledTimes(3); expect(deletes()).toHaveLength(1);
-      await waitFor(() => expect(view.queryByText('Deshecho')).toBeNull(), { timeout: 3000 }); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
+      await waitFor(() => expect(view.queryByText('Deshecho')).toBeNull(), { timeout: 3000 }); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
     }, 40000);
     it('(b)(j) uncertain: no panel while it runs; then the state and "Comprobar intento guardado" replay the same intent, once, even with a double tap', async () => {
       const view = await twoMeals(); let finish!: (r: unknown) => void;
@@ -980,7 +1043,7 @@ describe('Native Nutrition day', () => {
       expect(await view.findByText('Deshecho')).toBeTruthy(); expect(panel(view)).toBeNull();
       expect(mockRequest).toHaveBeenCalledTimes(4); expect(deletes()).toHaveLength(2); expect(new Set(deletes().map(b => b.idempotencyKey)).size).toBe(1);
       expect(await AsyncStorage.getItem(storeKey)).toBeNull();
-      await waitFor(() => expect(view.queryByText('Deshecho')).toBeNull(), { timeout: 3000 }); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
+      await waitFor(() => expect(view.queryByText('Deshecho')).toBeNull(), { timeout: 3000 }); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
     }, 40000);
     it('(c) a second failure keeps the panel and the stored intent', async () => {
       const view = await twoMeals();
@@ -1079,9 +1142,9 @@ describe('Native Nutrition day', () => {
     }, 40000);
     it('(k) a failed undo keeps its notice: Deshacer waits while the recovery is open and works again after Cerrar, with nothing sent on its own', async () => {
       const view = await twoMeals(); await deleteB(view, conflictResult('MEAL_UNAVAILABLE')); await view.findByText('La comida ya no está disponible.');
-      lockedUndo(view, true); fireEvent.press(undoButton(view)); expect(mockRequest).toHaveBeenCalledTimes(3); expect(view.getByLabelText('SEGUNDA · 250 kcal')).toBeTruthy();
+      lockedUndo(view, true); fireEvent.press(undoButton(view)); expect(mockRequest).toHaveBeenCalledTimes(3); expect(view.getByLabelText('Comida registrada. SEGUNDA · 250 kcal')).toBeTruthy();
       await tap(view, 'Cerrar'); await waitFor(() => expect(panel(view)).toBeNull()); lockedUndo(view, false);
-      expect(view.queryByRole('button', { name: /anterior/i })).toBeNull(); expect(view.queryByLabelText('PRIMERA · 250 kcal')).toBeNull();
+      expect(view.queryByRole('button', { name: /anterior/i })).toBeNull(); expect(view.queryByLabelText('Comida registrada. PRIMERA · 250 kcal')).toBeNull();
       expect(deletes().map(b => [b.mealId, b.expectedUpdatedAt])).toEqual([[idB, `${mockToday}T13:05:00Z`]]); expect(mockRequest).toHaveBeenCalledTimes(3);
     }, 40000);
   });
@@ -1196,8 +1259,7 @@ describe('Native Nutrition day', () => {
       const view = await ready();
       fireEvent.press(view.getByText('Agregar comida', { includeHiddenElements: true })); fireEvent.press(view.getByText('A mano'));
       fireEvent.changeText(view.getByLabelText('Calorías'), '250'); fireEvent.press(view.getByText(/Agregar al día ·/));
-      await view.findByText('Comprobar intento guardado');
-      fireEvent.press(view.getByText('Volver al día · conservar intento')); await view.findByText('Revisar intento guardado');
+      await view.findByText('No sabemos si se guardó');
       choices.mockClear();
       food();
       await completed();

@@ -7,12 +7,15 @@ export class NutritionIntentRepository<T extends { intent: { idempotencyKey: str
   constructor(private port: NutritionStoragePort, readonly key: string, private parse: (value: unknown) => T) {
     this.queue = queues.get(port) ?? new Map(); queues.set(port, this.queue);
   }
-  private serialize<R>(run: () => Promise<R>): Promise<R> {
-    const job = (this.queue.get(this.key) ?? Promise.resolve()).catch(() => undefined).then(run);
-    this.queue.set(this.key, job);
-    void job.finally(() => { if (this.queue.get(this.key) === job) this.queue.delete(this.key); }).catch(() => undefined);
+  private serialize<R>(run: () => Promise<R>, line = this.key): Promise<R> {
+    const job = (this.queue.get(line) ?? Promise.resolve()).catch(() => undefined).then(run);
+    this.queue.set(line, job);
+    void job.finally(() => { if (this.queue.get(line) === job) this.queue.delete(line); }).catch(() => undefined);
     return job;
   }
+  /** One whole write of this account at a time: read, keep, send, reconcile and clean up. In arrival order, in memory only, and
+   * freed when `run` ends, never before. A line of its own, so the reads and writes inside it go through; it does not nest. */
+  exclusive<R>(run: () => Promise<R>): Promise<R> { return this.serialize(run, `${this.key}#turn`); }
   read() { return this.serialize(async (): Promise<T | null> => {
     const raw = await this.port.getItem(this.key);
     return raw === null ? null : this.parse(JSON.parse(raw));

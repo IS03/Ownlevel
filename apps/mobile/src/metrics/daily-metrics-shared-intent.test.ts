@@ -38,6 +38,17 @@ describe('Daily Metrics reuses the Nutrition writer with a shared intent', () =>
     await s.metrics.resync();
     expect(s.metrics.getSnapshot()).toMatchObject({ phase: 'idle', intent: null, draft: null });
   });
+  it('#1038: a surface that read the same kept intent lets it go by itself once another one settles it, sending nothing', async () => {
+    const s = surfaces();
+    s.api.mutate.mockResolvedValueOnce(lost); await s.nutrition.initialize();
+    s.nutrition.open('metrics', nutritionFixture(date)); s.nutrition.changeMetric(s.metricId, 'value', '7'); await s.nutrition.save();
+    await s.metrics.initialize(); expect(s.metrics.getSnapshot().phase).toBe('uncertain');
+    // Still unknown: neither lets go.
+    s.api.mutate.mockResolvedValueOnce(lost); await s.nutrition.recover(); await new Promise(resolve => setTimeout(resolve, 0));
+    expect(s.metrics.getSnapshot().phase).toBe('uncertain');
+    await s.nutrition.recover(); await new Promise(resolve => setTimeout(resolve, 0));
+    expect(s.metrics.getSnapshot()).toMatchObject({ phase: 'idle', intent: null, draft: null }); expect(s.api.mutate).toHaveBeenCalledTimes(3);
+  });
   it('never sends a second intent while the other surface holds one (mutual exclusion)', async () => {
     const s = surfaces();
     await s.nutrition.initialize(); await s.metrics.initialize();

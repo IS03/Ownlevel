@@ -128,7 +128,7 @@ export function QuickEditor({ controller, state, embedded = false, onBack, onSav
         {planning ? planKept ? <Button label="Comprobar" onPress={() => void plan.controller.recover()} />
           : <SaveButton state={planRunning ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Prever para ${shortDay(state.date, today)}${kcal}`}
             onPress={() => { const intent = planFromDraft(draft, planTime); if (intent) void plan.controller.create(intent); }} />
-        : <SaveButton state={saving && !state.inlineKey ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Agregar al día${kcal}`} onPress={() => void controller.save()} />}
+        : <SaveButton state={saving && !state.inlineKey ? 'saving' : 'idle'} disabled={locked || !state.preview || state.previewLoading} label={`Agregar al día${kcal}`} onPress={() => void controller.save('register', true)} />}
         {draft.option.source.kind === 'suggestion' && !planning ? <Button disabled={locked || !state.preview || state.previewLoading} label="Guardar como habitual" onPress={() => void controller.save('saveSuggestion')} variant="quiet" /> : null}
       </View>
     </> : null}

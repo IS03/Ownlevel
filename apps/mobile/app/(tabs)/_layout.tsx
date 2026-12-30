@@ -2,7 +2,7 @@ import { usePathname } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { Platform, StyleSheet, View } from 'react-native';
 
-import { NoticeHost, useOwnlevelTheme } from '@/design-system';
+import { NoticeHost, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { HomeNoticeCover } from '@/home/home-notice-cover';
 import { haptics } from '@/platform/haptics';
 import { SupplementsProvider } from '@/supplements/provider';
@@ -15,14 +15,20 @@ function PlacedRestAccessory({ navigation }: { navigation: SessionNavigation }) 
   return <SessionRestAccessory navigation={navigation} inline={NativeTabs.BottomAccessory.usePlacement() === 'inline'} />;
 }
 
+/** The running rest, and the workout's own rest button, float right above the bar: notices go above them, never over them. */
+const RESTING = brandTokens.layout.buttonHeight + spacing.sm;
+
 export default function TabsLayout() {
   const { colors, isDark } = useOwnlevelTheme();
   const sessionNavigation = useSessionNavigation();
+  const dock = !supportsNativeSessionNavigation && sessionNavigation.showReturn;
+  // Not `showRest`: that one drops while the keyboard is up, and a notice raised as a sheet closes would land on the rest coming back.
+  const resting = sessionNavigation.inSession || (!!sessionNavigation.session && !!sessionNavigation.timer && sessionNavigation.seconds > 0);
   const minimizeBehavior = tabBarMinimizeBehavior(usePathname());
 
   return (
     // Notices raised in a tab (Inicio, Nutrición) stay visible over the others until they end or are dismissed.
-    <View style={styles.root}><SupplementsProvider><HomeNoticeCover><NoticeHost><NativeTabs
+    <View style={styles.root}><SupplementsProvider><HomeNoticeCover><NoticeHost bottomOffset={resting || dock ? RESTING : 0}><NativeTabs
       backgroundColor={colors.surface}
       backBehavior="history"
       blurEffect={isDark ? 'systemMaterialDark' : 'systemMaterialLight'}

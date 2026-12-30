@@ -9,7 +9,7 @@ import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
 import { metricValue } from './day-details';
 import { findDayMetric, metricEntryCandidate, metricRaw, type MetricEntryAction, type MetricEntryMode } from './metric-entry-model';
-import type { MetricInput } from './day-write-model';
+import { metricInputValue, type DayWriteDraft, type MetricInput } from './day-write-model';
 import { MetricDuration } from './metric-duration';
 
 function SheetControl({ label, icon, disabled, accent, pending, onPress }: {
@@ -129,17 +129,28 @@ function PreparingMetricForm({ preparation }: { preparation: MetricPreparation }
   </ScrollView>;
 }
 
+/** What the person typed and how («Sumar» or «Reemplazar»), by the draft it was sent as: the sheet leaves with the write (#1038), and a
+ * refusal brings it back as it was. */
+const sent = new WeakMap<DayWriteDraft, { action: MetricEntryAction; raw: MetricInput }>();
+
+/** Sent without this sheet (a tap on Inicio, «Deshacer»): it opens with the value that was about to be written, never empty. */
+function entered(draft: DayWriteDraft, metric: NutritionDayMetric): { action: MetricEntryAction; raw: MetricInput } | undefined {
+  const raw = draft.metrics[metric.id], value = raw && metricInputValue(raw, metric.valueType);
+  return value === undefined || value === metric.value ? undefined : { action: value === null ? 'clear' : 'replace', raw };
+}
+
 function MetricForm({ id, controller, state, input, reserveBody, initial }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null>; reserveBody: boolean; initial?: number }) {
   const draft = state.draft!, data = draft.baseline, metric = findDayMetric(data, id)!;
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(),dismiss=useAppSheetDismiss();
   const onClose=()=>dismiss();
-  const [action, setAction] = useState<MetricEntryAction>(metric.value === null || initial !== undefined ? 'replace' : 'add');
+  const [back] = useState(() => sent.get(draft) ?? entered(draft, metric));
+  const [action, setAction] = useState<MetricEntryAction>(back?.action ?? (metric.value === null || initial !== undefined ? 'replace' : 'add'));
   const mode = action === 'add' ? 'add' : 'replace';
   const duration = metric.valueType === 'duration';
   const { fontScale } = useWindowDimensions();
   // A typed number starts empty with a grey "0" behind it: typing 500 gives 500, never 0500.
   // Durations keep their wheels at 0 h 0 min when there is something to add to.
-  const [raw, setRaw] = useState<MetricInput>(() => metricRaw(initial ?? (duration && metric.value !== null ? 0 : null), duration));
+  const [raw, setRaw] = useState<MetricInput>(() => back?.raw ?? metricRaw(initial ?? (duration && metric.value !== null ? 0 : null), duration));
   // The duration sheet covers the tab bar, so only the window's home indicator is below it (#400, as #358): inside a
   // tab the screen's own inset also counts the tab bar (83 instead of 34 pt). The app is portrait-only. The keyboard
   // sheet keeps its own inset pairing with the native keyboard motion.
@@ -166,7 +177,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
     setRaw(next);
   };
   // A value that came with the request (a total) goes into the draft as if it had been typed.
-  const prefilled = useRef(false);
+  const prefilled = useRef(!!back);
   useEffect(() => {
     if (initial === undefined || prefilled.current || locked) return;
     prefilled.current = true;
@@ -204,7 +215,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
             <View style={styles.title}><AppText accessibilityRole="header" variant="headline" style={styles.center}>{metric.label}</AppText>
               <AppText muted numeric variant="caption" style={styles.center}>{subtitle}</AppText>
               {metric.systemKey === 'sleep' ? <AppText muted variant="caption" style={styles.center}>{sleepNightCaption(data.date, data.today)}</AppText> : null}</View>
-            <SheetControl label={`Guardar ${metric.label}`} icon="checkmark" disabled={saveDisabled} accent pending={running} onPress={() => void controller.save()} />
+            <SheetControl label={`Guardar ${metric.label}`} icon="checkmark" disabled={saveDisabled} accent pending={running} onPress={() => { sent.set(draft, { action, raw }); void controller.save(true); }} />
           </View>
           {metric.value !== null ? <View pointerEvents={locked ? 'none' : 'auto'} accessibilityElementsHidden={locked} style={styles.mode}>
             <ExerciseSegmented accessibilityLabel="Cómo cargar la métrica" value={mode} options={[{ value: 'add', label: `Sumar a ${relative}` }, { value: 'replace', label: 'Reemplazar' }]} onChange={changeMode} />
@@ -219,14 +230,14 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
           {mode === 'replace' && metric.isActive && metric.value !== null && action !== 'clear' ? <Button label="Quitar el valor" variant="destructive" disabled={locked}
             onPress={() => apply(metricRaw(null, duration), 'clear')} /> : null}
           {state.errors[id] || state.errors.form ? <AppText accessibilityRole="alert">{state.errors[id] ?? state.errors.form}</AppText> : null}
-          {state.message ? <AppText accessibilityLiveRegion="polite">{state.phase==='uncertain'?'Tu cambio sigue acá. Comprobá si se guardó.':state.phase==='confirmed'?'Se guardó. Falta actualizar el día.':state.phase==='blocked'?'No pudimos recuperar el cambio en este teléfono.':state.phase==='conflict'?'El valor cambió en otro lado. Lo que escribiste sigue acá.':state.truth?'Revisá el valor antes de guardar.':state.message}</AppText> : null}
+          {state.message ? <AppText accessibilityLiveRegion="polite">{state.waiting?state.message:state.phase==='uncertain'?'Tu cambio sigue acá. Comprobá si se guardó.':state.phase==='confirmed'?'Se guardó. Falta actualizar el día.':state.phase==='blocked'?'No pudimos recuperar el cambio en este teléfono.':state.phase==='conflict'?'El valor cambió en otro lado. Lo que escribiste sigue acá.':state.truth?'Revisá el valor antes de guardar.':state.message}</AppText> : null}
           {state.phase === 'conflict' ? <View style={styles.status}>
             <AppText variant="headline">El valor cambió</AppText>
             <AppText numeric>{truth ? `Ahora: ${metricValue(truth, truth.value)}` : 'No pudimos confirmar el valor actual. Tu entrada sigue guardada.'}</AppText>
             <Button label="Actualizar el valor" variant="quiet" onPress={() => void controller.refreshConflict()} />
             {truth ? <Button label="Revisar lo que escribí" variant="secondary" onPress={review} /> : null}
           </View> : null}
-          {['uncertain', 'confirmed', 'blocked'].includes(state.phase) && !running ? <Button label={state.intent?.receipt ? 'Actualizar el día' : 'Comprobar cambio'} onPress={() => void controller.recover()} /> : null}
+          {['uncertain', 'confirmed', 'blocked'].includes(state.phase) && !running ? <Button label={state.waiting ? 'Comprobar el anterior' : state.intent?.receipt ? 'Actualizar el día' : 'Comprobar cambio'} onPress={() => void controller.recover()} /> : null}
         </ScrollView>
       </View>
     </KeyboardAvoidingView></SheetWithConfirm>;

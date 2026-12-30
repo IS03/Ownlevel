@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { AppIcon, AppText, Button, PressFeedback, Surface, radius, useOwnlevelTheme, useFieldSurface, DoneTextInput } from '@/design-system';
+import { askDuplicate } from './save-tickets';
 import type { MealController, MealEditorState } from './meal-controller';
 import { validateMealDraft } from './meal-form-model';
 import { MealSheet, mealShown, mealSheetStyles as shared } from './meal-sheet';
@@ -19,10 +20,7 @@ export function ManualMealEntry({ controller, state, done = false }: { controlle
   const fields = useRef<Partial<Record<'calories' | 'proteinG' | 'carbsG' | 'fatG', TextInput | null>>>({});
   const editor = state.editor;
   useEffect(() => {
-    if (state.phase === 'duplicate') Alert.alert('¿Lo cargaste dos veces?', 'Ya hay una comida reciente con los mismos datos. Si es otra, agregala igual.', [
-      { text: 'Cancelar', style: 'cancel', onPress: () => controller.cancelDuplicate() },
-      { text: 'Agregar igual', onPress: () => void controller.save(true) },
-    ], { cancelable: false });
+    if (state.phase === 'duplicate') askDuplicate(controller);
   }, [controller, state.phase]);
   if (!editor) return null;
   const draft = editor.draft, date = parseInputNutritionDate(draft.date) ?? editor.sourceDate;
@@ -77,7 +75,7 @@ export function ManualMealEntry({ controller, state, done = false }: { controlle
     </Surface> : null}
     {['uncertain', 'confirmed', 'blocked'].includes(state.phase) && !saving && !done ? <Button label={state.intent?.receipt ? 'Actualizar días confirmados' : 'Comprobar intento guardado'} onPress={() => void controller.recover()} /> : null}
     <View style={shared.footer}><SaveButton state={done ? 'done' : saving ? 'saving' : 'idle'} disabled={locked || !parsed.fields || (editing && !controller.dirty())}
-      label={editing ? 'Guardar cambios' : `Agregar al día${parsed.fields ? ` · ${mealShown(parsed.fields.calories)} kcal` : ''}`} onPress={() => void controller.save()} />
+      label={editing ? 'Guardar cambios' : `Agregar al día${parsed.fields ? ` · ${mealShown(parsed.fields.calories)} kcal` : ''}`} onPress={() => void controller.save(false, false, true)} />
       {state.intent && !saving && !done ? <Button label="Volver al día · conservar intento" onPress={close} variant="quiet" /> : null}</View>
   </MealSheet>;
 }

@@ -49,7 +49,7 @@ export function DayContextEditor({ controller, state, initialField }: { controll
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets();
   const running = state.phase === 'pending' || state.phase === 'confirmed' && state.message === null;
   const beforeDismiss = (proceed: () => void) => {
-    if (!state.intent && controller.dirty()) Alert.alert('¿Descartar cambios?', 'Tu borrador no se guardará.', [
+    if ((!state.intent || state.waiting) && controller.dirty()) Alert.alert('¿Descartar cambios?', 'Tu borrador no se guardará.', [
       { text: 'Seguir editando', style: 'cancel' }, { text: 'Descartar', style: 'destructive', onPress: proceed },
     ]); else proceed();
   };
@@ -133,8 +133,8 @@ function ContextForm({ controller, state, running, initialField }: { controller:
       {state.message ? <AppText accessibilityLiveRegion="polite" accessibilityRole={state.phase === 'idle' ? undefined : 'alert'} variant="footnote" muted={state.phase === 'idle'}>{state.message}</AppText> : null}
       {editable ? <Button label={changed.length === 2 ? 'Guardar los dos' : 'Guardar'} disabled={!c || changed.length === 0} onPress={() => void controller.save()} testID="nutrition-context-save" /> : null}
       {running ? <Button loading label={state.phase === 'confirmed' ? 'Actualizando fecha…' : 'Guardando…'} onPress={() => {}} /> : null}
-      {!running && ['uncertain', 'confirmed', 'blocked'].includes(state.phase) ? <Button label={state.intent?.receipt ? 'Actualizar fecha confirmada' : 'Comprobar intento guardado'} onPress={() => void controller.recover()} /> : null}
-      {state.intent && !running ? <Button variant="quiet" label="Volver al día · conservar intento" onPress={() => dismiss()} /> : null}
+      {!running && ['uncertain', 'confirmed', 'blocked'].includes(state.phase) ? <Button label={state.waiting ? 'Comprobar el registro anterior' : state.intent?.receipt ? 'Actualizar fecha confirmada' : 'Comprobar intento guardado'} onPress={() => void controller.recover()} /> : null}
+      {state.intent && !state.waiting && !running ? <Button variant="quiet" label="Volver al día · conservar intento" onPress={() => dismiss()} /> : null}
     </View>
   </KeyboardAvoidingView>;
 }

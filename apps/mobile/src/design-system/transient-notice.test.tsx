@@ -28,7 +28,7 @@ const swipe = (translationY: number, translationX = 0, id = 'transient-notice-di
 const bottomOf = (view: ReturnType<typeof show>, id = 'notice') => StyleSheet.flatten(view.getByTestId(id).props.style).bottom as number;
 
 describe('#511 horizontal margins', () => {
-  const surface = (view: ReturnType<typeof show>) => StyleSheet.flatten(view.getByTestId('notice-surface').props.style);
+  const surface = (view: ReturnType<typeof show>) => StyleSheet.flatten(view.getByTestId('notice-row').props.style);
   it('a notice with no action gets the same right margin as left, so the last word never touches the edge', () => {
     const style = surface(show({ message: 'Agua: 2 L · deshecho' }));
     expect(style.paddingRight).toBe(style.paddingLeft); expect(style.paddingLeft).toBe(spacing.md);
@@ -65,11 +65,11 @@ describe('layout and material', () => {
   it('stacks the action under the message with large text, wrapping instead of truncating', () => {
     const action = { label: 'Deshacer', accessibilityLabel: 'Deshacer algo', onPress: jest.fn() };
     atWindow(320, 1.6); const large = show({ action });
-    expect(StyleSheet.flatten(large.getByTestId('notice-surface').props.style).flexDirection).toBe('column');
+    expect(StyleSheet.flatten(large.getByTestId('notice-row').props.style).flexDirection).toBe('column');
     const text = large.getByLabelText('Agua: 0,5 L'); expect(text.props.numberOfLines).toBeUndefined(); expect(text.props.allowFontScaling).not.toBe(false);
     expect(large.getByRole('button', { name: 'Deshacer algo' })).toBeTruthy(); large.unmount();
     atWindow(320, 1); const normal = show({ action });
-    expect(StyleSheet.flatten(normal.getByTestId('notice-surface').props.style).flexDirection).toBe('row');
+    expect(StyleSheet.flatten(normal.getByTestId('notice-row').props.style).flexDirection).toBe('row');
   });
   it('keeps pending and confirmed visibly different: a spinner versus a check, and no action while pending', () => {
     const action = { label: 'Deshacer', accessibilityLabel: 'Deshacer algo', onPress: jest.fn() };

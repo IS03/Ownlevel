@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-import { AppText, type AppTextVariant } from '@/design-system';
+import { AppText, type AppTextVariant, type SaveTicket } from '@/design-system';
 
 import { homeLayouts, type HomeLayout } from './home-layout';
 
@@ -31,12 +31,8 @@ export function isPrivateMetric({ name, unit }: { name: string; unit?: string | 
   return (privacy.body && (BODY_UNIT.test(measure) || BODY_NAME.test(called))) || (privacy.calories && (CALORIE_UNIT.test(measure) || CALORIE_NAME.test(called)));
 }
 
-const NoticeCoverContext = createContext<HomePrivacy | null>(null);
-/** The saving notices live above the tabs, outside Inicio's own view: this tells them what to cover while Inicio is the tab on screen. */
-export const NoticeCoverProvider = NoticeCoverContext.Provider;
 /** «Peso: 78,4 kg» → «Peso: guardado» when private mode covers that metric. */
-export function useMetricNoticeText(message: string): string {
-  const privacy = useContext(NoticeCoverContext);
+function metricNoticeText(message: string, privacy: HomePrivacy | null): string {
   const cut = message.lastIndexOf(': ');
   if (!privacy || cut < 0) return message;
   const name = message.slice(0, cut), undone = message.endsWith(' · deshecho');
@@ -44,8 +40,15 @@ export function useMetricNoticeText(message: string): string {
   return isPrivateMetric({ name, unit: value.split(/\s/u).at(-1) }, privacy) ? `${name}: ${undone ? 'deshecho' : 'guardado'}` : message;
 }
 /** «Milanesa · 640 kcal» → «Milanesa» when private mode covers calories. */
-export function useMealNoticeText(message: string): string {
-  return useContext(NoticeCoverContext)?.calories ? message.replace(/ · [^·]*kcal$/u, '') : message;
+const mealNoticeText = (message: string, privacy: HomePrivacy | null) => privacy?.calories ? message.replace(/ · [^·]*kcal$/u, '') : message;
+/** The same for what the shared capsule shows, running or done. */
+export function coverTicket(ticket: SaveTicket, privacy: HomePrivacy | null): SaveTicket {
+  const { figure, detail } = ticket;
+  if (!privacy || !figure || !detail) return ticket;
+  if (figure.kind === 'meal') return { ...ticket, detail: mealNoticeText(detail, privacy) };
+  const text = metricNoticeText(figure.message, privacy);
+  // Only a confirmed one may say «guardado».
+  return text === figure.message ? ticket : { ...ticket, detail: ticket.state === 'done' ? text : ticket.state === 'pending' ? undefined : figure.name };
 }
 
 /** A covered figure: dots on screen and «oculto» for a screen reader, never the number. */
