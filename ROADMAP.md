@@ -71,7 +71,19 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 - Mediciones de foco obsoletas (cambio rápido de campo, hoja cerrada) descartadas, con prueba.
 - Mobile con ambas ramas combinadas: typecheck, lint y config check correctos; 5.284 pruebas aprobadas.
 
-Siguiente paso: Frente 03 ([#1016](https://github.com/IS03/Ownlevel/issues/1016)), autorizado por Dirección.
+### Estado del Frente 03 — Nutrición y navegación (30/12/2026)
+
+**Integrado en main** ([#1016](https://github.com/IS03/Ownlevel/issues/1016)), aprobado por Dirección. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8219728901).
+
+- [PR #1029](https://github.com/IS03/Ownlevel/pull/1029) (`6eda317b`): índice alfabético flotante de Liquid Glass en Rápido, reutilizable.
+- [PR #1030](https://github.com/IS03/Ownlevel/pull/1030) (`547d0360`): Buscar muestra fijadas, recientes y la biblioteca A–Z de comidas, recetas y alimentos, con filtro por tipo y sin pedidos nuevos. No usa el historial de N4.
+- [PR #1031](https://github.com/IS03/Ownlevel/pull/1031) (`f379e1d3`): una misma fila en Buscar, Rápido, Alimento y Plato, y «Nuevo alimento» compacto. N6, borrador, cantidades y fecha sin cambios.
+- Deduplicación de recientes: solo se omite la que ya existe como comida guardada sin composición con el mismo nombre, descripción, calorías y macros. No la ocultan una receta, un alimento ni otra descripción; un valor sin cargar no equivale a cero.
+- Límite: «Recientes» usa la lista que ya entrega el servidor (hasta 10 comidas cargadas a mano, 60 días, sin hoy). Ampliarla requiere cambiar el contrato.
+- Excepción documentada: el check de Vercel falló por el límite diario de despliegues, no por el código. Main no exige checks; se integró con la validación local, sin despliegues repetidos.
+- Validación local del árbol integrado: typecheck, lint y config check correctos; 5.310 pruebas, 5.308 aprobadas en la corrida completa. Las 2 restantes (Ajustes y Nutrición) vencieron su espera con el equipo cargado y pasaron repetidas por separado (30/30 y 78/78).
+
+Siguiente paso: Frente 04 ([#1017](https://github.com/IS03/Ownlevel/issues/1017)), autorizado por Dirección.
 
 ### Tema / identidad: decisión aún abierta
 
