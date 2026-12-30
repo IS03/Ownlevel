@@ -199,6 +199,18 @@ export function summaryRows(m: SupplementMetrics): SummaryRow[] {
   return rows;
 }
 
+/** One of the figures the ficha shows first: the value and, under its name, the denominator the API gave it. */
+export type Highlight = { key: string; label: string; value: string; of: string | null };
+/** Takes, days and constancy in few words. The same values as `summaryRows`, which keeps the whole explanation for «Detalles del registro». */
+export function highlights(m: SupplementMetrics): Highlight[] {
+  const value = Object.fromEntries(summaryRows(m).map(row => [row.key, row.value]));
+  return [
+    { key: 'takes', label: 'Tomas completas', value: value.takes, of: m.occurrences.eligible === 0 ? 'Sin tomas programadas' : `de ${plural(m.occurrences.eligible, 'prevista', 'previstas')}` },
+    { key: 'days', label: 'Días con consumo', value: value.days, of: null },
+    { key: 'constancy', label: 'Constancia registrada', value: value.constancy, of: m.constancy.ratio === null ? 'Sin días programados' : `${formatNumber(m.constancy.numerator)} de ${plural(m.constancy.denominator, 'día', 'días')}` },
+  ];
+}
+
 export function periodNotes(history: SupplementHistory): string[] {
   const notes: string[] = [];
   if (history.includesToday) notes.push('Incluye hoy, que todavía no terminó.');
@@ -291,8 +303,11 @@ export function dayFacts(day: HistoryDay): string[] {
 }
 
 /** One line of the list by date: its state and what was recorded. */
-export function dayRowText(day: HistoryDay): string {
+export function dayRowParts(day: HistoryDay): { state: string; amounts: string[] } {
   const kind = DAY_KINDS[dayKind(day)].label;
-  const amounts = day.amounts.map(a => amountText(a.quantity, a));
-  return [hasExtra(day) ? `${kind} + adicional` : kind, ...amounts].join(' · ');
+  return { state: hasExtra(day) ? `${kind} + adicional` : kind, amounts: day.amounts.map(a => amountText(a.quantity, a)) };
+}
+export function dayRowText(day: HistoryDay): string {
+  const { state, amounts } = dayRowParts(day);
+  return [state, ...amounts].join(' · ');
 }
