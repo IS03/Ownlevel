@@ -10,6 +10,7 @@ import { QuickPinsEditor, type QuickPinsDraft } from './quick-pins-editor';
 import { AlphabetIndex, AlphabetPicker, INDEX_ROW_INSET } from './alphabet-index';
 import { useLetterList } from './use-letter-list';
 import { librarySections, pinnedRows, pinsFull, searchLibrary, type PinnedRow } from './quick-library-model';
+import { FoodRowContent, ingredients, macros } from './food-row';
 import { MealSearch, mealShown as shown, mealSheetStyles as shared } from './meal-sheet';
 import { QUICK_MENU_TIMES, QuickRowMenu } from './quick-row-menu';
 
@@ -59,13 +60,9 @@ const QuickRow = memo(function QuickRow({ option, added, pending, locked, onRevi
   const confirmed = useTurnedOn(added);
   return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingRight: inset }]}>
     <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background" variant="row">
-      {/* #467/#481 hierarchy, unchanged: a regular name, secondary detail and value. */}
-      <View style={shared.text}>
-        <AppText variant="body">{option.name}</AppText>
-        {/* An added option keeps its macros; the check says it is in the day, and undoing happens from the day. */}
-        <AppText muted numeric variant="footnote">{`P ${shown(option.proteinG)} · C ${shown(option.carbsG)} · G ${shown(option.fatG)}${option.items.length ? ` · ${option.items.length} ingredientes` : ''}`}</AppText>
-      </View>
-      <View style={{ alignItems: 'flex-end', gap: 2 }}><AppText muted numeric variant="subheadline">{shown(option.calories)} kcal</AppText>{option.useCount !== null ? <AppText muted variant="caption">{option.useCount} veces</AppText> : null}</View>
+      {/* The same row as Buscar (#1016). An added option keeps its macros; the check says it is in the day, and undoing happens from the day. */}
+      <FoodRowContent name={option.name} calories={option.calories} caption={option.useCount !== null ? `${option.useCount} veces` : null}
+        detail={`${macros(option)}${ingredients(option.items.length)}`} />
     </MenuArea>
     {/* The touch target stays 44 × 44 pt; only the disc drawn inside it is smaller. «+» only ever adds to the day. */}
     <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={added ? `${option.name} agregado` : `Agregar ${option.name}`} accessibilityState={{ disabled: locked || added, busy: pending }} disabled={locked || added} onPress={() => onAdd(option)} style={styles.add} testID={`quick-add-${option.source.kind}:${option.source.id}`}>
