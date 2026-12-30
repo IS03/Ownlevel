@@ -45,6 +45,8 @@ export function useLetterList<Item, Section extends LetterSection<Item>>(section
     const start = sectionStarts(sections.map(section => section.data.length))[sectionIndex]!;
     jumper.current.start(sectionIndex, start, start + sections[sectionIndex]!.data.length + 2);
   }, [sections]);
+  /** Other contents (a new text, another filter) are read from their first row, wherever the list was. */
+  const toTop = useCallback(() => { stopJump(); list.current?.getScrollResponder()?.scrollTo({ y: 0, animated: false }); }, [stopJump]);
   const listProps = useMemo(() => ({
     ref: list, viewabilityConfig: VIEWABILITY, onViewableItemsChanged, onScrollBeginDrag: stopJump, scrollEventThrottle: 32,
     onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => { offsetY.current = event.nativeEvent.contentOffset.y; },
@@ -55,5 +57,5 @@ export function useLetterList<Item, Section extends LetterSection<Item>>(section
       list.current?.getScrollResponder()?.scrollTo({ y: info.averageItemLength * info.index, animated: false });
     },
   }), [onViewableItemsChanged, stopJump]);
-  return { jump, listProps };
+  return { jump, toTop, listProps };
 }
