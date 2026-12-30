@@ -95,7 +95,7 @@ describe('the receipt screen', () => {
     expect(view.getByTestId('post-workout-line').props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series');
     // The figures count up once, from zero; the day and the duration never do.
     await waitFor(() => expect(view.getByTestId('post-workout-sets')).toHaveTextContent('24'));
-    expect(view.getByTestId('post-workout-duration')).toHaveTextContent('Duración1 h 04 min'); expect(view.queryByTestId('post-workout-volume')).toBeNull();
+    expect(view.getByTestId('post-workout-duration')).toHaveTextContent('1 h 04 minduración'); expect(view.queryByTestId('post-workout-volume')).toBeNull();
   });
   it('plays the week first (the seven days at once), then the page comes up without it; a tap skips it', async () => {
     const week: FinishWeek = { sessions: 4, days: ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04']
@@ -179,7 +179,7 @@ describe('the receipt screen', () => {
     fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { y: 0 } } });
     expect(view.queryByTestId('post-workout-compact-title')).toBeNull();
   });
-  it('pulido-07: the record and the finished workout sit on the brand gradient, with the text that reads on it; an improvement does not', async () => {
+  it('only a real record sits on the brand gradient, with the text that reads on it; the figures and an improvement do not (#1015)', async () => {
     const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
     await act(async () => {});
     const hero = StyleSheet.flatten(view.getByTestId('post-workout-hero-record').props.style);
@@ -188,33 +188,52 @@ describe('the receipt screen', () => {
     expect(hero.experimental_backgroundImage).toBe(gradient); expect(hero.shadowOpacity).toBeUndefined();
     for (const text of ['¡Récord hoy!', 'Antes: 17,5 kg × 8.']) expect(StyleSheet.flatten(view.getByText(text).props.style).color).toBe(onHero);
     expect(StyleSheet.flatten(view.getByTestId('post-workout-mark').props.style).color).toBe(onHero);
-    expect(StyleSheet.flatten(view.getByTestId('post-workout-lead').props.style).experimental_backgroundImage).toBe(gradient);
-    for (const piece of ['duration', 'volume']) expect(StyleSheet.flatten(view.getByTestId(`post-workout-${piece}`).props.style).experimental_backgroundImage).toBeUndefined();
+    for (const piece of ['line', 'duration', 'volume']) {
+      const style = StyleSheet.flatten(view.getByTestId(`post-workout-${piece}`).props.style);
+      expect(style.experimental_backgroundImage).toBeUndefined(); expect(style.backgroundColor).toBeUndefined();
+    }
     const improved = wrap({ readSummary: async () => ({ status: 'ok', data: summary(false), meta }) });
     await act(async () => {});
     expect(StyleSheet.flatten(improved.getByTestId('post-workout-hero-improved').props.style).experimental_backgroundImage).toContain('radial-gradient');
   });
-  it('pulido-07: the sets lead and the rest share a row; with large text or little width, one piece per row and nothing cut', async () => {
-    const rn = jest.requireActual<typeof import('react-native')>('react-native');
-    const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
-    const width = (view: ReturnType<typeof wrap>, piece: string) => StyleSheet.flatten(view.getByTestId(`post-workout-${piece}`).props.style).width;
+  it('a real record outranks the figures: the biggest number of the page, on its only filled block (#1015)', async () => {
     const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
     await act(async () => {});
-    expect(view.getByTestId('post-workout-line').props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series · 9.887 kg');
-    expect(width(view, 'lead')).toBe('100%'); expect(width(view, 'duration')).toBeUndefined(); expect(width(view, 'volume')).toBeUndefined();
-    fireEvent(view.getByTestId('post-workout-line'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 260, height: 200 } } });
-    expect(width(view, 'duration')).toBe('100%');
-    dims.mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 2 });
+    const size = (name: string) => StyleSheet.flatten(view.getByTestId(name).props.style).fontSize as number;
+    expect(size('post-workout-mark')).toBe(brandTokens.typeScale.largeTitle.fontSize);
+    expect(size('post-workout-mark')).toBeGreaterThan(size('post-workout-sets'));
+    expect(size('post-workout-mark')).toBeGreaterThan(StyleSheet.flatten(within(view.getByTestId('post-workout-duration')).getByText('1 h 04 min', { includeHiddenElements: true }).props.style).fontSize as number);
+  });
+  it('#1015: sets, duration and volume share one light row; the volume finds its place kept; large text or little width stack them, nothing cut', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 1 });
+    const figure = (view: ReturnType<typeof wrap>, name: string) => StyleSheet.flatten(view.getByTestId(`post-workout-${name}`).props.style);
+    let resolve!: (value: Awaited<ReturnType<SessionSummaryLoader>>) => void;
+    const view = wrap({ readSummary: () => new Promise(done => { resolve = done; }) });
+    await act(async () => {});
+    const line = () => view.getByTestId('post-workout-line');
+    expect(figure(view, 'line').flexDirection).toBe('row');
+    const shares = () => line().children.map(child => StyleSheet.flatten((child as unknown as { props: { style: object } }).props.style as { flex?: number }).flex);
+    const before = shares(); expect(before).toHaveLength(3); expect(view.queryByTestId('post-workout-volume')).toBeNull();
+    await act(async () => { resolve({ status: 'ok', data: summary(), meta }); });
+    expect(shares()).toEqual(before); expect(view.getByTestId('post-workout-volume')).toBeTruthy();
+    expect(line().props.accessibilityLabel).toBe('Mié 30 sept · 1 h 04 min · 24 series · 9.887 kg');
+    fireEvent(line(), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 260, height: 200 } } });
+    expect(figure(view, 'line').flexDirection).toBeUndefined(); expect(figure(view, 'duration').flex).toBeUndefined();
+    dims.mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 2 });
     const large = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
     await act(async () => {});
-    expect(width(large, 'duration')).toBe('100%'); expect(width(large, 'volume')).toBe('100%');
-    expect(large.getByText('1 h 04 min').props.numberOfLines).toBeUndefined();
+    expect(figure(large, 'line').flexDirection).toBeUndefined(); expect(large.getByText('1 h 04 min').props.numberOfLines).toBeUndefined();
     dims.mockRestore();
   });
   it('pulido-07: with Reduce Motion the figures show their final value at once', async () => {
     const motion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     const first = wrap(); await act(async () => {}); first.unmount(); // the system answered: the next screen starts from it
     expect(wrap().getByTestId('post-workout-sets')).toHaveTextContent('24');
+    // The volume and the record arrive later, also with nothing counting up on the way.
+    const late = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) }); await act(async () => {});
+    expect(late.getByTestId('post-workout-volume')).toHaveTextContent('9.887kg de volumen');
+    expect(late.getByTestId('post-workout-mark')).toHaveTextContent('20 kg × 7'); late.unmount();
     motion.mockResolvedValue(false); wrap(); await act(async () => {}); // back to the default for the tests after this one
   });
   it('opens the facts of this session in Insights, reading nothing on the way', () => {

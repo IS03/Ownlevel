@@ -1332,7 +1332,9 @@ describe('feelings capture at start and finish (#462, #473)', () => {
     expect(sheet.getByText('Al terminar')).toBeTruthy();
     for (const id of ['summary-energyPost-1', 'summary-fatiguePost-1', 'summary-performanceLevel-1', 'summary-painLevel-slider', 'finish-open-note']) expect(sheet.getByTestId(id)).toBeTruthy();
     expect(sheet.getByLabelText('Energía, al terminar, opcional')).toBeTruthy(); expect(sheet.getByLabelText('Agregar una nota, opcional')).toBeTruthy();
-    expect(view.getByRole('button', { name: 'Guardar entrenamiento' })).toBeEnabled(); expect(view.getByRole('button', { name: 'Seguir entrenando' })).toBeEnabled();
+    expect(view.getByRole('button', { name: 'Guardar entrenamiento' })).toBeEnabled();
+    // Saving is the only action below; the ✕ is the way back (#1015).
+    expect(within(view.getByTestId('finish-floating-controls')).getAllByRole('button')).toHaveLength(1); expect(view.queryByText('Seguir entrenando')).toBeNull();
     await act(async () => { fireEvent.press(sheet.getByLabelText('Energía: Alta, 4 de 5')); await settle(); });
     expect(stepTicks()).toBe(1);
     await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Guardar entrenamiento' })); await settle(); });
@@ -1394,6 +1396,35 @@ describe('feelings capture at start and finish (#462, #473)', () => {
     expect(sheet.getByText('Tus respuestas de al empezar sin guardar también se guardan con el entrenamiento.')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByRole('button', { name: 'Guardar entrenamiento' })); await settle(); });
     expect(remote.writes).toHaveLength(1); expect(Object.keys(remote.writes[0].patch)).toEqual(['energyPre']); made.controller.dispose();
+  });
+  it('the ✕ goes back to the session and keeps every answer and the note, with nothing finished (#1015)', async () => {
+    const { controller, view, remote } = await openFinish();
+    await act(async () => { fireEvent.press(view.getByLabelText('Energía: Alta, 4 de 5')); await settle(); });
+    fireEvent.press(view.getByRole('button', { name: 'Sin dolor' }));
+    fireEvent.press(view.getByTestId('finish-open-note')); fireEvent.changeText(view.getByTestId('finish-note-input'), 'Rodilla bien'); fireEvent.press(view.getByLabelText('Guardar nota'));
+    fireEvent.press(view.getByRole('button', { name: 'Cerrar y volver a la sesión' })); expect(view.queryByTestId('finish-session-sheet')).toBeNull();
+    expect(remote.writes.filter(input => input.operation === 'finish')).toHaveLength(0); expect(controller.getSnapshot().finished).toBeNull();
+    fireEvent.press(view.getByRole('button', { name: 'Finalizar entrenamiento' })); await act(settle);
+    expect(view.getByText('Rodilla bien')).toBeTruthy(); expect(controller.getSnapshot().summary.painLevel).toBe(0);
+    expect(view.getByText(/· Alta/)).toBeTruthy(); controller.dispose();
+  });
+  it('the header floats over the scroll, which starts below its measured height, and blurs only once content passes under it (#1015)', async () => {
+    const rn = jest.requireActual<typeof import('react-native')>('react-native');
+    const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 1 });
+    const { controller, view, Screen } = await openFinish();
+    const header = view.getByTestId('finish-header');
+    expect(within(header).getByRole('header')).toHaveTextContent('Finalizar entrenamiento');
+    fireEvent(header, 'layout', { nativeEvent: { layout: { height: 140 } } });
+    expect(StyleSheet.flatten(view.getByTestId('finish-scroll').props.contentContainerStyle).paddingTop).toBe(140);
+    const edge = () => StyleSheet.flatten(view.getByTestId('finish-edge').props.style).opacity;
+    expect(edge()).toBe(0);
+    fireEvent.scroll(view.getByTestId('finish-scroll'), { nativeEvent: { contentOffset: { y: 40 } } }); view.rerender(<Screen />);
+    expect(edge()).toBe(1);
+    // Large text: only the ✕ stays on top; the title takes the whole width and scrolls with the rest.
+    dims.mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 2 }); view.rerender(<Screen />);
+    expect(within(view.getByTestId('finish-header')).queryByRole('header')).toBeNull();
+    expect(within(view.getByTestId('finish-scroll')).getByRole('header', { name: 'Finalizar entrenamiento' })).toBeTruthy();
+    dims.mockRestore(); controller.dispose();
   });
   it('without a completed set shows no questionnaire, only the explanation, the way back and the discard', async () => {
     const { controller, view, remote } = await openFinish(feelingsServer(), false);
