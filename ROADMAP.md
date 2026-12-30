@@ -31,7 +31,49 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 ## 3. Plan post-issues
 
-## Checkpoint operativo vigente — 29/12/2026 · Cierre de los 2.0 (alcance aprobado por el PO)
+## Checkpoint operativo vigente — 30/12/2026 · Estabilización y refinamiento QA Diario
+
+**Decisión PO:** limpiar la cola anterior, registrar los hallazgos del uso real de Diario y priorizar su resolución antes de ampliar funcionalidades. Los 15 hallazgos H01–H15 quedan agrupados en nueve issues de producto (H02 pertenece a Biblioteca); además dos de QA/deuda. Cierre administrativo de issues anteriores por sustitución o diferimiento, **no equivale a corrección ni QA aprobada**. Los enlaces a sus criterios y comentarios se conservan. Un único frente de código a la vez; iOS solamente. Esta actualización no autoriza implementación, merge, deploy, migración, build, firma ni instalación.
+
+**Baseline:** GitHub main comprobado `b34111fd086e6208e297259a76045d8f654ffc35`. E1/E3, I3/I4, D2/D5/D7/D8/D9 y N4/N6/N7: 12 de 17 mejoras 2.0 integradas, con aceptación física incompleta. Biblioteca B1–B5 no implementados; preflight #1009 heredado por #1018. Según traspaso, build B (catálogo habilitado solo local) instalada sobre Diario y abre; A (igual a main, flag apagado) guardada, ambas firmadas y de 75.688 KB. No hay medición Release ni GO; flag main apagado. Firma reportada hasta 05/01/2027 23:52 Córdoba. No se verificaron Mac, dispositivo, firma ni producción en este corte.
+
+### Agenda ejecutiva (orden propuesto)
+
+| Orden | Frente | Issues | Resultado / gate |
+| --- | --- | --- | --- |
+| 0 | Cierre del gate de prueba de catálogo | #1018 | Medir A/B y QA visual según #1009; restaurar A cuando proceda con autorización; no iniciar B1 todavía. Si no se puede medir, dejar bloqueado y avanzar solo en el frente de correcciones. |
+| 1 | Navegación y estabilidad | #1011 (H03), #1010 (H01), #1014 (H10) | Restaurar mancuerna integrada a barra (no FAB encima), revalidar 5 regresiones históricas; selector semanal sin fecha ni flash; sheet Tu día cerrable por gesto. |
+| 2 | Entrenamiento y Cuerpo | #1015 (H04–H05), #1012 (H06) | Finalización sin acción redundante, encabezado y resumen equilibrados sin tocar animación/record; editor de medidas alineado, teclado y scroll. |
+| 3 | Nutrición | #1016 (H07–H09) | Buscador global con fijadas/guardadas/recientes/alimentos, índice alfabético superpuesto, diseño coherente de Rápido/Cantidad/Plato; preservar flujos y borradores. |
+| 4 | Suplementos | #1017 (H11–H14) | Editor, tomas, selector de hora, feedback en botón, ficha individual con engranaje arriba, resumen/calendario/historial y scroll hasta última fila. Priorizar el bloqueo de scroll y feedback de guardado dentro del frente. |
+| 5 | Identidad visual | #1013 (H15) | Prototipos de las cuatro pestañas y decisión del PO. Puede evaluarse conceptualmente antes, sin tocar código. Implementar solo después de aprobación de tokens, apariencia y alcance de temas. No rediseñar la estructura. |
+| 6 | Biblioteca 2.0 | #1018 (B1–B5 + H02) | Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. No duplicar H02. |
+| 7 | Aceptación consolidada y deuda | #1020, #1019 | QA progresiva y final con SHA Diario real; medir residuales #689, avisos #785 y checklist #805. Deuda de pruebas no bloqueante, no ocultar fallos. |
+
+La QA física atraviesa todos los frentes; no esperar al final si hay una hipótesis que exige verificación en el dispositivo. Implementar en PRs pequeños por frente; confirmar cada avance y no volver a crear un rediseño masivo. Checks focalizados + validación Mobile; mantener compatibilidad Web, datos, seguridad y cero vs ausencia. No hacer builds por issue; consolidar cuando el PO autorice, salvo gate obligatorio del catálogo.
+
+### Tema / identidad: decisión aún abierta
+
+El PO quiere reemplazar la sensación plana del fondo negro; no ha elegido paleta ni autorizado un selector de temas. Propuesta de Dirección: comparar grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales, escoger una identidad base común y evaluar si vale la pena ofrecer 2–3 paletas curadas en Ajustes › Apariencia. Separar modo Sistema/Claro/Oscuro de paleta. Evitar colores arbitrarios y variantes por pantalla independientes. Mantener marca, jerarquía, contraste, Liquid Glass solo en controles y semántica neutra; los tokens actuales siguen vigentes hasta aprobar el cambio. Si se aprueba, actualizar IDENTIDAD.md y los tokens canónicos antes de adaptar pantallas iOS; preservar Web sin evolución.
+
+### Conciliación de la cola previa (10 issues)
+
+| Issue anterior | Destino / motivo |
+| --- | --- |
+| #1009 | Sustituido por #1018: gate y B1–B5 pendientes, no completados. |
+| #1000 | Sustituido por #1019: deuda técnica pendiente. |
+| #805 | Sustituido por #1020: checklist y sus comentarios siguen siendo referencia íntegra; QA no aprobada. |
+| #785 | Sustituido por #1020: E3 integrado, entrega/cancelación por comprobar. |
+| #689 | Sustituido por #1020: #698 integrado; medición física residual, corregir solo con evidencia. |
+| #723 | Diseño de Avisos integrado (#761, según #785); QA/residuales en #1020, sin afirmar entrega. |
+| #814 | D2/D5/D7/D8/D9 integrados; QA trasladada a #1020. D1/D3/D4/D6/D10 siguen expresamente fuera del ciclo (incluido piloto apagado), consultar el issue para detalle. |
+| #798 | Diferido, no completado: F2 restante, retomar según decisión vigente de una sola app Diario (no reactivar spike Dev por inercia). |
+| #715 | Diferido, no completado: diagnóstico de relaciones y claridad, conservar D1–D8 aprobadas y #725; retomar con evidencia/autorización, no modificar motor por diseño. |
+| #690 | Diferido, no completado: F5 Intelligence, conservar R0 integrado y gates, solo iOS. |
+
+F2 restante, F3, F5, Apple Salud y los 14 puntos expresamente excluidos del ciclo 2.0 permanecen en backlog de producto, sin fecha ni ejecución, no cancelados. Los issues cerrados por diferimiento pueden reabrirse o tener un sucesor al aprobar su etapa. Los checkpoints previos son antecedentes, no colas paralelas.
+
+## Checkpoint histórico — 29/12/2026 · Cierre de los 2.0 (alcance aprobado por el PO)
 
 **Decisión del PO del 29/12/2026:** cerrar primero las evoluciones 2.0 seleccionadas, antes de retomar F2 restante, F3, F5 y, posteriormente, Apple Salud. F4 Biblioteca 2.0 entra en este cierre. Esta replanificación temporal prevalece sobre el orden histórico R1 para este ciclo; conserva el alcance, las dependencias y los gates de cada fase, sin cancelar las demás. Los checkpoints anteriores quedan como antecedentes. Solo iOS; conservar Web existente y contratos compartidos. No rediseñar Inicio ni la navegación general.
 
