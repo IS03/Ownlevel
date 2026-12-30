@@ -1,6 +1,7 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { StyleSheet } from 'react-native';
+import { withTiming } from 'react-native-reanimated';
 
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import type { TrainingHistorySession } from '@/api/training-history';
@@ -18,13 +19,17 @@ type Read = { path: string; parse: (raw: unknown) => unknown };
 const mockRead = jest.fn<(options: Read) => Promise<unknown>>();
 const mockClient = { read: (options: Read) => mockRead(options) };
 jest.mock('@/api', () => ({ useMobileApi: () => ({ client: mockClient }) }));
-jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void) => jest.requireActual<typeof import('react')>('react').useEffect(effect, [effect]) }));
+let mockReduced = true;
+const mockBlur = new Set<() => void>();
+jest.mock('expo-router', () => ({ useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual<typeof import('react')>('react').useEffect(() => {
+  const leave = effect(); if (!leave) return; mockBlur.add(leave); return () => { mockBlur.delete(leave); leave(); };
+}, [effect]) }));
 jest.mock('./home-page-control', () => jest.requireActual('./home-page-control.tsx'));
 jest.mock('./home-week-title', () => jest.requireActual('./home-week-title.tsx'));
 jest.mock('expo-glass-effect', () => ({ isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('@/design-system', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => true, AppSheet: ({ children }: { children: React.ReactNode }) => <View>{children}</View> };
+  return { ...jest.requireActual<object>('@/design-system'), useReduceMotion: () => mockReduced, AppSheet: ({ children }: { children: React.ReactNode }) => <View>{children}</View> };
 });
 jest.mock('@/platform/haptics', () => ({ haptics: { selection: jest.fn() } }));
 jest.mock('@/metrics/presentation-provider', () => ({ useMetricPresentations: () => [] }));
@@ -98,7 +103,24 @@ describe('Inicio › la semana pasada', () => {
     await choose(view, 'Semana pasada');
     expect(room()).toBe(230); lay([150, 190, 60]); expect(room()).toBe(230); expect(box()).toBeTruthy();
     expect(view.getByTestId('home-week-page-2').props.accessibilityState).toEqual({ selected: true });
-    await choose(view, 'Esta semana'); lay([156, 190, 200]); expect(room()).toBe(200);
+    await choose(view, 'Esta semana'); expect(room()).toBe(230);
+    // Measured one page at a time, never through a shorter room; and again, back and forth.
+    lay([156]); expect(room()).toBe(230); lay([156, 190, 200]); expect(room()).toBe(230);
+    await choose(view, 'Semana pasada'); lay([150, 190, 260]); expect(room()).toBe(260);
+    await choose(view, 'Esta semana'); lay([156, 190, 200]); expect(room()).toBe(260);
+    // Another width or text size starts over from what the pages measure, even if none of them changes its height.
+    fireEvent(view.getByTestId('home-week-carousel'), 'layout', { nativeEvent: { layout: { width: 600 } } }); expect(room()).toBe(200);
+  });
+  it('gives the extra room back when Inicio loses focus, and opens a taller week softly (#1010)', async () => {
+    mockReduced = false;
+    const view = render(element()); await settle();
+    const lay = (heights: number[]) => heights.forEach((height, index) => fireEvent(view.getByTestId(`home-week-content-${index}`, all), 'layout', { nativeEvent: { layout: { height } } }));
+    const room = () => StyleSheet.flatten(view.getByTestId('home-week-viewport').props.style).height;
+    const timing = jest.mocked(withTiming);
+    timing.mockClear(); lay([156, 190, 200]); expect(room()).toBe(200); expect(timing.mock.calls.filter(([to]) => to === 200)).toHaveLength(0);
+    await choose(view, 'Semana pasada'); lay([150, 190, 260]); expect(room()).toBe(260); expect(timing.mock.calls.some(([to]) => to === 260)).toBe(true);
+    await choose(view, 'Esta semana'); lay([156, 190, 200]); expect(room()).toBe(260);
+    act(() => { mockBlur.forEach(leave => leave()); }); expect(room()).toBe(200); mockReduced = true;
   });
   it('asks for nothing until it is chosen; then only for the two readings Inicio does not have, over its exact range', async () => {
     const view = await previous();

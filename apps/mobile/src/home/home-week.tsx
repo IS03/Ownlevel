@@ -285,7 +285,7 @@ export function HomeWeek({
   return (
     <HomeSection accessibilityLabel="Progreso" action="Progreso →" onAction={onProgress} testID="home-week" title={weekTitle(previous)}
       heading={<HomeWeekTitle choices={WEEK_CHOICES} onChange={next => setChosen(next ? lastWeek : null)} previous={previous} />}>
-      <HomeCarousel period={previous ? 'previous' : 'current'} pages={[
+      <HomeCarousel period={previous ? 'previous' : 'current'} summary={previous ? 'Resumen de la semana pasada' : 'Resumen de esta semana'} pages={[
         { label: 'Entrenos', content: previous ? <PreviousTraining now={now} onOpenDay={onOpenDay} onRetry={onRetry} today={today} training={training} weekStart={weekStart} /> : firstTime ? (
           <>
             <ExampleWeek dates={dates} today={today} />
