@@ -19,6 +19,19 @@ export function useAppSheetDismiss(): AppSheetDismiss {
   return dismiss;
 }
 
+/** The sheet's own drag, for a scroll inside it that shares the gesture (`AppSheetScrollView`). Both functions are worklets. */
+type AppSheetDrag = {
+  locked: boolean; follow: (translationY: number) => void;
+  /** `flick`: how far a quick swipe has to go to count. An interrupted gesture (`success` false) always goes back. */
+  release: (translationY: number, velocityY: number, success?: boolean, flick?: number) => void;
+};
+const DragContext = createContext<AppSheetDrag | null>(null);
+export function useAppSheetDrag(): AppSheetDrag {
+  const drag = useContext(DragContext);
+  if (!drag) throw new Error('useAppSheetDrag must be used inside an AppSheet');
+  return drag;
+}
+
 const TIMING = { duration: motion.duration.base, easing: Easing.bezier(...motion.easing) };
 
 type AppSheetProps = PropsWithChildren<{
@@ -107,12 +120,19 @@ export function AppSheet({ children, onClose, closeLabel, locked = false, dragFr
 
   useEffect(() => { shown.set(withTiming(1, TIMING)); }, [shown]);
 
-  const pan = useMemo(() => Gesture.Pan().withTestId(`${testID ?? 'app-sheet'}-pan`).enabled(!locked).activeOffsetY(8).failOffsetX([-24, 24])
-    .onUpdate(event => { if (!closing.value) offset.set(reduced ? 0 : Math.max(0, event.translationY)); })
-    .onEnd(event => {
-      if (event.translationY > sheetHeight.value * 0.25 || event.velocityY > 900) runOnJS(dismiss)();
+  const drag = useMemo<AppSheetDrag>(() => ({
+    locked,
+    follow: translationY => { 'worklet'; if (!closing.value) offset.set(reduced ? 0 : Math.max(0, translationY)); },
+    release: (translationY, velocityY, success = true, flick = 0) => {
+      'worklet';
+      if (closing.value) return;
+      if (success && (translationY > sheetHeight.value * 0.25 || (velocityY > 900 && translationY >= flick))) runOnJS(dismiss)();
       else offset.set(reduced ? 0 : withSpring(0, motion.spring));
-    }), [closing, dismiss, locked, offset, reduced, sheetHeight, testID]);
+    },
+  }), [closing, dismiss, locked, offset, reduced, sheetHeight]);
+  const pan = useMemo(() => Gesture.Pan().withTestId(`${testID ?? 'app-sheet'}-pan`).enabled(!locked).activeOffsetY(8).failOffsetX([-24, 24])
+    .onUpdate(event => { drag.follow(event.translationY); })
+    .onEnd(event => { drag.release(event.translationY, event.velocityY); }), [drag, locked, testID]);
   const edge = useMemo(() => Gesture.Pan().enabled(edgeSwipe && !locked).hitSlop({ left: 0, width: 28 }).activeOffsetX(10).failOffsetY([-20, 20])
     .onUpdate(event => { sideways.set(Math.max(0, event.translationX)); })
     .onEnd(event => {
@@ -155,7 +175,7 @@ export function AppSheet({ children, onClose, closeLabel, locked = false, dragFr
     notifyShown();
   }} onDismiss={finish} onRequestClose={() => dismiss()} testID={testID ? `${testID}-modal` : undefined}>
     <GestureHandlerRootView style={styles.fill}>
-      <DismissContext.Provider value={dismiss}>
+      <DismissContext.Provider value={dismiss}><DragContext.Provider value={drag}>
         <View style={styles.fill}>
           <Animated.View style={[StyleSheet.absoluteFill, styles.scrim, scrim]}>
             <Pressable accessibilityRole="button" accessibilityLabel={closeLabel} disabled={locked} onPress={() => dismiss()} style={StyleSheet.absoluteFill} />
@@ -166,7 +186,7 @@ export function AppSheet({ children, onClose, closeLabel, locked = false, dragFr
             {...(keyboardViewport ? { boundedViewport: true, topInset: keyboardTopInset } : {})}
             bottomInset={keyboardInset} reduceMotion={reduced} onClosed={hide}>{draggableBody}</KeyboardSheetMotion> : draggableBody}
         </View>
-      </DismissContext.Provider>
+      </DragContext.Provider></DismissContext.Provider>
     </GestureHandlerRootView>
   </Modal>;
 }
