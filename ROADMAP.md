@@ -83,7 +83,16 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 - Excepción documentada: el check de Vercel falló por el límite diario de despliegues, no por el código. Main no exige checks; se integró con la validación local, sin despliegues repetidos.
 - Validación local del árbol integrado: typecheck, lint y config check correctos; 5.310 pruebas, 5.308 aprobadas en la corrida completa. Las 2 restantes (Ajustes y Nutrición) vencieron su espera con el equipo cargado y pasaron repetidas por separado (30/30 y 78/78).
 
-Siguiente paso: Frente 04 ([#1017](https://github.com/IS03/Ownlevel/issues/1017)), autorizado por Dirección.
+### Estado del Frente 04 — Suplementos (30/12/2026)
+
+**En revisión de Dirección, sin fusionar** ([#1017](https://github.com/IS03/Ownlevel/issues/1017)). Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8222337644). Tres PR apilados, a integrar en orden:
+
+- [PR #1033](https://github.com/IS03/Ownlevel/pull/1033): editor agrupado y hora de la toma compacta.
+- [PR #1034](https://github.com/IS03/Ownlevel/pull/1034): registro por botón, con carga y tilde en la propia fila. La cola de tomas en espera vive solo en memoria.
+- [PR #1035](https://github.com/IS03/Ownlevel/pull/1035): ficha con pauta, resumen, calendario e historial. Cálculos y definiciones sin cambios.
+- Validación local de las tres juntas: typecheck, lint y config check correctos; 5.328 pruebas, 5.326 aprobadas en la corrida completa. Las 2 restantes (Inicio y Entrenamiento) pasaron al repetir sus archivos por separado.
+
+Siguiente paso: revisión de Dirección. El Frente 05 no está iniciado.
 
 ### Tema / identidad: decisión aún abierta
 
