@@ -56,7 +56,7 @@ export { NoticeStack, TransientNotice } from './transient-notice';
 export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from './notice-host';
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';
 export { ScrollEdgeBlur } from './scroll-edge';
-export { ScrollHeader } from './scroll-header';
+export { ScrollHeader, type ScrollHeaderAction } from './scroll-header';
 export { BlockError } from './block-error';
 export { FieldRow, FormGroup } from './form-rows';
 export { SaveButton, type SaveButtonState } from './save-button';

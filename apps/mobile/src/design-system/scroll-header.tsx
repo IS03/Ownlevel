@@ -4,7 +4,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { layout, typeScale } from './brand';
 import { GlassSurface, useReduceTransparency } from './glass';
-import { AppIcon, appIconSize } from './icons';
+import { AppIcon, appIconSize, type AppIconName } from './icons';
 import { PressFeedback } from './press-feedback';
 import { Heading, ScrollScreen } from './primitives';
 import { ScrollBottomBackdrop } from './scroll-bottom-backdrop';
@@ -18,8 +18,12 @@ import { useOwnlevelTheme } from './theme';
  * component that forwards scroll props); it receives the insets, so lists stay virtualized. Presentation only: the caller decides
  * what «volver» does, and the route layout hides the native bar. Routes with a native search bar or native menus stay native.
  */
-export function ScrollHeader({ title, onBack, children, compact = false, footer }: {
-  title: string; onBack: () => void; children: ReactElement<ScrollViewProps>; compact?: boolean; footer?: ReactNode;
+/** One round control at the right of the title (the gear of a record). */
+export type ScrollHeaderAction = { icon: AppIconName; label: string; onPress: () => void; testID?: string };
+
+export function ScrollHeader({ title, icon, action, onBack, children, compact = false, footer }: {
+  /** `icon`: what identifies the subject of the title; decorative, so it gives its place to the title at large text. */
+  title: string; icon?: AppIconName; action?: ScrollHeaderAction; onBack: () => void; children: ReactElement<ScrollViewProps>; compact?: boolean; footer?: ReactNode;
 }) {
   const { colors } = useOwnlevelTheme(), insets = useContext(SafeAreaInsetsContext) ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const { fontScale } = useWindowDimensions();
@@ -58,16 +62,23 @@ export function ScrollHeader({ title, onBack, children, compact = false, footer 
     <ScrollEdgeBlur visible={scrolled} opaque height={headerHeight + (reduceTransparency ? spacing.md : spacing.sm)} fade={spacing.md} testID="detail-scroll-edge" />
     <View testID="detail-header" pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
       <View testID="detail-header-bar" pointerEvents="box-none" style={[styles.bar, { minHeight: minimum }]} onLayout={event => setMeasured(event.nativeEvent.layout.height)}>
-        {/* The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */}
-        <GlassSurface interactive style={styles.back}>
-          <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel="Volver" testID="detail-header-back" onPress={onBack} style={styles.backHit}>
-            <AppIcon name="chevronLeft" color={colors.text} size={appIconSize.row} />
-          </PressFeedback>
-        </GlassSurface>
+        <HeaderButton icon="chevronLeft" label="Volver" onPress={onBack} testID="detail-header-back" />
+        {icon && fontScale <= 1.3 ? <AppIcon name={icon} color={colors.textMuted} size={appIconSize.row} /> : null}
         <Heading level={2} style={styles.title}>{title}</Heading>
+        {action ? <HeaderButton {...action} /> : null}
       </View>
     </View>
   </View>;
+}
+
+/** The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0). */
+function HeaderButton({ icon, label, onPress, testID }: ScrollHeaderAction) {
+  const { colors } = useOwnlevelTheme();
+  return <GlassSurface interactive style={styles.back}>
+    <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={label} testID={testID} onPress={onPress} style={styles.backHit}>
+      <AppIcon name={icon} color={colors.text} size={appIconSize.row} />
+    </PressFeedback>
+  </GlassSurface>;
 }
 
 const styles = StyleSheet.create({
