@@ -1,7 +1,7 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { useState, useSyncExternalStore } from 'react';
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { Modal } from 'react-native';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Dimensions, Modal, SectionList } from 'react-native';
 import { OwnlevelThemeProvider } from '@/design-system';
 import type { FoodsResponse, PersonalFood } from '@/api/nutrition-food';
 import type { MobileApiReadResult } from '@/api/results';
@@ -33,7 +33,14 @@ const readOptions = jest.fn<QuickApi['options']>(), readFoods = jest.fn<FoodApi[
 const options = (change: Partial<QuickOptions> = {}) => ({ status: 'ok', data: { ...quickOptions(), ...change }, meta }) as MobileApiReadResult<QuickOptions>;
 const foodsOk = (foods: PersonalFood[] = [personalFood]) => ({ status: 'ok', data: { status: 'ok', foods }, meta }) as MobileApiReadResult<FoodsResponse>;
 
+const window = Dimensions.get('window'), screen = Dimensions.get('screen');
+const atFontScale = (fontScale: number) => Dimensions.set({ window: { ...window, fontScale }, screen });
+// The RN jest environment defaults to fontScale 2: the tests set the size they mean.
+beforeEach(() => { atFontScale(1); });
+afterEach(() => { Dimensions.set({ window, screen }); });
 const createPlan = jest.fn<PlanApi['create']>();
+const other = (n: number) => `10160000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const long = ['Avena', 'Arroz', 'Batido', 'Budín', 'Carne', 'Dulce', 'Ensalada', 'Fideos', 'Guiso', 'Huevo', 'Jamón', 'Kiwi'].map((name, n) => ({ ...quickOption(), source: { ...quickOption().source, id: other(n) }, name }));
 async function setup(pinnedIds: string[] = [], date = quickDate) {
   const plans = new PlanController({ create: createPlan, change: jest.fn<PlanApi['change']>(), eat: jest.fn<PlanApi['eat']>(), undo: jest.fn<PlanApi['undo']>() }, store() as never, () => {}, () => 'plan-key');
   await plans.initialize();
@@ -56,10 +63,78 @@ async function setup(pinnedIds: string[] = [], date = quickDate) {
 describe('Hoja «Agregar» (#949)', () => {
   beforeEach(() => { readOptions.mockReset().mockResolvedValue(options()); readFoods.mockReset().mockResolvedValue(foodsOk()); confirm.mockReset(); readDay.mockReset().mockResolvedValue(down as never); });
 
-  it('empty shows the pinned meals without duplicating the menu methods', async () => {
+  it('nothing typed: pinned, recent and the whole library with its kind, without the menu methods or another read', async () => {
+    const saved = [{ ...quickOption(true), name: 'PASTA' }, { ...quickOption(), source: { ...quickOption().source, id: other(1) }, name: 'Tostadas' }];
+    readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: saved }, suggested: { status: 'ok', items: [{ ...quickOption(false, true), name: 'Empanadas' }] } }));
     const { view } = await setup([quickId]);
-    expect(view.getByTestId('add-search-pinned')).toBeTruthy(); expect(view.getByText('PASTA')).toBeTruthy();
+    expect(view.getByTestId('add-search-pinned')).toBeTruthy(); expect(view.getByTestId('add-search-recents')).toBeTruthy();
+    expect(view.getByTestId(`add-result-pinned:saved:${quickId}`).props.accessibilityLabel).toBe('PASTA, Receta, 300 kilocalorías');
+    expect(view.getByTestId(`add-result-recent:suggestion:${quickId}`).props.accessibilityLabel).toBe('Empanadas, Reciente, 300 kilocalorías');
+    expect(view.getByTestId(`add-result-saved:${other(1)}`).props.accessibilityLabel).toBe('Tostadas, Comida, 300 kilocalorías');
+    expect(view.getByTestId(`add-result-food:${personalFood.id}`)).toBeTruthy();
     for (const label of ['A mano', 'Rápido', 'Alimento por cantidad', 'Plato']) expect(view.queryByText(label)).toBeNull();
+    expect(readOptions).toHaveBeenCalledTimes(1); expect(readFoods).toHaveBeenCalledTimes(1); expect(confirm).not.toHaveBeenCalled();
+  });
+  it('the filter leaves one kind; a text without matches there offers to search everywhere', async () => {
+    const { view, type } = await setup();
+    await act(async () => { fireEvent.press(view.getByRole('radio', { name: 'Recetas' })); });
+    expect(view.getByTestId(`add-result-saved:${quickId}`)).toBeTruthy(); expect(view.queryByTestId(`add-result-food:${personalFood.id}`)).toBeNull();
+    type('cafe'); expect(view.getByText('No encontramos «cafe» en tus recetas.')).toBeTruthy();
+    fireEvent.press(view.getByTestId('add-search-all'));
+    expect(view.getByTestId(`add-result-food:${personalFood.id}`)).toBeTruthy(); expect(view.queryByTestId('add-search-empty')).toBeNull();
+  });
+  it('a long library has the alphabet index, which jumps to the letter; typing takes it away', async () => {
+    const scroll = jest.spyOn(SectionList.prototype, 'scrollToLocation').mockImplementation(() => {});
+    readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: long }, suggested: { status: 'ok', items: [] } }));
+    const { view, type } = await setup();
+    expect(within(view.getByTestId('add-letters')).getAllByTestId(/^add-letter-/)).toHaveLength(28);
+    expect(view.getByLabelText('X, sin resultados').props.accessibilityState).toMatchObject({ disabled: true });
+    fireEvent.press(view.getByLabelText('Ir a la letra C'));
+    // The library heading, A, B, then C.
+    expect(scroll).toHaveBeenLastCalledWith({ sectionIndex: 3, itemIndex: 0, viewPosition: 0, animated: false });
+    type('a'); expect(view.queryByTestId('add-letters')).toBeNull();
+    scroll.mockRestore();
+  });
+  it('another text or filter is read from its first row, even with the list scrolled', async () => {
+    const top = jest.fn();
+    const responder = jest.spyOn(SectionList.prototype, 'getScrollResponder').mockReturnValue({ scrollTo: top } as never);
+    const { view, type } = await setup();
+    type('p'); expect(top).toHaveBeenLastCalledWith({ y: 0, animated: false });
+    await act(async () => { fireEvent.press(view.getByRole('radio', { name: 'Alimentos' })); });
+    expect(top).toHaveBeenCalledTimes(2);
+    responder.mockRestore();
+  });
+  it('large text: the letters open on request, and the search scrolls with the list', async () => {
+    atFontScale(2);
+    readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: long } }));
+    const { view } = await setup();
+    expect(view.queryByTestId('add-letters')).toBeNull(); fireEvent.press(view.getByLabelText('Ir a letra'));
+    expect(view.getByLabelText('Ir a la letra C')).toBeTruthy(); expect(view.getAllByLabelText('Buscar comida o alimento')).toHaveLength(1);
+  });
+  it('more than four recent meals fold', async () => {
+    readOptions.mockResolvedValue(options({ suggested: { status: 'ok', items: Array.from({ length: 6 }, (_, n) => ({ ...quickOption(false, true), source: { ...quickOption(false, true).source, id: other(n) }, name: `Reciente ${n}` })) } }));
+    const { view } = await setup();
+    expect(view.getAllByTestId(/^add-result-recent:/)).toHaveLength(4);
+    fireEvent.press(view.getByText('Ver más recientes')); expect(view.getAllByTestId(/^add-result-recent:/)).toHaveLength(6);
+  });
+  it('recent meals that could not be read say so, and the rest still shows', async () => {
+    readOptions.mockResolvedValue(options({ suggested: { status: 'unavailable' } as never }));
+    const { view } = await setup();
+    expect(view.getByTestId('add-search-recents-failed')).toBeTruthy(); expect(view.getByTestId(`add-result-saved:${quickId}`)).toBeTruthy();
+  });
+  it('a recent meal opens its confirmation; it is not saved as habitual by itself', async () => {
+    readOptions.mockResolvedValue(options({ suggested: { status: 'ok', items: [{ ...quickOption(false, true), name: 'Empanadas' }] } }));
+    const { view, quick } = await setup();
+    await act(async () => { fireEvent.press(view.getByTestId(`add-result-recent:suggestion:${quickId}`)); });
+    expect(quick.getSnapshot().draft?.option.source.kind).toBe('suggestion'); expect(confirm).not.toHaveBeenCalled();
+  });
+  it('nothing saved yet: says it and offers to load one by hand; never while something failed', async () => {
+    readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: [] }, suggested: { status: 'ok', items: [] } })); readFoods.mockResolvedValue(foodsOk([]));
+    const { view } = await setup();
+    expect(view.getByText('Todavía no guardaste comidas ni alimentos.')).toBeTruthy(); expect(view.getByTestId('add-search-manual')).toBeTruthy();
+    view.unmount(); readFoods.mockResolvedValue(down as never);
+    const failed = await setup();
+    expect(failed.view.getByTestId('add-search-foods-failed')).toBeTruthy(); expect(failed.view.queryByText('Todavía no guardaste comidas ni alimentos.')).toBeNull();
   });
   it('typing mixes both types with their label and never reads again', async () => {
     readOptions.mockResolvedValue(options({ saved: { status: 'ok', items: [{ ...quickOption(), name: 'Café con leche' }] } }));
