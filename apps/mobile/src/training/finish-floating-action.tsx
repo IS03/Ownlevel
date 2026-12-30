@@ -16,7 +16,7 @@ export function FinishFloatingAction({ label, onPress, tone = 'primary', disable
   // A disabled primary reads as neutral glass: the champagne is kept for the action that can be taken.
   const filled = tone === 'primary' && !disabled;
   const color = filled ? colors.onAction : tone === 'destructive' ? colors.danger : colors.text;
-  const opaque = reduceTransparency && !hidden ? { backgroundColor: filled ? colors.action : colors.surface } : null;
+  const opaque = reduceTransparency && filled && !hidden ? { backgroundColor: colors.action } : null;
   return (
     <GlassSurface interactive={!disabled} style={[styles.shape, opaque]} tint={filled ? colors.action : undefined} visible={!hidden}>
       <Pressable

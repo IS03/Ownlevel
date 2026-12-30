@@ -11,6 +11,7 @@ import {
 import { type ColorSchemeName, useColorScheme } from 'react-native';
 
 import type { ThemePreferenceStorage } from './theme-preference';
+import { basePalette, type PaletteScheme } from './brand';
 import { darkColors, lightColors, type ThemeColors } from './tokens';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
@@ -29,6 +30,8 @@ export function resolveThemeMode(
 
 type ThemeContextValue = {
   colors: ThemeColors;
+  /** The rest of the active palette in this mode: charts, intensity, glow, bands and marks. Screens read it here, never by mode. */
+  scheme: PaletteScheme;
   isDark: boolean;
   mode: ThemeMode;
   resolvedMode: ResolvedTheme;
@@ -76,6 +79,7 @@ export function OwnlevelThemeProvider({ children, initialMode = 'system', persis
   const value = useMemo<ThemeContextValue>(
     () => ({
       colors: resolvedMode === 'dark' ? darkColors : lightColors,
+      scheme: basePalette[resolvedMode],
       isDark: resolvedMode === 'dark',
       mode,
       resolvedMode,

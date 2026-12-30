@@ -21,10 +21,13 @@ function Ring({ color, gradient, radius, reading, stroke, testID, track, quietUn
   /** A small ring with no reading keeps a solid track (a stable circle) instead of the dotted one, which vanishes at 36 pt. */
   quietUnknown?: boolean;
 }) {
+  const { scheme } = useOwnlevelTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const baseId = `nutrition-base-${id}`, excessId = `nutrition-excess-${id}`;
   const fraction = ringFraction(reading);
   const { base, excess } = ringLaps(fraction);
+  // A day without data: a dotted ring in a readable neutral, thinner than a track so it never looks like a zero.
+  const noData = fraction === null && !quietUnknown;
   const circumference = 2 * Math.PI * radius;
   const capTurn = stroke / 2 / circumference;
   const segment = (from: number, share: number, tint: string, id?: string) => <Circle cx={80} cy={80} r={radius} fill="none" stroke={tint}
@@ -48,8 +51,8 @@ function Ring({ color, gradient, radius, reading, stroke, testID, track, quietUn
         <Stop offset="0" stopColor={darker(gradient[0])} /><Stop offset="1" stopColor={darker(gradient[1])} />
       </LinearGradient> : null}
     </Defs> : null}
-    <Circle cx={80} cy={80} r={radius} fill="none" stroke={track} strokeWidth={stroke}
-      strokeDasharray={fraction === null && !quietUnknown ? '3 5' : undefined} testID={`${testID}-${fraction === null ? 'unknown' : 'track'}`} />
+    <Circle cx={80} cy={80} r={radius} fill="none" stroke={noData ? scheme.outline : track} strokeWidth={noData ? stroke * 0.6 : stroke}
+      strokeDasharray={noData ? '12 15.1' : undefined} testID={`${testID}-${fraction === null ? 'unknown' : 'track'}`} />
     {arc(base, gradient ? `url(#${baseId})` : color, `${testID}-base`)}
     {arc(excess, gradient ? `url(#${excessId})` : darker(color), `${testID}-excess`, true)}
   </G>;

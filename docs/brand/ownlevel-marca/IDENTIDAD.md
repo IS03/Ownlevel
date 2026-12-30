@@ -1,6 +1,6 @@
 # OWNLEVEL · Identidad de marca
 
-Versión 1 · octubre 2026. Las láminas de referencia están en el canvas de diseño (76 a 82).
+Versión 1.1 · diciembre 2026. Las láminas de referencia están en el canvas de diseño (76 a 82).
 
 ## Nombre
 **OWNLEVEL.** Se escribe siempre en mayúsculas en el logo. En texto corrido: OWNLEVEL.
@@ -22,30 +22,32 @@ Pendiente: registro en el INPI, clases 9 (software) y 41 (servicios de entrenami
 - **Android:** ícono adaptativo con fondo #09090B y versión monocromática.
 
 ## Colores
-Base grafito y un solo acento champagne. Las tablas completas están en `tema/tokens.ts`.
+**Azul nocturno y un solo acento champagne** (Dirección, 30/12/2026, [#1013](https://github.com/IS03/Ownlevel/issues/1013)). Un fondo frío y profundo, con el champagne como única luz cálida. Las tablas completas están en `tema/tokens.ts` (`azulNocturno`).
 
 | Rol | Oscuro | Claro |
 |---|---|---|
-| Fondo | #09090B | #F3F1EC |
-| Tarjeta | #18181B | #E9E3D6 |
-| Elevado (chips, pistas, fondos de ícono) | #27272A | #DFD8C8 |
-| Campo (inputs, buscador, accesos de Rápido) | #27272A | #FAF8F4 con borde #E3DDD0 |
+| Fondo | #090D15 | #E3E8EF |
+| Tarjeta | #17202D | #F6F8FB |
+| Elevado (chips, pistas, fondos de ícono) | #253041 | #C9D2DF |
+| Campo (inputs, buscador, accesos de Rápido) | #253041 | #F9FBFD con borde #C6CFDB |
 | Acción principal (relleno / texto) | #C9B68A / #1A1710 | #C9B68A / #1A1710 |
-| Borde | blanco al 8 % | #D8D0BF |
-| Texto | #F4F4F5 | #18181B |
-| Texto secundario | #9F9FA9 | #5A5A62 |
-| Acento | #C9B68A | #705F36 (texto e íconos) |
-| Fondo de acento | champagne al 16 % | champagne al 32 % |
+| Borde | blanco al 8 % | #C2CCD9 |
+| Texto | #F4F4F5 | #141A24 |
+| Texto secundario | #A9B2C2 | #4C5563 |
+| Acento | #C9B68A | #66552E (texto e íconos) |
+| Fondo de acento | champagne al 11 % | champagne al 28 % |
 | Hero | degradado #DCCBA3 → #A8935F, texto #1A1710 | igual |
-| Error (solo del sistema) | #E5736B | #B4392F |
+| Error (solo del sistema) | #F2978E, fondo al 12 % | #932A22, fondo al 9 % |
 
-Contraste (16/10): en claro, el acento de texto pasó de #7D6A3C a #705F36 y el texto secundario de #6A6A72 a #62626A, para llegar a AA (4,5:1) también sobre los campos y el fondo champagne suave. El logo conserva #7D6A3C.
+- **Capas.** Fondo, tarjeta y elevado se distinguen por tono, sin sumar bordes. En claro, la tarjeta es más clara que el fondo, sin llegar a blanco; en oscuro, también.
+- **Luz de fondo.** Cada pantalla lleva dos degradados fijos: uno amplio arriba a la derecha y otro tenue abajo a la izquierda. No se mueven con el contenido ni se animan. La sesión activa y las hojas van sin luz de fondo.
+- **Campos.** Nunca un blanco plano: reciben luz desde arriba a la izquierda y se asientan abajo a la derecha. Los accesos de Rápido suman un brillo champagne tenue en la esquina. El color de campo queda como base por si el degradado no se dibuja.
+- **Contraste.** Texto, texto secundario, acento y error llegan a 4,5:1 sobre fondo, luz, tarjeta, elevado y campo. El error también llega sobre su propio fondo tintado. Una prueba lo verifica para cada paleta.
+- **Logo e ícono** no cambian: conservan #7D6A3C y el degradado grafito.
 
-Sin tarjetas blancas (19/11): en claro, las tarjetas pasaron de blanco a arena sólido #E9E3D6. El elevado pasó a #DFD8C8, el borde a #D8D0BF y el texto secundario a #5A5A62, para seguir en AA (4,5:1) sobre tarjeta, elevado y fondo. Ninguna superficie de contenido es blanca. Solo quedan blancos el botón de Apple y el vidrio de los controles.
+**Web** sigue en grafito + champagne hasta M9.4. Sus valores están congelados en `webPalette`; Mobile no los usa.
 
-Campos y acción (22/11): en claro, los campos (inputs, buscador y los accesos de Rápido) pasan a casi blanco cálido #FAF8F4 con borde #E3DDD0 sobre el fondo: se leen como campos, sin bloques de arena oscura. Las tarjetas de contenido siguen en arena. El botón principal deja el relleno #705F36 (que queda para texto e íconos) y pasa a champagne #C9B68A con texto #1A1710, igual que en oscuro.
-
-Nunca un blanco plano: una superficie clara lleva luz. Los campos reciben luz desde arriba a la izquierda y se asientan cálidos abajo a la derecha (#FFFEFA → #FAF8F4 → #F1EBDF). Los accesos de Rápido suman un brillo champagne tenue en la esquina. #FAF8F4 queda como color de base por si el degradé no se dibuja. Ningún panel claro es un rectángulo blanco sólido.
+**Grafito cálido** es la alternativa documentada, no implementada: [identidad cromática §9](../../product/research/identidad-cromatica.md#9-tokens). Una paleta nueva define los dos modos completos (`BrandPalette`). El modo Sistema, Claro u Oscuro se elige aparte.
 
 **Reglas:**
 - **Un solo acento.** El champagne es para lo importante: botón principal, serie activa y récord.
@@ -57,6 +59,8 @@ Nunca un blanco plano: una superficie clara lleva luz. Los campos reciben luz de
 
 Las claves guardadas identifican rutinas; no califican los datos personales. Solo pintan una tira o un punto de identidad y las muestras del selector de color. Nunca cambian el color de botones, acciones principales ni estados activos: esos siguen usando el único acento champagne. Un color ausente o desconocido no agrega una tira gris ni oculta la rutina.
 
+Amarillo y Arena claros se oscurecieron con el mismo matiz para llegar a 3:1 sobre fondo, tarjeta y campo (30/12/2026). Las claves guardadas no cambian. Web conserva los tonos anteriores hasta M9.4: #B08A3E y #A8935F.
+
 Decisión aprobada el 12 de octubre de 2026: conservar las ocho claves existentes y remapear sus tonos simultáneamente en Mobile y Web, sin migrar datos. Ampliar a doce claves mediante EXPAND antes de habilitar su elección en Mobile. Arena se parece al champagne, pero conserva exclusivamente el rol de identidad de rutina.
 
 | Clave | Nombre | Claro | Oscuro |
@@ -66,10 +70,10 @@ Decisión aprobada el 12 de octubre de 2026: conservar las ocho claves existente
 | blue | Azul | #3F6A96 | #7FA3C9 |
 | cyan | Celeste | #2F7A72 | #6FB3AA |
 | green | Verde | #5E7346 | #9DB07F |
-| yellow | Amarillo | #B08A3E | #D4B26A |
+| yellow | Amarillo | #9A7420 | #D4B26A |
 | orange | Naranja | #A3573A | #D08C6A |
 | rose | Rosa | #9C4A6B | #CF8AA6 |
-| sand | Arena | #A8935F | #DCCBA3 |
+| sand | Arena | #8F7F56 | #DCCBA3 |
 | stone | Piedra | #8A7F72 | #B8AC9C |
 | slate | Pizarra | #5B6B7A | #9AAABB |
 | graphite | Grafito | #3F3F46 | #A1A1AA |
@@ -126,9 +130,10 @@ El check de selección usa el token de marca con mayor contraste sobre cada mues
 
 - **Barra de pestañas:** flotante, a 16 de los bordes, con vidrio. Cuatro pestañas: Inicio, Entrenar, Nutrición y Progreso.
 - **Vidrio:** solo en controles. Va en la barra de pestañas, los botones flotantes, la barra superior al hacer scroll, los controles sobre fotos o gráficos y el temporizador flotante.
+- **Sin transparencia:** con "Reducir transparencia", en Android y en iOS anterior a 26, los controles son sólidos, con el color de tarjeta y un borde neutro que los separa del fondo.
 - **Sin vidrio:** tarjetas, filas, listas, inputs y el hero.
 - **Excepción · panel "Tu día" de Nutrición (16/10):** va en vidrio aunque contiene contenido. Se justifica porque es un panel de acciones: desde ahí cargás métricas y abrís el detalle del día. Tiene un fondo sólido de respaldo con "Reducir transparencia", en Android y en iOS anterior a 26. No se extiende a otras tarjetas.
-- **Estilo editorial (16/10):** Nutrición, Ajustes y Progreso › Tus etapas no usan tarjetas blancas. El contenido va directo sobre el fondo con el resplandor champagne, con titulares grandes y renglones separados por una línea fina. Las tarjetas quedan para lo que de verdad es un objeto aparte (una hoja, una comida abierta).
+- **Estilo editorial (16/10):** Nutrición, Ajustes y Progreso › Tus etapas no usan tarjetas blancas. El contenido va directo sobre el fondo con su luz de fondo, con titulares grandes y renglones separados por una línea fina. Las tarjetas quedan para lo que de verdad es un objeto aparte (una hoja, una comida abierta).
 
 ## Íconos (78 A)
 - **Librerías:** SF Symbols en iOS (`expo-symbols`) y Lucide en Android y web, con trazo 2.
@@ -136,7 +141,7 @@ El check de selección usa el token de marca con mayor contraste sobre cada mues
 - **Color:** gris secundario en reposo y acento cuando está activo.
 
 ## Pantalla de carga (79 A)
-- Solo el isotipo centrado, sobre #09090B (o #F3F1EC en claro), sin texto.
+- Solo el isotipo centrado, sobre el color de fondo de la app: #090D15, o #E3E8EF en claro. Sin texto.
 
 ## Movimiento y vibración (80 B · Nativo)
 - **Duraciones:** 200 ms en lo rápido y 300 ms en lo normal. Resorte suave sin rebote visible (damping 28, stiffness 240). Al presionar, el elemento se achica al 95 %.
@@ -189,17 +194,19 @@ Cálido y argentino. Frases cortas, alguna exclamación, nunca exagerado.
 
 | Orden | Oscuro | Claro |
 |---|---|---|
-| 1 | #C9B68A | #705F36 |
+| 1 | #C9B68A | #66552E |
 | 2 | #7FA3C9 | #3F6A96 |
 | 3 | #A99BD6 | #6B5BA8 |
 | 4 | #D08C6A | #A3573A |
 
 - Cada línea lleva su nombre al final, sin leyenda aparte.
-- **Intensidad y calendario:** escala de 5 pasos, del fondo elevado al acento.
+- **Intensidad y calendario:** escala de 5 pasos, del día vacío al acento.
+- **Día parcial:** el mismo color, más suave y parejo, sin degradado: 60 % en oscuro y 75 % en claro. Llega a 3:1 sobre fondo, luz, tarjeta, elevado y campo y no se confunde con un día completo.
+- **Día sin datos:** anillo punteado en gris neutro. Nunca se dibuja como un cero.
 
 ## Archivos
 - `logo/`, `app-icon/`, `web/` y `splash/`: archivos listos para usar (ver `LEEME.md`).
-- `tema/tokens.ts`: fuente única de todos los valores.
+- `tema/tokens.ts`: fuente única de todos los valores, incluida la paleta congelada de Web.
 - `tema/theme.ts`: tema para Expo.
 - `tema/haptics.ts`: vibración.
-- `tema/theme.css`: Tailwind v4.
+- `tema/theme.css`: Tailwind v4, referencia para M9.4. Web todavía no lo usa.

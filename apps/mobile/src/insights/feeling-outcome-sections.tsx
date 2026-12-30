@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { FeelingOutcomeSummary } from '@/api/performance-insights';
-import { AppText, SegmentedControl, Separator, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, SegmentedControl, Separator, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { ChartExplanation } from '@/progress/chart-reading';
 import { FactRow } from './insights-screen';
 import {
@@ -54,8 +54,8 @@ function OutcomeOverview({ summary, outcome, sideBySide, testID }: {
 }
 
 function OutcomeDetails({ summary, outcome, prefix }: { summary: FeelingOutcomeSummary; outcome: Outcome; prefix: string }) {
-  const { colors, isDark } = useOwnlevelTheme();
-  const shades = brandTokens.intensity[isDark ? 'dark' : 'light'];
+  const { colors, scheme } = useOwnlevelTheme();
+  const shades = scheme.intensity;
   // The first intensity token is the calendar's empty cell. An actual level-one answer needs visible ink.
   const levelColor = (level: number) => level === 1 ? colors.textMuted : shades[level - 1]!;
   const directionSegments = FEELING_DIRECTIONS.map(({ key }) => ({
@@ -99,8 +99,8 @@ function OutcomeDetails({ summary, outcome, prefix }: { summary: FeelingOutcomeS
 export function FeelingFinalDistribution({ summary, outcome, prefix, coverage = false }: {
   summary: FeelingOutcomeSummary; outcome: Outcome; prefix: string; coverage?: boolean;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
-  const shades = brandTokens.intensity[isDark ? 'dark' : 'light'];
+  const { colors, scheme } = useOwnlevelTheme();
+  const shades = scheme.intensity;
   const levelColor = (level: number) => level === 1 ? colors.textMuted : shades[level - 1]!;
   const finalLabel = FEELING_NAMES[summary.kind];
   const finalResponses = outcome.finalCount === 1 ? 'respuesta válida' : 'respuestas válidas';

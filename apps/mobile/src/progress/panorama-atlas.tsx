@@ -37,7 +37,7 @@ function WeightLine({ data }: { data: ProgressOverview }) {
 }
 
 function CalorieStrip({ days }: { days: NonNullable<ReturnType<typeof panoramaCalories>> }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, scheme } = useOwnlevelTheme();
   const [width, setWidth] = useState(160);
   const high = Math.max(0,...days.map(d=>d.value)), low = Math.min(0,...days.map(d=>d.value));
   const y = (v: number) => 64*(high-v)/Math.max(1,high-low);
@@ -45,13 +45,13 @@ function CalorieStrip({ days }: { days: NonNullable<ReturnType<typeof panoramaCa
   const step = width / Math.max(1,days.length);
   return <View onLayout={e=>setWidth(Math.max(32,e.nativeEvent.layout.width))} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     <Svg width="100%" height={64}>
-      {ordered.map((d,i)=><Rect key={i} x={i*step} y={Math.min(y(d.value),y(0))} width={Math.max(1,step-1)} height={d.value===0?1:Math.max(1,Math.abs(y(d.value)-y(0)))} fill={colors.primary} opacity={d.partial?0.4:1} />)}
+      {ordered.map((d,i)=><Rect key={i} x={i*step} y={Math.min(y(d.value),y(0))} width={Math.max(1,step-1)} height={d.value===0?1:Math.max(1,Math.abs(y(d.value)-y(0)))} fill={colors.primary} opacity={d.partial?scheme.partial:1} />)}
     </Svg>
   </View>;
 }
 
 export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview; daily?: AtlasDaily; onOpen: (d: ProgressDestination) => void }) {
-  const { colors, isDark } = useOwnlevelTheme(), { width, fontScale } = useWindowDimensions();
+  const { colors, isDark, scheme } = useOwnlevelTheme(), { width, fontScale } = useWindowDimensions();
   const surface = useFieldSurface('tile');
   const stacked = fontScale > 1.3 || width < 360;
   const t = data.training.status === 'ok' ? data.training.data : null, n = data.nutrition.status === 'ok' ? data.nutrition.data : null;
@@ -59,7 +59,7 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
   const cells = panoramaCalendar(data, daily?.history), days = panoramaCalories(data, daily?.report);
   const calendarSlots = panoramaCalendarSlots(data.period.start, data.period.days);
   const max = Math.max(1, ...(cells ?? []).map(d => d?.count ?? 0));
-  const ink = { text: colors.text, textMuted: colors.textMuted }, intensity = brandTokens.intensity[isDark ? 'dark' : 'light'];
+  const ink = { text: colors.text, textMuted: colors.textMuted }, intensity = scheme.intensity;
   const calendarText = cells ? `${t!.trainingDays} días con sesiones finalizadas. ${cells.filter(d => d && d.count > 0).map(d => `${exactPeriodDate(d!.date)}: ${d!.count}`).join('. ')}. Los demás días de la ventana no tienen sesiones finalizadas registradas.` : daily?.historyLoading ? 'Calendario pendiente.' : 'Calendario diario no disponible en esta lectura.';
   const trainingHint = [t ? `${t.sessions} sesiones finalizadas, ${t.trainingDays} días entrenados, ${t.sets} series.` : 'Entrenamiento no disponible.', calendarText,
     daily?.historyStale ? 'Calendario sin actualizar; última lectura confirmada.' : ''].join(' ');

@@ -48,7 +48,7 @@ export { createThemePreferenceStorage, isThemeMode, THEME_PREFERENCE_KEY } from 
 export type { ThemePreferenceStorage } from './theme-preference';
 export { darkColors, lightColors, radius, sizes, spacing, typography } from './tokens';
 export * as brandTokens from './brand';
-export { atmosphere, fadeGradient, fieldGradient, glowGradient, rgba } from './atmosphere';
+export { bandGlow, fadeGradient, fieldGradient, rgba, screenGlow } from './atmosphere';
 export { useFieldSurface } from './field-surface';
 export { GlassGroup, GlassSurface } from './glass';
 export { FeedbackIcon } from './feedback-icon';

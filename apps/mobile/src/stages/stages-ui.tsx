@@ -72,12 +72,12 @@ export function useStagesLeaveGuard(
   );
 }
 export function useStageColor() {
-  const { colors } = useOwnlevelTheme();
+  const { colors, isDark } = useOwnlevelTheme();
   return (kind: StageKind | null) =>
     kind === "surplus"
       ? brandTokens.palette.dark.heroFrom
       : kind === "deficit"
-        ? brandTokens.palette.light.accent
+        ? isDark ? brandTokens.palette.dark.heroTo : colors.primary
         : kind === "maintenance" || !kind
           ? brandTokens.palette.light.elevated
           : colors.textMuted;

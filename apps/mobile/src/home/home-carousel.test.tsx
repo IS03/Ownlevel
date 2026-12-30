@@ -129,7 +129,7 @@ describe('Home weekly carousel', () => {
     for (const label of ['Entrenos', 'Nutrición', 'Hábitos']) expect(view.queryByText(label)).toBeNull();
     expect(view.getByTestId('home-week-pagination')).toBeTruthy();
     expect(view.getAllByTestId(/home-week-dot-\d/)).toHaveLength(3);
-    expect(StyleSheet.flatten(view.getByTestId('home-week-active-dot').props.style).backgroundColor).toBe('#705F36');
+    expect(StyleSheet.flatten(view.getByTestId('home-week-active-dot').props.style).backgroundColor).toBe('#66552E');
     fireEvent.press(view.getByRole('button', { name: 'Página 3 de 3: Hábitos' }));
     expect(StyleSheet.flatten(view.getByTestId('home-week-page-2').props.style)).toMatchObject({ minHeight: 44, width: 44 });
     expect(view.getByTestId('home-week-page-2').props.accessibilityState).toEqual({ selected: true });

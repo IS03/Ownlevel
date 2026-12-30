@@ -116,10 +116,10 @@
           "image": "./assets/brand/splash/splash-isotipo-claro.png",
           "imageWidth": 96,
           "resizeMode": "contain",
-          "backgroundColor": "#F3F1EC",
+          "backgroundColor": "#E3E8EF",
           "dark": {
             "image": "./assets/brand/splash/splash-isotipo-oscuro.png",
-            "backgroundColor": "#09090B"
+            "backgroundColor": "#090D15"
           }
         }
       ],

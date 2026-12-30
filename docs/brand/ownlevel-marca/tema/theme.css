@@ -1,5 +1,6 @@
 /*
- * OWNLEVEL · tema para la web (Next.js + Tailwind v4).
+ * OWNLEVEL · tema para la web (Next.js + Tailwind v4). Referencia para M9.4: Web todavía no lo usa
+ * y conserva grafito (`webPalette` en tokens.ts).
  * Importar en el CSS global, después de `@import "tailwindcss";`.
  *
  * Clases que genera: bg-bg, bg-surface, bg-elevated, border-border, text-text,
@@ -108,32 +109,32 @@
 :root,
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ol-bg: #09090B;
-  --ol-surface: #18181B;
-  --ol-elevated: #27272A;
+  --ol-bg: #090D15;
+  --ol-surface: #17202D;
+  --ol-elevated: #253041;
   --ol-border: rgba(255, 255, 255, 0.08);
   --ol-text: #F4F4F5;
-  --ol-text-muted: #9F9FA9;
+  --ol-text-muted: #A9B2C2;
   --ol-accent: #C9B68A;
-  --ol-accent-soft: rgba(201, 182, 138, 0.16);
+  --ol-accent-soft: rgba(201, 182, 138, 0.11);
   --ol-on-accent: #1A1710;
   --ol-hero-from: #DCCBA3;
   --ol-hero-to: #A8935F;
   --ol-on-hero: #1A1710;
-  --ol-error: #E5736B;
-  --ol-error-soft: rgba(229, 115, 107, 0.14);
+  --ol-error: #F2978E;
+  --ol-error-soft: rgba(242, 151, 142, 0.12);
   --ol-chart-1: #C9B68A;
   --ol-chart-2: #7FA3C9;
   --ol-chart-3: #A99BD6;
   --ol-chart-4: #D08C6A;
   --ol-chart-5: #6FB3AA;
   --ol-chart-6: #8E8E96;
-  --ol-intensity-0: #27272A;
-  --ol-intensity-1: #504B42;
-  --ol-intensity-2: #786E5A;
-  --ol-intensity-3: #A09272;
+  --ol-intensity-0: #17202D;
+  --ol-intensity-1: #505354;
+  --ol-intensity-2: #777366;
+  --ol-intensity-3: #A09478;
   --ol-intensity-4: #C9B68A;
-  --ol-glass-fill: rgba(38, 38, 42, 0.55);
+  --ol-glass-fill: rgba(37, 48, 65, 0.55);
   --ol-glass-border: rgba(255, 255, 255, 0.12);
   --ol-glass-highlight: rgba(255, 255, 255, 0.14);
 }
@@ -141,28 +142,28 @@
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
     color-scheme: light;
-    --ol-bg: #F3F1EC;
-    --ol-surface: #E9E3D6;
-    --ol-elevated: #DFD8C8;
-    --ol-border: #D8D0BF;
-    --ol-text: #18181B;
-    --ol-text-muted: #5A5A62;
-    --ol-accent: #705F36;
-    --ol-accent-soft: rgba(201, 182, 138, 0.32);
+    --ol-bg: #E3E8EF;
+    --ol-surface: #F6F8FB;
+    --ol-elevated: #C9D2DF;
+    --ol-border: #C2CCD9;
+    --ol-text: #141A24;
+    --ol-text-muted: #4C5563;
+    --ol-accent: #66552E;
+    --ol-accent-soft: rgba(201, 182, 138, 0.28);
     --ol-on-accent: #FFFFFF;
-    --ol-error: #B4392F;
-    --ol-error-soft: rgba(180, 57, 47, 0.10);
-    --ol-chart-1: #705F36;
+    --ol-error: #932A22;
+    --ol-error-soft: rgba(147, 42, 34, 0.09);
+    --ol-chart-1: #66552E;
     --ol-chart-2: #3F6A96;
     --ol-chart-3: #6B5BA8;
     --ol-chart-4: #A3573A;
     --ol-chart-5: #2F7A72;
     --ol-chart-6: #6A6A72;
-    --ol-intensity-0: #EAE7DF;
-    --ol-intensity-1: #CFC8B6;
-    --ol-intensity-2: #B4A88E;
-    --ol-intensity-3: #988965;
-    --ol-intensity-4: #705F36;
+    --ol-intensity-0: #D6DDE7;
+    --ol-intensity-1: #BDB28E;
+    --ol-intensity-2: #9A8A62;
+    --ol-intensity-3: #7E6D42;
+    --ol-intensity-4: #66552E;
     --ol-glass-fill: rgba(255, 255, 255, 0.62);
     --ol-glass-border: rgba(255, 255, 255, 0.9);
     --ol-glass-highlight: rgba(255, 255, 255, 0.9);
@@ -171,28 +172,28 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --ol-bg: #F3F1EC;
-  --ol-surface: #E9E3D6;
-  --ol-elevated: #DFD8C8;
-  --ol-border: #D8D0BF;
-  --ol-text: #18181B;
-  --ol-text-muted: #5A5A62;
-  --ol-accent: #705F36;
-  --ol-accent-soft: rgba(201, 182, 138, 0.32);
+  --ol-bg: #E3E8EF;
+  --ol-surface: #F6F8FB;
+  --ol-elevated: #C9D2DF;
+  --ol-border: #C2CCD9;
+  --ol-text: #141A24;
+  --ol-text-muted: #4C5563;
+  --ol-accent: #66552E;
+  --ol-accent-soft: rgba(201, 182, 138, 0.28);
   --ol-on-accent: #FFFFFF;
-  --ol-error: #B4392F;
-  --ol-error-soft: rgba(180, 57, 47, 0.10);
-  --ol-chart-1: #705F36;
+  --ol-error: #932A22;
+  --ol-error-soft: rgba(147, 42, 34, 0.09);
+  --ol-chart-1: #66552E;
   --ol-chart-2: #3F6A96;
   --ol-chart-3: #6B5BA8;
   --ol-chart-4: #A3573A;
   --ol-chart-5: #2F7A72;
   --ol-chart-6: #6A6A72;
-  --ol-intensity-0: #EAE7DF;
-  --ol-intensity-1: #CFC8B6;
-  --ol-intensity-2: #B4A88E;
-  --ol-intensity-3: #988965;
-  --ol-intensity-4: #705F36;
+  --ol-intensity-0: #D6DDE7;
+  --ol-intensity-1: #BDB28E;
+  --ol-intensity-2: #9A8A62;
+  --ol-intensity-3: #7E6D42;
+  --ol-intensity-4: #66552E;
   --ol-glass-fill: rgba(255, 255, 255, 0.62);
   --ol-glass-border: rgba(255, 255, 255, 0.9);
   --ol-glass-highlight: rgba(255, 255, 255, 0.9);

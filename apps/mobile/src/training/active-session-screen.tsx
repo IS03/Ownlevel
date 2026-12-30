@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Alert, AppState, Keyboard, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Keyboard, Platform, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedRef, scrollTo, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -72,6 +72,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   /** #367: optional. Without it the session works exactly as before. */
   configurations?: ExerciseConfigurationJournal }) {
   const { colors } = useOwnlevelTheme();
+  const largeText = useWindowDimensions().fontScale > 1.3;
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const navigation = useNavigation();
@@ -291,7 +292,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
       {intentPanel}
         {controller.feelings ? <TrainingFeelings journal={controller.feelings} phase="pre" controller={controller} disabled={!active || state.finishing || !!state.intent} /> : null}
       {state.notice && !state.intent && !state.storageError && !isLocalSessionRead(state) ? <InlineUnavailable message={state.notice} actionLabel="Comprobar sesión" onAction={() => void controller.refresh()} /> : null}
-      <View onLayout={event => { const { y, height } = event.nativeEvent.layout; sectionTitle.set({ top: y, bottom: y + height }); }} style={styles.row} testID="session-exercises-title"><AppText style={styles.flex} variant="heading">Ejercicios</AppText>
+      <View onLayout={event => { const { y, height } = event.nativeEvent.layout; sectionTitle.set({ top: y, bottom: y + height }); }} style={[styles.row, largeText && styles.stacked]} testID="session-exercises-title"><Heading level={2} style={largeText ? undefined : styles.flex}>Ejercicios</Heading>
         {active ? <Button disabled={structuralLocked || Boolean(state.interaction)} label="+ Agregar" onPress={() => { afterRemoval(() => setPickerOpen(true)); }} variant="quiet" /> : null}</View>
       {detail.exercises.length ? <NativeReorderList ids={detail.exercises.map(exercise => exercise.id)}
         onLift={() => { const accepted = !structuralLocked && controller.beginExerciseDrag(); if (accepted) Keyboard.dismiss(); return accepted; }}
@@ -326,7 +327,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   </View>;
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, stacked: { flexDirection: 'column', alignItems: 'flex-start' },
   receiptExit: { zIndex: 10 },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });

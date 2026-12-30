@@ -107,7 +107,7 @@ export function GlassPressTarget({ height, target = layout.minTouch, radius, tin
   return (
     <View style={[{ minHeight: target, justifyContent: 'center' }, style]}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <GlassSurface tint={tint} style={[{ minHeight: height, borderRadius: radius, overflow: 'hidden' }, glassStyle]}>{children}</GlassSurface>
+        <GlassSurface outlined tint={tint} style={[{ minHeight: height, borderRadius: radius, overflow: 'hidden' }, glassStyle]}>{children}</GlassSurface>
       </View>
       <PressFeedback variant="control" scale={false} radius={radius} outset={-slop} {...press} style={{ position: 'absolute', top: 0, bottom: 0, left: -slop, right: -slop }} />
     </View>

@@ -4,7 +4,7 @@ import { useOwnlevelTheme } from './theme';
 
 /**
  * Host de SwiftUI con la marca (pulido-03): fija el esquema de la app (no el del sistema) y siembra el tinte con el acento
- * de texto e íconos (`primary`: claro #705F36, oscuro #C9B68A), así checks, acentos y botones nativos dejan el azul del
+ * de texto e íconos (`primary`: claro #66552E, oscuro #C9B68A), así checks, acentos y botones nativos dejan el azul del
  * sistema. `seedColor` de @expo/ui 57 aplica `.tint` en la raíz y se propaga a todo el árbol.
  *
  * Un relleno prominente (`glassProminent`, `borderedProminent`) heredaría ese marrón con texto blanco en claro: esos llevan

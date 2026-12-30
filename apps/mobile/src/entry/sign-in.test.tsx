@@ -59,7 +59,7 @@ afterEach(() => { jest.clearAllTimers(); jest.useRealTimers(); });
 describe('EN-C entry presentation', () => {
   it('uses the dark graphite artwork even when the app theme is light', () => {
     const view = render(<EntryHarness />);
-    expect(StyleSheet.flatten(view.getByTestId('native-sign-in-screen').props.style).backgroundColor).toBe('#09090B');
+    expect(StyleSheet.flatten(view.getByTestId('native-sign-in-screen').props.style).backgroundColor).toBe('#090D15');
     expect(view.getByLabelText('OWNLEVEL')).toBeTruthy();
     expect(view.getByTestId('entry-wordmark', { includeHiddenElements: true }).children).toHaveLength(8);
     expect(view.getAllByRole('button')).toHaveLength(4);

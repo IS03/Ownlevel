@@ -4,7 +4,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import type { MobileHomeResponse, MobileHomeWorkoutStartRoutine } from '@/api/home';
 import type { MobileTrainingResponse } from '@/api/training';
 import type { TrainingHistorySession } from '@/api/training-history';
-import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, PressFeedback, atmosphere, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens, Skeleton, SkeletonBlock, SkeletonButton, SkeletonText } from '@/design-system';
+import { AppIcon, AppText, GlassSurface, Heading, InlineUnavailable, PressFeedback, radius, spacing, useOwnlevelTheme, type AppIconName, brandTokens, Skeleton, SkeletonBlock, SkeletonButton, SkeletonText } from '@/design-system';
 import { Capsule, Hero } from '@/home/home-dashboard';
 import { elapsedMinutes, headerDate, WEEKDAY_LETTERS } from '@/home/home-day';
 import type { HomeResource } from '@/home/home-resource';
@@ -115,8 +115,8 @@ function Line() {
 
 /** "Nueva sesión": discreet glass button tinted with the accent (radius 14, not a pill). */
 function NewSessionButton({ onPress }: { onPress: () => void }) {
-  const { colors, isDark } = useOwnlevelTheme();
-  const text = atmosphere[isDark ? 'dark' : 'light'].accentStrong ?? colors.primary;
+  const { colors, isDark, scheme } = useOwnlevelTheme();
+  const text = scheme.accentStrong;
   return (
     // The press response lives inside the glass: the glass itself is never scaled or faded (Diseño 2.0).
     <GlassSurface interactive style={[styles.newSession, { borderColor: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.7)' }]} tint={alpha(colors.primary, 0.13)}>

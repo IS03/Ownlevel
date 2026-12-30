@@ -212,9 +212,11 @@ function renderCatalogModule({ catalogVersion, records }) {
   ].join('\n');
 }
 
-/** Lee el color oscuro neutro de la paleta de marca (`palette.dark.<token>`) desde el texto de los tokens. */
+/** Lee el color oscuro neutro de la paleta de marca (`palette.dark.<token>`, la de `basePalette`) desde el texto de los tokens. */
 function darkPaletteColor(tokensSource, token = 'elevated') {
-  const dark = /\bdark:\s*\{([^}]*)\}/.exec(tokensSource.slice(tokensSource.indexOf('export const palette')));
+  const base = /export const basePalette = (\w+);/.exec(tokensSource);
+  const start = base ? tokensSource.indexOf(`export const ${base[1]} = {`) : -1;
+  const dark = start < 0 ? null : /\bdark:\s*\{\s*colors:\s*\{([^}]*)\}/.exec(tokensSource.slice(start));
   const match = dark && new RegExp(`\\b${token}:\\s*'(#[0-9A-Fa-f]{6})'`).exec(dark[1]);
   if (!match) throw new Error(`palette.dark.${token} no encontrado en los tokens de marca`);
   return match[1].toUpperCase();

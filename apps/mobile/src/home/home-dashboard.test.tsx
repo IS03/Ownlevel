@@ -178,8 +178,8 @@ describe('Nutrition', () => {
     expect(view.queryByTestId('home-calories-left')).toBeNull();
     expect(view.getAllByText('Proteína')).toHaveLength(1);
     expect(within(view.getByTestId('home-nutrition')).queryByText(/Agua/)).toBeNull();
-    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar').props.style)).toMatchObject({ height: 8, backgroundColor: '#DFD8C8' });
-    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style)).toMatchObject({ backgroundColor: '#705F36' });
+    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar').props.style)).toMatchObject({ height: 8, backgroundColor: '#C9D2DF' });
+    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style)).toMatchObject({ backgroundColor: '#66552E' });
     expect(view.queryByTestId('home-protein-bar')).toBeNull();
     expect(view.queryByTestId('home-calorie-ring')).toBeNull();
   });
@@ -264,7 +264,7 @@ describe('Nutrition', () => {
     const view = renderHome({ home: ready(data) });
     fireEvent.press(view.getByTestId('home-calories'));
     expect(view.getByLabelText('Calorías por encima del objetivo: 120 kcal, objetivo 2.600')).toBeTruthy();
-    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).backgroundColor).toBe('#705F36');
+    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).backgroundColor).toBe('#66552E');
   });
 
   it('a missing goal never manufactures remaining values: there is nothing to turn', () => {
@@ -307,11 +307,11 @@ describe('Esta semana', () => {
     for (const date of ['2026-10-05', '2026-10-06', '2026-10-08']) expect(view.getByTestId(`home-week-marker-${date}-fill`)).toBeTruthy();
     for (const date of ['2026-10-07', '2026-10-09', TODAY, '2026-10-11']) {
       expect(view.queryByTestId(`home-week-marker-${date}-fill`)).toBeNull();
-      expect(StyleSheet.flatten(view.getByTestId(`home-week-marker-${date}`).props.style)).toMatchObject({ backgroundColor: '#DFD8C8', height: 8, borderRadius: 999 });
+      expect(StyleSheet.flatten(view.getByTestId(`home-week-marker-${date}`).props.style)).toMatchObject({ backgroundColor: '#C9D2DF', height: 8, borderRadius: 999 });
     }
     const today = view.getByTestId('home-week-today');
     expect(today.props.children).toBe('S');
-    expect(StyleSheet.flatten(today.props.style)).toMatchObject({ color: '#705F36', fontWeight: '600', fontSize: 13 });
+    expect(StyleSheet.flatten(today.props.style)).toMatchObject({ color: '#66552E', fontWeight: '600', fontSize: 13 });
     fireEvent.press(view.getByTestId('home-week-day-2026-10-06'));
     expect(view.onOpenDay).toHaveBeenCalledWith('2026-10-06');
     fireEvent.press(view.getByTestId('home-week-day-2026-10-11'));
@@ -434,21 +434,21 @@ describe('Screen states', () => {
     expect(band.borderRadius ?? 0).toBe(0);
     expect(band.borderWidth ?? 0).toBe(0);
     for (const id of ['home-band-fade-top', 'home-band-solid', 'home-band-fade-bottom']) expect(view.queryByTestId(id)).toBeNull();
-    expect(StyleSheet.flatten(view.getByTestId('home-calorie-split').props.style)).toMatchObject({ borderTopColor: '#D8D0BF', paddingTop: 16 });
-    expect(StyleSheet.flatten(view.getByText('Calorías consumidas').props.style)).toMatchObject({ color: '#5A5A62' });
+    expect(StyleSheet.flatten(view.getByTestId('home-calorie-split').props.style)).toMatchObject({ borderTopColor: '#C2CCD9', paddingTop: 16 });
+    expect(StyleSheet.flatten(view.getByText('Calorías consumidas').props.style)).toMatchObject({ color: '#4C5563' });
   });
 
   it('dark: no band; brand tracks and secondary grey', () => {
     const view = renderHome({}, 'dark');
     expect(view.queryByTestId('home-band-solid')).toBeNull();
-    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar').props.style)).toMatchObject({ backgroundColor: '#27272A' });
-    expect(StyleSheet.flatten(view.getByText('Calorías consumidas').props.style)).toMatchObject({ color: '#9F9FA9' });
+    expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar').props.style)).toMatchObject({ backgroundColor: '#253041' });
+    expect(StyleSheet.flatten(view.getByText('Calorías consumidas').props.style)).toMatchObject({ color: '#A9B2C2' });
   });
 
   it.each(['light', 'dark'] as const)('%s: exact nutrition ratios and trained days are painted immediately, in either nutrition mode', theme => {
     const view = renderHome({}, theme);
-    const textColor = theme === 'dark' ? '#F4F4F5' : '#18181B';
-    const accent = theme === 'dark' ? '#C9B68A' : '#705F36';
+    const textColor = theme === 'dark' ? '#F4F4F5' : '#141A24';
+    const accent = theme === 'dark' ? '#C9B68A' : '#66552E';
     expect(StyleSheet.flatten(view.getByText('1.840').props.style).color).toBe(textColor);
     expect(StyleSheet.flatten(view.getByText('128 g · 28 %').props.style).color).toBe(textColor);
     expect(StyleSheet.flatten(view.getByTestId('home-calorie-bar-fill').props.style).width).toBe(`${1840 / 2600 * 100}%`);

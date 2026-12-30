@@ -11,20 +11,20 @@ type BarProps = {
   animate?: boolean;
   zeroColor?: string;
 };
-/** Exact baseline, modest rounding, no outline or glass. Missing observations never create this mark. */
+/** Exact baseline, modest rounding, no outline or glass. Missing observations never create this mark. A soft bar is flat: fading it further would drop its base below 3:1 (#1013). */
 export function ChartBar({ height, zero = false, negative = false, soft = false, color, style, testID, compact = false, animate = true, zeroColor }: BarProps) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, scheme } = useOwnlevelTheme();
   const curve = zero ? 0 : Math.min(spacing.xs, height / 2);
   const ink = color ?? colors.primary;
-  const shape: ViewStyle = { width: '100%', overflow: 'hidden', opacity: soft ? 0.4 : 1,
+  const shape: ViewStyle = { width: '100%', overflow: 'hidden', opacity: soft ? scheme.partial : 1,
     borderTopLeftRadius: negative ? 0 : curve, borderTopRightRadius: negative ? 0 : curve,
     borderBottomLeftRadius: negative ? curve : 0, borderBottomRightRadius: negative ? curve : 0,
     backgroundColor: zero ? (zeroColor ?? colors.border) : compact ? ink : 'transparent' };
   return compact ? <View testID={testID} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[shape, style, { height }]} />
-    : <AnimatedBar animate={animate} height={height} zero={zero} ink={ink} shape={shape} style={style} testID={testID} />;
+    : <AnimatedBar animate={animate} height={height} zero={zero} flat={soft} ink={ink} shape={shape} style={style} testID={testID} />;
 }
-function AnimatedBar({ animate, height, zero, ink, shape, style, testID }: {
-  animate: boolean; height: number; zero: boolean; ink: string; shape: ViewStyle; style?: StyleProp<ViewStyle>; testID?: string;
+function AnimatedBar({ animate, height, zero, flat, ink, shape, style, testID }: {
+  animate: boolean; height: number; zero: boolean; flat: boolean; ink: string; shape: ViewStyle; style?: StyleProp<ViewStyle>; testID?: string;
 }) {
   const reduced = useReduceMotion();
   const id = `bar${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -38,7 +38,7 @@ function AnimatedBar({ animate, height, zero, ink, shape, style, testID }: {
   const fade = useAnimatedStyle(() => ({ opacity: alpha.value }));
   return <Animated.View testID={testID} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[shape, style, animated]}>
     {!zero ? <Animated.View style={[StyleSheet.absoluteFill, fade]}><Svg width="100%" height="100%"><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-      <Stop offset="0" stopColor={ink} stopOpacity={1} /><Stop offset="1" stopColor={ink} stopOpacity={0.82} />
+      <Stop offset="0" stopColor={ink} stopOpacity={1} /><Stop offset="1" stopColor={ink} stopOpacity={flat ? 1 : 0.82} />
     </LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg></Animated.View> : null}
   </Animated.View>;
 }
