@@ -1,4 +1,4 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { Alert, Keyboard, Modal, Platform, StyleSheet, type KeyboardEvent } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -111,6 +111,23 @@ describe('Plato', () => {
     expect(view.UNSAFE_queryByType(Modal)).toBeNull();
     await act(async () => { c.open(DATE); });
     expect(view.getByLabelText('Cantidad de QUESO CREMA').props.value).toBe('100');
+  });
+  it('each row says how much its values are for; once in the plate the calories make room for its amount', async () => {
+    const { c, view } = fixture();
+    await act(async () => { await c.initialize(); c.open(DATE); });
+    const row = () => within(view.getByTestId(`plate-pick-${bread.id}`));
+    expect(row().getByText('1 rebanada · P 2,2 · C 12 · G 0,8')).toBeTruthy(); expect(row().getByText('65,5 kcal')).toBeTruthy();
+    fireEvent.press(view.getByLabelText('Agregar PAN LACTAL al plato'));
+    expect(row().getByText('1 rebanada · 65,5 kcal')).toBeTruthy(); expect(row().getByTestId(`plate-amount-${bread.id}`)).toBeTruthy();
+    expect(within(view.getByTestId(`plate-pick-${empty.id}`)).getByText('Sin calorías cargadas')).toBeTruthy();
+  });
+  it('a search without matches says what was searched', async () => {
+    const { c, view } = fixture();
+    await act(async () => { await c.initialize(); c.open(DATE); });
+    fireEvent.changeText(view.getByLabelText('Buscar en tus alimentos'), 'zzz');
+    expect(view.getByText('No encontramos «zzz».')).toBeTruthy();
+    fireEvent.press(view.getByText('Comidas guardadas'));
+    expect(view.queryByTestId('food-list-create')).toBeNull();
   });
   it('keeps the closing sheet mounted through the native dismissal after X or a swipe', async () => {
     const { c, view } = fixture();

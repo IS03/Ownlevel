@@ -13,7 +13,7 @@ import { MealTiming } from './meal-timing';
 import { MealDateControl } from './meal-date-control';
 import { SaveButton } from './save-button';
 import { searchable } from './quick-model';
-import { NutritionGlassButton } from './day-controls';
+import { FoodListEmpty, FoodListTitle, FoodRowContent, macros, portion } from './food-row';
 import { FoodEditor } from './food-editor';
 import type { FoodController, FoodState } from './food-controller';
 
@@ -49,15 +49,13 @@ function Amount({ item, locked, controller, editable = false }: { item: PlateIte
 
 /** One food or saved meal in the picker: «+» puts it in the plate; once there, its amount takes the place of the «+». */
 function PickRow({ source, item, locked, onAdd, controller }: { source: PlateSource; item: PlateItem | undefined; locked: boolean; onAdd: (s: PlateSource) => void; controller: PlateController }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme(), stacked = useWindowDimensions().fontScale > 1.3;
   const usable = plateable(source), id = sourceId(source), name = sourceName(source);
-  const detail = source.kind === 'food' ? `${shown(source.food.servingQuantity, 3)} ${source.food.servingUnit} · ${shown(source.food.calories)} kcal`
-    : `1 porción · ${shown(source.meal.calories)} kcal${source.meal.items.length ? ` · ${source.meal.items.length} ingredientes` : ''}`;
-  return <View style={[shared.row, styles.pickRow, { borderColor: colors.border }]} testID={`plate-pick-${id}`}>
-    <View style={shared.text}>
-      <AppText variant="body">{name}</AppText>
-      <AppText muted numeric variant="footnote">{usable ? detail : 'Sin calorías cargadas'}</AppText>
-    </View>
+  const food = source.kind === 'food' ? source.food : null, values = source.kind === 'food' ? source.food : source.meal;
+  // In the plate, its amount needs the room: the calories go next to the quantity they are for.
+  const detail = !usable ? 'Sin calorías cargadas' : item ? `${shown(values.calories)} kcal` : macros(values);
+  return <View style={[shared.row, styles.pickRow, { borderColor: colors.border }, item && [styles.picked, { backgroundColor: colors.surface }, stacked && styles.pickedStacked]]} testID={`plate-pick-${id}`}>
+    <FoodRowContent name={name} quantity={!usable ? null : food ? portion(food.servingQuantity, food.servingUnit) : '1 porción'} detail={detail} calories={item ? undefined : values.calories} />
     {item ? <Animated.View entering={FadeIn.duration(200)}><Amount item={item} locked={locked} controller={controller} /></Animated.View>
       : <PressFeedback variant="control" radius={brandTokens.radius.full} accessibilityRole="button" accessibilityLabel={`Agregar ${name} al plato`} accessibilityState={{ disabled: locked || !usable }}
         disabled={locked || !usable} onPress={() => onAdd(source)} style={styles.step} testID={`plate-add-${id}`}>
@@ -163,6 +161,8 @@ function PlateEditorContent({ controller, state, externalLocked, food, visible, 
   const loading = foodsTab ? state.foodsLoading && !state.foods : state.savedLoading && !state.saved;
   const failed = foodsTab ? state.foodsError : state.savedError, have = foodsTab ? state.foods : state.saved;
 
+  const create = food && !locked ? (name: string) => food.controller.createInside(name) : undefined;
+
   const status = <>
     {state.message ? <AppText accessibilityRole="alert" selectable>{state.message}</AppText> : null}
     {state.phase === 'idle' && review && !state.preview && !state.previewLoading && state.message ? <Button label="Calcular el total de nuevo" onPress={() => void controller.requestPreview()} variant="quiet" /> : null}
@@ -178,14 +178,14 @@ function PlateEditorContent({ controller, state, externalLocked, food, visible, 
         <SegmentedControl accessibilityLabel="Qué sumar al plato" value={state.tab} options={TABS} onChange={tab => controller.showTab(tab)} />
         <MealSearch label={foodsTab ? 'Buscar en tus alimentos' : 'Buscar en tus comidas'} value={state.search} onChange={value => controller.query(value)} />
         {/* Its name starts as what was searched only when nothing matched: an existing one is already in the list. */}
-        {foodsTab && food ? <NutritionGlassButton wide icon="plus" label="Nuevo alimento"
-          onPress={locked ? undefined : () => food.controller.createInside(shownSources.length ? '' : state.search)} /> : null}
+        <FoodListTitle title={foodsTab ? 'Tus alimentos' : 'Tus comidas'} count={have ? shownSources.length : undefined}
+          onNew={foodsTab && food ? create && (() => create(shownSources.length ? '' : state.search)) : null} />
         {status}
         {loading ? <Skeleton label={foodsTab ? 'Cargando tus alimentos' : 'Cargando tus comidas'} testID="plate-picker-loading"><SkeletonRows count={5} /></Skeleton> : null}
         {failed ? <View style={styles.inline}><AppText accessibilityRole="alert" style={styles.fill}>{have ? 'No pudimos actualizar esta lista. Mostramos la última.' : 'No pudimos cargar esta lista.'}</AppText>
           <Button label="Reintentar" variant="quiet" onPress={() => void (foodsTab ? controller.loadFoods() : controller.loadSaved())} /></View> : null}
       </View>}
-      ListEmptyComponent={have ? <AppText muted style={styles.emptyText}>{query ? 'No encontramos nada con esa búsqueda.' : foodsTab ? 'Todavía no tenés alimentos. Creá el primero con «Nuevo alimento».' : 'Todavía no tenés comidas guardadas.'}</AppText> : null}
+      ListEmptyComponent={have ? <FoodListEmpty text={state.search.trim()} none={foodsTab ? 'Todavía no tenés alimentos.' : 'Todavía no tenés comidas guardadas.'} onCreate={foodsTab ? create : undefined} /> : null}
       renderItem={({ item: source }) => <PickRow source={source} item={inPlate.get(sourceId(source))} locked={locked} onAdd={add} controller={controller} />} />
     {draft.items.length && !review ? <PlateBar state={state} onOpen={() => { haptics.selection(); controller.showReview(); }} /> : null}
   </View>;
@@ -243,7 +243,9 @@ const styles = StyleSheet.create({
   listUnderBar: { paddingBottom: 112 },
   pickHeader: { gap: 12, paddingBottom: 4 },
   pickRow: { borderBottomWidth: StyleSheet.hairlineWidth },
-  emptyText: { paddingVertical: 12 },
+  // A soft surface, a little past the text column: what is already in the plate is found without reading.
+  picked: { marginHorizontal: -brandTokens.space.xs, paddingHorizontal: brandTokens.space.xs, borderRadius: brandTokens.radius.inner, borderBottomWidth: 0 },
+  pickedStacked: { flexDirection: 'column', alignItems: 'flex-start' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   disc: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

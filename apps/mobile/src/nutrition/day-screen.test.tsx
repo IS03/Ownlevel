@@ -749,7 +749,7 @@ describe('Native Nutrition day', () => {
       expect(view.queryByText(line)).toBeNull(); expect(view.queryByTestId('nutrition-stale-reading')).toBeNull();
     });
   });
-  it('#467: the Alimento list reads at the design system list weights, with no + disc', async () => {
+  it('#467: the Alimento list reads with a regular name, quiet macros and strong calories, with no + disc', async () => {
     mockRead.mockImplementation(async options => options.path.includes('/foods')
       ? { status: 'ok', data: { status: 'ok', foods: [personalFood] }, meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' } } as never
       : ok(options.path.split('/').pop()!) as never);
@@ -758,8 +758,9 @@ describe('Native Nutrition day', () => {
     const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
     const row = within(view.getByLabelText('Usar CAFÉ'));
     expect(flat(row.getByText('CAFÉ'))).toMatchObject({ fontSize: 17, fontWeight: '400' });
-    expect(flat(row.getByText(/^P .* · C .* · G /))).toMatchObject({ fontSize: 13, fontWeight: '400' });
-    expect(flat(row.getByText(/ kcal$/))).toMatchObject({ fontSize: 15, fontWeight: '400', textAlign: 'right' });
+    expect(flat(row.getByText(/^[\d,.]+ .* · P .* · C .* · G /))).toMatchObject({ fontSize: 13, fontWeight: '400' });
+    // #1016: the calories are the one figure that stands out in the row.
+    expect(flat(row.getByText(/^[\d,.]+ kcal$/))).toMatchObject({ fontSize: 15, fontWeight: '600' });
     expect(view.queryByTestId('quick-add-disc')).toBeNull();
   });
   it('refreshes on foreground and follows Cordoba midnight when viewing today', async () => {

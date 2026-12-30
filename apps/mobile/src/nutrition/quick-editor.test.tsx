@@ -45,15 +45,15 @@ describe('Native quick editor', () => {
   describe('#467: lighter list rows and a smaller +', () => {
     const flat = (node: { props: { style?: unknown } }) => StyleSheet.flatten(node.props.style as never) as Record<string, unknown>;
     async function opened() { const f = fixture(); await act(async () => { await f.c.initialize(); f.c.open(quickDate); }); return f; }
-    it('reads name, macros and kcal at the design system list weights, keeping every figure', async () => {
+    it('reads a regular name, quiet macros and strong kcal (#1016), keeping every figure', async () => {
       const { view } = await opened();
       const name = flat(view.getAllByText('PASTA')[0]!), macros = flat(view.getAllByText(/ · C 20 · G 0/)[0]!), kcal = flat(view.getAllByText('300 kcal')[0]!);
       expect(name).toMatchObject({ fontSize: 17, fontWeight: '400' });
       expect(macros).toMatchObject({ fontSize: 13, fontWeight: '400' });
-      expect(kcal).toMatchObject({ fontSize: 15, fontWeight: '400' });
-      // The name keeps the primary color; macros and kcal are secondary.
-      expect(macros.color).toBe(kcal.color); expect(name.color).not.toBe(macros.color);
-      expect(view.getByText('3 veces')).toBeTruthy(); expect(view.getAllByText(/1 ingredientes/)).toHaveLength(1);
+      expect(kcal).toMatchObject({ fontSize: 15, fontWeight: '600' });
+      // Name and calories in the primary color; the macros are secondary.
+      expect(kcal.color).toBe(name.color); expect(name.color).not.toBe(macros.color);
+      expect(view.getByText('3 veces')).toBeTruthy(); expect(view.getAllByText(/1 ingrediente$/)).toHaveLength(1);
     });
     it('draws a quiet 32 pt disc inside the unchanged 44 × 44 pt touch target', async () => {
       const { view } = await opened();

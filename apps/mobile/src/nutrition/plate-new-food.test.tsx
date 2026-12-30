@@ -85,6 +85,14 @@ describe('N6 · a new food without leaving Plato', () => {
     expect(plateApi.confirm).not.toHaveBeenCalled();
   });
 
+  it('nothing found: the empty list offers to create it with that name, inside the plate', async () => {
+    const { plate, view } = await fixture();
+    fireEvent.changeText(view.getByLabelText('Buscar en tus alimentos'), 'hummus');
+    await act(async () => { fireEvent.press(view.getByLabelText('Crear alimento hummus')); });
+    expect(view.UNSAFE_getAllByType(Modal)).toHaveLength(1); expect(view.getByLabelText('Nombre').props.value).toBe('hummus');
+    expect(items(plate)).toEqual([['PAN LACTAL', '2']]);
+  });
+
   it('leaving the form, by its button or swiping down, goes back to the plate as it was and writes nothing', async () => {
     const { plate, foods, foodApi, view } = await fixture();
     await act(async () => { fireEvent.press(view.getByText('Nuevo alimento')); });
