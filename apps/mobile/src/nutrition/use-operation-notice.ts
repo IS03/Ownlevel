@@ -6,7 +6,7 @@ import { NOTICE_SCREEN_READER_MS, useScreenReader } from './use-metric-entry';
 /** `operationId`: what «Deshacer» reverts; null when there is nothing to undo, and then it is brief. */
 export type OperationNotice = { message: string; operationId: string | null };
 type Entry = OperationNotice & { id: number; expiresAt: number };
-type Controller<C> = { subscribeConfirmed: (f: (confirmation: C) => void) => () => void; undo: (operationId: string) => Promise<void> };
+type Controller<C> = { subscribeConfirmed: (f: (confirmation: C) => void) => () => void; undo?: (operationId: string) => Promise<void> };
 /**
  * The one confirmation of an operation over the day, with a single «Deshacer» for all of it: the same window as a meal's. It names the
  * destination, so it stays while another day is shown. `describe` must be stable (a module function).
@@ -29,6 +29,6 @@ export function useOperationNotice<C>(name: string, controller: Controller<C> | 
   }, [entry]);
   const dismiss = useCallback(() => setEntry(null), []);
   useConfirmationSlot(entry ? `${name}:${entry.id}` : null, dismiss);
-  const undo = () => { if (!entry?.operationId || !controller || Date.now() >= entry.expiresAt) return; const { operationId } = entry; setEntry(null); void controller.undo(operationId); };
+  const undo = () => { if (!entry?.operationId || !controller?.undo || Date.now() >= entry.expiresAt) return; const { operationId } = entry; setEntry(null); void controller.undo(operationId); };
   return { notice: entry, undo, dismiss };
 }

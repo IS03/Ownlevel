@@ -203,6 +203,33 @@ describe('Native Nutrition day', () => {
       expect(mockRequest.mock.calls[1][0]).toMatchObject({ path: '/api/mobile/v1/nutrition/meal-copies/41100000-0000-4000-8000-0000000000d1/undo' });
     } finally { mockHeldNotice = false; }
   });
+  it('«Guardar como receta…»: one request with the chosen meals, a brief notice and the day untouched (N7, #1004)', async () => {
+    mockHeldNotice = true;
+    try {
+      const day = (date: string) => { const data = nutritionFixture(date); if (data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded') {
+        const [first] = data.nutrition.data.meals;
+        data.nutrition.data.meals = [{ ...first, title: 'Primera', mealLabel: 'lunch' }, { ...first, title: 'Segunda', id: '41100000-0000-4000-8000-0000000000c2', mealLabel: 'dinner' }]; } return data; };
+      mockRead.mockImplementation(async options => { const date = options.path.split('/').pop()!; return ok(date, day(date)) as never; });
+      mockRequest.mockImplementation(async () => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 201, outcome: 'ok' }, data: { status: 'confirmed', operation: 'create', id: '41100000-0000-4000-8000-0000000000e1', version: 'a'.repeat(64), updatedAt: '2026-10-02T12:00:00.000000Z' } }) as never);
+      const fixture = nutritionFixture('2026-10-02').nutrition;
+      if (fixture.status !== 'ok' || fixture.data.dayState !== 'recorded') throw new Error('fixture');
+      const nutritionFirstId = fixture.data.meals[0].id;
+      const view = render(element());
+      fireEvent.press(await view.findByText('Guardar como receta…'));
+      expect(await view.findByTestId('meal-recipe-sheet')).toBeTruthy();
+      fireEvent.press(view.getByTestId(`meal-recipe-${nutritionFirstId}`)); fireEvent.press(view.getByTestId('meal-recipe-41100000-0000-4000-8000-0000000000c2'));
+      fireEvent.changeText(view.getByLabelText('Nombre de la receta'), 'Mi día');
+      fireEvent.press(view.getByTestId('meal-recipe-save'));
+      await waitFor(() => expect(mockRequest).toHaveBeenCalledTimes(1));
+      expect(mockRequest.mock.calls[0][0]).toMatchObject({ method: 'POST', path: '/api/mobile/v1/nutrition/saved-meals/from-meals', body: { name: 'Mi día' } });
+      const sheet = () => view.UNSAFE_getAllByType(Modal).find(m => m.props.presentationStyle === 'pageSheet' && m.props.visible === false);
+      await waitFor(() => expect(sheet()).toBeTruthy()); fireEvent(sheet()!, 'dismiss');
+      expect(await view.findByText('Receta guardada en tus comidas')).toBeTruthy();
+      expect(view.queryByTestId('meal-recipe-sheet')).toBeNull();
+      expect(view.getAllByText('Primera').length).toBeGreaterThan(0);
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+    } finally { mockHeldNotice = false; }
+  });
   it('«Buscar en el historial…»: finds a meal of another day and copies it with its own confirmation (N4, #1004)', async () => {
     jest.useFakeTimers();
     try {

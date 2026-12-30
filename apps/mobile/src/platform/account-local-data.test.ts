@@ -57,6 +57,8 @@ it('covers the account-key inventory; new prefixes require a cleanup decision', 
     'ownlevel.training.load-steps.v1.',
     // «Tu semana»: the optional weekly goal of sessions, removed with the account like the rest.
     'ownlevel.progress.weekly-goal.v1.',
+    // N7: the single pending «Guardar como receta», removed with the account like the rest.
+    'ownlevel.nutrition.recipe.v1.',
   ].sort());
   templates.forEach(template => expect(belongsToAccount(template.replace('${encodeURIComponent(userId)}', USER).replace('${encodeURIComponent(sessionId)}', 'session'), USER)).toBe(true));
 });
