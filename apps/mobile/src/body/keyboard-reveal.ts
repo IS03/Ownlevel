@@ -24,13 +24,19 @@ export function revealOffset({ field, viewport, offset, hidden, margin }: { fiel
  */
 export function useRevealFocused(hidden: number, reduceMotion: boolean) {
   const ref = useRef<ScrollView>(null), offset = useRef(0);
+  // The measurements answer later: only the last request may scroll, and only for the field that still has the focus.
+  const request = useRef(0), frame = useRef<number | null>(null);
   // Room for the line under the field, which grows with the text size.
   const margin = spacing.xl * Math.max(1, useWindowDimensions().fontScale);
   const reveal = useCallback(() => {
     const input = TextInput.State.currentlyFocusedInput(), scroll = ref.current;
+    const id = ++request.current;
     if (!input || !scroll) return;
+    const current = () => id === request.current && ref.current === scroll && TextInput.State.currentlyFocusedInput() === input;
     scroll.getNativeScrollRef()?.measureInWindow((_x, y, _width, height) => {
+      if (!current()) return;
       input.measureInWindow((_fx, fieldY, _fw, fieldHeight) => {
+        if (!current()) return;
         const next = revealOffset({ field: { y: fieldY, height: fieldHeight }, viewport: { y, height }, offset: offset.current, hidden, margin });
         if (next !== null) scroll.scrollTo({ y: next, animated: !reduceMotion });
       });
@@ -41,12 +47,20 @@ export function useRevealFocused(hidden: number, reduceMotion: boolean) {
     const listener = Keyboard.addListener('keyboardDidShow', reveal);
     return () => listener.remove();
   }, [reveal]);
+  // A closed sheet: nothing asked before may still scroll.
+  useEffect(() => () => {
+    request.current += 1;
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  }, []);
   return {
     ref,
     scrollEventThrottle: 16,
     onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => { offset.current = event.nativeEvent.contentOffset.y; },
     onLayout: (_event: LayoutChangeEvent) => reveal(),
     onContentSizeChange: () => reveal(),
-    onFocus: () => { requestAnimationFrame(reveal); },
+    onFocus: () => {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => { frame.current = null; reveal(); });
+    },
   };
 }

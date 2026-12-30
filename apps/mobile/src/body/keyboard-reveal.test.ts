@@ -34,9 +34,9 @@ describe('useRevealFocused (#1012)', () => {
     let shown = () => {};
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, done: () => void) => { if (name === 'keyboardDidShow') shown = done; return { remove: jest.fn() }; }) as never);
     const scrollTo = jest.fn(), focused = jest.spyOn(TextInput.State, 'currentlyFocusedInput');
-    const { result } = renderHook(() => useRevealFocused(26, reduced));
+    const { result, unmount } = renderHook(() => useRevealFocused(26, reduced));
     result.current.ref.current = { getNativeScrollRef: () => box(140, 400), scrollTo } as unknown as ScrollView;
-    return { result, scrollTo, focused, keyboard: () => act(() => shown()) };
+    return { result, unmount, scrollTo, focused, keyboard: () => act(() => shown()) };
   }
   it.each([[false, true], [true, false]])('Reduce Motion %s: brings the covered field up when the keyboard is there, animated %s', (reduced, animated) => {
     const { scrollTo, focused, keyboard, result } = mount(reduced);
@@ -53,5 +53,39 @@ describe('useRevealFocused (#1012)', () => {
     focused.mockReturnValue(null as never); keyboard();
     focused.mockReturnValue(box(200, 48) as never); keyboard();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  /** A field whose measurement answers only when told, like the native one. */
+  function slow(y: number, height: number) {
+    const waiting: (() => void)[] = [];
+    return { field: { measureInWindow: ((done) => { waiting.push(() => done(0, y, 300, height)); }) as Measure }, answer: () => waiting.splice(0).forEach(run => run()) };
+  }
+  it('quick focus changes: only the field that ends focused scrolls, whatever order the measurements answer in', () => {
+    const { scrollTo, focused, keyboard } = mount(false);
+    const first = slow(500, 48), second = slow(560, 48), third = slow(600, 96);
+    for (const step of [first, second, third]) { focused.mockReturnValue(step.field as never); keyboard(); }
+    third.answer(); first.answer(); second.answer();
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenCalledWith({ y: 206, animated: true });
+  });
+  it('an answer that arrives once the focus left, moved or the sheet closed does not scroll', () => {
+    const { scrollTo, focused, keyboard, unmount } = mount(false);
+    const left = slow(500, 48); focused.mockReturnValue(left.field as never); keyboard();
+    focused.mockReturnValue(null as never); left.answer();
+    const moved = slow(500, 48); focused.mockReturnValue(moved.field as never); keyboard();
+    focused.mockReturnValue(slow(600, 48).field as never); moved.answer(); // the next field has the focus, not measured yet
+    const closed = slow(500, 48); focused.mockReturnValue(closed.field as never); keyboard();
+    unmount(); closed.answer();
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+  it('one frame per focus: a second focus replaces the first, and closing cancels it', () => {
+    const frames = new Map<number, FrameRequestCallback>(); let next = 0;
+    jest.spyOn(global, 'requestAnimationFrame').mockImplementation(run => { frames.set(++next, run); return next; });
+    jest.spyOn(global, 'cancelAnimationFrame').mockImplementation(id => { frames.delete(id as number); });
+    const { result, unmount } = mount(false);
+    result.current.onFocus(); result.current.onFocus();
+    expect(frames.size).toBe(1);
+    unmount();
+    expect(frames.size).toBe(0);
   });
 });
