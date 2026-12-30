@@ -1,15 +1,15 @@
-import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, ScrollView, SectionList, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent, type ViewToken } from 'react-native';
+import { memo, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Alert, ScrollView, SectionList, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { LinkRow, AppIcon, AppText, Button, PressFeedback, Skeleton, SkeletonRows, Surface, brandTokens, radius, useOwnlevelTheme, useFieldSurface, type PressFeedbackProps, FeedbackIcon, useTurnedOn } from '@/design-system';
+import { LinkRow, AppText, Button, PressFeedback, Skeleton, SkeletonRows, Surface, brandTokens, radius, useOwnlevelTheme, useFieldSurface, FeedbackIcon, useTurnedOn } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { QuickOption } from '@/api/nutrition-quick';
 import type { QuickController, QuickState } from './quick-controller';
 import { visibleQuickPins, type QuickPinsController, type QuickPinsState } from './quick-pins-controller';
 import { QuickPinsEditor, type QuickPinsDraft } from './quick-pins-editor';
-import { LetterJump, sectionStarts } from './quick-letter-jump';
-import { SIDE_INDEX_WIDTH, SideIndex } from './quick-side-index';
-import { INITIALS, librarySections, pinnedRows, pinsFull, searchLibrary, type PinnedRow } from './quick-library-model';
+import { AlphabetIndex, AlphabetPicker, INDEX_ROW_INSET } from './alphabet-index';
+import { useLetterList } from './use-letter-list';
+import { librarySections, pinnedRows, pinsFull, searchLibrary, type PinnedRow } from './quick-library-model';
 import { MealSearch, mealShown as shown, mealSheetStyles as shared } from './meal-sheet';
 import { QUICK_MENU_TIMES, QuickRowMenu } from './quick-row-menu';
 
@@ -26,8 +26,7 @@ type Item = { type: 'meal'; key: string; option: QuickOption; pinned: number } |
   | { type: 'pins'; key: string; rows: Exclude<Item, { type: 'pins' }>[] };
 type Section = { key: string; title: string; data: Item[] };
 const LETTERS_FROM = 12;
-/** A row counts as on screen when at least half of it is (a zero-height section footer never does). */
-const VIEWABILITY = { itemVisiblePercentThreshold: 50 };
+const TILE_WIDTH = 140, TILE_GAP = 8;
 /** The native small spinner is 20 pt: the refresh slot is never shorter than it, nor than one footnote line at the current text size. */
 
 /** What a long press offers on a meal: multiples (saved meals only), pin or unpin, edit. Null where it does not apply. */
@@ -37,9 +36,11 @@ type RowProps = {
   /** Present when pins can be changed now: pin or unpin this meal right away. */
   pin: null | { pinned: boolean; full: boolean; onToggle: () => void };
   menu: RowMenu;
+  /** Room the values and «+» leave to the floating index; the row itself runs behind it. */
+  inset?: number;
 };
 /** The part of a row or card that opens the review and, held, the native menu. Measured: the menu needs its width. */
-function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label, surface, variant }: Omit<RowProps, 'added' | 'pending'> & { children: ReactNode; style?: object; label: string; surface?: 'background' | 'none'; variant: 'row' | 'card' }) {
+function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style, label, surface, variant }: Omit<RowProps, 'added' | 'pending' | 'inset'> & { children: ReactNode; style?: object; label: string; surface?: 'background' | 'none'; variant: 'row' | 'card' }) {
   const [width, setWidth] = useState(0);
   const actions = pin ? pin.pinned ? [{ name: 'unpin', label: 'Desfijar' }] : pin.full ? [] : [{ name: 'pin', label: 'Fijar' }] : [];
   const saved = option.source.kind === 'saved';
@@ -53,10 +54,10 @@ function MenuArea({ option, locked, onReview, onAdd, pin, menu, children, style,
   </View>;
 }
 
-const QuickRow = memo(function QuickRow({ option, added, pending, locked, onReview, onAdd, pin, menu }: RowProps) {
+const QuickRow = memo(function QuickRow({ option, added, pending, locked, onReview, onAdd, pin, menu, inset = 0 }: RowProps) {
   const { colors } = useOwnlevelTheme();
   const confirmed = useTurnedOn(added);
-  return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]}>
+  return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingRight: inset }]}>
     <MenuArea option={option} locked={locked} onReview={onReview} onAdd={onAdd} pin={pin} menu={menu} label={`Revisar ${option.name}`} style={styles.rowMain} surface="background" variant="row">
       {/* #467/#481 hierarchy, unchanged: a regular name, secondary detail and value. */}
       <View style={shared.text}>
@@ -77,10 +78,10 @@ const QuickRow = memo(function QuickRow({ option, added, pending, locked, onRevi
 });
 
 /** A place still taken by a meal that is not offered now (archived or deleted): never added, released only on request. */
-function GoneRow({ row, onRelease }: { row: Extract<PinnedRow, { kind: 'unavailable' }>; onRelease: (() => void) | null }) {
+function GoneRow({ row, onRelease, inset }: { row: Extract<PinnedRow, { kind: 'unavailable' }>; onRelease: (() => void) | null; inset: number }) {
   const { colors } = useOwnlevelTheme();
   const what = row.state === 'archived' ? 'Comida archivada' : row.state === 'deleted' ? 'Comida eliminada' : 'Comida no disponible';
-  return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border }]} testID={`quick-pin-gone-${row.id}`}>
+  return <View style={[shared.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border, paddingRight: inset }]} testID={`quick-pin-gone-${row.id}`}>
     <View style={shared.text} accessible accessibilityLabel={`${what}. Ocupa un lugar de tus fijadas y no se puede agregar.`}>
       <AppText muted variant="body">{what}</AppText>
       <AppText muted variant="footnote">{row.state === 'archived' ? 'Vuelve si la restaurás. Ocupa un lugar de tus fijadas.' : 'Ocupa un lugar de tus fijadas.'}</AppText>
@@ -155,30 +156,11 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
   status: ReactNode; footer: ReactNode;
 }) {
   // Optional, like ScrollScreen: a sheet rendered without a provider just skips the bottom inset.
-  const { colors } = useOwnlevelTheme(), bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0, { fontScale } = useWindowDimensions();
+  const bottomInset = useContext(SafeAreaInsetsContext)?.bottom ?? 0, { fontScale } = useWindowDimensions();
   const [search, setSearch] = useState('');
   // #516: the draft «Administrar fijadas» edits (null: closed). Opening it never writes.
   const [editor, setEditor] = useState<QuickPinsDraft | null>(null);
-  const [lettersOpen, setLettersOpen] = useState(false);
   const [more, setMore] = useState(false);
-  const list = useRef<SectionList<Item, Section>>(null);
-  // A letter jump in progress: the section, how many passes it took, whether the last one hit rows that were not measured yet.
-  // #525 · «Ir a letra» checks where it landed (quick-letter-jump.ts). What the list reports: the offset, its size, and which
-  // flat indexes (headers and rows) are on screen at least half.
-  const offsetY = useRef(0), viewport = useRef(0), content = useRef(0), shown = useRef<{ first: number | null; last: number | null }>({ first: null, last: null });
-  const layout = useRef<{ starts: number[]; index: Map<string, number> }>({ starts: [], index: new Map() });
-  const jumper = useRef<LetterJump | null>(null);
-  const stopJump = useCallback(() => { jumper.current?.stop(); }, []);
-  useEffect(() => stopJump, [stopJump]);
-  // Stable for the list's whole life (the list does not accept a new callback); it reads the current sections from a ref.
-  const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken[] }) => {
-    const { starts, index } = layout.current;
-    const flat = viewableItems.flatMap(token => {
-      const section = index.get((token.section as { key?: string } | undefined)?.key ?? '');
-      return section === undefined ? [] : [starts[section]! + (token.index === null || token.index === undefined ? 0 : token.index + 1)];
-    });
-    shown.current = flat.length ? { first: Math.min(...flat), last: Math.max(...flat) } : { first: null, last: null };
-  }, []);
   const saved = state.options?.saved.status === 'ok' ? state.options.saved.items : null;
   const pinsState = pins?.state ?? null;
   // Unknown pins (unavailable without a confirmed list, still loading): the library is shown, never an empty pinned section.
@@ -246,47 +228,11 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
   // The whole Spanish alphabet, always in the same places: an initial with no meals is shown disabled, never a jump to nothing.
   const present = useMemo(() => new Set(sections.map(section => section.key)), [sections]);
   const indexed = !query && (saved?.length ?? 0) >= LETTERS_FROM;
-  // New sections (another query, a refreshed list): a jump in progress points at rows that are not there anymore.
-  useEffect(() => {
-    layout.current = { starts: sectionStarts(sections.map(section => section.data.length)), index: new Map(sections.map((section, i) => [section.key, i])) };
-    return stopJump;
-  }, [sections, stopJump]);
-  /** Jump to a letter's section: on the first tap it lands there, checked against what is on screen (see quick-letter-jump.ts). */
-  const jump = (key: string) => {
-    const sectionIndex = sections.findIndex(s => s.key === key);
-    if (sectionIndex < 0) return;
-    jumper.current ??= new LetterJump({
-      toSection: index => list.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, viewPosition: 0, animated: false }),
-      toOffset: y => list.current?.getScrollResponder()?.scrollTo({ y, animated: false }),
-      view: () => ({ ...shown.current, offset: offsetY.current, viewport: viewport.current, atEnd: offsetY.current >= content.current - viewport.current - 2 }),
-      schedule: (run, ms) => setTimeout(run, ms), cancel: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
-    });
-    const start = sectionStarts(sections.map(section => section.data.length))[sectionIndex]!;
-    jumper.current.start(sectionIndex, start, start + sections[sectionIndex]!.data.length + 2);
-  };
+  const { jump, listProps } = useLetterList<Item, Section>(sections);
   const manageButton = writable ? <LinkRow label={pinnedIds.length ? 'Administrar' : 'Elegir fijadas'} onPress={() => openEditor()} testID="quick-pins-manage" /> : null;
-  const letterButton = (letter: string, side = false, active = false) => {
-    const has = present.has(letter), label = letter === '#' ? 'números y símbolos' : letter;
-    // The side column is quiet (muted letters, the empty ones faint); only the letter under the finger takes the accent.
-    const tint = !has ? { color: colors.textMuted, opacity: side ? 0.3 : 0.45 } : side && !active ? { color: colors.textMuted } : { color: colors.primary };
-    const props = { accessibilityRole: 'button', accessibilityLabel: has ? `Ir a la letra ${label}` : `${label}, sin comidas`, accessibilityState: { disabled: !has }, disabled: !has,
-      onPress: () => { setLettersOpen(false); jump(letter); }, testID: `quick-letter-${letter}` } satisfies PressFeedbackProps;
-    const text = <AppText numeric variant={side ? 'caption' : 'subheadline'} style={[tint, { fontWeight: '600' }]}>{letter}</AppText>;
-    // The side column lives inside its own pan gesture (SideIndex, the letter under the finger): it keeps the plain Pressable.
-    return side ? <Pressable key={letter} {...props} style={styles.sideLetter}>{text}</Pressable>
-      : <PressFeedback key={letter} variant="control" radius={radius.full} {...props} style={styles.letter}>{text}</PressFeedback>;
-  };
-  const alphabet = INITIALS.split('');
-  // Normal size: the index is a column at the right edge (SideIndex, below). Large text: «Ir a letra» opens the letters.
-  const index = !indexed || !compactIndex ? null
-    : <View style={styles.compact} testID="quick-letters-compact">
-      <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Ir a letra" accessibilityState={{ expanded: lettersOpen }} onPress={() => setLettersOpen(value => !value)} style={styles.goto} testID="quick-letters-toggle">
-        <AppText variant="subheadline" style={{ color: colors.primary, fontWeight: '600' }}>Ir a letra</AppText>
-        <View style={lettersOpen ? styles.flip : null}><AppIcon name="chevronDown" size={17} color={colors.primary} /></View>
-      </PressFeedback>
-      {lettersOpen ? <View style={styles.grid}>{alphabet.map(letter => letterButton(letter))}</View> : null}
-    </View>;
-  const side = indexed && !compactIndex;
+  // Normal size: the index floats at the right edge (AlphabetIndex, below). Large text: «Ir a letra» opens the letters.
+  const index = indexed && compactIndex ? <AlphabetPicker present={present} onJump={jump} empty="sin comidas" testID="quick" /> : null;
+  const side = indexed && !compactIndex, inset = side ? INDEX_ROW_INSET : 0, insetStyle = { paddingRight: inset };
   const header = <View style={styles.header}>
     <MealSearch label="Buscar en tus comidas" value={search} onChange={setSearch} />
     {status}
@@ -299,28 +245,29 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
     {pins ? <PinsNotice pins={pins} names={names} /> : null}
   </View>;
   const empty = saved ? <AppText muted style={styles.empty}>{query ? 'No encontramos comidas con esa búsqueda.' : 'Todavía no tenés comidas guardadas.'}</AppText> : null;
-  const listFooter = <View style={styles.footer}>
+  const listFooter = <View style={[styles.footer, insetStyle]}>
     {suggestions && !query && state.options?.suggested.status === 'ok' && state.options.suggested.items.length > 3 ? <LinkRow kind="disclosure" expanded={more} label={more ? 'Ver menos' : 'Ver más sugerencias'} onPress={() => setMore(!more)} /> : null}
     {onSaved && saved?.length ? <LinkRow label="Editar guardadas" onPress={onSaved} disabled={locked} /> : null}
     {footer}
   </View>;
 
-  return <><View style={styles.flex}><SectionList<Item, Section> showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} ref={list} sections={sections} keyExtractor={item => item.key} testID="quick-library"
+  return <><View style={styles.flex}><SectionList<Item, Section> showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} {...listProps} sections={sections} keyExtractor={item => item.key} testID="quick-library"
     renderItem={({ item }) => item.type === 'pins'
-      ? <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.tiles} testID="quick-pin-tiles">
+      ? <ScrollView horizontal showsHorizontalScrollIndicator={false} showsVerticalScrollIndicator={false} style={styles.carousel} contentContainerStyle={styles.tiles}
+        snapToInterval={TILE_WIDTH + TILE_GAP} decelerationRate="fast" testID="quick-pin-tiles">
         {item.rows.map(row => row.type === 'gone'
           ? <GoneTile key={row.key} row={row.row} onRelease={writable && pins ? () => openEditor({ unpin: row.row.id }) : null} />
           : <PinTile key={row.key} option={row.option} added={!!state.added?.[`${row.option.source.kind}:${row.option.source.id}`]} pending={state.inlineKey === `${row.option.source.kind}:${row.option.source.id}`}
             locked={locked} onReview={review} onAdd={add} pin={pinControls(row.option)} menu={rowMenu} />)}
       </ScrollView>
       : item.type === 'gone'
-      ? <GoneRow row={item.row} onRelease={writable && pins ? () => openEditor({ unpin: item.row.id }) : null} />
+      ? <GoneRow row={item.row} onRelease={writable && pins ? () => openEditor({ unpin: item.row.id }) : null} inset={inset} />
       : <QuickRow option={item.option} added={!!state.added?.[`${item.option.source.kind}:${item.option.source.id}`]} pending={state.inlineKey === `${item.option.source.kind}:${item.option.source.id}`}
-        locked={locked} onReview={review} onAdd={add} pin={item.option.source.kind === 'saved' ? pinControls(item.option) : null} menu={rowMenu} />}
+        locked={locked} onReview={review} onAdd={add} pin={item.option.source.kind === 'saved' ? pinControls(item.option) : null} menu={rowMenu} inset={inset} />}
     renderSectionHeader={({ section }) => section.key === 'pinned'
-      ? <View style={styles.titleRow}><AppText accessibilityRole="header" variant="headline" style={styles.heading}>Fijadas</AppText>{manageButton}</View>
+      ? <View style={[styles.titleRow, insetStyle]}><AppText accessibilityRole="header" variant="headline" style={styles.heading}>Fijadas</AppText>{manageButton}</View>
       : section.key === 'library'
-        ? <View style={styles.library}><View style={styles.titleRow}><AppText accessibilityRole="header" variant="headline" style={styles.heading}>Todas las comidas</AppText>
+        ? <View style={[styles.library, insetStyle]}><View style={styles.titleRow}><AppText accessibilityRole="header" variant="headline" style={styles.heading}>Todas las comidas</AppText>
           <AppText muted numeric variant="subheadline">{saved?.length ?? 0}</AppText>{pinnedIds.length || cards ? null : manageButton}</View>
           {/* A1 · no pins yet: one line that says what pins are for, instead of an empty section. */}
           {!pinnedIds.length && cards && manageButton ? <View style={styles.titleRow}><AppText muted variant="footnote" style={styles.heading}>Fijá hasta 6 para tenerlas a mano.</AppText>{manageButton}</View> : null}
@@ -331,15 +278,8 @@ export function QuickLibrary({ state, controller, pins, locked, suggestions, onS
     stickySectionHeadersEnabled={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
     // Section headers and footers count as items: 30 is about one screen of rows, whatever the library size.
     initialNumToRender={30} maxToRenderPerBatch={12} windowSize={9}
-    onScroll={event => { offsetY.current = event.nativeEvent.contentOffset.y; }} scrollEventThrottle={32} onScrollBeginDrag={stopJump}
-    onLayout={event => { viewport.current = event.nativeEvent.layout.height; }} onContentSizeChange={(_width, height) => { content.current = height; }}
-    viewabilityConfig={VIEWABILITY} onViewableItemsChanged={onViewable}
-    onScrollToIndexFailed={info => {
-      // Below what was measured: go near it so those rows get measured; the jump then corrects from what is on screen.
-      list.current?.getScrollResponder()?.scrollTo({ y: info.averageItemLength * info.index, animated: false });
-    }}
-    contentContainerStyle={{ paddingLeft: brandTokens.layout.screenPadding, paddingRight: brandTokens.layout.screenPadding + (side ? SIDE_INDEX_WIDTH : 0), paddingBottom: Math.max(bottomInset, 12) + brandTokens.layout.screenPadding }} />
-    {side ? <SideIndex letters={alphabet} present={present} render={(letter, active) => letterButton(letter, true, active)} onJump={jump} /> : null}</View>
+    contentContainerStyle={{ paddingHorizontal: brandTokens.layout.screenPadding, paddingBottom: Math.max(bottomInset, 12) + brandTokens.layout.screenPadding }} />
+    {side ? <AlphabetIndex present={present} onJump={jump} empty="sin comidas" testID="quick" /> : null}</View>
     {editor && pins && saved ? <QuickPinsEditor controller={pins.controller} state={pins.state} saved={saved} start={editor} onClose={() => setEditor(null)} /> : null}
   </>;
 }
@@ -349,17 +289,13 @@ const styles = StyleSheet.create({
   // Large text: the heading keeps at least half the row and the action wraps below it, instead of breaking the words.
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, minHeight: 44 }, heading: { flexGrow: 1, flexShrink: 1, minWidth: '50%' },
   section: { paddingTop: 12, paddingBottom: 4 },
-  letters: { gap: 0 }, letter: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  library: { gap: 4, paddingTop: 12 }, indexRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  compact: { gap: 4 }, goto: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, alignSelf: 'flex-start' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  library: { gap: 4, paddingTop: 12 },
   notice: { gap: 8 }, actions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }, inline: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tiles: { gap: 8, paddingVertical: 4 },
-  tile: { width: 140, borderRadius: brandTokens.radius.inner, paddingTop: 10, paddingLeft: 12, paddingRight: 2, gap: 2, justifyContent: 'space-between' },
+  // The cards run edge to edge, behind the index; they rest on a whole card, so a «+» never stops under it.
+  carousel: { marginHorizontal: -brandTokens.layout.screenPadding }, tiles: { gap: TILE_GAP, paddingVertical: 4, paddingHorizontal: brandTokens.layout.screenPadding },
+  tile: { width: TILE_WIDTH, borderRadius: brandTokens.radius.inner, paddingTop: 10, paddingLeft: 12, paddingRight: 2, gap: 2, justifyContent: 'space-between' },
   tileText: { minHeight: 36, paddingRight: 10 },
   menuArea: { flex: 1, minWidth: 0 }, rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }, tileFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tileDisc: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
-  sideLetter: { flexShrink: 1, flexGrow: 0, minHeight: 12, maxHeight: 22, flexBasis: 18, alignItems: 'center', justifyContent: 'center' },
   add: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }, addDisc: { width: 32, height: 32, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  control: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' }, flip: { transform: [{ rotate: '180deg' }] },
 });
