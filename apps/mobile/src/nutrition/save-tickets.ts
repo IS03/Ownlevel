@@ -71,7 +71,7 @@ export function mealTicket(controller: MealController, state: MealEditorState): 
 }
 /** One metric, from its sheet or from a tap on Inicio. */
 export function metricTicket(controller: DayWriteController, state: DayWriteState): SaveTicket | null {
-  const draft = state.draft;
+  const draft = state.intent?.draft ?? state.draft;
   if (!draft || draft.kind !== 'metrics' || !state.background) return null;
   // A refusal clears what was sent; the draft it came from still says which metric it was, and what was entered.
   const intent = state.intent?.intent, sent = intent?.operation === 'metrics' ? intent.changes[0] : undefined;

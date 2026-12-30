@@ -576,3 +576,36 @@ it('#891: no «Listo» bar over the keyboard, the ✓ in the header is the way o
   expect(view.queryByLabelText('Cerrar teclado')).toBeNull();
   expect(view.getByLabelText('Guardar Agua')).toBeTruthy();
 });
+describe('#1038: a second record while another screen left one unresolved', () => {
+  const otherId = '41100000-0000-4000-8000-000000000004';
+  async function unresolved(f: ReturnType<typeof setup>) {
+    const other = new DayWriteController({ mutate: f.mutate, read: f.read }, f.repository, () => {}, () => 'other:1');
+    await other.initialize(); other.open('metrics', f.data()); other.changeMetric(otherId, 'value', '7');
+    f.mutate.mockResolvedValueOnce(failure); await other.save(true);
+    return other;
+  }
+  it('its sheet keeps what was typed, checks the earlier one first and saves only when asked again', async () => {
+    const { f, view } = await open(setup(1)); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0,5');
+    const other = await unresolved(f); await save(view);
+    expect(f.mutate).toHaveBeenCalledTimes(1); expect(view.getByLabelText('Valor de Agua').props.value).toBe('0,5');
+    expect(view.getByText(/Hay otro registro sin confirmar/)).toBeTruthy();
+    await act(async () => { fireEvent.press(view.getByText('Comprobar el anterior')); });
+    expect(f.mutate).toHaveBeenCalledTimes(2); expect(recordedMetric(f, 1).value).toBe(7); expect(recordedMetric(f).value).toBe(1);
+    expect(view.getByLabelText('Valor de Agua').props.value).toBe('0,5'); expect(view.getByText(/ya se guardó/)).toBeTruthy();
+    await save(view); expect(f.mutate).toHaveBeenCalledTimes(3); expect(recordedMetric(f).value).toBe(1.5); expect(view.queryByLabelText('Valor de Agua')).toBeNull();
+    view.unmount(); other.dispose(); f.controller.dispose();
+  });
+  it('one sent with a tap opens its sheet with the value it was about to write', async () => {
+    const f = setup(1); await f.controller.initialize(); const other = await unresolved(f);
+    let entry!: ReturnType<typeof useMetricEntry>;
+    function Tap() {
+      const state = useSyncExternalStore(f.controller.subscribe, f.controller.getSnapshot), value = useMetricEntry(f.controller, date);
+      useEffect(() => { entry = value; });
+      return value.entry && state.draft && !state.background ? <MetricEntrySheet id={value.entry.id} controller={f.controller} state={state} onClose={value.close} /> : null;
+    }
+    const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } }}><OwnlevelThemeProvider initialMode="light"><Tap /></OwnlevelThemeProvider></SafeAreaProvider>);
+    await act(async () => { await entry.quick(f.data(), recordedMetric(f), 0.25); });
+    expect(f.mutate).toHaveBeenCalledTimes(1); expect(view.getByLabelText('Valor de Agua').props.value).toBe('1,25'); expect(view.getByText(/Hay otro registro sin confirmar/)).toBeTruthy();
+    view.unmount(); other.dispose(); f.controller.dispose();
+  });
+});

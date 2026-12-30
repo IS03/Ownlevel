@@ -44,13 +44,14 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
   // #1038: its write went on without the sheet. Until it ends, a refusal can bring that sheet back.
   const sent = useRef(false);
   const active = useRef(entry), undo = useRef<{ id: string; date: string; value: number | null } | null>(null);
-  const close = useCallback(() => { controller?.close(); active.current = null; sent.current = false; setEntry(null); }, [controller]);
+  const close = useCallback(() => { controller?.close(); active.current = null; undo.current = null; setUndoing(false); sent.current = false; setEntry(null); }, [controller]);
   useEffect(() => {
     if (!controller) return;
     const unsubscribe = controller.subscribeConfirmed(({ intent, baseline, current: day }) => {
       // Another write of the metric on screen invalidates its CAS: its Undo is gone, and so is the notice.
       if (intent.operation === 'metrics') setCurrent(row => row && row.date === day.date && intent.changes.some(change => change.metricId === row.metricId) ? null : row);
-      if (intent.operation !== 'metrics' || intent.changes.length !== 1) { setFeedbackHandled(false); return; }
+      // Still a draft: what was confirmed is an earlier record, and the one on screen has not been sent (#1038).
+      if (intent.operation !== 'metrics' || intent.changes.length !== 1 || controller.getSnapshot().draft) { setFeedbackHandled(false); return; }
       const id = intent.changes[0].metricId;
       const target = undo.current ?? active.current;
       if (!target || target.id !== id || target.date !== intent.date) { setFeedbackHandled(false); return; }
@@ -69,6 +70,8 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
       setPaused(state.phase !== 'idle' || !!state.draft || !!state.intent);
       // Sent: the sheet leaves and the capsule takes over. «Revisar» brings the same sheet back.
       if (state.background) { sent.current = true; setEntry(null); } else if (sent.current && state.draft) setEntry(active.current);
+      // Another record goes first: one sent with a tap or by «Deshacer» has no sheet yet, and what it was about to write waits in it.
+      else if (state.waiting) setEntry(row => row ?? active.current);
       // A cancelled recovery releases this presentation flow. Successful writes publish
       // their confirmation just after the idle update, so leave those refs intact.
       if (state.phase === 'idle' && !state.draft && !state.intent && state.message === null) {
@@ -104,7 +107,7 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
     const raw = metricRaw(metric.value, metric.valueType === 'duration');
     // Clear duration's two fields too; null and zero have different canonical writes.
     for (const field of ['value', 'hours', 'minutes'] as const) controller.changeMetric(metric.id, field, metric.value === null ? '' : raw[field]);
-    undo.current = { id: metric.id, date, value: metric.value }; setUndoing(true); setCurrent(row => row?.id === notice.id ? null : row);
+    undo.current = { id: metric.id, date, value: metric.value }; active.current = { id: metric.id, date }; setUndoing(true); setCurrent(row => row?.id === notice.id ? null : row);
     void controller.save();
   }, [controller, date]);
   const quick=useCallback(async(data:MobileNutritionDayResponse,metric:NutritionDayMetric,portion:number)=>{

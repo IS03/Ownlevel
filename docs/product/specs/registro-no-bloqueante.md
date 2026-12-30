@@ -23,6 +23,10 @@ Sin contratos, migraciones, dependencias ni persistencia nuevas.
 - Hay **una** cápsula. Orden: lo que necesita atención, lo que sigue guardando, lo confirmado. Con varios registros muestra el recuento y se abre en una lista.
 - Un error no se descarta ni vence. «Comprobar» repite el **mismo** intento con su clave; «Revisar» reabre la hoja con lo escrito. Nada se reenvía solo.
 - Una métrica con problemas no frena las comidas, ni al revés. Una comida sin confirmar sí frena las otras formas de agregar comidas, para no cargarla dos veces.
+- Métricas: Inicio, Nutrición y Métricas comparten un intento, y escribe una sola a la vez por cuenta. El turno se toma **antes** de leer el intento
+  guardado y se suelta después de enviar, conciliar y limpiar. Salir de la pantalla o de la cuenta no lo suelta hasta que el pedido termina.
+- Comprobar relee el teléfono al recibir el turno: lo ya resuelto se suelta sin enviar nada, y un intento distinto se muestra, no se envía.
+- Un segundo registro escrito mientras el primero quedó sin confirmar se conserva en su hoja, solo en memoria. Resuelto el primero, se guarda con otro toque.
 - «Deshacer» conserva su plazo y su regla: la confirmación más nueva retira a la anterior (#635). Si el registro es de otro día, la cápsula lo nombra y «Deshacer» espera en ese día.
 - La cápsula queda por encima del descanso y de su botón en la rutina. Con texto grande se apila; respeta Reducir transparencia y Reducir movimiento.
 - Al cerrar y reabrir la app con un intento pendiente se usa la recuperación que ya existía. No se promete guardar con la app cerrada.

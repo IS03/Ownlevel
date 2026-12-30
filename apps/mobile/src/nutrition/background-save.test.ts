@@ -112,12 +112,13 @@ describe('Métricas, shared by Inicio, Nutrición and Métricas', () => {
     expect(f.mutate).toHaveBeenCalledTimes(1); held.answer(f.saved); await settle(); await settle();
     expect(f.mutate).toHaveBeenCalledTimes(2); expect(other.getSnapshot().phase).toBe('idle');
   });
-  it('an unknown result is found by the other screens once it is over; leaving the account frees whoever waited', async () => {
+  it('an unknown result is found by the other screens once it is over; leaving the account frees them only when its request ends', async () => {
     const f = shared(), home = f.make(), other = f.make(), late = f.make();
     await home.initialize(); f.type(home, '2,5'); f.mutate.mockResolvedValueOnce(down as never); await home.save(true);
     expect(metricTicket(home, home.getSnapshot())).toMatchObject({ state: 'attention', action: { label: 'Comprobar' } });
     await other.initialize(); expect(other.getSnapshot()).toMatchObject({ phase: 'uncertain', background: false });
-    f.mutate.mockReturnValueOnce(new Promise(() => {})); void home.recover(); await settle(); void late.initialize(); await settle(); expect(late.getSnapshot().phase).toBe('loading');
-    home.dispose(); await settle(); expect(late.getSnapshot().phase).toBe('uncertain');
+    const held = hold<Awaited<ReturnType<DayWriteApi['mutate']>>>(); f.mutate.mockReturnValueOnce(held.promise); void home.recover(); await settle(); void late.initialize(); await settle(); expect(late.getSnapshot().phase).toBe('loading');
+    home.dispose(); await settle(); expect(late.getSnapshot().phase).toBe('loading');
+    held.answer(down as never); await settle(); expect(late.getSnapshot().phase).toBe('uncertain');
   });
 });
