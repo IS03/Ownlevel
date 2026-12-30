@@ -31,11 +31,22 @@ Sin contratos, migraciones, dependencias ni persistencia nuevas.
 - La cápsula queda por encima del descanso y de su botón en la rutina. Con texto grande se apila; respeta Reducir transparencia y Reducir movimiento.
 - Al cerrar y reabrir la app con un intento pendiente se usa la recuperación que ya existía. No se promete guardar con la app cerrada.
 
-## Límite y propuesta para Dirección
+## Limitaciones vigentes
+
+- Un registro pendiente por familia (ver abajo). Si un pedido tarda, las demás métricas de esa cuenta esperan hasta que termine o venza.
+- Un segundo borrador vive solo en memoria: si la app se cierra antes de guardarlo, se pierde.
+- Si el servidor rechaza el primer registro mientras hay un segundo esperando, el aviso dice qué métrica no se guardó, pero hay que volver a cargarla.
+- No se garantiza guardar con la app suspendida o cerrada: al volver, el intento queda para comprobar.
+- Falta la QA física en iPhone, con háptico, VoiceOver y Reducir movimiento ([#1020](https://github.com/IS03/Ownlevel/issues/1020)).
+
+## Un intento por familia
+
+**Decisión de Dirección (30/12/2026):** se mantiene una escritura pendiente por familia; la cola persistente no se implementa por ahora.
+
 
 Cada familia guarda **un** solo intento. Una comida y una métrica viajan a la vez, y también un Plato y una comida a mano; dos registros seguidos
 de la misma familia no: el segundo espera al primero. En la práctica dura lo que tarda la red.
 
 Quitar ese límite requiere una **cola persistente** por familia: varios intentos guardados, orden de envío, versiones encadenadas para métricas,
-recuperación de cada uno y migración del formato actual. Es persistencia nueva, así que no se programó. Recomendación: decidirlo después de la QA
-física, solo si la espera se nota en el uso real.
+recuperación de cada uno y migración del formato actual. Es persistencia nueva, así que no se programó. Se puede volver a evaluar
+después de la QA física, si la espera se nota en el uso real.
