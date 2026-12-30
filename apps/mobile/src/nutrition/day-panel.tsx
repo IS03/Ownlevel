@@ -2,9 +2,9 @@ import { useCallback, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { RoutineSheetButton } from '@/training/routine-sheet-button';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
-import { AnimatedNumber, AppIcon, AppSheet, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppIconName } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppSheet, AppSheetScrollView, AppText, GlassSurface, PressFeedback, ScreenGlow, brandTokens, useAppSheetDismiss, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppIconName } from '@/design-system';
 import { homeMetricIcon } from '@/home/home-metric-icons';
 import { amount } from './day-format';
 import { dayBalance } from './day-home-model';
@@ -101,13 +101,13 @@ function DetailBody({ data, onContext }: { data: MobileNutritionDayResponse; onC
   const adjust: DayContextAction = (day, field) => dismiss(() => onContext?.(day, field));
   const canAdjust = onContext && canWriteDay('context', data);
   // The safe area is padding of the content, not of the sheet: outside the scroll it was a solid strip that cut the rows (#801).
-  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="nutrition-day-detail-scroll"
+  return <AppSheetScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} testID="nutrition-day-detail-scroll"
     contentContainerStyle={[styles.detailContent, { paddingBottom: brandTokens.space.md + Math.max(insets.bottom, brandTokens.space.md) }]}>
     <View style={styles.detailHeader}><AppText accessibilityRole="header" variant="title2" style={{ flex: 1 }}>Tu día</AppText>
       <RoutineSheetButton label="Cerrar Detalle del día" icon="close" onPress={() => dismiss()} />
     </View>
     <NutritionDayDetails data={data} onContext={canAdjust ? adjust : undefined} />
-  </ScrollView>;
+  </AppSheetScrollView>;
 }
 const styles = StyleSheet.create({
 

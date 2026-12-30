@@ -33,6 +33,7 @@ export { Chip, ChipGroup, SegmentedControl } from './selection';
 export type { SelectionOption } from './selection';
 export { LinkRow, ListGroup, ListRow } from './list';
 export { SheetHandle, SheetHeader, SheetSurface } from './sheet';
+export { AppSheetScrollView } from './app-sheet-scroll-view';
 export { AppSheet, useAppSheetDismiss, type AppSheetDismiss } from './app-sheet';
 export { motionDurations, pressedStyle, pressScale, useReduceMotion, useTurnedOn } from './motion';
 export { focusRingWidth, pressedTextOpacity, pressedVeil, pressedVeilOnFill, pressOutset, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
