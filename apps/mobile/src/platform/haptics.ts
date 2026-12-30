@@ -30,6 +30,9 @@ function run(effect: () => Promise<void>): void {
 /** Explicit metric feedback: quick entry and lifting/dropping a definition. Respects Settings. */
 export function triggerMetricHaptic(): void { run(() => ExpoHaptics.selectionAsync()); }
 
+/** A record saved in the background was confirmed (#1038): one light touch, never the success pattern kept for a record or a finished workout. */
+export function triggerSavedHaptic(): void { run(() => ExpoHaptics.impactAsync(ExpoHaptics.ImpactFeedbackStyle.Light)); }
+
 export function triggerHaptic(event: HapticEvent): void {
   run(() => {
     switch (hapticsMap[event]) {

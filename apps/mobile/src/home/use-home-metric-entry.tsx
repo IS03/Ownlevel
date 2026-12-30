@@ -12,7 +12,7 @@ import {
   findDayMetric,
   sameMetricTimestamp,
 } from '@/nutrition/metric-entry-model';
-import { MetricSavedNotice } from '@/nutrition/metric-notice';
+import { metricDoneTicket, metricTicket, oneEach, plainTicket } from '@/nutrition/save-tickets';
 import { useDayWriteController } from '@/nutrition/use-day-write-controller';
 import { METRIC_NOTICE_MS, NOTICE_SCREEN_READER_MS, dayWriteInFlight, useMetricEntry, useScreenReader } from '@/nutrition/use-metric-entry';
 import { useMetricPresentations } from '@/metrics/presentation-provider';
@@ -192,7 +192,16 @@ export function useHomeMetricEntry(onSaved: () => void) {
   const state = writes?.state;
   const waiting = preparing && preparing.opening.controller === controller && preparing.opening.date === nutritionToday() ? preparing : null;
   const selection = waiting?.opening;
-  const activeId = entry.entry && state?.draft ? entry.entry.id : selection?.metric.id;
+  const activeId = entry.entry && state?.draft && !state.background ? entry.entry.id : selection?.metric.id;
+  const tickets = oneEach([
+    entry.undoing && dayWriteInFlight(state) ? plainTicket('metric', 'pending', 'Deshaciendo…', { testID: 'nutrition-metric-notice' })
+      : writes && metricTicket(writes.controller, writes.state),
+    entry.notice && metricDoneTicket(entry.notice, {
+      disabled: !!state?.draft || state?.phase !== 'idle',
+      onUndo: () => entry.undoNotice(entry.notice?.id),
+      onClose: () => entry.dismissNotice(entry.notice?.id),
+    }),
+  ]);
   const element = (
     <>
       {writes && activeId ? (
@@ -214,33 +223,17 @@ export function useHomeMetricEntry(onSaved: () => void) {
           onClose={selection ? () => setPreparing(current => current?.opening === selection ? null : current) : entry.close}
         />
       ) : null}
-      <NoticeOutlet placement="tab">
-        {entry.undoing && dayWriteInFlight(state) ? (
-          <MetricSavedNotice
-            notice={{ date: today, message: 'Deshaciendo…', undo: null }}
-            disabled
-            pending
-            onUndo={() => {}}
-            onClose={() => {}}
-          />
-        ) : null}
-        {entry.notice ? (
-          <MetricSavedNotice
-            key={entry.notice.id}
-            notice={entry.notice}
-            disabled={!!state?.draft || state?.phase !== 'idle'}
-            onUndo={() => entry.undoNotice(entry.notice?.id)}
-            onClose={() => entry.dismissNotice(entry.notice?.id)}
-          />
-        ) : null}
+      <NoticeOutlet placement="tab" tickets={tickets}>
         {quickNotice ? (
           <NutritionToast
             message={quickNotice}
             onClose={() => setQuickNotice(null)}
           />
         ) : null}
+        {/* Kept from before, or left by an undo: what this screen sent itself is told by the capsule. */}
         {!entry.entry &&
         state &&
+        !state.background &&
         ['uncertain', 'confirmed', 'blocked', 'conflict'].includes(state.phase) &&
         !dayWriteInFlight(state) &&
         writes ? (

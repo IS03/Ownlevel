@@ -41,8 +41,10 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
   if (owner !== controller) { setOwner(controller); setEntry(null); setCurrent(null); setPaused(false); setUndoing(false); setFeedbackHandled(false); }
   const shown = useRef<ShownNotice | null>(null);
   useEffect(() => { shown.current = current; });
+  // #1038: its write went on without the sheet. Until it ends, a refusal can bring that sheet back.
+  const sent = useRef(false);
   const active = useRef(entry), undo = useRef<{ id: string; date: string; value: number | null } | null>(null);
-  const close = useCallback(() => { controller?.close(); active.current = null; setEntry(null); }, [controller]);
+  const close = useCallback(() => { controller?.close(); active.current = null; sent.current = false; setEntry(null); }, [controller]);
   useEffect(() => {
     if (!controller) return;
     const unsubscribe = controller.subscribeConfirmed(({ intent, baseline, current: day }) => {
@@ -54,7 +56,7 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
       if (!target || target.id !== id || target.date !== intent.date) { setFeedbackHandled(false); return; }
       setFeedbackHandled(true);
       const wasUndo = !!undo.current && intent.changes[0].value === undo.current.value;
-      undo.current = null; active.current = null; setEntry(null); setUndoing(false);
+      undo.current = null; active.current = null; sent.current = false; setEntry(null); setUndoing(false);
       const metric = findDayMetric(day, id);
       if (!metric) { setFeedbackHandled(false); return; }
       const snapshot = confirmedMetricUndo(intent, baseline, day);
@@ -65,10 +67,12 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
     const unsubscribeState = controller.subscribe(() => {
       const state = controller.getSnapshot();
       setPaused(state.phase !== 'idle' || !!state.draft || !!state.intent);
+      // Sent: the sheet leaves and the capsule takes over. «Revisar» brings the same sheet back.
+      if (state.background) { sent.current = true; setEntry(null); } else if (sent.current && state.draft) setEntry(active.current);
       // A cancelled recovery releases this presentation flow. Successful writes publish
       // their confirmation just after the idle update, so leave those refs intact.
       if (state.phase === 'idle' && !state.draft && !state.intent && state.message === null) {
-        active.current = null; undo.current = null; setEntry(null); setUndoing(false);
+        active.current = null; undo.current = null; sent.current = false; setEntry(null); setUndoing(false);
       }
     });
     return () => { unsubscribe(); unsubscribeState(); active.current = null; undo.current = null; };
@@ -111,9 +115,12 @@ export function useMetricEntry(controller: DayWriteController | undefined, date:
     const raw=metricRaw(value,metric.valueType==='duration');
     undo.current=null;setUndoing(false);active.current={id:metric.id,date:data.date};
     for(const field of ['value','hours','minutes'] as const)controller.changeMetric(metric.id,field,raw[field]);
-    await controller.save();return true;
+    await controller.save(true);return true;
   },[controller]);
-  return { entry, feedbackHandled, notice: visible ? { id: visible.id, date: visible.date, message: visible.message, undo: visible.undo } : null,
+  return { entry, feedbackHandled,
+    /** Confirmed for a day that is not the one shown (see `useMealNotice`). */
+    elsewhere: current && !notice && !paused ? { id: current.id, date: current.date, message: current.message } : null,
+    notice: visible ? { id: visible.id, date: visible.date, message: visible.message, undo: visible.undo } : null,
     undoing, open, quick, close, undoNotice,
     /** Hides it for good; it never writes. */
     dismissNotice: (noticeId?: number) => setCurrent(row => row && (noticeId === undefined || row.id === noticeId) ? null : row),

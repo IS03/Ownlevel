@@ -18,13 +18,15 @@ export type QuickOptionsReuse = { now: () => number; writeRevision: () => number
 export const QUICK_OPTIONS_REUSE_MS = 30_000;
 export type QuickState = { phase: 'loading' | 'idle' | 'pending' | 'uncertain' | 'confirmed' | 'conflict' | 'blocked';
   inlineKey?: string | null; added?: Record<string, { meal: import('@/api/nutrition-day').NutritionDayMeal; date: string }>;
+  /** #1038: sent with its sheet already gone. Stays on through a failure, so the capsule can say it, until it is settled or reviewed. */
+  background: boolean;
   open: boolean; date: string | null; options: QuickOptions | null; optionsLoading: boolean; optionsError: boolean;
   /** The options on screen were reused at this opening (not read for it): pins must be verified before a write. */
   optionsReused: boolean;
   draft: QuickDraft | null; previousDraft: QuickDraft | null; preview: QuickPreview | null; previewLoading: boolean;
   intent: StoredQuickIntent | null; truth: QuickOption | null; message: string | null; errors: Record<string, string> };
 export class QuickController {
-  private state: QuickState = { phase: 'loading', open: false, date: null, options: null, optionsLoading: false, optionsError: false, optionsReused: false,
+  private state: QuickState = { phase: 'loading', background: false, open: false, date: null, options: null, optionsLoading: false, optionsError: false, optionsReused: false,
     draft: null, previousDraft: null, preview: null, previewLoading: false, intent: null, truth: null, message: null, errors: {} };
   private listeners = new Set<() => void>(); private disposed = false; private busy = false; private previewGeneration = 0; private optionsGeneration = 0;
   /** The last complete options GET: when it was confirmed and the write revision when it STARTED. */
@@ -56,7 +58,7 @@ export class QuickController {
     if (kept && !this.state.options && !this.disposed) { this.fromDevice = true; this.update({ options: kept, ...(this.state.open ? { optionsReused: true } : {}) }); }
   }
   open(date: string, option?: QuickOption) {
-    if (this.state.phase !== 'idle' || this.state.intent || this.busy) return;
+    if (this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.background) return;
     this.previewGeneration++; this.optionsGeneration++;
     const reused = !option && this.canReuseOptions();
     this.update({ optionsLoading: false, optionsError: false, optionsReused: reused || this.fromDevice, open: true, date, draft: null, previousDraft: null, preview: null, previewLoading: false, message: null, errors: {}, truth: null, added: {}, inlineKey: null });
@@ -64,7 +66,7 @@ export class QuickController {
   }
   /** «Agregar» searches these options without opening Rápido: the same read, and the same rule to reuse a recent one. */
   prepare() {
-    if (this.disposed || this.state.open || this.state.phase !== 'idle' || this.state.intent || this.busy) return;
+    if (this.disposed || this.state.open || this.state.phase !== 'idle' || this.state.intent || this.busy || this.state.background) return;
     this.previewGeneration++; this.update({ draft: null, previousDraft: null, preview: null, previewLoading: false, message: null });
     if (!this.canReuseOptions()) void this.loadOptions();
   }
@@ -78,7 +80,9 @@ export class QuickController {
       ...(this.state.phase === 'conflict' && !this.state.intent ? { phase: 'idle', draft: null, previousDraft: null, preview: null, truth: null, message: null } : {}) });
   }
   dirty() { const d = this.state.draft; return !!d && (d.times !== undefined || d.option.items.some(i => d.quantities[i.id] !== String(i.quantity).replace('.', ','))); }
-  showRecovery() { if (this.state.intent && !this.busy) this.update({ open: true, date: this.state.intent.intent.date, draft: this.state.intent.draft }); }
+  /** Back to the sheet with what was sent, exactly as it was left: a refusal or a conflict to review. */
+  review() { if (this.state.background && !this.busy && this.state.draft) this.update({ background: false, open: true, date: this.state.draft.date }); }
+  showRecovery() { if (this.state.intent && !this.busy) this.update({ background: false, open: true, date: this.state.intent.intent.date, draft: this.state.intent.draft }); }
   async loadOptions() {
     if (this.disposed) return;
     const generation = ++this.optionsGeneration; this.update({ optionsLoading: true, optionsError: false });
@@ -177,7 +181,8 @@ export class QuickController {
     for (const item of truth.items) if (draft.quantities[item.id] !== undefined) next.quantities[item.id] = draft.quantities[item.id];
     this.update({ phase: 'idle', inlineKey: null, draft: next, previousDraft: draft, truth: null, preview: null, message: 'Revisá esta versión y calculá una nueva vista previa antes de confirmar.' });
   }
-  async save(operation: QuickIntent['operation'] = 'register') {
+  /** `background`: the sheet closes once the intent is stored on this device (never before), and the write goes on without it. */
+  async save(operation: QuickIntent['operation'] = 'register', background = false) {
     const { draft, preview } = this.state;
     if (this.disposed || this.busy || this.state.phase !== 'idle' || this.state.intent || !draft || !preview) return;
     const selection = selectionFromDraft(draft).selection;
@@ -186,7 +191,7 @@ export class QuickController {
     if (operation === 'register' && draft.date !== loadableDay(draft.date)) { this.update({ message: 'Elegí hoy o un día pasado.' }); return; }
     const stored: StoredQuickIntent = { version: 1, intent: { ...selection, operation, idempotencyKey: this.newKey() }, draft };
     this.busy = true; this.previewGeneration++; this.update({ phase: 'pending', message: null });
-    try { await this.repository.write(stored); this.update({ intent: stored }); await this.send(stored); }
+    try { await this.repository.write(stored); this.update({ intent: stored, ...(background ? { background: true, open: false } : {}) }); await this.send(stored); }
     catch { this.update({ phase: 'blocked', message: 'No pudimos conservar el intento local. Comprobá el almacenamiento antes de continuar.' }); }
     finally { this.busy = false; }
   }
@@ -240,7 +245,7 @@ export class QuickController {
       this.update({ added: { ...this.state.added, [key]: { meal: registered, date: receipt.date } } });
       this.confirmedListeners.forEach(f => f(registered!, receipt.date));
     }
-    this.update({ phase: 'idle', intent: null, open: !!this.state.inlineKey && !this.backgroundInline, inlineKey: null, draft: null, preview: null, previousDraft: null, truth: null,
+    this.update({ phase: 'idle', background: false, intent: null, open: !!this.state.inlineKey && !this.backgroundInline, inlineKey: null, draft: null, preview: null, previousDraft: null, truth: null,
       message: receipt.operation === 'register' ? 'Comida registrada.' : 'Guardada como habitual. No agregamos otra comida al día.' });
   }
 }

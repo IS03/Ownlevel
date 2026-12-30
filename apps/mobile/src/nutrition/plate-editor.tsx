@@ -205,7 +205,7 @@ function PlateEditorContent({ controller, state, externalLocked, food, visible, 
     dismissable={!running && !creating} running={running} testID="plate-editor"
     reviewFooter={review ? <PlateReviewActions saving={saving} locked={locked} blocked={locked || !state.preview || state.previewLoading}
       label={`Registrar plato${confirmed ? ` · ${shown(confirmed.calories)} kcal` : estimate?.calories != null ? ` · ${shown(estimate.calories)} kcal` : ''}`}
-      onRegister={() => void controller.save()} onEmpty={state.intent ? undefined : empty} /> : undefined}
+      onRegister={() => void controller.save(true)} onEmpty={state.intent ? undefined : empty} /> : undefined}
     right={<MealDateControl date={state.date} disabled={locked} onChange={date => controller.changeDate(date)} />}>
     {review ? <>
       <TextInput accessibilityLabel="Nombre del plato" placeholder="Plato" placeholderTextColor={colors.textMuted} editable={!locked} value={draft.title} maxLength={140}

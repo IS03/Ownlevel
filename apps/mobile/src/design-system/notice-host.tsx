@@ -1,8 +1,9 @@
-import { Fragment, createContext, useContext, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type PropsWithChildren, type ReactNode } from 'react';
+import { Fragment, createContext, useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type PropsWithChildren, type ReactNode } from 'react';
 
+import { SaveCapsule, type SaveTicket } from './save-capsule';
 import { NoticeStack, type NoticePlacement } from './transient-notice';
 
-type Entry = { node: ReactNode; bottomOffset: number };
+type Entry = { node: ReactNode; bottomOffset: number; tickets: readonly SaveTicket[] };
 
 /** The notices every screen raised, in the order their owners first showed one. Presentation only: owners keep state and timers. */
 class NoticeHub {
@@ -41,29 +42,35 @@ const Slot = createContext<ConfirmationSlot | null>(null);
  * its screen vanished on «Entrenar» and came back on return. Here it stays visible until its owner's window ends or it is
  * dismissed; its Undo still acts through the owner's controllers, which stay mounted with their tab.
  */
-export function NoticeHost({ children }: PropsWithChildren) {
+export function NoticeHost({ children, bottomOffset = 0 }: PropsWithChildren<{ /** What floats between the tab bar and the notices (the running rest). */ bottomOffset?: number }>) {
   const [hub] = useState(() => new NoticeHub());
   const [slot] = useState(() => new ConfirmationSlot());
-  return <Hub.Provider value={hub}><Slot.Provider value={slot}>{children}<HostStack hub={hub} /></Slot.Provider></Hub.Provider>;
+  return <Hub.Provider value={hub}><Slot.Provider value={slot}>{children}<HostStack hub={hub} base={bottomOffset} /></Slot.Provider></Hub.Provider>;
 }
 
-function HostStack({ hub }: { hub: NoticeHub }) {
+function HostStack({ hub, base }: { hub: NoticeHub; base: number }) {
   const entries = useSyncExternalStore(hub.subscribe, hub.getSnapshot, hub.getSnapshot);
   // Always mounted, so a notice can play its exit when its owner drops it.
-  const bottomOffset = Math.max(0, ...entries.map(([, entry]) => entry.bottomOffset));
+  const bottomOffset = base + Math.max(0, ...entries.map(([, entry]) => entry.bottomOffset));
+  const tickets = useMemo(() => entries.flatMap(([id, entry]) => entry.tickets.map(ticket => ({ ...ticket, id: `${id}${ticket.id}` }))), [entries]);
   return <NoticeStack placement="tab" bottomOffset={bottomOffset} testID="notice-host">
     {entries.map(([id, entry]) => <Fragment key={id}>{entry.node}</Fragment>)}
+    <SaveCapsule tickets={tickets} />
   </NoticeStack>;
 }
 
-/** A screen's notices: through the tabs' host when there is one, in place (the same stack) otherwise. */
-export function NoticeOutlet({ children, placement = 'tab', bottomOffset = 0, testID }: PropsWithChildren<{ placement?: NoticePlacement; bottomOffset?: number; testID?: string }>) {
+const NONE: readonly SaveTicket[] = [];
+/**
+ * A screen's notices: through the tabs' host when there is one, in place (the same stack) otherwise. `tickets`: what the screen is
+ * saving, for the single capsule all screens share (#1038).
+ */
+export function NoticeOutlet({ children, tickets = NONE, placement = 'tab', bottomOffset = 0, testID }: PropsWithChildren<{ tickets?: readonly SaveTicket[]; placement?: NoticePlacement; bottomOffset?: number; testID?: string }>) {
   const hub = useContext(Hub);
   const id = useId();
   // The owner's latest notices on every render (their handlers close over its latest state), and gone with the owner.
-  useLayoutEffect(() => { hub?.set(id, { node: children, bottomOffset }); });
+  useLayoutEffect(() => { hub?.set(id, { node: children, bottomOffset, tickets }); });
   useLayoutEffect(() => () => { hub?.set(id, null); }, [hub, id]);
-  return hub ? null : <NoticeStack placement={placement} bottomOffset={bottomOffset} testID={testID}>{children}</NoticeStack>;
+  return hub ? null : <NoticeStack placement={placement} bottomOffset={bottomOffset} testID={testID}>{children}<SaveCapsule tickets={tickets} placement={placement} /></NoticeStack>;
 }
 
 /** The shared place for one owner's confirmation: claimed when its key appears, `retire` runs when another owner's newer one takes it. */

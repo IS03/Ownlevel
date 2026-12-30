@@ -53,6 +53,7 @@ export { useFieldSurface } from './field-surface';
 export { GlassGroup, GlassSurface } from './glass';
 export { FeedbackIcon } from './feedback-icon';
 export { NoticeStack, TransientNotice } from './transient-notice';
+export { SaveCapsule, SaveTicketCover, leadingTicket, type SaveTicket } from './save-capsule';
 export { ConfirmationSlot, NoticeHost, NoticeOutlet, useConfirmationSlot } from './notice-host';
 export type { NoticeAction, NoticePlacement, NoticeState } from './transient-notice';
 export { ScrollEdgeBlur } from './scroll-edge';

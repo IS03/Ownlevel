@@ -3,8 +3,8 @@ import { NutritionAddMenu } from './add-menu';
 import { MEAL_ADD_CHOICES } from './meal-add-menu.types';
 import { AddSearchSheet, type AddSearch } from './add-search-sheet';
 import { useMealNotice } from './use-meal-notice';
-import { NutritionToast, TodayPill } from './nutrition-toast';
-import { MealAddedNotice } from './meal-notice';
+import { TodayPill } from './nutrition-toast';
+import { apart, mealDoneTicket, mealTicket, metricDoneTicket, metricTicket, oneEach, plainTicket, plateTicket, quickTicket, settled } from './save-tickets';
 import { MealRecoveryPanel } from './meal-recovery-panel';
 import {useNutritionConfiguration} from './config-provider';
 import {useSavedController} from './use-saved-controller';
@@ -22,7 +22,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, TransientNotice, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme, GlassGroup } from '@/design-system';
+import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme, GlassGroup } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -38,7 +38,6 @@ import { useDayWriteController } from './use-day-write-controller';
 import { DayWriteEditor } from './day-write-editor';
 import { dayWriteInFlight, useMetricEntry } from './use-metric-entry';
 import { MetricEntrySheet } from './metric-entry-sheet';
-import { MetricSavedNotice } from './metric-notice';
 import {subscribeMetricDefinitionsChanged} from '@/metrics/presentation-resource';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import { MealEditor } from './meal-editor';
@@ -216,6 +215,13 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   const editable = meals?.state.phase === 'idle' && !meals.state.intent && writes?.state.phase === 'idle' && !writes.state.intent
     && quick?.state.phase === 'idle' && !quick.state.intent && foods?.state.phase === 'idle' && !foods.state.intent && saved?.state.phase==='idle' && !saved.state.intent && config?.state.phase==='idle' && !config.state.intent
     && plate?.state.phase === 'idle' && !plate.state.intent && copies?.state.phase === 'idle' && !copies.state.intent && plans?.state.phase === 'idle' && !plans.state.intent && recipes?.state.phase === 'idle' && !recipes.state.intent;
+  // #1038: a write that goes on by itself holds only its own kind of record: one stored intent each. The rest of the day stays usable.
+  // Meals and metrics never hold each other once their sheet is gone, not even to be reviewed: the capsule says what is left to do.
+  // A meal nobody can confirm yet does hold the other ways to add one, so it is not entered twice.
+  const free = [foods, saved, config, copies, plans, recipes].every(owner => owner?.state.phase === 'idle' && !owner.state.intent) && !!meals && !!writes && !!quick && !!plate;
+  const away = (owner: { state: Parameters<typeof settled>[0] }) => settled(owner.state) || owner.state.background;
+  const calm = free && away(writes) && [meals, quick, plate].every(owner => apart(owner.state));
+  const ready = { meals: calm && settled(meals.state), writes: free && settled(writes.state) && [meals, quick, plate].every(away), quick: calm && settled(quick.state), plate: calm && settled(plate.state) };
   const showToday = useCallback(() => { updateToday(); setSelected(null); }, [setSelected, updateToday]);
   const unfinished = useUnfinishedMeals({ userId, plate, meals, today });
   const { resume: resumeUnfinished } = unfinished;
@@ -268,21 +274,21 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   });
   // Status and recovery messages live in the scrolling content (under "Agregar comida"), never loose over the tab bar.
   const statusBanners = <>
-    {meals?.state.message && !meals.state.editor ? <View style={styles.header}><AppText accessibilityRole="alert">{meals.state.message}</AppText>
+    {meals?.state.message && !meals.state.editor && !meals.state.background ? <View style={styles.header}><AppText accessibilityRole="alert">{meals.state.message}</AppText>
       {meals.state.intent ? <Button label="Revisar intento guardado" onPress={() => meals.controller.showRecovery()} /> : null}
       {meals.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento" onPress={() => void meals.controller.recover()} /> : null}</View> : null}
     {/* A delete from the day (headless) never shows the editor: its recovery lives here instead (#499). */}
     {meals ? <MealRecoveryPanel controller={meals.controller} state={meals.state} undoing={!!mealNotice.undoing} /> : null}
-    {writes?.state.message && !writes.state.draft && !metricEntry.notice && !(metricEntry.feedbackHandled && writes.state.message === 'Cambios guardados.') ? <View style={styles.header}><AppText accessibilityRole="alert">{writes.state.message}</AppText>
+    {writes?.state.message && !writes.state.draft && !metricEntry.notice && !writes.state.background && !(metricEntry.feedbackHandled && writes.state.message === 'Cambios guardados.') ? <View style={styles.header}><AppText accessibilityRole="alert">{writes.state.message}</AppText>
       {writes.state.intent ? <Button label="Revisar intento de actividad/contexto" onPress={() => writes.controller.showRecovery()} /> : null}
       {writes.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento del día" onPress={() => void writes.controller.recover()} /> : null}</View> : null}
-    {quick?.state.message && quick.state.message !== 'Comida registrada.' && !quick.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{quick.state.message}</AppText>
+    {quick?.state.message && quick.state.message !== 'Comida registrada.' && !quick.state.open && !quick.state.background ? <View style={styles.header}><AppText accessibilityRole="alert">{quick.state.message}</AppText>
       {quick.state.intent ? <Button label="Revisar intento rápido" onPress={() => quick.controller.showRecovery()} /> : null}
       {quick.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento rápido" onPress={() => void quick.controller.recover()} /> : null}</View> : null}
     {foods?.state.message && !foods.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{foods.state.message}</AppText>
       {foods.state.intent ? <Button label="Revisar intento de catálogo" onPress={() => foods.controller.showRecovery()} /> : null}
       {foods.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento de alimentos" onPress={() => void foods.controller.recover()} /> : null}</View> : null}
-    {plate?.state.message && !plate.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{plate.state.message}</AppText>
+    {plate?.state.message && !plate.state.open && !plate.state.background ? <View style={styles.header}><AppText accessibilityRole="alert">{plate.state.message}</AppText>
       {plate.state.intent ? <Button label="Revisar el plato guardado" onPress={() => plate.controller.showRecovery()} /> : null}
       {plate.state.phase === 'blocked' ? <Button label="Comprobar almacenamiento del plato" onPress={() => void plate.controller.recover()} /> : null}</View> : null}
     {copies?.state.message && !copying ? <View style={styles.header}><AppText accessibilityRole="alert">{copies.state.message}</AppText>
@@ -294,18 +300,41 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
     {saved?.state.message&&!saved.state.open?<View style={styles.header}><AppText accessibilityRole="alert">{saved.state.message}</AppText>{saved.state.intent?<Button label="Revisar intento de guardadas" onPress={()=>saved.controller.showRecovery()}/>:null}{saved.state.phase==='blocked'?<Button label="Comprobar almacenamiento de guardadas" onPress={()=>void saved.controller.recover()}/>:null}</View>:null}
     {config?.state.message && !config.state.open ? <View style={styles.header}><AppText accessibilityRole="alert">{config.state.message}</AppText>{config.state.intent ? <Button label="Comprobar cambio guardado" onPress={()=>config.controller.showRecovery()} /> : null}{config.state.phase==='blocked'?<Button label="Comprobar cambio" onPress={()=>void config.controller.recover()}/>:null}</View>:null}
   </>;
-  const showTodayControl = date !== today && !(quick?.state.inlineKey && !quick.state.open) && !mealNotice.undoing && !mealNotice.result && !mealNotice.notice && !metricEntry.notice && !metricEntry.undoing && !copyNotice.notice && !recipeNotice.notice && copies?.state.phase !== 'pending' && !planNotice.notice && plans?.state.phase !== 'pending';
+  const metricBusy = !!metricEntry.undoing && !!writes && dayWriteInFlight(writes.state);
+  // Everything this screen is saving, or just saved, for the one capsule above the tabs. What runs or failed goes before an older
+  // confirmation of the same record.
+  const tickets = oneEach([
+    meals && mealTicket(meals.controller, meals.state), quick && quickTicket(quick.controller, quick.state), plate && plateTicket(plate.controller, plate.state),
+    metricBusy ? plainTicket('metric', 'pending', 'Deshaciendo…', { testID: 'nutrition-metric-notice' }) : writes && metricTicket(writes.controller, writes.state),
+    metricEntry.notice ? metricDoneTicket(metricEntry.notice, { disabled: !ready.writes || !!writes?.state.draft, onUndo: () => metricEntry.undoNotice(metricEntry.notice?.id), onClose: () => metricEntry.dismissNotice(metricEntry.notice?.id) })
+      : metricEntry.elsewhere ? metricDoneTicket({ ...metricEntry.elsewhere, undo: null }, { disabled: false, onUndo: () => {}, onClose: () => metricEntry.dismissNotice(metricEntry.elsewhere?.id) }, true) : null,
+    // One meal-side notice at a time: an add closed mid-way, a delete/undo running, its brief confirmation, or the meal with its «Deshacer».
+    quick?.state.inlineKey && !quick.state.open ? plainTicket('quick', 'pending', 'Agregando…', { testID: 'nutrition-quick-pending' })
+      : mealNotice.undoing ? plainTicket('meal', 'pending', mealNotice.undoing === 'undo' ? 'Deshaciendo…' : 'Eliminando…', { testID: 'nutrition-meal-pending' })
+      : mealNotice.result ? plainTicket('meal', 'done', mealNotice.result.message, { key: mealNotice.result.id, testID: 'nutrition-meal-result' })
+      : mealNotice.notice ? mealDoneTicket(mealNotice.notice, { disabled: !ready.meals || !!meals?.state.editor, onUndo: () => { if (mealNotice.notice) void mealNotice.undoNotice(mealNotice.notice.id); }, onClose: () => mealNotice.dismiss(mealNotice.notice?.id) })
+      : mealNotice.elsewhere ? mealDoneTicket(mealNotice.elsewhere, { disabled: false, onUndo: () => {}, onClose: () => mealNotice.dismiss(mealNotice.elsewhere?.id) }, true) : null,
+    copies?.state.phase === 'pending' && !copying ? plainTicket('copy', 'pending', copies.state.intent?.kind === 'undo' ? 'Deshaciendo…' : 'Comprobando…', { testID: 'nutrition-copy-pending' })
+      : copyNotice.notice && !copying ? plainTicket('copy', 'done', copyNotice.notice.message, { key: copyNotice.notice.id, testID: 'nutrition-copy-notice', onDismiss: copyNotice.dismiss, dismissLabel: 'Descartar aviso de copia',
+        action: copyNotice.notice.operationId ? { label: 'Deshacer', accessibilityLabel: 'Deshacer copia', disabled: !editable, onPress: copyNotice.undo } : undefined }) : null,
+    recipes?.state.phase === 'pending' && !recipe ? plainTicket('recipe', 'pending', 'Comprobando…', { testID: 'nutrition-recipe-pending' })
+      : recipeNotice.notice && !recipe ? plainTicket('recipe', 'done', recipeNotice.notice.message, { key: recipeNotice.notice.id, testID: 'nutrition-recipe-notice', onDismiss: recipeNotice.dismiss, dismissLabel: 'Descartar aviso de receta' }) : null,
+    plans?.state.phase === 'pending' && !copying && !planned && !search ? plainTicket('plan', 'pending', plans.state.intent?.kind === 'undo' ? 'Deshaciendo…' : plans.state.intent?.kind === 'change' ? 'Guardando…' : 'Comprobando…', { testID: 'nutrition-plan-pending' })
+      : planNotice.notice && !copying && !planned && !search ? plainTicket('plan', 'done', planNotice.notice.message, { key: planNotice.notice.id, testID: 'nutrition-plan-notice', onDismiss: planNotice.dismiss, dismissLabel: 'Descartar aviso de lo previsto',
+        action: planNotice.notice.operationId ? { label: 'Deshacer', accessibilityLabel: 'Deshacer lo previsto', disabled: !editable, onPress: planNotice.undo } : undefined }) : null,
+  ]);
+  const showTodayControl = date !== today && !tickets.length;
   return <>
     <NutritionDayView key={`${userId}:${date}`} revision={revision} date={date} today={today}
       bottomClearance={showTodayControl ? todayPillHeight + spacing.sm : 0}
       onSelect={setSelected} onServerToday={setToday}
-      addControl={date > today ? plannable(date, today) ? <NutritionGlassButton icon="plus" label="Prever comida" wide onPress={editable ? () => openSearch(date) : undefined} /> : <></> : <NutritionAddMenu onSearch={editable ? () => openSearch(date) : undefined} onManual={editable ? () => meals.controller.open(date) : undefined} onQuick={editable ? () => quick.controller.open(date) : undefined} onFood={editable ? () => foods.controller.open(date) : undefined} onPlate={editable ? () => plate.controller.open(date) : undefined} />}
+      addControl={date > today ? plannable(date, today) ? <NutritionGlassButton icon="plus" label="Prever comida" wide onPress={editable ? () => openSearch(date) : undefined} /> : <></> : <NutritionAddMenu onSearch={ready.quick ? () => openSearch(date) : undefined} onManual={ready.meals ? () => meals?.controller.open(date) : undefined} onQuick={ready.quick ? () => quick?.controller.open(date) : undefined} onFood={ready.quick ? () => foods?.controller.open(date) : undefined} onPlate={ready.plate ? () => plate?.controller.open(date) : undefined} />}
       addChoices={statusBanners}
       highlightedMeal={mealNotice.notice?.meal.id} removal={{ removing: mealNotice.removing, removed: mealNotice.removed }}
       onConfigure={()=>router.push('/settings/stages')}
       onManageSaved={editable?()=>saved.controller.open():undefined}
       onManageFoods={editable ? () => foods.controller.open(null) : undefined}
-      mealActions={editable ? {
+      mealActions={ready.meals && meals && saved ? {
         edit: meal => meals.controller.open(date, meal),
         // "Repetir" loads it again today by default; the Día chip in the form moves it elsewhere.
         repeat: meal => meals.controller.repeat(today, meal),
@@ -318,47 +347,27 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
       onCopy={editable ? setCopying : undefined}
       onRecipe={editable ? setRecipe : undefined}
       onHistory={client ? () => setSearchingHistory(true) : undefined}
-      onMetric={editable ? metricEntry.open : undefined}
+      onMetric={ready.writes ? metricEntry.open : undefined}
       onActivity={editable ? data => writes.controller.open('metrics', data) : undefined}
       onContext={editable ? (data, field) => { setContextField(field); writes.controller.open('context', data); } : undefined} />
-    {quick && !search?.confirming && !(foods?.state.open && foods.state.mode === 'register') ? <QuickEditor controller={quick.controller} state={quick.state} pins={pins ? { controller: pins.controller, state: pins.state } : null} externalLocked={!editable} onSaved={() => { quick.controller.close(); saved?.controller.open(); }}
+    {quick && !search?.confirming && !(foods?.state.open && foods.state.mode === 'register') ? <QuickEditor controller={quick.controller} state={quick.state} pins={pins ? { controller: pins.controller, state: pins.state } : null} externalLocked={!calm} onSaved={() => { quick.controller.close(); saved?.controller.open(); }}
       onEdit={option => { quick.controller.close(); void saved?.controller.openEdit(option.source.id); }} /> : null}
     {search && quick && foods && meals && plate && plans ? <AddSearchSheet plans={plans} search={search} onChange={setSearch} quick={quick} foods={foods} pinnedIds={pinnedIds}
       onManual={title => meals.controller.openTitled(search.date, title)} /> : null}
     {foods && quick && !foods.state.inside ? <FoodEditor controller={foods.controller} state={foods.state} quick={quick} onChoose={food => { quick.controller.open(foods.state.date!, foodQuickOption(food)); foods.controller.registration(); }} /> : null}
-    {plate ? <PlateEditor food={foods ?? undefined} controller={plate.controller} state={plate.state} externalLocked={!editable && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
+    {plate ? <PlateEditor food={foods ?? undefined} controller={plate.controller} state={plate.state} externalLocked={!calm && plate.state.phase === 'idle' && !plate.state.intent} /> : null}
     {saved?<SavedEditor controller={saved.controller} state={saved.state}/>:null}
     {planned && plans ? <PlannedSheet key={`${planned.meal.id}:${planned.mode}`} target={planned} controller={plans.controller} state={plans.state} onClose={() => setPlanned(null)} /> : null}
     {copying && copies && plans ? <CopySheet plans={plans} request={copying} controller={copies.controller} state={copies.state} onClose={() => setCopying(null)} /> : null}
     {recipe && recipes ? <RecipeSheet request={recipe} controller={recipes.controller} state={recipes.state} onClose={() => setRecipe(null)} /> : null}
     {searchingHistory ? <HistorySearchSheet client={client} onClose={() => setSearchingHistory(false)} onOpenDay={day => setSelected(day === today ? null : day)}
       onCopy={editable ? (sourceDate, meal) => setCopying({ sourceDate, title: 'Copiar comida', meals: [meal] }) : undefined} /> : null}
-    {writes && metricEntry.entry && writes.state.draft ? <MetricEntrySheet id={metricEntry.entry.id} controller={writes.controller} state={writes.state} onClose={metricEntry.close} /> : null}
+    {writes && metricEntry.entry && writes.state.draft && !writes.state.background ? <MetricEntrySheet id={metricEntry.entry.id} controller={writes.controller} state={writes.state} onClose={metricEntry.close} /> : null}
     {/* An undo from the notice never shows the full metrics editor; only a write that really needs recovery does. */}
-    {writes && !metricEntry.entry && !(metricEntry.undoing && dayWriteInFlight(writes.state)) ? <DayWriteEditor controller={writes.controller} state={writes.state} contextField={contextField} /> : null}
+    {writes && !metricEntry.entry && !writes.state.background && !metricBusy ? <DayWriteEditor controller={writes.controller} state={writes.state} contextField={contextField} /> : null}
     {/* Another day shown and no notice on screen: a discreet way back to today. */}
     {showTodayControl ? <TodayPill onPress={showToday} onHeight={setTodayPillHeight} /> : null}
-    {/* One local stack. #635: a single confirmation (metric or meal), the latest; recovery and pending states may sit with it. */}
-    <NoticeOutlet placement="tab">
-      {metricEntry.undoing && writes && dayWriteInFlight(writes.state) ? <MetricSavedNotice notice={{ date, message: 'Deshaciendo…', undo: null }} disabled pending onUndo={() => {}} onClose={() => {}} /> : null}
-      {metricEntry.notice ? <MetricSavedNotice key={metricEntry.notice.id} notice={metricEntry.notice} disabled={!editable || !!writes?.state.draft}
-        onUndo={() => metricEntry.undoNotice(metricEntry.notice?.id)} onClose={() => metricEntry.dismissNotice(metricEntry.notice?.id)} /> : null}
-      {/* One meal-side notice at a time: an add closed mid-way, a delete/undo running, its brief confirmation, or "Guardado · Deshacer". */}
-      {quick?.state.inlineKey && !quick.state.open ? <NutritionToast testID="nutrition-quick-pending" state="pending" message="Agregando…" />
-        : mealNotice.undoing ? <NutritionToast testID="nutrition-meal-pending" state="pending" message={mealNotice.undoing === 'undo' ? 'Deshaciendo…' : 'Eliminando…'} />
-        : mealNotice.result ? <NutritionToast testID="nutrition-meal-result" state="done" message={mealNotice.result.message} />
-        : mealNotice.notice ? <MealAddedNotice key={mealNotice.notice.id} notice={mealNotice.notice} disabled={!editable || !!meals?.state.editor} pending={false}
-          onUndo={() => { if (mealNotice.notice) void mealNotice.undoNotice(mealNotice.notice.id); }} onClose={() => mealNotice.dismiss(mealNotice.notice?.id)} />
-        : copies?.state.phase === 'pending' && !copying ? <NutritionToast testID="nutrition-copy-pending" state="pending" message={copies.state.intent?.kind === 'undo' ? 'Deshaciendo…' : 'Comprobando…'} />
-        : recipes?.state.phase === 'pending' && !recipe ? <NutritionToast testID="nutrition-recipe-pending" state="pending" message="Comprobando…" />
-        : recipeNotice.notice && !recipe ? <TransientNotice key={recipeNotice.notice.id} testID="nutrition-recipe-notice" placement="tab" state="done" message={recipeNotice.notice.message}
-          onDismiss={recipeNotice.dismiss} dismissLabel="Descartar aviso de receta" />
-        : copyNotice.notice && !copying ? <TransientNotice key={copyNotice.notice.id} testID="nutrition-copy-notice" placement="tab" state="done" message={copyNotice.notice.message}
-          action={copyNotice.notice.operationId ? { label: 'Deshacer', accessibilityLabel: 'Deshacer copia', disabled: !editable, onPress: copyNotice.undo } : undefined} onDismiss={copyNotice.dismiss} dismissLabel="Descartar aviso de copia" />
-        : plans?.state.phase === 'pending' && !copying && !planned && !search ? <NutritionToast testID="nutrition-plan-pending" state="pending" message={plans.state.intent?.kind === 'undo' ? 'Deshaciendo…' : plans.state.intent?.kind === 'change' ? 'Guardando…' : 'Comprobando…'} />
-        : planNotice.notice && !copying && !planned && !search ? <TransientNotice key={planNotice.notice.id} testID="nutrition-plan-notice" placement="tab" state="done" message={planNotice.notice.message}
-          action={planNotice.notice.operationId ? { label: 'Deshacer', accessibilityLabel: 'Deshacer lo previsto', disabled: !editable, onPress: planNotice.undo } : undefined} onDismiss={planNotice.dismiss} dismissLabel="Descartar aviso de lo previsto" /> : null}
-    </NoticeOutlet>
+    <NoticeOutlet placement="tab" tickets={tickets} />
     {meals ? <UnfinishedMealContext.Provider value={unfinished}><MealEditor controller={meals.controller} state={meals.state} /></UnfinishedMealContext.Provider> : null}
   </>;
 }

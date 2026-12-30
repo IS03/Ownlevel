@@ -163,8 +163,8 @@ describe('Hoja «Agregar» (#949)', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
     const intent = confirm.mock.calls[0]![0] as QuickIntent;
     expect(intent).toMatchObject({ operation: 'register', date: quickDate, source: { kind: 'saved', id: quickId, version: 'a'.repeat(64) } }); expect(intent.idempotencyKey).toBeTruthy();
-    expect(quick.getSnapshot().phase).toBe('uncertain'); expect(view.UNSAFE_getByType(Modal).props.allowSwipeDismissal).toBe(false);
-    await act(async () => { fireEvent.press(view.getByText('Comprobar intento guardado')); });
+    expect(quick.getSnapshot()).toMatchObject({ phase: 'uncertain', background: true, open: false });
+    await act(async () => { await quick.recover(); });
     expect((confirm.mock.calls[1]![0] as QuickIntent).idempotencyKey).toBe(intent.idempotencyKey);
   });
   it('a confirmed registration closes the sheet', async () => {

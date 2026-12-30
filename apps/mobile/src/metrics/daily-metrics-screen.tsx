@@ -2,6 +2,7 @@ import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutri
 import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { canEditDayMetric } from '@/nutrition/metric-entry-model';
 import { MetricEntrySheet } from '@/nutrition/metric-entry-sheet';
+import { metricDoneTicket, metricTicket, oneEach } from '@/nutrition/save-tickets';
 import { useMetricEntry } from '@/nutrition/use-metric-entry';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { useCallback, useEffect, useState } from 'react';
@@ -13,7 +14,7 @@ import { metricsChartOrigin, ReturnToMetricChart } from '@/progress/metrics-char
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { PullRefreshControl, LinkRow, AppText, BlockError, Button, Heading, InlineUnavailable, ScrollScreen, Skeleton, SkeletonRows, Surface, spacing, useOwnlevelTheme } from '@/design-system';
+import { PullRefreshControl, LinkRow, AppText, BlockError, Button, Heading, InlineUnavailable, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, Surface, spacing, useOwnlevelTheme } from '@/design-system';
 import { NutritionDateSelector } from '@/nutrition/date-selector';
 import { metricValue } from '@/nutrition/day-content';
 import { displayNutritionDate, inputNutritionDate, nutritionToday, shiftNutritionDate } from '@/nutrition/day-format';
@@ -92,7 +93,7 @@ function MetricsDay({ autoEdit = false, date, today, onAutoEdit, onOpenMetric, o
       </View>
       {date !== serverToday ? <Button label="Volver a hoy" onPress={() => onSelect(null)} variant="quiet" /> : null}
     </View>
-    {writes?.state.intent && !writes.state.draft ? <Surface>
+    {writes?.state.intent && !writes.state.draft && !writes.state.background ? <Surface>
       <AppText variant="caption">{writes.state.message ?? 'Hay un cambio de métricas sin confirmar.'}</AppText>
       <Button label="Revisar intento guardado" onPress={() => writes.controller.showRecovery()} />
     </Surface> : null}
@@ -154,9 +155,12 @@ function DailyMetricsUserScreen({ userId }: { userId: string }) {
   const [initial, setInitial] = useState<number>();
   const openEntry = metricEntry.open;
   const openMetric = useCallback<OpenMetric>((data, metric, value) => { setInitial(value); openEntry(data, metric); }, [openEntry]);
+  const tickets = oneEach([writes && metricTicket(writes.controller, writes.state),
+    metricEntry.notice && metricDoneTicket(metricEntry.notice, { disabled: !writes || !!writes.state.draft || writes.state.phase !== 'idle', onUndo: () => metricEntry.undoNotice(metricEntry.notice?.id), onClose: () => metricEntry.dismissNotice(metricEntry.notice?.id) })]);
   return <>
     <MetricsDay autoEdit={autoEdit && selected === null} key={`${userId}:${date}:${revision}`} onAutoEdit={consumeAutoEdit} onOpenMetric={openMetric} date={date} today={today} onSelect={setSelected} onServerToday={setToday} writes={writes} />
-    {!writes?.state.draft ? null : metricEntry.entry
+    <NoticeOutlet placement="tab" tickets={tickets} />
+    {!writes?.state.draft || writes.state.background ? null : metricEntry.entry
       ? <MetricEntrySheet id={metricEntry.entry.id} initial={initial} controller={writes.controller} state={writes.state} onClose={metricEntry.close} />
       : <DayWriteEditor controller={writes.controller} state={writes.state} />}
   </>;

@@ -275,11 +275,11 @@ describe('Home quick entry orchestration', () => {
     mockRead.mockImplementation(async()=>afterWrite?new Promise(done=>held.push(done)) as never:({status:'ok',data:JSON.parse(JSON.stringify(day)),meta}) as never);
     let flight!:Promise<void>;
     await act(async()=>{flight=model.open(metric(), day.date, tap());});await waitFor(()=>expect(held.length).toBeGreaterThan(0));
-    expect(view.queryByLabelText('Comprobar cambio de métrica')).toBeNull();
+    expect(view.getByText('Guardando agua…')).toBeTruthy();expect(view.queryByRole('button',{name:'Actualizar el día'})).toBeNull();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
     await act(async()=>{for(const release of held)release({status:'unavailable',reason:'network',meta:{...meta,outcome:'unavailable'}});await flight;});
-    expect(view.getByLabelText('Comprobar cambio de métrica')).toBeTruthy();
-    afterWrite=false;await act(async()=>{fireEvent.press(view.getByLabelText('Comprobar cambio de métrica'));});
+    expect(view.getByText('Guardado. Falta actualizar el día')).toBeTruthy();
+    afterWrite=false;await act(async()=>{fireEvent.press(view.getByRole('button',{name:'Actualizar el día'}));});
     expect(mockRequest).toHaveBeenCalledTimes(1);expect(view.getByText('Agua: 1,75 L')).toBeTruthy();
   });
   it('shows the confirmed notice in the Home stack above the tab bar, and a VoiceOver dismissal hides it without a second write (#472)', async()=>{
@@ -290,7 +290,7 @@ describe('Home quick entry orchestration', () => {
     const notice=await view.findByTestId('nutrition-metric-notice');
     expect(StyleSheet.flatten(notice.props.style).position).toBeUndefined();
     expect(view.getByRole('button',{name:'Deshacer cambio de métrica'})).toBeTruthy();
-    fireEvent(view.getByLabelText('Agua: 1,75 L'),'accessibilityAction',{nativeEvent:{actionName:'dismiss'}});
+    fireEvent(view.getByLabelText('Registrado. Agua: 1,75 L'),'accessibilityAction',{nativeEvent:{actionName:'dismiss'}});
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();expect(mockRequest).toHaveBeenCalledTimes(1);
   });
   it('blocks the second synchronous tap and writes the displayed snapshot exactly once', async () => {

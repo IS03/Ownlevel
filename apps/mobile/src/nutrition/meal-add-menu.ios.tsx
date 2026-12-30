@@ -11,11 +11,11 @@ export function MealAddMenu({ face, height, onSearch, onManual, onQuick, onFood,
     <BrandHost onLayoutContent={onLayoutContent} style={StyleSheet.absoluteFill} testID={testID}>
       <Menu label={<HStack modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity }), contentShape(shapes.rectangle())]}><Spacer minLength={0} /></HStack>}
         modifiers={[menuStyle('button'), buttonStyle('plain'), menuIndicator('hidden'), accessibilityLabel('Agregar comida'), disabled(unavailable)]}>
-        <Button label="Buscar" systemImage="magnifyingglass" onPress={onSearch} />
-        <Button label="A mano" systemImage="square.and.pencil" onPress={onManual} />
-        <Button label="Rápido" systemImage="bolt" onPress={onQuick} />
-        <Button label="Alimento por cantidad" systemImage="scalemass" onPress={onFood} />
-        <Button label="Plato" systemImage="fork.knife" onPress={onPlate} />
+        <Button label="Buscar" systemImage="magnifyingglass" onPress={onSearch} modifiers={[disabled(!onSearch)]} />
+        <Button label="A mano" systemImage="square.and.pencil" onPress={onManual} modifiers={[disabled(!onManual)]} />
+        <Button label="Rápido" systemImage="bolt" onPress={onQuick} modifiers={[disabled(!onQuick)]} />
+        <Button label="Alimento por cantidad" systemImage="scalemass" onPress={onFood} modifiers={[disabled(!onFood)]} />
+        <Button label="Plato" systemImage="fork.knife" onPress={onPlate} modifiers={[disabled(!onPlate)]} />
       </Menu>
     </BrandHost>
   </View>;

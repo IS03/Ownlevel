@@ -5,16 +5,15 @@ import { StyleSheet } from 'react-native';
 import type { HistoryDay } from '@/api/history';
 import type { MobileHomeResponse } from '@/api/home';
 import type { NutritionReport } from '@/api/nutrition-report';
-import { OwnlevelThemeProvider, type ThemeMode } from '@/design-system';
+import { OwnlevelThemeProvider, SaveTicketCover, type ThemeMode } from '@/design-system';
 import { reportFixture } from '@/nutrition/report-fixture.test-helper';
 
 import { HomeDashboard, type HomeDashboardProps } from './home-dashboard';
 import { DEFAULT_HOME_PREFERENCES, type HomePreferences } from './home-preferences';
 import type { HomeResource } from './home-resource';
 import { homeProgressBody, homeProgressHabits, homeProgressRecords } from './home-test-fixtures';
-import { MetricSavedNotice } from '@/nutrition/metric-notice';
-import { MealAddedNotice } from '@/nutrition/meal-notice';
-import { NoticeCoverProvider, isPrivateMetric, type HomePrivacy } from './home-view';
+import { MealCapsule, MetricCapsule } from '@/nutrition/save-notice.test-helper';
+import { coverTicket, isPrivateMetric, type HomePrivacy } from './home-view';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => ({ width: 393, height: 852, scale: 3, fontScale: mockFontScale }) }));
@@ -142,10 +141,10 @@ describe('Private mode: the leak gate', () => {
   it('the saving notices over Inicio keep the name and drop the figure, also the ones raised in Nutrición', () => {
     const on = { disabled: false, pending: false, onUndo: () => undefined, onClose: () => undefined };
     const text = (privacy: HomePrivacy | null, metricMessage: string, mealMessage = 'Milanesa · 640 kcal') => {
-      const view = render(<OwnlevelThemeProvider initialMode="light"><NoticeCoverProvider value={privacy}>
-        <MetricSavedNotice {...on} notice={{ id: 1, date: TODAY, message: metricMessage, undo: null } as never} />
-        <MealAddedNotice {...on} notice={{ id: 2, date: TODAY, message: mealMessage } as never} />
-      </NoticeCoverProvider></OwnlevelThemeProvider>);
+      const view = render(<OwnlevelThemeProvider initialMode="light"><SaveTicketCover.Provider value={ticket => coverTicket(ticket, privacy)}>
+        <MetricCapsule {...on} notice={{ id: 1, date: TODAY, message: metricMessage, undo: null } as never} />
+        <MealCapsule {...on} notice={{ id: 2, date: TODAY, message: mealMessage } as never} />
+      </SaveTicketCover.Provider></OwnlevelThemeProvider>);
       const all = exposed(view).text; view.unmount();
       return all;
     };

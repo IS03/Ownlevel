@@ -5,7 +5,8 @@ import type { MealController } from './meal-controller';
 import type { QuickController } from './quick-controller';
 import { mealShown } from './meal-sheet';
 import { NOTICE_SCREEN_READER_MS, useScreenReader } from './use-metric-entry';
-export type MealNotice = { date: string; meal: NutritionDayMeal; message: string; id?: number };
+/** `source`: which write it confirms, so its confirmation takes the place of its own «Guardando…». */
+export type MealNotice = { date: string; meal: NutritionDayMeal; message: string; id?: number; source?: 'quick' | 'plate' | 'meal' };
 /** A brief confirmation once a delete, an undo or an edit is confirmed by the server. */
 export type MealResult = { message: string; id?: number };
 const RESULT_MS = 1600;
@@ -55,16 +56,16 @@ export function useMealNotice(meals: MealController | undefined, quick: QuickCon
   useConfirmationSlot(entry ? `meal:${entry.id}` : result ? `meal-result:${result.id}` : null, () => { commit(null); setResultState(null); });
   const undoKey = useRef<string | null>(null), undoKind = useRef<'undo' | 'delete'>('delete');
   useEffect(() => {
-    const show = (meal: NutritionDayMeal, destination: string) => {
+    const show = (source: NonNullable<MealNotice['source']>) => (meal: NutritionDayMeal, destination: string) => {
       const now = Date.now(), row = alive(current.current, now);
       // The same confirmation again (e.g. from a recovery) is neither a new notice nor a longer window.
       if (row && row.meal.id === meal.id && row.owner === meals && row.meal.updatedAt === meal.updatedAt) { commit(row); return; }
       setResult(null);
-      commit({ id: ++sequence.current, date: destination, meal, message: `${meal.title || meal.description || 'Comida'} · ${mealShown(meal.calories)} kcal`,
+      commit({ id: ++sequence.current, source, date: destination, meal, message: `${meal.title || meal.description || 'Comida'} · ${mealShown(meal.calories)} kcal`,
         expiresAt: now + windowMs.current, paused: false, owner: meals });
     };
-    const unsubscribeQuick = quick?.subscribeConfirmed(show);
-    const unsubscribePlate = plate?.subscribeConfirmed(show);
+    const unsubscribeQuick = quick?.subscribeConfirmed(show('quick'));
+    const unsubscribePlate = plate?.subscribeConfirmed(show('plate'));
     const unsubscribeMeal = meals?.subscribeConfirmed(stored => {
       const receipt = stored.receipt!, fields = stored.intent.fields;
       // An edit or a delete retires the notice only when it is of that very meal: another meal's CAS is untouched.
@@ -77,7 +78,7 @@ export function useMealNotice(meals: MealController | undefined, quick: QuickCon
         return;
       }
       if (stored.intent.operation === 'edit') { retire(); setResult('Cambios guardados'); return; }
-      if (stored.intent.operation === 'create' && fields) show({ id: receipt.mealId, updatedAt: receipt.updatedAt, title: fields.title, description: fields.description, calories: fields.calories, proteinG: fields.proteinG, carbsG: fields.carbsG, fatG: fields.fatG, mealLabel: fields.mealLabel ?? null, consumedAt: fields.consumedAt ?? receipt.updatedAt, timeKnown: !!fields.consumedAt, sourceType: 'manual', entryKind: 'meal', precision: null }, receipt.destinationDate);
+      if (stored.intent.operation === 'create' && fields) show('meal')({ id: receipt.mealId, updatedAt: receipt.updatedAt, title: fields.title, description: fields.description, calories: fields.calories, proteinG: fields.proteinG, carbsG: fields.carbsG, fatG: fields.fatG, mealLabel: fields.mealLabel ?? null, consumedAt: fields.consumedAt ?? receipt.updatedAt, timeKnown: !!fields.consumedAt, sourceType: 'manual', entryKind: 'meal', precision: null }, receipt.destinationDate);
     });
     return () => { unsubscribeQuick?.(); unsubscribePlate?.(); unsubscribeMeal?.(); };
   }, [meals, quick, plate, commit, setResult]);
@@ -115,6 +116,8 @@ export function useMealNotice(meals: MealController | undefined, quick: QuickCon
   };
   /** Hides the notice for good; it never sends anything. */
   const dismiss = (id?: number) => { const row = current.current; if (row && (id === undefined || row.id === id)) commit(null); };
-  return { notice: visible ? { id: visible.id, date: visible.date, meal: visible.meal, message: visible.message } : null,
+  return { /** Confirmed for a day that is not the one shown: it is said, with its date, but its «Deshacer» waits for that day. */
+    elsewhere: entry && !visible ? { id: entry.id, date: entry.date, message: entry.message, source: entry.source } : null,
+    notice: visible ? { id: visible.id, date: visible.date, meal: visible.meal, message: visible.message, source: visible.source } : null,
     undoing, result, removing, removed, undo, undoNotice, dismiss };
 }

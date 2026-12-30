@@ -9,7 +9,7 @@ import { ExerciseSegmented } from '@/training/exercise-segmented';
 import type { DayWriteController, DayWriteState } from './day-write-controller';
 import { metricValue } from './day-details';
 import { findDayMetric, metricEntryCandidate, metricRaw, type MetricEntryAction, type MetricEntryMode } from './metric-entry-model';
-import type { MetricInput } from './day-write-model';
+import type { DayWriteDraft, MetricInput } from './day-write-model';
 import { MetricDuration } from './metric-duration';
 
 function SheetControl({ label, icon, disabled, accent, pending, onPress }: {
@@ -129,17 +129,22 @@ function PreparingMetricForm({ preparation }: { preparation: MetricPreparation }
   </ScrollView>;
 }
 
+/** What the person typed and how («Sumar» or «Reemplazar»), by the draft it was sent as: the sheet leaves with the write (#1038), and a
+ * refusal brings it back as it was. */
+const sent = new WeakMap<DayWriteDraft, { action: MetricEntryAction; raw: MetricInput }>();
+
 function MetricForm({ id, controller, state, input, reserveBody, initial }: { id: string; controller: DayWriteController; state: DayWriteState; input: RefObject<TextInput | null>; reserveBody: boolean; initial?: number }) {
   const draft = state.draft!, data = draft.baseline, metric = findDayMetric(data, id)!;
   const { colors } = useOwnlevelTheme(), insets = useSafeAreaInsets(),dismiss=useAppSheetDismiss();
   const onClose=()=>dismiss();
-  const [action, setAction] = useState<MetricEntryAction>(metric.value === null || initial !== undefined ? 'replace' : 'add');
+  const [back] = useState(() => sent.get(draft));
+  const [action, setAction] = useState<MetricEntryAction>(back?.action ?? (metric.value === null || initial !== undefined ? 'replace' : 'add'));
   const mode = action === 'add' ? 'add' : 'replace';
   const duration = metric.valueType === 'duration';
   const { fontScale } = useWindowDimensions();
   // A typed number starts empty with a grey "0" behind it: typing 500 gives 500, never 0500.
   // Durations keep their wheels at 0 h 0 min when there is something to add to.
-  const [raw, setRaw] = useState<MetricInput>(() => metricRaw(initial ?? (duration && metric.value !== null ? 0 : null), duration));
+  const [raw, setRaw] = useState<MetricInput>(() => back?.raw ?? metricRaw(initial ?? (duration && metric.value !== null ? 0 : null), duration));
   // The duration sheet covers the tab bar, so only the window's home indicator is below it (#400, as #358): inside a
   // tab the screen's own inset also counts the tab bar (83 instead of 34 pt). The app is portrait-only. The keyboard
   // sheet keeps its own inset pairing with the native keyboard motion.
@@ -166,7 +171,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
     setRaw(next);
   };
   // A value that came with the request (a total) goes into the draft as if it had been typed.
-  const prefilled = useRef(false);
+  const prefilled = useRef(!!back);
   useEffect(() => {
     if (initial === undefined || prefilled.current || locked) return;
     prefilled.current = true;
@@ -204,7 +209,7 @@ function MetricForm({ id, controller, state, input, reserveBody, initial }: { id
             <View style={styles.title}><AppText accessibilityRole="header" variant="headline" style={styles.center}>{metric.label}</AppText>
               <AppText muted numeric variant="caption" style={styles.center}>{subtitle}</AppText>
               {metric.systemKey === 'sleep' ? <AppText muted variant="caption" style={styles.center}>{sleepNightCaption(data.date, data.today)}</AppText> : null}</View>
-            <SheetControl label={`Guardar ${metric.label}`} icon="checkmark" disabled={saveDisabled} accent pending={running} onPress={() => void controller.save()} />
+            <SheetControl label={`Guardar ${metric.label}`} icon="checkmark" disabled={saveDisabled} accent pending={running} onPress={() => { sent.set(draft, { action, raw }); void controller.save(true); }} />
           </View>
           {metric.value !== null ? <View pointerEvents={locked ? 'none' : 'auto'} accessibilityElementsHidden={locked} style={styles.mode}>
             <ExerciseSegmented accessibilityLabel="Cómo cargar la métrica" value={mode} options={[{ value: 'add', label: `Sumar a ${relative}` }, { value: 'replace', label: 'Reemplazar' }]} onChange={changeMode} />

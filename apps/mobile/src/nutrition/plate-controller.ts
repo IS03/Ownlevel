@@ -17,6 +17,8 @@ export type PlateApi = {
 };
 export type PlateState = {
   phase: 'loading' | 'idle' | 'pending' | 'uncertain' | 'confirmed' | 'blocked';
+  /** #1038: sent with its sheet already gone. Stays on through a failure, so the capsule can say it, until it is settled or reviewed. */
+  background: boolean;
   open: boolean;
   /** `pick`: the foods and saved meals, to fill the plate; `review`: the plate itself, its total and «Registrar». */
   view: 'pick' | 'review';
@@ -37,7 +39,7 @@ const SAVED_NAME = 'Ya tenés una comida guardada con ese nombre. Cambialo o des
  * and an unknown outcome is only ever re-sent as the same intent, on request.
  */
 export class PlateController {
-  private state: PlateState = { phase: 'loading', open: false, view: 'pick', tab: 'foods', date: null, draft: null, search: '', foods: null, foodsLoading: false,
+  private state: PlateState = { phase: 'loading', background: false, open: false, view: 'pick', tab: 'foods', date: null, draft: null, search: '', foods: null, foodsLoading: false,
     foodsError: false, saved: null, savedLoading: false, savedError: false, preview: null, previewLoading: false, intent: null, message: null, errors: {} };
   private listeners = new Set<() => void>(); private disposed = false; private busy = false; private previewGeneration = 0; private foodsGeneration = 0; private savedGeneration = 0;
   private confirmedListeners = new Set<(meal: NutritionDayMeal, date: string) => void>();
@@ -52,7 +54,7 @@ export class PlateController {
   subscribeConsumed = (f: (draft: PlateDraft) => Promise<void>) => { this.consumedListeners.add(f); return () => { this.consumedListeners.delete(f); }; };
   private update(patch: Partial<PlateState>) { if (!this.disposed) { this.state = { ...this.state, ...patch }; this.listeners.forEach(f => f()); } }
   dispose() { this.disposed = true; this.previewGeneration++; this.foodsGeneration++; this.savedGeneration++; this.listeners.clear(); this.confirmedListeners.clear(); this.consumedListeners.clear(); }
-  private get editable() { return this.state.phase === 'idle' && !this.state.intent && !this.busy; }
+  private get editable() { return this.state.phase === 'idle' && !this.state.intent && !this.busy && !this.state.background; }
 
   async initialize() {
     try {
@@ -83,7 +85,9 @@ export class PlateController {
   }
   /** Closing never loses the plate: it is here the next time «Plato» opens. */
   close() { if (this.busy) return; this.previewGeneration++; this.update({ open: false, previewLoading: false }); }
-  showRecovery() { if (this.state.intent && !this.busy) this.update({ open: true, view: 'review', date: this.state.intent.intent.date, draft: this.state.intent.draft }); }
+  /** Back to the plate a refusal left to fix. */
+  review() { if (this.state.background && !this.busy && this.state.draft) this.update({ background: false, open: true, view: 'review', date: this.state.draft.date }); }
+  showRecovery() { if (this.state.intent && !this.busy) this.update({ background: false, open: true, view: 'review', date: this.state.intent.intent.date, draft: this.state.intent.draft }); }
   /** «Vaciar»: the only way to drop a plate on purpose. */
   clear() { if (!this.editable || !this.state.date) return; this.previewGeneration++; this.update({ draft: plateDraft(this.state.date), view: 'pick', preview: null, previewLoading: false, message: null, errors: {} }); }
   showPicker() { if (this.state.open && !this.state.intent) this.update({ view: 'pick' }); }
@@ -207,14 +211,15 @@ export class PlateController {
       : code === 'QUICK_SOURCE_UNUSABLE' ? 'Así el plato suma 0 kcal y no se puede registrar. Sumá algo con calorías.' : message });
   }
 
-  async save() {
+  /** `background`: the sheet closes once the intent is stored on this device (never before), and the write goes on without it. */
+  async save(background = false) {
     const { draft, preview } = this.state;
     if (this.disposed || !draft || !preview || !this.editable) return;
     const selection = selectionFromPlate(draft).selection;
     if (!selection || !sameQuickSelection(preview.selection, selection)) return;
     const stored: StoredPlateIntent = { version: 1, intent: { ...selection, operation: 'register', idempotencyKey: this.newKey() }, draft };
     this.busy = true; this.previewGeneration++; this.update({ phase: 'pending', message: null });
-    try { await this.repository.write(stored); this.update({ intent: stored }); await this.send(stored); }
+    try { await this.repository.write(stored); this.update({ intent: stored, ...(background ? { background: true, open: false } : {}) }); await this.send(stored); }
     catch { this.update({ phase: 'blocked', message: 'No pudimos conservar el plato antes de enviarlo. Comprobá el almacenamiento.' }); }
     finally { this.busy = false; }
   }
@@ -261,7 +266,7 @@ export class PlateController {
     try { await Promise.all([...this.consumedListeners].map(listener => listener(stored.draft))); }
     catch { this.update({ phase: 'confirmed', message: 'El plato está registrado. No pudimos limpiar el borrador local; comprobalo antes de seguir.' }); return; }
     await this.repository.clear(stored.intent.idempotencyKey);
-    this.update({ phase: 'idle', intent: null, open: false, draft: null, view: 'pick', tab: 'foods', preview: null, message: null, errors: {}, search: '' });
+    this.update({ phase: 'idle', background: false, intent: null, open: false, draft: null, view: 'pick', tab: 'foods', preview: null, message: null, errors: {}, search: '' });
     if (registered) this.confirmedListeners.forEach(f => f(registered!, receipt.date));
   }
 }

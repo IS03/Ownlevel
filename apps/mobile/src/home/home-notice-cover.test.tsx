@@ -1,17 +1,23 @@
 import { act, render } from '@testing-library/react-native';
 import { beforeEach, expect, it, jest } from '@jest/globals';
+import { useContext } from 'react';
 import { Text } from 'react-native';
 
 import { HomeNoticeCover } from './home-notice-cover';
 import { homePreferencesStore, resetHomePreferencesForTests } from './home-preferences-storage';
-import { useMealNoticeText, useMetricNoticeText } from './home-view';
+import { SaveTicketCover } from '@/design-system';
+import { mealDoneTicket, metricDoneTicket } from '@/nutrition/save-tickets';
 
 let mockPath = '/home';
 jest.mock('expo-router', () => ({ usePathname: () => mockPath }));
 jest.mock('@/auth', () => ({ useMobileAuth: () => ({ session: { user: { id: 'u1' } } }) }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 
-function Notices() { return <Text>{`${useMetricNoticeText('Peso: 78,4 kg')} | ${useMealNoticeText('Milanesa · 640 kcal')}`}</Text>; }
+const on = { disabled: false, onUndo: () => undefined, onClose: () => undefined };
+function Notices() {
+  const cover = useContext(SaveTicketCover), date = '2026-10-10';
+  return <Text>{`${cover(metricDoneTicket({ id: 1, date, message: 'Peso: 78,4 kg', undo: null }, on)).detail} | ${cover(mealDoneTicket({ id: 2, date, message: 'Milanesa · 640 kcal' }, on)).detail}`}</Text>;
+}
 const tree = () => <HomeNoticeCover><Notices /></HomeNoticeCover>;
 const PLAIN = 'Peso: 78,4 kg | Milanesa · 640 kcal';
 beforeEach(() => { mockPath = '/home'; });

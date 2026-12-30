@@ -4,23 +4,49 @@ import type { DayWriteIntent, DayWriteResponse } from '@/api/nutrition-day-write
 import { buildDayWriteIntent, canWriteDay, dayWriteDraft, draftDirty, rebaseDayDraft, type DayWriteDraft, type MetricInput } from './day-write-model';
 import { DayWriteRepository, type StoredDayWrite } from './day-write-storage';
 export type DayWriteState = { phase:'loading'|'idle'|'pending'|'uncertain'|'confirmed'|'conflict'|'blocked';
+  /** #1038: sent with its sheet already gone. Stays on through a failure, so the capsule can say it, until it is settled or reviewed. */
+  background:boolean;
   draft:DayWriteDraft|null; intent:StoredDayWrite|null; truth:MobileNutritionDayResponse|null; message:string|null; errors:Record<string,string> };
 export type DayWriteApi = { mutate:(intent:DayWriteIntent)=>Promise<MobileApiRequestResult<DayWriteResponse>>; read:(date:string)=>Promise<MobileApiReadResult<MobileNutritionDayResponse>> };
 export type DayWriteConfirmation = { intent: DayWriteIntent; baseline: MobileNutritionDayResponse; current: MobileNutritionDayResponse };
+/**
+ * Inicio, Nutrición and Métricas share one stored intent per account, each with its own controller. What one of them is still
+ * sending is not «uncertain» for the others: they wait for it to settle, and only then read what was left on this device.
+ */
+type Flight={done:Promise<void>;end:()=>void};
+const flights=new Map<string,Flight>();
+/** The controllers of each account that are alive: one that kept a copy of the intent reads it again when another one settles it. */
+const surfaces=new Map<string,Set<DayWriteController>>();
 export class DayWriteController {
-  private state:DayWriteState={phase:'loading',draft:null,intent:null,truth:null,message:null,errors:{}};
+  private state:DayWriteState={phase:'loading',background:false,draft:null,intent:null,truth:null,message:null,errors:{}};
   private confirmations=new Set<(confirmation:DayWriteConfirmation)=>void>();
   private listeners=new Set<()=>void>(); private busy=false; private disposed=false;
   constructor(private api:DayWriteApi,private repository:DayWriteRepository,private invalidate:()=>void,
-    private newKey=()=>`day:${Date.now()}:${Math.random().toString(36).slice(2)}`) {}
+    private newKey=()=>`day:${Date.now()}:${Math.random().toString(36).slice(2)}`) {
+    const same=surfaces.get(repository.key)??new Set();same.add(this);surfaces.set(repository.key,same);
+  }
   getSnapshot=()=>this.state;
   subscribe=(f:()=>void)=>{this.listeners.add(f);return()=>{this.listeners.delete(f);};};
   private update(patch:Partial<DayWriteState>) { if(!this.disposed) {this.state={...this.state,...patch};this.listeners.forEach(f=>f());} }
   /** Presentation observers run only after the existing receipt, reread and storage cleanup succeed. */
   subscribeConfirmed=(listener:(confirmation:DayWriteConfirmation)=>void)=>{this.confirmations.add(listener);return()=>{this.confirmations.delete(listener);};};
-  dispose(){this.disposed=true;this.listeners.clear();this.confirmations.clear();}
+  /** Gone with its account or screen: its request is aborted, so nobody keeps waiting for it. */
+  dispose(){this.disposed=true;const same=surfaces.get(this.repository.key);same?.delete(this);if(!same?.size)surfaces.delete(this.repository.key);this.listeners.clear();this.confirmations.clear();this.flight?.end();}
+  /** The write another surface of this account has in flight, if any. */
+  private async settled(){while(!this.disposed){const other=flights.get(this.repository.key);if(!other)return;await other.done;}}
+  private flight:Flight|null=null;
+  private async inFlight(run:()=>Promise<void>){
+    let release=()=>{};const done=new Promise<void>(resolve=>{release=resolve;});
+    const flight:Flight={done,end:()=>{if(flights.get(this.repository.key)===flight)flights.delete(this.repository.key);release();}};
+    this.flight=flight;flights.set(this.repository.key,flight);
+    try{await run();}finally{
+      flight.end();if(this.flight===flight)this.flight=null;
+      // The capsule is one for every tab: a copy left behind would keep saying «no sabemos si se guardó» about something settled. Only reads.
+      surfaces.get(this.repository.key)?.forEach(other=>{if(other!==this&&other.state.intent)void other.resync();});
+    }
+  }
   async initialize(){
-    try{const intent=await this.repository.read();this.update({intent,phase:intent ? intent.receipt ? 'confirmed':'uncertain':'idle',
+    try{await this.settled();const intent=await this.repository.read();this.update({intent,phase:intent ? intent.receipt ? 'confirmed':'uncertain':'idle',
       draft:intent?.draft??null,message:intent ? 'Hay un intento guardado. Comprobalo explícitamente antes de enviar otro.':null});}
     catch{this.update({phase:'blocked',message:'No pudimos leer el intento local. Comprobá el almacenamiento.'});}
   }
@@ -31,20 +57,22 @@ export class DayWriteController {
    */
   async resync(){
     if(this.disposed||this.busy)return;
+    await this.settled();
+    if(this.disposed||this.busy)return;
     let stored:StoredDayWrite|null;
     try{stored=await this.repository.read();}catch{this.update({phase:'blocked',message:'No pudimos leer el intento local. Comprobá el almacenamiento.'});return;}
     if(this.disposed||this.busy)return;
     const current=this.state.intent;
     if(stored&&(current?.intent.idempotencyKey!==stored.intent.idempotencyKey||!!current?.receipt!==!!stored.receipt)){
-      this.update({intent:stored,phase:stored.receipt?'confirmed':'uncertain',draft:stored.draft,errors:{},
+      this.update({intent:stored,phase:stored.receipt?'confirmed':'uncertain',background:false,draft:stored.draft,errors:{},
         message:'Hay un intento guardado. Comprobalo explícitamente antes de enviar otro.'});
     }else if(!stored&&current){
       // Resolved on the other surface: release the stale copy; server truth is re-read.
-      this.update({intent:null,phase:'idle',draft:null,truth:null,errors:{},message:null});this.invalidate();
+      this.update({intent:null,phase:'idle',background:false,draft:null,truth:null,errors:{},message:null});this.invalidate();
     }else if(!stored&&this.state.phase==='blocked'){this.update({phase:'idle',message:null});}
   }
   open(kind:DayWriteDraft['kind'],data:MobileNutritionDayResponse){
-    if(this.state.phase!=='idle'||this.state.intent||!canWriteDay(kind,data))return;
+    if(this.state.phase!=='idle'||this.state.intent||this.state.background||!canWriteDay(kind,data))return;
     this.update({draft:dayWriteDraft(kind,data),message:null,errors:{},truth:null});
   }
   changeMetric(id:string,field:keyof MetricInput,value:string){
@@ -58,20 +86,24 @@ export class DayWriteController {
     this.update({draft:{...d,[field]:value},errors:{}});
   }
   dirty(){return !!this.state.draft&&draftDirty(this.state.draft);}
-  close(){if(!this.busy)this.update({draft:null,...(this.state.intent||this.state.phase==='blocked'?{}:{phase:'idle',truth:null,errors:{},message:null})});}
-  showRecovery(){if(this.state.intent&&!this.busy)this.update({draft:this.state.intent.draft});}
-  async save(){
+  close(){if(!this.busy)this.update({background:false,draft:null,...(this.state.intent||this.state.phase==='blocked'?{}:{phase:'idle',truth:null,errors:{},message:null})});}
+  showRecovery(){if(this.state.intent&&!this.busy)this.update({background:false,draft:this.state.intent.draft});}
+  /** Back to the sheet with what was sent, as it was left: a refusal or a conflict to review. */
+  review(){if(this.state.background&&!this.busy&&this.state.draft)this.update({background:false});}
+  /** `background`: the sheet closes once the intent is stored on this device (never before), and the write goes on without it. */
+  async save(background=false){
     const d=this.state.draft;if(this.disposed||!d||this.busy||this.state.intent||this.state.phase!=='idle')return;
     const built=buildDayWriteIntent(d,this.newKey());
     if(!built.intent){this.update({errors:built.errors,message:built.empty?'No hay cambios para guardar.':null});return;}
     const stored:StoredDayWrite={version:1,intent:built.intent,draft:d};
     this.busy=true;this.update({phase:'pending',errors:{},message:null});
     try{
+      await this.settled();if(this.disposed)return;
       // Mutual exclusion across surfaces: adopt another surface's pending intent, never send a second one.
       const pending=await this.repository.read();
       if(pending){this.update({intent:pending,phase:pending.receipt?'confirmed':'uncertain',draft:pending.draft,
         message:'Ya hay otro intento guardado. Comprobalo antes de enviar uno nuevo.'});return;}
-      await this.repository.write(stored);this.update({intent:stored});await this.send(stored);}
+      await this.inFlight(async()=>{await this.repository.write(stored);this.update({intent:stored,...(background?{background:true}:{})});await this.send(stored);});}
     catch{this.update({phase:'blocked',message:'No pudimos completar el almacenamiento del intento. Comprobalo antes de enviar otro.'});}
     finally{this.busy=false;}
   }
@@ -79,7 +111,7 @@ export class DayWriteController {
     if(this.disposed||this.busy)return;
     if(!this.state.intent){await this.initialize();return;}
     const stored=this.state.intent;this.busy=true;this.update({phase:'pending',message:null});
-    try{if(stored.receipt)await this.confirmed(stored);else await this.send(stored);}
+    try{await this.settled();await this.inFlight(()=>stored.receipt?this.confirmed(stored):this.send(stored));}
     catch{this.update({phase:'uncertain',message:'El intento sigue guardado. No pudimos confirmar su resultado.'});}
     finally{this.busy=false;}
   }
@@ -108,7 +140,7 @@ export class DayWriteController {
       this.update({phase:'confirmed',message:'Guardado confirmado. Falta actualizar la fecha; no vuelvas a guardar.'});return;
     }
     await this.repository.clear(stored.intent.idempotencyKey);
-    this.update({phase:'idle',intent:null,draft:null,truth:null,errors:{},message:'Cambios guardados.'});
+    this.update({phase:'idle',background:false,intent:null,draft:null,truth:null,errors:{},message:'Cambios guardados.'});
     if(!this.disposed)this.confirmations.forEach(listener=>{
       // Presentation feedback must never change the outcome of a completed write.
       try{listener({intent:stored.intent,baseline:stored.draft.baseline,current:r.data});}catch{/* Non-critical observer. */}

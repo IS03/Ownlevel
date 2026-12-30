@@ -121,7 +121,7 @@ export function useUnfinishedMeals({ userId, plate, meals, today, listen = nativ
   const { preferences } = useNoticePreferences(userId);
   // Turned off in «Avisos y actividades en vivo»: the meals are still kept, only the activity goes.
   const state = stored && preferences.mealActivity
-    ? mealActivityState(stored, { plate: !!plate?.state.open, manual: !!editor && !editor.mealId }, today, now, preferences.lockDetail) : null;
+    ? mealActivityState(stored, { plate: !!plate?.state.open || !!plate?.state.background, manual: !!editor && !editor.mealId }, today, now, preferences.lockDetail) : null;
   const shown = state?.props.kind, stateKey = JSON.stringify(state);
   useEffect(() => { void sync(JSON.parse(stateKey) as typeof state); }, [stateKey, sync]);
   useEffect(() => () => { void sync(null); }, [sync, userId]);

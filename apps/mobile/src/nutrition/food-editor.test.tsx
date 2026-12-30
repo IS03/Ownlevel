@@ -6,6 +6,7 @@ import { foodQuickOption } from '@/api/nutrition-food';
 import { FoodController, type FoodApi } from './food-controller';
 import { FoodIntentRepository } from './food-storage';
 import { FoodEditor } from './food-editor';
+import { QuickEditor } from './quick-editor';
 import { QuickController, type QuickApi } from './quick-controller';
 import { QuickIntentRepository } from './quick-storage';
 import { quickDate, quickOptions, quickPreview, quickReceipt } from './quick-fixture.test-helper';
@@ -91,6 +92,8 @@ function fixture() {
           c.registration();
         }}
       />
+      {/* As the day does: once the food sheet is gone, its confirmation is the plain one. */}
+      {c.getSnapshot().open ? null : <QuickEditor controller={q} state={q.getSnapshot()} />}
     </OwnlevelThemeProvider>
   );
   const view = render(element());
@@ -181,6 +184,9 @@ describe('Native Food surfaces', () => {
     await act(async () => {
       fireEvent.press(f.view.getByText(/Agregar al día ·/));
     });
+    // #1038: refused with its sheet already gone; «Revisar» brings it back as it was.
+    expect(f.q.getSnapshot()).toMatchObject({ phase: 'conflict', background: true, open: false });
+    await act(async () => { f.q.review(); });
     expect(f.view.getByLabelText('Cantidad de CAFÉ').props.value).toBe('0,375');
     await act(async () => {
       fireEvent.press(f.view.getByText('Revisar la versión actual'));

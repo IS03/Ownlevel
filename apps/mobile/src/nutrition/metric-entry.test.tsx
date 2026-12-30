@@ -7,7 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
-import { AppSheet, AppText, OwnlevelThemeProvider } from '@/design-system';
+import { AppSheet, AppText, NoticeOutlet, OwnlevelThemeProvider } from '@/design-system';
 import type { NutritionStoragePort } from './intent-repository';
 import { DayWriteController, type DayWriteApi } from './day-write-controller';
 import { DayWriteRepository } from './day-write-storage';
@@ -15,7 +15,8 @@ import { DayWriteEditor } from './day-write-editor';
 import { nutritionFixture } from './day-fixture.test-helper';
 import { NutritionDayPanel } from './day-panel';
 import { MetricEntrySheet } from './metric-entry-sheet';
-import { MetricSavedNotice } from './metric-notice';
+import { MetricCapsule } from './save-notice.test-helper';
+import { metricTicket, oneEach } from './save-tickets';
 import { METRIC_NOTICE_MS, METRIC_RESULT_MS, NOTICE_SCREEN_READER_MS, dayWriteInFlight, useMetricEntry } from './use-metric-entry';
 import { confirmedMetricUndo, metricEntryCandidate, metricRaw, quickMetricValue, sameMetricTimestamp } from './metric-entry-model';
 
@@ -74,11 +75,12 @@ function Harness({ f }: { f: ReturnType<typeof setup> }) {
   const entry = useMetricEntry(f.controller, date);
   return <>
     <NutritionDayPanel data={f.data()} onDetail={() => f.controller.open('metrics', f.data())} onMetric={entry.open} />
-    {entry.entry && state.draft ? <MetricEntrySheet id={entry.entry.id} controller={f.controller} state={state} onClose={entry.close} /> : null}
-    {!entry.entry && !(entry.undoing && dayWriteInFlight(state)) ? <DayWriteEditor controller={f.controller} state={state} /> : null}
-    {entry.undoing && dayWriteInFlight(state) ? <MetricSavedNotice notice={{date,message:'Deshaciendo…',undo:null}} disabled pending onUndo={()=>{}} onClose={()=>{}}/>:null}
+    {entry.entry && state.draft && !state.background ? <MetricEntrySheet id={entry.entry.id} controller={f.controller} state={state} onClose={entry.close} /> : null}
+    {!entry.entry && !state.background && !(entry.undoing && dayWriteInFlight(state)) ? <DayWriteEditor controller={f.controller} state={state} /> : null}
+    {entry.undoing && dayWriteInFlight(state) ? <MetricCapsule notice={{date,message:'Deshaciendo…',undo:null}} disabled pending onUndo={()=>{}} onClose={()=>{}}/>:null}
+    <NoticeOutlet tickets={oneEach([metricTicket(f.controller, state)])} />
     {state.message && !state.draft && !entry.feedbackHandled ? <AppText>{state.message}</AppText> : null}
-    {entry.notice ? <MetricSavedNotice key={entry.notice.id} notice={entry.notice} disabled={state.phase !== 'idle'} onUndo={() => entry.undoNotice(entry.notice?.id)} onClose={() => entry.dismissNotice(entry.notice?.id)} /> : null}
+    {entry.notice ? <MetricCapsule key={entry.notice.id} notice={entry.notice} disabled={state.phase !== 'idle'} onUndo={() => entry.undoNotice(entry.notice?.id)} onClose={() => entry.dismissNotice(entry.notice?.id)} /> : null}
   </>;
 }
 async function open(f = setup(), screenBottom = 34) {
@@ -188,7 +190,7 @@ it('keeps undo readback pending until a real failure, then recovers its receipt 
   await act(async()=>{release(failure);});
   expect(view.queryByText('Deshaciendo…')).toBeNull();expect(view.getByText('Actualizar fecha confirmada')).toBeTruthy();
   await act(async()=>{fireEvent.press(view.getByText('Actualizar fecha confirmada'));});
-  expect(f.mutate).toHaveBeenCalledTimes(2);expect(view.getByText('Agua: 0,5 L · deshecho')).toBeTruthy();
+  expect(f.mutate).toHaveBeenCalledTimes(2);expect(view.getByLabelText('Deshecho. Agua: 0,5 L')).toBeTruthy();
 });
 it('opts the shared Home/Nutrition metric sheet into closing its keyboard at the start of the exit', async () => {
   const { view } = await open();
@@ -297,8 +299,8 @@ describe('individual metric sheet and existing writer', () => {
     const second = f.mutate.mock.calls[1][0];
     expect(second).toMatchObject({ changes: [{ value: 0.5, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
     expect(second.idempotencyKey).not.toBe(first.idempotencyKey); expect(f.data().activity).toMatchObject({ data: { metrics: [{ value: 0.5 }, { value: 100 }] } });
-    expect(view.getByText('Agua: 0,5 L · deshecho')).toBeTruthy(); expect(view.queryByText('Deshacer')).toBeNull();
-    fireEvent(view.getByLabelText('Agua: 0,5 L · deshecho'), 'accessibilityAction', {nativeEvent:{actionName:'dismiss'}});
+    expect(view.getByLabelText('Deshecho. Agua: 0,5 L')).toBeTruthy(); expect(view.queryByText('Deshacer')).toBeNull();
+    fireEvent(view.getByLabelText('Deshecho. Agua: 0,5 L'), 'accessibilityAction', {nativeEvent:{actionName:'dismiss'}});
     expect(view.queryByText('Cambios guardados.')).toBeNull();
   });
   it('starts missing values in replace, omits add/target, and can save zero then undo to null', async () => {
@@ -310,7 +312,7 @@ describe('individual metric sheet and existing writer', () => {
     await view.findByText('Agua: 0 L');
     await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
     expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: null }] });
-    expect(await view.findByText('Agua: Sin dato · deshecho')).toBeTruthy();
+    expect(await view.findByLabelText('Deshecho. Agua: Sin dato')).toBeTruthy();
   });
   it.each([null, 0, 0.5])('does not offer removal in the initial entry mode for %s', async value => {
     const { f, view } = await open(setup(value));
@@ -435,13 +437,14 @@ describe('individual metric sheet and existing writer', () => {
     const { view } = await open(f);
     fireEvent.changeText(view.getByLabelText('Minutos'), '0');
     await save(view, 'Sueño');
-    expect(view.getByLabelText('Guardar Sueño').props.accessibilityState).toMatchObject({ disabled: true, busy: true });
+    // #1038: the sheet leaves with the write; the capsule says it is still being saved.
+    expect(view.queryByLabelText('Guardar Sueño')).toBeNull(); expect(view.getByText('Guardando sueño…')).toBeTruthy();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
     await act(async () => { answer(failure); });
-    expect(await view.findByText('Comprobar cambio')).toBeTruthy();
+    expect(await view.findByText('No sabemos si se guardó')).toBeTruthy();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
     expect(recordedMetric(f).value).toBeNull();
-    await act(async () => { fireEvent.press(view.getByText('Comprobar cambio')); });
+    await act(async () => { fireEvent.press(view.getByText('Comprobar')); });
     expect(await view.findByText('Sueño: 0 h 0 min')).toBeTruthy();
     expect(f.mutate.mock.calls[1][0]).toEqual(f.mutate.mock.calls[0][0]);
   });
@@ -455,7 +458,7 @@ describe('individual metric sheet and existing writer', () => {
     await view.findByText('Pasos: 10 pasos');
     await act(async () => { fireEvent.press(view.getByLabelText('Deshacer cambio de métrica')); });
     expect(f.mutate.mock.calls[1][0]).toMatchObject({ changes: [{ value: 0, expectedUpdatedAt: `${date}T13:00:00.000001Z` }] });
-    expect(await view.findByText('Pasos: 0 pasos · deshecho')).toBeTruthy();
+    expect(await view.findByLabelText('Deshecho. Pasos: 0 pasos')).toBeTruthy();
   });
   it('keeps an ambiguous zero write locked and explicitly recovers the same key and payload', async () => {
     const f = setup(); f.mutate.mockResolvedValueOnce(failure);
@@ -463,23 +466,25 @@ describe('individual metric sheet and existing writer', () => {
     fireEvent.press(view.getByText('Reemplazar'));
     fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0');
     await save(view);
-    expect(await view.findByText('Comprobar cambio')).toBeTruthy();
-    expect(view.getByLabelText('Guardar Agua').props.accessibilityState.disabled).toBe(true);
+    expect(await view.findByText('No sabemos si se guardó')).toBeTruthy(); expect(view.queryByLabelText('Guardar Agua')).toBeNull();
+    // Another metric waits: one stored intent, never two.
+    await act(async () => { fireEvent.press(view.getByTestId(`nutrition-metric-${metricId}`)); }); expect(view.queryByLabelText('Guardar Agua')).toBeNull();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull();
-    await act(async () => { fireEvent.press(view.getByText('Comprobar cambio')); });
+    await act(async () => { fireEvent.press(view.getByText('Comprobar')); });
     expect(f.mutate.mock.calls[0][0]).toMatchObject({ changes: [{ value: 0 }] });
     expect(f.mutate.mock.calls[1][0]).toEqual(f.mutate.mock.calls[0][0]); await view.findByTestId('nutrition-metric-notice');
   });
   it('confirmed saves with failed rereads offer read recovery, never another write or early undo', async () => {
     const f = setup(); f.read.mockResolvedValueOnce(failure);
     const { view } = await open(f); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0,25'); await save(view);
-    expect(await view.findByText('Actualizar el día')).toBeTruthy(); expect(view.queryByText('Deshacer')).toBeNull();
-    await act(async () => { fireEvent.press(view.getByText('Actualizar el día')); });
+    expect(await view.findByText('Guardado. Falta actualizar el día')).toBeTruthy(); expect(view.queryByText('Deshacer')).toBeNull();
+    await act(async () => { fireEvent.press(view.getByText('Actualizar')); });
     expect(f.mutate).toHaveBeenCalledTimes(1); await view.findByText('Deshacer');
   });
   it('recomputes addition only after explicit conflict review and requires another save', async () => {
     const f = setup(); f.mutate.mockImplementationOnce(async () => { f.apply(2); return conflict; });
     const { view } = await open(f); fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0,25'); await save(view);
+    expect(await view.findByText('Cambió en otro lado. No se guardó')).toBeTruthy(); expect(view.getByText(/^Agua: /)).toBeTruthy(); await act(async () => { fireEvent.press(view.getByText('Revisar')); });
     expect(await view.findByText('Ahora: 2 L')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByText('Revisar lo que escribí')); });
     expect(f.mutate).toHaveBeenCalledTimes(1); expect(view.getByText('Quedaría en 2,25 L')).toBeTruthy();
@@ -492,6 +497,7 @@ describe('individual metric sheet and existing writer', () => {
     if (value === null) fireEvent.press(view.getByRole('button', { name: /^Quitar el valor/ }));
     else fireEvent.changeText(view.getByLabelText('Valor de Agua'), '0');
     await save(view);
+    expect(await view.findByText('Cambió en otro lado. No se guardó')).toBeTruthy(); await act(async () => { fireEvent.press(view.getByText('Revisar')); });
     expect(await view.findByText('Ahora: 2 L')).toBeTruthy();
     await act(async () => { fireEvent.press(view.getByText('Revisar lo que escribí')); });
     expect(f.mutate).toHaveBeenCalledTimes(1);
@@ -552,12 +558,12 @@ describe('#635 swipe dismissal of the metric notice', () => {
     function Host() {
       const current = useMetricEntry(f.controller, date);
       useEffect(() => { entry = current; });
-      return current.notice ? <MetricSavedNotice key={current.notice.id} notice={current.notice} disabled={false} onUndo={() => current.undoNotice(current.notice?.id)} onClose={() => current.dismissNotice(current.notice?.id)} /> : null;
+      return current.notice ? <MetricCapsule key={current.notice.id} notice={current.notice} disabled={false} onUndo={() => current.undoNotice(current.notice?.id)} onClose={() => current.dismissNotice(current.notice?.id)} /> : null;
     }
     const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 34, left: 0, right: 0 } }}><OwnlevelThemeProvider initialMode="light"><Host /></OwnlevelThemeProvider></SafeAreaProvider>);
     await act(async () => { await entry.quick(f.data(), recordedMetric(f), 0.25); });
     await act(async () => { await entry.quick(f.data(), recordedMetric(f, 1), 2); });
-    expect(view.getByLabelText('Otra métrica: 102')).toBeTruthy(); expect(view.queryByLabelText(/^Agua: /)).toBeNull(); expect(view.queryByText(/anterior/i)).toBeNull();
+    expect(view.getByLabelText('Registrado. Otra métrica: 102')).toBeTruthy(); expect(view.queryByLabelText(/^Registrado\. Agua: /)).toBeNull(); expect(view.queryByText(/anterior/i)).toBeNull();
     expect(view.getByRole('button', { name: 'Deshacer cambio de métrica' })).toBeTruthy(); expect(f.mutate).toHaveBeenCalledTimes(2);
     swipeDown();
     expect(view.queryByTestId('nutrition-metric-notice')).toBeNull(); expect(f.mutate).toHaveBeenCalledTimes(2); expect(recordedMetric(f, 1).value).toBe(102);
