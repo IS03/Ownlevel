@@ -30,7 +30,7 @@ export function SheetHeader({ title, subtitle, left, right }: { title: string; s
  * Full-height sheet for the loading flows. Swiping down closes it natively when nothing would be lost (`dismissable`);
  * with unsaved changes iOS resists and the close confirmation asks. A swipe from the left edge goes back (or closes).
  */
-export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClosed, visible = true, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, compactReviewFooter = false, testID }: PropsWithChildren<{
+export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClosed, visible = true, back, right, running, embedded, dismissable = false, list, listHidden = false, reviewFooter, compactReviewFooter = false, overlay, testID }: PropsWithChildren<{
   title: string; subtitle?: string; onClose: () => void; back?: boolean; right?: ReactNode; running?: boolean; embedded?: boolean;
   /** Keep native sheet content alive until its dismiss animation completes. */
   visible?: boolean; onClosed?: () => void;
@@ -42,6 +42,8 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
   list?: ReactNode; listHidden?: boolean; reviewFooter?: ReactNode;
   /** Bring the floating review control slightly closer to the bottom, without changing other meal editors. */
   compactReviewFooter?: boolean;
+  /** Drawn instead of the sheet's content, inside the same native sheet. `null` keeps the content; absent, no wrapper. */
+  overlay?: ReactNode;
   /** Nothing to lose: a swipe down dismisses at once (no resistance bounce). */
   dismissable?: boolean;
   /** What a swipe down (or Android back) does when it differs from the header button (which may go back). */
@@ -79,9 +81,14 @@ export function MealSheet({ title, subtitle, children, onClose, onDismiss, onClo
     </KeyboardAvoidingView>
   </Animated.View></GestureDetector></GestureHandlerRootView>;
   useEffect(() => { if (!visible && Platform.OS !== 'ios') onClosed?.(); }, [onClosed, visible]);
-  return embedded ? body : <Modal visible={visible} animationType={reduced ? 'fade' : 'slide'} presentationStyle="pageSheet" onRequestClose={onDismiss ?? onClose}
+  // The sheet's own content stays mounted (and hidden) under an `overlay`, so its list, search and scroll survive it.
+  const content = overlay === undefined ? body : <>
+    <View style={[styles.fill, !!overlay && styles.hidden]} accessibilityElementsHidden={!!overlay} importantForAccessibility={overlay ? 'no-hide-descendants' : 'auto'}>{body}</View>
+    {overlay}
+  </>;
+  return embedded ? content : <Modal visible={visible} animationType={reduced ? 'fade' : 'slide'} presentationStyle="pageSheet" onRequestClose={onDismiss ?? onClose}
     onDismiss={onClosed}
-    allowSwipeDismissal={dismissable && !running}>{body}</Modal>;
+    allowSwipeDismissal={dismissable && !running}>{content}</Modal>;
 }
 function MealReview({ footer, compact, children }: PropsWithChildren<{ footer: ReactNode; compact: boolean }>) {
   const { bottom } = useSafeAreaInsets();
