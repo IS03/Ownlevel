@@ -36,13 +36,13 @@ const lastEaten = (date: string | null) => !date ? null : date === shiftNutritio
 
 const ResultRow = memo(function ResultRow({ item, inset, typed, onOpen }: { item: Item; inset: number; /** The list mixes types: each row says its own. */ typed: boolean; onOpen: (option: QuickOption) => void }) {
   const { colors } = useOwnlevelTheme();
-  const { option, type, usable } = item, food = type === 'Alimento', recent = item.row.startsWith('recent:');
+  const { option, type, usable, note } = item, food = type === 'Alimento', recent = item.row.startsWith('recent:');
   const parts = !food && option.items.length ? ` · ${option.items.length} ${option.items.length === 1 ? 'ingrediente' : 'ingredientes'}` : '';
   return <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" disabled={!usable} accessibilityState={{ disabled: !usable }} testID={`add-result-${item.row}`}
-    accessibilityLabel={`${option.name}, ${type}, ${usable ? `${shown(option.calories)} kilocalorías` : 'sin calorías'}`} onPress={() => onOpen(option)}
+    accessibilityLabel={`${option.name}, ${note ? `${note}, ` : ''}${type}, ${usable ? `${shown(option.calories)} kilocalorías` : 'sin calorías'}`} onPress={() => onOpen(option)}
     style={[shared.row, styles.result, { borderColor: colors.border, paddingRight: inset }]}>
     <FoodRowContent name={option.name} quantity={food && usable ? portion(option.items[0]?.quantity, option.items[0]?.unit) : null} calories={option.calories}
-      detail={usable ? `${macros(option)}${parts}` : 'Completá calorías para poder agregarlo.'} caption={recent ? lastEaten(option.lastUsedDate) : typed ? type : null} />
+      detail={usable ? `${note ? `${note} · ` : ''}${macros(option)}${parts}` : 'Completá calorías para poder agregarlo.'} caption={recent ? lastEaten(option.lastUsedDate) : typed ? type : null} />
   </PressFeedback>;
 });
 

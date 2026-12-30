@@ -15,6 +15,8 @@ export type AddResult = {
   usable: boolean;
   /** Without accents or case: the name, and everything its own list searches by. */
   name: string; text: string;
+  /** The description of a recent meal, only when something else here has its name: what tells them apart. */
+  note: string | null;
 };
 export type AddSection = { key: string; data: AddResult[] };
 /** The three lists as read; null when one was not read. */
@@ -23,14 +25,18 @@ export type AddLists = { saved: readonly QuickOption[] | null; foods: readonly P
 const result = (key: string, type: AddType, option: QuickOption, usable = true): AddResult => {
   const name = searchable(option.name.trim());
   // A saved meal also matches by description; the others, by name.
-  return { key, type, option, usable, name, text: type === 'Comida' || type === 'Receta' ? searchable(`${option.name} ${option.description ?? ''}`) : name };
+  return { key, type, option, usable, name, note: null, text: type === 'Comida' || type === 'Receta' ? searchable(`${option.name} ${option.description ?? ''}`) : name };
 };
-/** Same name and same values: for the person it is the same thing. */
-const identity = (option: QuickOption) => [searchable(option.name.trim()), option.calories, option.proteinG, option.carbsG, option.fatG].join('|');
+/**
+ * What registering a whole meal writes: its name, description and values. Two options that share it are interchangeable.
+ * An option with a composition (a recipe) or a portion (a food) is chosen by amount: it is never the same as a whole meal.
+ */
+const wholeMeal = (option: QuickOption) => JSON.stringify([searchable(option.name.trim()), searchable(option.description?.trim() ?? ''), option.calories, option.proteinG, option.carbsG, option.fatG]);
 
 /**
  * Everything «Agregar» can offer, each thing once. `library`: saved meals, recipes and active foods, A–Z. `recents`: meals
- * registered by hand, the latest first, without the ones already in the library under the same name and values.
+ * registered by hand, the latest first. One is left out only when a saved whole meal registers exactly the same; the server
+ * already groups repeated ones, so two recents are two meals.
  */
 export function addSources({ saved, foods, recents }: AddLists): { library: AddResult[]; recents: AddResult[] } {
   const byOption = new Map<QuickOption, AddResult>(), ids = new Set<string>();
@@ -38,12 +44,18 @@ export function addSources({ saved, foods, recents }: AddLists): { library: AddR
   for (const option of saved ?? []) add(result(`saved:${option.source.id}`, option.templateType === 'composite' ? 'Receta' : 'Comida', option));
   for (const food of foods ?? []) if (food.isActive) add(result(`food:${food.id}`, 'Alimento', foodQuickOption(food), food.calories !== null && food.calories > 0));
   const library = sortAZ([...byOption.keys()]).map(option => byOption.get(option)!);
-  const known = new Set(library.map(entry => identity(entry.option)));
+  const known = new Set(library.filter(entry => entry.type === 'Comida' && entry.option.items.length === 0).map(entry => wholeMeal(entry.option)));
   const latest = [...recents ?? []].sort((a, b) => (b.lastUsedDate ?? '').localeCompare(a.lastUsedDate ?? '')).filter(option => {
-    const id = identity(option);
-    return known.has(id) ? false : !!known.add(id);
+    if (ids.has(option.source.id) || known.has(wholeMeal(option))) return false;
+    ids.add(option.source.id);
+    return true;
   });
-  return { library, recents: latest.map(option => result(`suggestion:${option.source.id}`, 'Reciente', option)) };
+  const recent = latest.map(option => result(`suggestion:${option.source.id}`, 'Reciente', option)), names = new Map<string, number>();
+  for (const { name } of [...library, ...recent]) names.set(name, (names.get(name) ?? 0) + 1);
+  return { library, recents: recent.map(entry => {
+    const description = entry.option.description?.trim();
+    return description && searchable(description) !== entry.name && names.get(entry.name)! > 1 ? { ...entry, note: description } : entry;
+  }) };
 }
 type Sources = ReturnType<typeof addSources>;
 

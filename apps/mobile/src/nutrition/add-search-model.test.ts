@@ -44,10 +44,30 @@ describe('«Agregar»: one search over everything that can be added (#949, #1016
 });
 
 describe('«Agregar» with nothing typed (#1016)', () => {
-  it('recent meals go latest first, without what is already saved under the same name and values', () => {
+  it('recent meals go latest first, without what is already saved exactly the same', () => {
     const recents = [recent(1, 'Empanadas', '2026-09-20'), recent(2, 'PÁSTA', '2026-10-02'), recent(3, 'Asado', '2026-10-01'), recent(4, 'Pasta', '2026-10-02', { calories: 450 })];
     // «PÁSTA» is the saved «Pasta» again; the one with other calories is another meal and stays.
     expect(names(addSources({ saved: [meal(1, 'Pasta')], foods: null, recents }).recents)).toEqual(['Pasta', 'Asado', 'Empanadas']);
+  });
+  it('a recent meal is hidden only by a saved whole meal that registers exactly the same', () => {
+    const same = recent(1, 'Pasta', '2026-10-02'), shown = (lists: Partial<AddLists>) => addSources({ saved: null, foods: null, recents: [same], ...lists }).recents.length;
+    expect(shown({ saved: [meal(1, ' pásta ')] })).toBe(0);
+    // Origin and composition: a recipe is registered by its ingredients.
+    expect(shown({ saved: [recipe(1, 'Pasta')] })).toBe(1);
+    // Portion: a food carries its values for an amount.
+    expect(shown({ foods: [food(1, 'Pasta', { calories: 300, proteinG: null, carbsG: 20, fatG: 0 })] })).toBe(1);
+    // Another description is another meal, and so is a value that is missing instead of zero.
+    expect(shown({ saved: [meal(1, 'Pasta', 'con tuco')] })).toBe(1);
+    expect(shown({ saved: [{ ...meal(1, 'Pasta'), proteinG: 0 }] })).toBe(1);
+    // An archived or unread library hides nothing.
+    expect(shown({})).toBe(1);
+  });
+  it('two recent meals told apart by the server both stay; the same one twice does not', () => {
+    const a = recent(1, 'Pasta', '2026-10-02', { description: 'con tuco' }), b = recent(2, 'Pasta', '2026-10-01', { description: 'con crema' }), c = recent(3, 'Pasta', '2026-09-30', { description: 'con crema' });
+    const { recents } = addSources({ saved: null, foods: null, recents: [a, b, c, a, recent(4, 'Asado', '2026-09-29', { description: 'con ensalada' })] });
+    expect(recents.map(r => r.option.source.id)).toEqual([id(3, 1), id(3, 2), id(3, 3), id(3, 4)]);
+    // Same name: the description tells them apart. A name of its own does not need it.
+    expect(recents.map(r => r.note)).toEqual(['con tuco', 'con crema', 'con crema', null]);
   });
   it('groups the library by letter, in the alphabet of the index, and keeps the pinned order', () => {
     const sources = addSources({ saved: [meal(1, 'Ñoquis'), meal(2, 'Nueces'), recipe(1, 'Ómelette'), meal(3, '3 huevos')], foods: [food(1, 'Naranja')], recents: null });
