@@ -2,7 +2,7 @@
 
 Frente 05 · [#1013](https://github.com/IS03/Ownlevel/issues/1013) · 30/12/2026 · solo Mobile iOS.
 
-**Estado: ronda 1 entregada (30/12/2026); espera que el PO elija finalistas.** Resultado en [§7](#7-ronda-1-resultado). Este documento no cambia código, tokens ni temas, y no elige paleta. Los valores de §6 y §7 son provisionales, no tokens.
+**Estado: ronda 2 entregada (30/12/2026); espera la decisión final de Dirección y del PO entre grafito cálido y azul nocturno.** Resultado en [§8](#8-ronda-2-resultado), tokens propuestos en [§9](#9-tokens-propuestos). Este documento no cambia código, tokens ni temas. Los valores de §6 a §9 son propuestas, no tokens vigentes.
 
 ## 1. Conclusiones
 
@@ -162,47 +162,148 @@ Sobre los píxeles de las 20 capturas, salvo las filas de error y separación po
 
 **Recomendación técnica, no decisión:** pasar a la ronda 2 grafito cálido, por continuidad, y azul nocturno, por contraste.
 
-### Pendiente para la ronda 2, solo finalistas
+## 8. Ronda 2: resultado
 
-1. Modo claro, texto grande, Reducir transparencia, estados vacíos y de error, gráficos de varias series, hojas y sesión activa.
-2. Error sobre su fondo suave: no llega a 4,5:1 en ninguna versión, tampoco en la actual.
-3. Dos indicadores tenues que ya existen hoy: la barra de día parcial (2,4:1 contra el fondo) y el anillo de un día sin datos. La paleta no los corrige.
-4. Verlas en el iPhone: el simulador no reproduce un panel OLED ni el brillo real. Requiere una build autorizada aparte.
+Grafito cálido y azul nocturno, en claro y oscuro, contra el diseño actual. Once pantallas reales con datos sintéticos: Inicio, Entrenar, Nutrición, Progreso, rutina en curso, formulario, hoja modal, Configuración, Apariencia, gráficos y Eliminar cuenta. Son 11 láminas y 74 capturas a 1206 × 2622, más pruebas de error, desplazamiento y accesibilidad. Quedan en `.local/frente05/entrega-r2/`, fuera de git. Todo corrió en el arnés local.
 
-**Criterios de aceptación:** texto ≥ 4,5:1 sobre todas las capas; gráficos ≥ 3:1; tarjeta distinguible sin borde fuerte; 0, sin dato y no disponible distintos; ningún color sugiere «bien» o «mal»; degradado fijo, sin animación ni desenfoque extra.
+### Qué se refinó
 
-## 8. Separar modo y paleta
+- **Claro propio, no invertido.** Hoy las tarjetas son más oscuras que el fondo. En las propuestas son más claras, como una hoja apoyada sobre papel (grafito) o sobre bruma fría (azul).
+- **Capas.** Aumenta la separación entre fondo, tarjeta y elevado en ambos modos, sin bordes nuevos.
+- **Resplandor.** Usa la geometría amplia de la ronda 1. En claro cambia el matiz más que la luminosidad, porque uno más oscuro se veía sucio. El azul claro se desaturó después de la primera prueba.
+- **Acento de texto en claro.** Pasa de #705F36 a #66552E. El champagne #C9B68A no cambia.
+- **Error.** Texto más contrastado y tinte más liviano.
+- **Día parcial.** La barra suave sube de 40 % de opacidad a 55 % en oscuro y 70 % en claro. Está en dos componentes: `chart-marks.tsx` y `panorama-atlas.tsx`.
+- **Día sin datos.** El anillo punteado usa un gris legible y puntos más grandes, para que se vea a tamaño chico (`day-rings.tsx`).
+
+Los dos últimos no se resuelven con paleta: necesitan un cambio chico en esos tres componentes al implementar.
+
+### Contraste medido sobre las capturas
+
+| | Actual claro | Grafito claro | Azul claro | Actual oscuro | Grafito oscuro | Azul oscuro |
+| --- | --- | --- | --- | --- | --- | --- |
+| Texto más débil de 19 medidos | 4,63 | 5,10 | 5,17 | 4,66 | 4,83 | 4,94 |
+| «+ Comida» sobre vidrio | 4,73 | 5,51 | 5,50 | 4,93 | 4,83 | 5,01 |
+| Texto gris en tarjeta | 6,49 | 7,30 | 7,26 | 5,68 | 6,26 | 6,23 |
+| Error sobre su tinte | no medido | 5,59 | 5,58 | no medido | 7,16 | 6,92 |
+| Error sobre su tinte, peor caso (valores) | **3,6** | 4,5 | 4,6 | **4,0** | 5,0 | 4,8 |
+| Fondo → tarjeta Entrenamiento | 1,03 | 1,11 | 1,11 | 1,26 | 1,32 | 1,36 |
+| Tarjeta → día en cero | 1,10 | 1,26 | 1,26 | 1,04 | 1,16 | 1,18 |
+| Día en cero → una sesión | 1,90 | 2,45 | 2,48 | 2,96 | 3,47 | 3,46 |
+| Barra parcial → fondo | **1,76** | 3,03 | 3,04 | **2,38** | 3,45 | 3,47 |
+| Barra parcial → barra completa | 3,13 | 1,89 | 1,91 | 4,19 | 2,71 | 2,74 |
+| Anillo sin datos → fondo | **1,26** | 3,38 | 3,34 | **1,34** | 3,87 | 3,89 |
+
+La barra parcial se ve mejor contra el fondo, pero se acerca a la completa. Sigue distinguiéndose, y la leyenda la explica.
+
+### Accesibilidad
+
+| Prueba | Resultado |
+| --- | --- |
+| Texto grande (accesibilidad L) | Contraste y jerarquía se mantienen. Dos problemas de estructura, ajenos a la paleta: la fecha de Inicio se corta («dicie…») y «Ejercicios» se parte en dos líneas en la rutina en curso |
+| Reducir transparencia | Textos legibles en las cuatro versiones. En oscuro, los botones redondos de Nutrición casi se pierden contra el resplandor: necesitan un tono propio o un borde fino |
+| Reducir movimiento | La paleta y el fondo no agregan animación. Se capturó con el ajuste activo; las transiciones no se evaluaron |
+| Cero, sin datos y no disponible | Siguen distintos: «0 páginas», «—» y anillo punteado, y «No disponible ahora» |
+| Colores de rutina | No cambian. En claro, arena y amarillo no llegan a 3:1, tampoco hoy; las propuestas no lo corrigen. El nombre de la rutina siempre acompaña al punto |
+
+El tinte suave del acento en claro baja a 4,3–4,4:1 si se apoya sobre «elevado» (hoy 3,9). No apareció en las pantallas revisadas; hay que evitar esa combinación.
+
+### Rendimiento
+
+Sin medición: requiere una build Release en el iPhone.
+
+- El fondo pasa de una a dos capas de degradado del sistema (`CAGradientLayer`) por pantalla, que se rehacen solo si cambian el tamaño o el color. No hay imágenes, desenfoques ni animaciones nuevas.
+- Las capas quedan fijas detrás del contenido y no se recalculan al desplazar.
+- El vidrio y los desenfoques ya existían; ahora toman un fondo más grande. Es el punto a medir.
+- En oscuro el degradado cambia de tono en franjas de hasta 13 pt. No se notan en las capturas; hay que mirarlo en el panel OLED con brillo bajo.
+
+### Lectura
+
+| | Grafito cálido | Azul nocturno |
+| --- | --- | --- |
+| Fortalezas | Continúa la marca. El champagne se integra y nada compite con los datos | Más personalidad y profundidad. El champagne se destaca por contraste de temperatura. El claro se ve limpio |
+| Debilidades | En oscuro cambia poco; en claro todo es beige y el acento resalta menos | Se aparta de «grafito + champagne»: hay que reescribir esa parte de IDENTIDAD.md |
+| Riesgos | Que se siga sintiendo negro en oscuro y apagado en claro | Parecerse a otras apps azules. En oscuro, los tonos medios del calendario se agrisan |
+
+**Recomendación técnica, no decisión: azul nocturno.** Responde mejor al problema de origen, el fondo plano, con accesibilidad equivalente. Grafito cálido es la opción segura si pesa más la continuidad, y la candidata natural a segunda paleta.
+
+## 9. Tokens propuestos
+
+Sin mención, un token conserva el valor vigente: champagne, acción, hero, colores de rutina, tipografía, radios y espacios.
+
+| Token | Grafito claro | Grafito oscuro | Azul claro | Azul oscuro |
+| --- | --- | --- | --- | --- |
+| `bg` | #E9E5DE | #100E0D | #E3E8EF | #090D15 |
+| `surface` | #F8F6F2 | #221F1D | #F6F8FB | #17202D |
+| `elevated` | #D3CDC2 | #322E2A | #C9D2DF | #253041 |
+| `border` | #CDC6B9 | sin cambio | #C2CCD9 | sin cambio |
+| `text` | #1B1917 | sin cambio | #141A24 | sin cambio |
+| `textMuted` | #57524B | #B6B0A7 | #4C5563 | #A9B2C2 |
+| `accent` | #66552E | #C9B68A | #66552E | #C9B68A |
+| `accentSoft` (champagne) | 28 % | 11 % | 28 % | 11 % |
+| `error` | #93291F | #F4A298 | #932A22 | #F2978E |
+| `errorSoft` (color de error) | 9 % | 12 % | 9 % | 12 % |
+| `field` | #FBF9F5 | #322E2A | #F9FBFD | #253041 |
+| `fieldBorder` | #CFC9BD | sin cambio | #C6CFDB | sin cambio |
+| `chart[0]` | #66552E | sin cambio | #66552E | sin cambio |
+| `intensity` 0 | #DEDAD2 | #221F1D | #D6DDE7 | #17202D |
+| `intensity` 1 | #C0B18A | #595143 | #BDB28E | #505354 |
+| `intensity` 2 | #9C895E | #7E725A | #9A8A62 | #777366 |
+| `intensity` 3 | #7F6C40 | #A39472 | #7E6D42 | #A09478 |
+| `intensity` 4 | #66552E | #C9B68A | #66552E | #C9B68A |
+
+Tokens de fondo, hoy en `atmosphere.ts` y sin lugar en la marca (rgb):
+
+| Token | Grafito claro | Grafito oscuro | Azul claro | Azul oscuro |
+| --- | --- | --- | --- | --- |
+| `glow` (arriba a la derecha) | 240,227,200 | 56,50,43 | 211,222,238 | 34,50,72 |
+| `glowLow` (abajo a la izquierda, nuevo) | 236,225,204 | 38,34,30 | 216,225,238 | 21,31,46 |
+| `band` | 238,226,202 | 34,31,28 | 213,223,238 | 21,29,41 |
+| `bandTextMuted` | #57524B | `textMuted` | #4C5563 | `textMuted` |
+| `accentStrong` | #574825 | `accent` | #574825 | `accent` |
+| `fieldLight.sheen` | 255,253,249 | 60,55,50 | 253,254,255 | 46,59,79 |
+| `fieldLight.base` | 251,249,245 | 50,46,42 | 249,251,253 | 37,48,65 |
+| `fieldLight.deep` | 243,239,231 | 43,39,36 | 238,242,248 | 32,42,57 |
+
+- **Geometría:** elipse de 560 × 620 pt en 100 % / −6 % (opacidad 90, 40, 15 y 0 % en 0, 34, 68 y 100 %) y otra de 480 × 520 pt en −8 % / 104 % (90, 40 y 0 % en 0, 50 y 100 %).
+- **Roles nuevos:** `partial`, opacidad de la marca parcial (70 % claro, 55 % oscuro), y `noData`, `textMuted` al 72 % en claro y 60 % en oscuro.
+
+## 10. Varias paletas desde Ajustes › Apariencia
+
+Propuesta para después de aprobar la identidad base. No está implementada ni autorizada.
 
 Hoy Ajustes › App ofrece Sistema, Claro y Oscuro con una vista previa. La preferencia se guarda en el teléfono (`ownlevel.theme.v1`), no en la cuenta.
 
-Diseño propuesto, para más adelante:
+1. **Dos preferencias independientes.** El modo queda como está. La paleta usa otra clave, `ownlevel.palette.v1`; un valor ausente o desconocido vuelve a la paleta base.
+2. **Un registro cerrado de paletas.** Cada una define claro y oscuro con todos los roles de §9: color, fondo, gráficos e intensidad. El tipo obliga a completarlos, y una prueba verifica los contrastes mínimos.
+3. **El proveedor entrega todo resuelto.** `useOwnlevelTheme()` suma fondo, gráficos e intensidad de la paleta activa. Las pantallas dejan de elegir con `isDark ? … : …`.
+4. **Migración previa, sin cambio visible:** los 7 archivos base y los 19 de pantalla de [§5](#qué-cambia-solo-y-qué-no). Una regla de lint impide volver a leer la paleta fija desde las pantallas.
+5. **La apariencia nativa depende solo del modo.** Barra, teclado y menús siguen con claro u oscuro del sistema y toman el tinte de la paleta.
+6. **Selector:** debajo de Sistema/Claro/Oscuro, un control compacto con 2 o 3 paletas. Se reutiliza la vista previa actual, que ya dibuja componentes reales con su propio proveedor.
+7. **Quedan fijos:** champagne, colores de rutina, ingreso, logo, actividades en vivo e ícono.
 
-- **Dos preferencias independientes.** El modo queda como está; la paleta se guarda en otra clave. Un valor desconocido vuelve a la paleta principal.
-- **Cada paleta define claro y oscuro** con los mismos roles, incluidos resplandor, gráficos e intensidad.
-- **El proveedor de tema entrega todo eso ya resuelto.** Las pantallas dejan de elegir con `isDark ? … : …`.
-- **La apariencia nativa depende solo del modo**, como hoy.
-- **La vista previa se reutiliza**: ya dibuja componentes reales dentro de otro proveedor de tema.
+**Costo:** el cambio de paleta redibuja la app una vez, sin red ni servidor. Lo caro es la QA: cada paleta se valida en claro y oscuro, con texto grande y Reducir transparencia. Por eso conviene un máximo de tres.
 
-Costo relativo: una identidad única es un cambio de valores más su revisión visual. Paletas elegibles suman la migración de los 26 archivos y multiplican la QA: cada paleta se valida en claro y en oscuro.
-
-## 9. Etapas propuestas
+## 11. Etapas propuestas
 
 | Etapa | Resultado | Requiere |
 | --- | --- | --- |
-| A. Comparación | Ronda 1 entregada; ronda 2 pendiente | Finalistas elegidas por el PO |
-| B. Identidad única | IDENTIDAD.md, tokens y resplandor actualizados | Dirección elegida por el PO |
+| A. Comparación | Rondas 1 y 2 entregadas | Hecho |
+| B. Identidad única | IDENTIDAD.md, tokens, resplandor e indicadores de §8 actualizados | Dirección elegida por el PO |
 | C. Tema preparado | Paleta activa desde el proveedor, sin cambio visible | Decisión de ofrecer paletas |
 | D. Selector | 2 o 3 paletas curadas en Apariencia | C integrada y QA física de B |
 
-## 10. Decisiones
+## 12. Decisiones
 
 Dirección autorizó la etapa A el 30/12/2026, con champagne como acento principal en todas las propuestas y la ronda 1 solo en oscuro.
 
-Pendientes:
+Dirección aprobó pasar grafito cálido y azul nocturno a la ronda 2.
 
-1. ¿Qué una o dos direcciones pasan a la ronda 2? Decide el PO.
-2. ¿Las paletas elegibles se deciden después de aprobar una identidad única? Recomendado: sí.
+Pendientes, de Dirección y del PO:
+
+1. ¿Qué identidad queda como base: grafito cálido o azul nocturno?
+2. ¿Las paletas elegibles se deciden después de aprobar esa identidad? Recomendado: sí.
 
 ## Límites
 
-El color de error no aparece en las 20 capturas: su contraste está calculado sobre los valores. Se vieron tres de los 12 colores de rutina; el más débil por cálculo es el índigo, 4,4:1 en oliva, suficiente para un punto. No se midió rendimiento del degradado ni se probó en un iPhone.
+Todo se vio en el simulador: falta el iPhone, con su panel OLED y su brillo real. No se midió rendimiento. En la ronda 2 se revisó una sola hoja modal y no se vieron los 12 colores de rutina ni gráficos de varias series; esos contrastes salen de los valores. En Configuración, Plan, Energía y Datos físicos aparecen como «No disponible ahora» porque los datos sintéticos no los cubren. El cursor de texto sigue en el azul del sistema, igual que hoy.
