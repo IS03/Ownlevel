@@ -2,7 +2,7 @@
 
 Frente 05 · [#1013](https://github.com/IS03/Ownlevel/issues/1013) · 30/12/2026 · solo Mobile iOS.
 
-**Estado: espera una decisión de Dirección y del PO.** Este documento no cambia código, tokens ni temas, y no elige paleta. Los valores de [§6](#6-las-cuatro-direcciones) son puntos de partida para comparar, no tokens.
+**Estado: ronda 1 entregada (30/12/2026); espera que el PO elija finalistas.** Resultado en [§7](#7-ronda-1-resultado). Este documento no cambia código, tokens ni temas, y no elige paleta. Los valores de §6 y §7 son provisionales, no tokens.
 
 ## 1. Conclusiones
 
@@ -100,7 +100,7 @@ Condiciones iguales para que la comparación sea justa: misma estructura y conte
 | Acento, peor caso (hoy 7,5) | 6,3 | 6,1 | 6,6 | 6,7 |
 | Error, peor caso (hoy 5,0) | **4,2** | **4,1** | **4,4** | **4,4** |
 
-«Peor caso» es el menor contraste sobre fondo, resplandor, tarjeta y elevado. Texto secundario y acento superan 4,5:1 en las cuatro. **El rojo de error no llega** sobre la capa más clara: habría que aclararlo o no usarlo como texto ahí.
+«Peor caso» es el menor contraste sobre fondo, resplandor, tarjeta y elevado. Texto secundario y acento superan 4,5:1 en las cuatro. **El rojo de error no llega** sobre la capa más clara; en la ronda 1 se aclaró.
 
 Qué mirar en cada una:
 
@@ -109,17 +109,67 @@ Qué mirar en cada una:
 - **Azul nocturno:** la que más resalta el champagne por contraste de temperatura. Riesgo: se aleja del claro cálido y acerca el fondo a la serie azul de los gráficos.
 - **Cobre oscuro:** la más expresiva. Riesgo: el champagne se distingue menos y el fondo se acerca al rojo de error y a la serie naranja.
 
-## 7. Cómo compararlas
+## 7. Ronda 1: resultado
 
-**Pantallas reales con paletas de prueba, sin tocar el producto.** El arnés local de los frentes anteriores ya reemplaza módulos al empaquetar y usa datos sintéticos sin red. Se sumarían dos reemplazos, la paleta de marca y `atmosphere.ts`, con los candidatos en `.local/` (ignorado por git).
+Cuatro láminas (Inicio, Entrenar, Nutrición y Progreso) con cinco versiones cada una: 20 capturas de las pantallas reales, en oscuro, con el mismo simulador, contenido, posición y datos sintéticos. Las imágenes se entregaron al PO y quedan en `.local/frente05/entrega/` (fuera de git). La paleta se reemplazó solo en el arnés local; el producto no cambió.
 
-1. Completar los datos sintéticos de Inicio, Entrenar y Progreso; hoy el arnés cubre sobre todo Nutrición y Suplementos.
-2. **Ronda 1:** oscuro, 4 pestañas × 4 direcciones, más la versión actual como referencia: 20 capturas en láminas por pestaña.
-3. Dirección y el PO dejan una o dos finalistas.
-4. **Ronda 2, solo finalistas:** modo claro, texto grande, Reducir transparencia, estados vacíos y de error, gráficos de varias series, calendario de intensidad, hojas y sesión activa.
-5. El PO las mira en pantalla. Las capturas del simulador no reproducen el negro de un panel OLED ni el brillo real: la elección final necesita el iPhone y, por lo tanto, una build autorizada aparte.
+### Valores probados
 
-**Criterios de aceptación:** texto ≥ 4,5:1 sobre todas las capas, resplandor incluido; elementos gráficos ≥ 3:1; tarjeta distinguible del fondo sin borde fuerte; 0, sin dato y no disponible siguen siendo distintos; ningún color sugiere «bien» o «mal»; un degradado fijo por pantalla, sin animación ni desenfoque extra.
+Ajustados sobre los de §6 para separar más las capas y corregir el error. Champagne #C9B68A, acción y colores de rutina quedan iguales.
+
+| | Grafito cálido | Oliva mineral | Azul nocturno | Cobre oscuro |
+| --- | --- | --- | --- | --- |
+| Fondo | #100E0D | #0C100B | #090D15 | #120C09 |
+| Tarjeta (y día en cero) | #221F1D | #1D231A | #17202D | #271C17 |
+| Elevado y campos | #322E2A | #2C3426 | #253041 | #392A23 |
+| Texto secundario | #B6B0A7 | #B0B7A4 | #A9B2C2 | #BAADA4 |
+| Error | #EE8A80 | #EE8A80 | #EE8A82 | #EF8C81 |
+| Resplandor superior (rgb, al 90 %) | 61,54,46 | 50,61,42 | 34,50,72 | 66,43,33 |
+| Apoyo inferior (rgb, al 90 %) | 38,34,30 | 30,38,26 | 21,31,46 | 41,29,23 |
+
+- **Degradado:** la elipse superior derecha pasa de 300 × 400 a 560 × 620 pt y se suma otra tenue abajo a la izquierda. Ambas quedan fijas, así que el fondo no se vuelve plano al desplazar.
+- **Tinte suave del acento:** baja de 16 % a 11 %. Sin ese ajuste, «+ Comida» quedaba cerca de 4:1 sobre el vidrio.
+- **Día en cero del calendario:** usa el color de tarjeta en vez de «elevado», y ahora se distingue del panel.
+
+### Mediciones
+
+Sobre los píxeles de las 20 capturas, salvo las filas de error y separación por valores.
+
+| | Actual | Grafito | Oliva | Azul | Cobre |
+| --- | --- | --- | --- | --- | --- |
+| Texto más débil medido | 4,66 | 4,76 | 4,73 | 4,94 | 4,94 |
+| «+ Comida» sobre vidrio | 4,93 | 4,76 | 4,73 | 5,01 | 4,94 |
+| Texto gris en tarjeta | 5,68 | 6,09 | 6,24 | 6,23 | 6,14 |
+| Barra de pestañas, en reposo | 13,5 | 11,3 | 11,1 | 11,0 | 11,5 |
+| Punto de rutina más débil de los tres visibles | 7,2 | 6,6 | 6,6 | 6,8 | 6,7 |
+| Fondo → panel «Tu día» | 1,33 | 1,39 | 1,39 | 1,38 | 1,38 |
+| Panel → día en cero | 1,04 | 1,16 | 1,18 | 1,18 | 1,15 |
+| Fondo → tarjeta (valores) | 1,12 | 1,18 | 1,19 | 1,19 | 1,17 |
+| Error como texto, peor caso (valores) | 5,0 | 5,2 | 5,0 | 5,5 | 5,7 |
+| Error sobre su fondo suave, peor caso (valores) | **4,0** | **4,1** | **4,0** | **4,3** | **4,4** |
+
+- **Cero, sin dato y no disponible** siguen distintos en las cinco versiones: «0 páginas», «—» y «Calendario diario no disponible». Este último se comprobó con capturas auxiliares de Progreso, tomadas antes del último ajuste del resplandor.
+- **Desplazamiento:** revisado en Nutrición con las cuatro propuestas; el fondo conserva profundidad y la barra se lee sobre el contenido.
+
+### Lectura de cada dirección
+
+| | Fortalezas | Debilidades | Riesgos |
+| --- | --- | --- | --- |
+| **Grafito cálido** | La más coherente con la marca y con el modo claro. El champagne se integra y nada compite con los datos | Es la que menos cambia respecto de hoy | Que el PO siga sintiendo el fondo «negro» |
+| **Oliva mineral** | Personalidad propia, con aire deportivo y natural | Tiñe de verde paneles y textos grises | Que el verde se lea como «bien»; se acerca al color de rutina verde |
+| **Azul nocturno** | La mayor sensación de profundidad; el champagne es donde más resalta | La más fría; el calendario se ve algo grisáceo | Se aleja del claro cálido y se parece a otras apps oscuras azules; convive con la rutina y la serie azul |
+| **Cobre oscuro** | La más cálida y expresiva | Champagne y fondo son de la misma familia: el acento destaca menos | Puede cansar en uso diario; se acerca al rojo de error y a la rutina naranja |
+
+**Recomendación técnica, no decisión:** pasar a la ronda 2 grafito cálido, por continuidad, y azul nocturno, por contraste.
+
+### Pendiente para la ronda 2, solo finalistas
+
+1. Modo claro, texto grande, Reducir transparencia, estados vacíos y de error, gráficos de varias series, hojas y sesión activa.
+2. Error sobre su fondo suave: no llega a 4,5:1 en ninguna versión, tampoco en la actual.
+3. Dos indicadores tenues que ya existen hoy: la barra de día parcial (2,4:1 contra el fondo) y el anillo de un día sin datos. La paleta no los corrige.
+4. Verlas en el iPhone: el simulador no reproduce un panel OLED ni el brillo real. Requiere una build autorizada aparte.
+
+**Criterios de aceptación:** texto ≥ 4,5:1 sobre todas las capas; gráficos ≥ 3:1; tarjeta distinguible sin borde fuerte; 0, sin dato y no disponible distintos; ningún color sugiere «bien» o «mal»; degradado fijo, sin animación ni desenfoque extra.
 
 ## 8. Separar modo y paleta
 
@@ -139,18 +189,20 @@ Costo relativo: una identidad única es un cambio de valores más su revisión v
 
 | Etapa | Resultado | Requiere |
 | --- | --- | --- |
-| A. Comparación | Láminas de las rondas 1 y 2 | Visto bueno de Dirección |
+| A. Comparación | Ronda 1 entregada; ronda 2 pendiente | Finalistas elegidas por el PO |
 | B. Identidad única | IDENTIDAD.md, tokens y resplandor actualizados | Dirección elegida por el PO |
 | C. Tema preparado | Paleta activa desde el proveedor, sin cambio visible | Decisión de ofrecer paletas |
 | D. Selector | 2 o 3 paletas curadas en Apariencia | C integrada y QA física de B |
 
-## 10. Decisiones pendientes
+## 10. Decisiones
 
-1. ¿Se autoriza la etapa A con estos puntos de partida?
-2. ¿El champagne queda como acento único en las cuatro? Recomendado: sí.
-3. ¿El modo claro actual se mantiene hasta la ronda 2? Recomendado: sí.
-4. ¿Las paletas elegibles se deciden después de aprobar una identidad única? Recomendado: sí.
+Dirección autorizó la etapa A el 30/12/2026, con champagne como acento principal en todas las propuestas y la ronda 1 solo en oscuro.
+
+Pendientes:
+
+1. ¿Qué una o dos direcciones pasan a la ronda 2? Decide el PO.
+2. ¿Las paletas elegibles se deciden después de aprobar una identidad única? Recomendado: sí.
 
 ## Límites
 
-Los contrastes se calcularon sobre los valores, no sobre capturas; el vidrio y los desenfoques dependen de lo que tengan detrás. No se hicieron láminas, no se probó todavía el reemplazo de la paleta en el arnés y no se midió rendimiento.
+El color de error no aparece en las 20 capturas: su contraste está calculado sobre los valores. Se vieron tres de los 12 colores de rutina; el más débil por cálculo es el índigo, 4,4:1 en oliva, suficiente para un punto. No se midió rendimiento del degradado ni se probó en un iPhone.

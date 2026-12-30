@@ -102,7 +102,7 @@ Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
 ### Tema / identidad: decisión aún abierta
 
-**Relevamiento entregado (30/12/2026), a la espera de Dirección:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). Mapea tokens, fondos y consumidores, y propone cómo comparar las cuatro direcciones. Sin cambios de código, tokens ni temas.
+**Ronda 1 entregada (30/12/2026), a la espera de que el PO elija finalistas:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). Cuatro láminas y 20 capturas en oscuro con pantallas reales y datos sintéticos. La ronda 2 (claro y oscuro) se hace solo con las finalistas. Sin cambios de código, tokens ni temas.
 
 El PO quiere reemplazar la sensación plana del fondo negro; no ha elegido paleta ni autorizado un selector de temas. Propuesta de Dirección: comparar grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales, escoger una identidad base común y evaluar si vale la pena ofrecer 2–3 paletas curadas en Ajustes › Apariencia. Separar modo Sistema/Claro/Oscuro de paleta. Evitar colores arbitrarios y variantes por pantalla independientes. Mantener marca, jerarquía, contraste, Liquid Glass solo en controles y semántica neutra; los tokens actuales siguen vigentes hasta aprobar el cambio. Si se aprueba, actualizar IDENTIDAD.md y los tokens canónicos antes de adaptar pantallas iOS; preservar Web sin evolución.
 
