@@ -46,7 +46,7 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 | 2 | Entrenamiento y Cuerpo | #1015 (H04–H05), #1012 (H06) | Finalización sin acción redundante, encabezado y resumen equilibrados sin tocar animación/record; editor de medidas alineado, teclado y scroll. |
 | 3 | Nutrición | #1016 (H07–H09) | Buscador global con fijadas/guardadas/recientes/alimentos, índice alfabético superpuesto, diseño coherente de Rápido/Cantidad/Plato; preservar flujos y borradores. |
 | 4 | Suplementos | #1017 (H11–H14) | Editor, tomas, selector de hora, feedback en botón, ficha individual con engranaje arriba, resumen/calendario/historial y scroll hasta última fila. Priorizar el bloqueo de scroll y feedback de guardado dentro del frente. |
-| 5 | Identidad visual | #1013 (H15) | Prototipos de las cuatro pestañas y decisión del PO. Puede evaluarse conceptualmente antes, sin tocar código. Implementar solo después de aprobación de tokens, apariencia y alcance de temas. No rediseñar la estructura. |
+| 5 | Identidad visual | #1013 (H15) | Azul nocturno elegido por Dirección (30/12/2026). Implementación en un PR aparte para revisión de Dirección, sin selector de paletas ni rediseño de la estructura. |
 | 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | Después de Identidad visual y antes de Biblioteca 2.0. Confirmar un registro, cerrar la hoja y seguir usando la app mientras se guarda, con una cápsula global de estado. Empieza por el preflight del issue. **No iniciado y sin autorización de implementación.** |
 | 6 | Biblioteca 2.0 | #1018 (B1–B5 + H02) | Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. No duplicar H02. |
 | 7 | Aceptación consolidada y deuda | #1020, #1019 | QA progresiva y final con SHA Diario real; medir residuales #689, avisos #785 y checklist #805. Deuda de pruebas no bloqueante, no ocultar fallos. |
@@ -101,11 +101,11 @@ Incidencias observadas en simulador, sin corregir en este frente:
 
 Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
-### Tema / identidad: decisión aún abierta
+### Tema / identidad: azul nocturno
 
-**Ronda 2 entregada (30/12/2026), a la espera de la decisión final de Dirección y del PO:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). Finalistas: grafito cálido y azul nocturno, comparadas en claro y oscuro sobre once pantallas reales con datos sintéticos. Incluye tabla de tokens propuestos, accesibilidad y propuesta para ofrecer varias paletas. Sin cambios de código, tokens ni temas.
+**Dirección eligió azul nocturno (30/12/2026), en claro y oscuro:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). La implementación va en un PR aparte para revisión de Dirección. Grafito cálido queda como alternativa documentada. El selector de paletas no está autorizado: primero se valida la identidad base.
 
-El PO quiere reemplazar la sensación plana del fondo negro; no ha elegido paleta ni autorizado un selector de temas. Propuesta de Dirección: comparar grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales, escoger una identidad base común y evaluar si vale la pena ofrecer 2–3 paletas curadas en Ajustes › Apariencia. Separar modo Sistema/Claro/Oscuro de paleta. Evitar colores arbitrarios y variantes por pantalla independientes. Mantener marca, jerarquía, contraste, Liquid Glass solo en controles y semántica neutra; los tokens actuales siguen vigentes hasta aprobar el cambio. Si se aprueba, actualizar IDENTIDAD.md y los tokens canónicos antes de adaptar pantallas iOS; preservar Web sin evolución.
+Origen: el PO quería reemplazar la sensación plana del fondo negro. Se compararon grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales. Siguen vigentes: separar modo Sistema/Claro/Oscuro de paleta, evitar colores arbitrarios y variantes por pantalla, y mantener la marca y la jerarquía.
 
 ### Conciliación de la cola previa (10 issues)
 

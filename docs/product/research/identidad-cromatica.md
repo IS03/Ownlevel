@@ -2,7 +2,7 @@
 
 Frente 05 · [#1013](https://github.com/IS03/Ownlevel/issues/1013) · 30/12/2026 · solo Mobile iOS.
 
-**Estado: ronda 2 entregada (30/12/2026); espera la decisión final de Dirección y del PO entre grafito cálido y azul nocturno.** Resultado en [§8](#8-ronda-2-resultado), tokens propuestos en [§9](#9-tokens-propuestos). Este documento no cambia código, tokens ni temas. Los valores de §6 a §9 son propuestas, no tokens vigentes.
+**Estado: Dirección eligió azul nocturno como identidad principal, en claro y oscuro (30/12/2026).** Grafito cálido queda como alternativa documentada. La implementación va en un PR aparte de [#1013](https://github.com/IS03/Ownlevel/issues/1013). Resultado de la comparación en [§8](#8-ronda-2-resultado) y tokens en [§9](#9-tokens-propuestos); hasta integrar ese PR, los valores de §6 a §9 no son tokens vigentes.
 
 ## 1. Conclusiones
 
@@ -297,12 +297,10 @@ Hoy Ajustes › App ofrece Sistema, Claro y Oscuro con una vista previa. La pref
 
 Dirección autorizó la etapa A el 30/12/2026, con champagne como acento principal en todas las propuestas y la ronda 1 solo en oscuro.
 
-Dirección aprobó pasar grafito cálido y azul nocturno a la ronda 2.
+Resueltas por Dirección (30/12/2026):
 
-Pendientes, de Dirección y del PO:
-
-1. ¿Qué identidad queda como base: grafito cálido o azul nocturno?
-2. ¿Las paletas elegibles se deciden después de aprobar esa identidad? Recomendado: sí.
+1. **Azul nocturno** es la identidad base, clara y oscura. Grafito cálido se conserva como alternativa documentada.
+2. Las paletas elegibles se deciden después de validar esa identidad. Por ahora no hay selector ni migración grande.
 
 ## Límites
 
