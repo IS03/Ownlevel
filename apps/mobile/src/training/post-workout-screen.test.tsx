@@ -196,6 +196,14 @@ describe('the receipt screen', () => {
     await act(async () => {});
     expect(StyleSheet.flatten(improved.getByTestId('post-workout-hero-improved').props.style).experimental_backgroundImage).toContain('radial-gradient');
   });
+  it('a real record outranks the figures: the biggest number of the page, on its only filled block (#1015)', async () => {
+    const view = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) });
+    await act(async () => {});
+    const size = (name: string) => StyleSheet.flatten(view.getByTestId(name).props.style).fontSize as number;
+    expect(size('post-workout-mark')).toBe(brandTokens.typeScale.largeTitle.fontSize);
+    expect(size('post-workout-mark')).toBeGreaterThan(size('post-workout-sets'));
+    expect(size('post-workout-mark')).toBeGreaterThan(StyleSheet.flatten(within(view.getByTestId('post-workout-duration')).getByText('1 h 04 min', { includeHiddenElements: true }).props.style).fontSize as number);
+  });
   it('#1015: sets, duration and volume share one light row; the volume finds its place kept; large text or little width stack them, nothing cut', async () => {
     const rn = jest.requireActual<typeof import('react-native')>('react-native');
     const dims = jest.spyOn(rn, 'useWindowDimensions').mockReturnValue({ width: 393, height: 852, scale: 3, fontScale: 1 });
@@ -222,6 +230,10 @@ describe('the receipt screen', () => {
     const motion = jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
     const first = wrap(); await act(async () => {}); first.unmount(); // the system answered: the next screen starts from it
     expect(wrap().getByTestId('post-workout-sets')).toHaveTextContent('24');
+    // The volume and the record arrive later, also with nothing counting up on the way.
+    const late = wrap({ readSummary: async () => ({ status: 'ok', data: summary(), meta }) }); await act(async () => {});
+    expect(late.getByTestId('post-workout-volume')).toHaveTextContent('9.887kg de volumen');
+    expect(late.getByTestId('post-workout-mark')).toHaveTextContent('20 kg × 7'); late.unmount();
     motion.mockResolvedValue(false); wrap(); await act(async () => {}); // back to the default for the tests after this one
   });
   it('opens the facts of this session in Insights, reading nothing on the way', () => {
