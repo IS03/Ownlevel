@@ -65,6 +65,7 @@ export function FieldRow({ disabled = false, error, hint, label, multiline = fal
         editable={!disabled}
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
+        selectionColor={colors.primary}
         {...props}
         inputAccessoryViewID={done.id}
         style={[styles.input, stacked ? styles.inputStacked : styles.inputInline, multiline && styles.inputMultiline, numeric && styles.numeric, { color: colors.text }, disabled && styles.disabled]}

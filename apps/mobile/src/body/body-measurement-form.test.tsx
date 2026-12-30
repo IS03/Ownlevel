@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor, within } from '@testing-library/react-native';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { Alert, Dimensions, Keyboard, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -160,6 +160,40 @@ describe('bar over the numeric keyboard', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
     expect(controller.getSnapshot().editor).toBe(before);
     await flush();
+  });
+});
+
+describe('layout of regions, pairs and keyboard (#1012)', () => {
+  const window = Dimensions.get('window');
+  const scale = (fontScale: number) => Dimensions.set({ window: { ...window, width: 393, fontScale }, screen: Dimensions.get('screen') });
+  it('open and closed regions share one inset, and the ✓ never moves the count from its column', async () => {
+    scale(1);
+    const { view } = await mount([]);
+    const header = (name: string) => StyleSheet.flatten(region(view, name).props.style);
+    expect(header('Tronco')).toEqual(header('Brazos'));
+    expect(header('Tronco').alignItems).toBe('center');
+    expect(header('Tronco').flexWrap).toBeUndefined(); // a wrapping row pins its line to the top
+    fireEvent.press(region(view, 'Brazos'));
+    for (const side of ['derecho', 'izquierdo']) fireEvent.changeText(view.getByLabelText(`Brazo ${side}`), '36');
+    const count = view.getByText('2 de 2', { includeHiddenElements: true });
+    expect(count.parent!.parent!.children.at(-1)).toBe(count.parent);
+  });
+  it('names each side once, agreeing with the measure, with one guide per pair and lines of the same height', async () => {
+    scale(1);
+    const { view } = await mount([]);
+    fireEvent.press(region(view, 'Brazos'));
+    expect(view.getByText('Derecho cm')).toBeTruthy(); expect(view.getByText('Izquierdo cm')).toBeTruthy();
+    expect(view.queryByText('Brazo cm')).toBeNull();
+    fireEvent.press(region(view, 'Pantorrillas'));
+    expect(view.getByText('Derecha cm')).toBeTruthy(); expect(view.getByText('Izquierda cm')).toBeTruthy();
+    expect(within(view.getByTestId('body-pair-calf')).getAllByRole('button', { name: 'Cómo medir pantorrilla' })).toHaveLength(1);
+  });
+  it('the caret and the selection use the brand accent, not the system blue', async () => {
+    const { view } = await mount([]);
+    const field = view.getByLabelText('Cintura');
+    expect(field.props.selectionColor).toBeTruthy();
+    fireEvent.press(view.getByRole('button', { name: 'Agregar condición o notas' }));
+    expect(view.getByLabelText('Condición').props.selectionColor).toBe(field.props.selectionColor);
   });
 });
 

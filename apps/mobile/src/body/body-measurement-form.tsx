@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { findNodeHandle, Keyboard, StyleSheet, type ScrollView, type TextInput, useWindowDimensions, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Keyboard, StyleSheet, type TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { BODY_MEASUREMENT_LABELS, type BodyMeasurementField } from '@/api/body';
-import { AppIcon, AppSheet, AppText, PressFeedback, TextField, appIconSize, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useKeyboardDone, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppSheet, AppText, GlassPressTarget, PressFeedback, TextField, appIconSize, brandTokens, radius, sizes, spacing, useAppSheetDismiss, useKeyboardDone, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import type { BodyController, BodyState } from './body-controller';
 import { GUIDE_COMMON, MEASURE_GUIDES } from './body-measure-guides';
@@ -42,8 +42,8 @@ function Field({ field, ctx }: { field: BodyMeasurementField; ctx: FieldsContext
   const label = BODY_MEASUREMENT_LABELS[field];
   const following = FIELDS[FIELDS.indexOf(field) + 1];
   // One bar per field, as in the active session (#814): iOS ties an accessory to the first input with its ID, so the fields cannot share it.
-  const bar = useKeyboardDone('decimal-pad', undefined, following ? <NextField label={BODY_MEASUREMENT_LABELS[following]} onPress={() => ctx.onNext(field)} /> : undefined, true);
-  return <View style={[styles.field, !ctx.largeText && styles.fieldInRow]}>
+  const bar = useKeyboardDone('decimal-pad', undefined, following ? <NextField label={BODY_MEASUREMENT_LABELS[following]} onPress={() => ctx.onNext(field)} /> : undefined, true, 'label');
+  return <View style={styles.field}>
     <TextField label={label} hideLabel inputRef={node => ctx.input(field, node)} value={ctx.draft[field]} onChangeText={v => ctx.onChange(field, v)} error={ctx.errors[field]}
       disabled={!ctx.editable} keyboardType="decimal-pad" placeholder="—" autoCorrect={false}
       selectTextOnFocus numeric accessibilityHint={reference ? referenceText(reference) : undefined} testID={`body-field-${field}`}
@@ -62,22 +62,28 @@ function GuideClose() {
   </PressFeedback>;
 }
 
+/** «Brazo derecho» → «Derecho», «Pantorrilla izquierda» → «Izquierda». */
+function sideLabel(field: BodyMeasurementField) {
+  const side = BODY_MEASUREMENT_LABELS[field].split(' ').at(-1)!;
+  return side[0].toUpperCase() + side.slice(1);
+}
+/** Name, unit and guide on one line above the field. In a pair the region already names the measure, so only the side is shown. */
 function MeasureGroup({ planned, ctx }: { planned: PlannedMeasure; ctx: FieldsContext }) {
   const { colors } = useOwnlevelTheme();
-  return <View style={styles.group}>
-    <View style={styles.measureHeader}>
-      <AppText variant="subheadline">{planned.measure.label} <AppText muted variant="subheadline">cm</AppText></AppText>
-      <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Cómo medir ${planned.measure.label.toLowerCase()}`}
-        style={styles.info} onPress={() => ctx.onGuide(planned.measure.key)} testID={`body-guide-${planned.measure.key}`}>
-        <AppIcon name="info" color={colors.textMuted} size={appIconSize.inline} />
-      </PressFeedback>
-    </View>
-    <View style={[styles.pair, ctx.largeText && styles.stacked]} testID={`body-pair-${planned.measure.key}`}>
-      {planned.fields.map((field, index) => <View key={field} style={[styles.group, !ctx.largeText && styles.fieldInRow]}>
-        {planned.fields.length > 1 ? <AppText muted variant="caption">{index === 0 ? 'Derecho' : 'Izquierdo'}</AppText> : null}
-        <Field field={field} ctx={ctx} />
-      </View>)}
-    </View>
+  const { measure, fields } = planned;
+  // One guide per measure: at the end of the line, or next to the first name when the fields are stacked.
+  const withGuide = ctx.largeText ? 0 : fields.length - 1;
+  return <View style={[styles.pair, ctx.largeText && styles.stacked]} testID={`body-pair-${measure.key}`}>
+    {fields.map((field, index) => <View key={field} style={[styles.field, !ctx.largeText && styles.fieldInRow]}>
+      <View style={[styles.measureHeader, styles.measureLine]}>
+        <AppText variant="subheadline" style={styles.measureName}>{fields.length > 1 ? sideLabel(field) : measure.label} <AppText muted variant="subheadline">cm</AppText></AppText>
+        {index === withGuide ? <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Cómo medir ${measure.label.toLowerCase()}`}
+          style={[styles.info, styles.infoInLine]} onPress={() => ctx.onGuide(measure.key)} testID={`body-guide-${measure.key}`}>
+          <AppIcon name="info" color={colors.textMuted} size={appIconSize.inline} />
+        </PressFeedback> : null}
+      </View>
+      <Field field={field} ctx={ctx} />
+    </View>)}
   </View>;
 }
 
@@ -96,18 +102,21 @@ function RegionSection({ zone, open, filled, onToggle, ctx }: {
     transform: [{ rotate: withTiming(open ? '180deg' : '0deg', { duration: reduced ? 0 : duration.fast }) }],
   }));
   const layout = reduced ? undefined : LinearTransition.springify().damping(spring.damping).stiffness(spring.stiffness).mass(spring.mass);
-  return <Animated.View layout={layout} style={[styles.zone, !open && styles.zoneClosed, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+  return <Animated.View layout={layout} style={[styles.zone, { backgroundColor: colors.surface, borderColor: colors.border }]}>
     <PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityLabel={`${label}, ${filled} de ${fields.length} medidas`} accessibilityState={{ expanded: open }}
       onPress={onToggle} testID={`body-region-${key}`} style={styles.region}>
-      <AppText variant="headline" style={styles.regionText}>{label}</AppText>
-      <Animated.View key={filled} entering={FadeIn.duration(duration.fast)} style={styles.count} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <AppText muted numeric variant="footnote">{filled} de {fields.length}</AppText>
-        {filled === fields.length ? <AppIcon name="checkmark" color={colors.textMuted} size={appIconSize.inline} /> : null}
-      </Animated.View>
+      <View style={[styles.regionTitle, ctx.largeText && styles.regionTitleStacked]}>
+        <AppText variant="headline" style={!ctx.largeText && styles.regionText}>{label}</AppText>
+        <Animated.View key={filled} entering={FadeIn.duration(duration.fast)} style={styles.count} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {/* The ✓ goes first so the counts stay in one column, complete or not. */}
+          {filled === fields.length ? <AppIcon name="checkmark" color={colors.textMuted} size={appIconSize.inline} /> : null}
+          <AppText muted numeric variant="footnote">{filled} de {fields.length}</AppText>
+        </Animated.View>
+      </View>
       <Animated.View style={arrow}><AppIcon name="chevronDown" color={colors.textMuted} size={appIconSize.row} /></Animated.View>
     </PressFeedback>
     {open ? <Animated.View layout={layout} exiting={FadeOut.duration(duration.fast)} style={styles.regionBody}>
-      <View style={[styles.regionBody, measures.length > 1 && !ctx.largeText && styles.grid]}>
+      <View style={[styles.measures, measures.length > 1 && !ctx.largeText && styles.grid]}>
         {measures.map((m, index) => <Animated.View key={m.measure.key} entering={FadeIn.duration(duration.fast).delay(reduced ? 0 : index * (duration.base - duration.fast) / measures.length)}
           style={measures.length > 1 && !ctx.largeText ? styles.gridCell : undefined}><MeasureGroup planned={m} ctx={ctx} /></Animated.View>)}
       </View>
@@ -115,7 +124,7 @@ function RegionSection({ zone, open, filled, onToggle, ctx }: {
   </Animated.View>;
 }
 
-export function MeasurementFields({ editor, state, controller, editable, initialField, scrollRef }: { scrollRef: RefObject<ScrollView | null>; editor: MeasurementEditor; state: BodyState; controller: BodyController; editable: boolean; initialField?: BodyMeasurementField }) {
+export function MeasurementFields({ editor, state, controller, editable, initialField }: { editor: MeasurementEditor; state: BodyState; controller: BodyController; editable: boolean; initialField?: BodyMeasurementField }) {
   const { fontScale, width } = useWindowDimensions();
   const { draft, baseline, mode } = editor;
   const { measurements, measurementsCursor, overview } = state.read;
@@ -136,10 +145,6 @@ export function MeasurementFields({ editor, state, controller, editable, initial
     const frame = requestAnimationFrame(() => setOpenKey(invalid.key));
     return () => cancelAnimationFrame(frame);
   }, [state.errors]);
-  const intoView = (field: BodyMeasurementField) => {
-    const handle = findNodeHandle(inputs.current[field] ?? null);
-    if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, sizes.touchTarget + spacing.xl, true);
-  };
   useEffect(() => {
     if (!requested || !editable) return;
     const frame = requestAnimationFrame(() => {
@@ -148,14 +153,6 @@ export function MeasurementFields({ editor, state, controller, editable, initial
     });
     return () => cancelAnimationFrame(frame);
   }, [editable, requested]);
-  useEffect(() => {
-    if (!focused) return;
-    const listener = Keyboard.addListener('keyboardDidShow', () => {
-      const handle = findNodeHandle(inputs.current[focused] ?? null);
-      if (handle != null) scrollRef.current?.scrollResponderScrollNativeHandleToKeyboard(handle, sizes.touchTarget + spacing.xl, true);
-    });
-    return () => listener.remove();
-  }, [focused, scrollRef]);
   const next = (field: BodyMeasurementField) => {
     const following = FIELDS[FIELDS.indexOf(field) + 1];
     if (!following) { Keyboard.dismiss(); setFocused(null); return; }
@@ -166,7 +163,7 @@ export function MeasurementFields({ editor, state, controller, editable, initial
   const ctx: FieldsContext = { draft, errors: state.errors, references: layout.references, editable, today, largeText: fontScale > 1.3 || width < 375,
     onChange: (field, value) => { setOpenKey(ZONES.find(zone => zone.fields.includes(field))?.key ?? openKey); controller.change(field, value); },
     input: (field, node) => { if (node) inputs.current[field] = node; else delete inputs.current[field]; },
-    onFocus: field => { setFocused(field); intoView(field); }, onNext: next,
+    onFocus: setFocused, onNext: next,
     onBlur: field => setFocused(current => current === field ? null : current),
     onGuide: key => { Keyboard.dismiss(); setGuide(key); } };
   return <View style={styles.root} testID="body-measure-fields">
@@ -198,27 +195,35 @@ function GuideSheet({ measure, onClose }: { measure: PlannedMeasure['measure']['
 /** Next to «Listo»: goes on to the following measure, opening its zone if needed. */
 function NextField({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useOwnlevelTheme();
-  return <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Siguiente medida" accessibilityHint={`Pasa a ${label}`}
-    onPress={onPress} style={styles.next}><AppText variant="headline" style={{ color: colors.primary }}>Siguiente</AppText></PressFeedback>;
+  return <GlassPressTarget height={sizes.touchTarget} radius={sizes.touchTarget / 2} accessibilityRole="button" accessibilityLabel="Siguiente medida" accessibilityHint={`Pasa a ${label}`}
+    onPress={onPress} style={styles.next} glassStyle={styles.nextFace}><AppText variant="headline" style={{ color: colors.primary }}>Siguiente</AppText></GlassPressTarget>;
 }
 
 const styles = StyleSheet.create({
   root: { gap: spacing.md },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   gridCell: { width: '47%', flexGrow: 1 },
-  zone: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, padding: brandTokens.layout.cardPadding },
-  zoneClosed: { paddingVertical: 0, paddingHorizontal: spacing.md },
-  group: { gap: spacing.xs },
+  zone: { borderRadius: radius.card, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: brandTokens.layout.cardPadding, paddingVertical: spacing.xs },
   pair: { flexDirection: 'row', gap: spacing.md },
   stacked: { flexDirection: 'column' },
   field: { gap: spacing.xs },
   fieldInRow: { flex: 1, minWidth: 0 },
-  region: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, minHeight: sizes.touchTarget, borderRadius: radius.card },
+  region: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: sizes.touchTarget, borderRadius: radius.card },
+  regionTitle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  regionTitleStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: spacing.xs },
   regionText: { flex: 1 },
   count: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  regionBody: { gap: spacing.md },
+  // With the zone's own padding it adds up to the card padding below.
+  regionBody: { paddingTop: spacing.xs, paddingBottom: brandTokens.layout.cardPadding - spacing.xs },
+  measures: { gap: spacing.md },
   measureHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' },
+  /** One height with or without the guide, so both sides of a pair line up. */
+  measureLine: { flexWrap: 'nowrap', minHeight: sizes.touchTarget - spacing.sm * 2 },
+  measureName: { flexShrink: 1 },
+  // The 44 pt target reaches past the line, so it neither pushes the field down nor pulls the icon in from its edge.
+  infoInLine: { marginVertical: -spacing.sm, marginRight: (appIconSize.inline - sizes.touchTarget) / 2 },
   info: { minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center' },
   guideBody: { gap: spacing.md, padding: spacing.lg, paddingBottom: spacing.xxl },
-  next: { alignSelf: 'flex-start', minWidth: sizes.touchTarget, minHeight: sizes.touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm },
+  next: { alignSelf: 'flex-start' },
+  nextFace: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.md },
 });

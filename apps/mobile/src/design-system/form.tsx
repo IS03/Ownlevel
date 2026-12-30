@@ -59,6 +59,8 @@ export function TextField({
         multiline={multiline}
         placeholderTextColor={colors.textMuted}
         returnKeyType={search ? 'search' : props.returnKeyType}
+        // iOS paints the caret, the handles and the selection with it; without it they are the system blue.
+        selectionColor={colors.primary}
         {...props}
         inputAccessoryViewID={done.id}
         style={[
