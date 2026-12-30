@@ -33,6 +33,11 @@ export function PostWorkoutScreen(props: PostWorkoutProps) {
   return <Modal visible presentationStyle="fullScreen" animationType="fade" onRequestClose={props.onViewSession}><PostWorkoutContent {...props} /></Modal>;
 }
 
+/** Shares of the row: «1 h 04 min» needs the most, a number of sets the least. */
+const COLUMNS = { sets: 3, duration: 6, volume: 4 };
+/** The volume without its unit, which goes in the label. */
+const volumeNumber = (value: number) => (volumeLabel(value) ?? '0 kg').replace(/\s?kg$/, '');
+
 function formatLoad(value: number) {
   const [whole, decimal] = String(Math.round(value * 100) / 100).split('.');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (decimal ? `,${decimal}` : '');
@@ -46,27 +51,28 @@ function RecordMark({ from, to, unit, reps, load, color, still }: { from: number
 }
 
 /**
- * The finished workout as a bento: the sets lead on the brand gradient, the duration and the volume share the row below. The sets are
- * always known, so the lead never changes when the summary arrives with the volume: that one only takes half of a row already there.
- * The sets and the volume count up once; VoiceOver reads the whole of it as one line.
+ * Sets, duration and volume, compact and with the same weight, on the page itself: the only block that stands out is a real record
+ * (#1015). The volume has its place from the start, so the row does not move when the summary brings it. With large text or little
+ * width each figure takes a line. The sets and the volume count up once; VoiceOver reads the whole of it as one line.
  */
-function SummaryPieces({ model, still }: { model: PostWorkoutModel; still: boolean }) {
+function SummaryFigures({ model, still }: { model: PostWorkoutModel; still: boolean }) {
   const { duration, sets, volumeKg } = model.figures;
-  const { colors } = useOwnlevelTheme(), { surface, onHero } = useHeroSurface(), { width, fontScale, onLayout } = useMeasuredWidth();
-  const volume = volumeKg === null ? null : volumeLabel(volumeKg);
-  const single = !figuresFitInRow({ texts: [duration, volume].filter(text => text !== null), width: width - 4 * brandTokens.layout.cardPadding, fontScale, variant: 'title2', gap: brandTokens.space.sm });
-  const piece = [styles.piece, single ? styles.pieceSingle : styles.pieceHalf, { backgroundColor: colors.surface }];
-  return <View accessible accessibilityLabel={model.line} onLayout={onLayout} style={styles.pieces} testID="post-workout-line">
-    <View style={[styles.piece, styles.pieceSingle, surface]} testID="post-workout-lead">
-      <AnimatedNumber value={sets} format={formatLoad} countFromZero={!still} variant="heroNumber" style={{ color: onHero }} testID="post-workout-sets" />
-      <AppText variant="headline" style={{ color: onHero }}>{sets === 1 ? 'serie' : 'series'}</AppText>
+  const { colors } = useOwnlevelTheme(), { width, fontScale, onLayout } = useMeasuredWidth();
+  const share = width / (COLUMNS.sets + COLUMNS.duration + COLUMNS.volume);
+  const fits = (text: string | null, column: number) => !text || figuresFitInRow({ texts: [text], width: share * column - brandTokens.space.sm - brandTokens.space.xs, fontScale, variant: 'title2' });
+  const inRow = fits(duration, COLUMNS.duration) && fits(volumeKg === null ? null : volumeNumber(volumeKg), COLUMNS.volume);
+  const figure = (column: number, first = false) => inRow ? [styles.figure, { flex: column }, !first && [styles.figureNext, { borderLeftColor: colors.border }]] : styles.figureLine;
+  return <View accessible accessibilityLabel={model.line} onLayout={onLayout} style={inRow ? styles.figures : styles.figureLines} testID="post-workout-line">
+    <View style={figure(COLUMNS.sets, true)}>
+      <AnimatedNumber value={sets} format={formatLoad} countFromZero={!still} variant="title2" testID="post-workout-sets" />
+      <AppText muted variant="caption">{sets === 1 ? 'serie' : 'series'}</AppText>
     </View>
-    {duration ? <View style={piece} testID="post-workout-duration">
-      <AppText muted variant="footnote">Duración</AppText><AppText numeric variant="title2">{duration}</AppText>
+    {duration ? <View style={figure(COLUMNS.duration)} testID="post-workout-duration">
+      <AppText numeric variant="title2">{duration}</AppText><AppText muted variant="caption">duración</AppText>
     </View> : null}
-    {volume ? <View style={piece} testID="post-workout-volume">
-      <AppText muted variant="footnote">Volumen</AppText><AnimatedNumber value={volumeKg} format={value => volumeLabel(value) ?? '0 kg'} countFromZero={!still} variant="title2" />
-    </View> : null}
+    {volumeKg !== null ? <Animated.View entering={FadeIn.duration(fast)} style={figure(COLUMNS.volume)} testID="post-workout-volume">
+      <AnimatedNumber value={volumeKg} format={volumeNumber} countFromZero={!still} variant="title2" /><AppText muted variant="caption">kg de volumen</AppText>
+    </Animated.View> : inRow ? <View style={{ flex: COLUMNS.volume }} /> : null}
   </View>;
 }
 
@@ -178,8 +184,8 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
         <Animated.View entering={enter(0)} style={styles.header} testID="post-workout-large-header" onLayout={event => { titleBottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height; }}>
           <Heading>{model.title}</Heading>
           <AppText muted numeric variant="subheadline" accessibilityElementsHidden importantForAccessibility="no">{model.figures.day}</AppText>
+          <SummaryFigures model={model} still={reduced} />
         </Animated.View>
-        <Animated.View entering={enter(1)}><SummaryPieces model={model} still={reduced} /></Animated.View>
         {model.hero ? <HeroCard hero={model.hero} /> : null}
         {exercises?.length ? <View testID="post-workout-exercises">
           <Animated.View entering={enter(2)} style={styles.sectionRow}>
@@ -235,9 +241,9 @@ export function PostWorkoutContent({ finished, detail, readSummary, readWeek, on
   </SafeAreaView>;
 }
 const styles = StyleSheet.create({
-  pieces: { flexDirection: 'row', flexWrap: 'wrap', gap: brandTokens.space.sm },
-  piece: { borderRadius: brandTokens.radius.card, padding: brandTokens.layout.cardPadding },
-  pieceSingle: { width: '100%' }, pieceHalf: { flexBasis: '45%', flexGrow: 1 },
+  figures: { flexDirection: 'row', marginTop: brandTokens.space.md }, figure: { gap: brandTokens.space.xxs, paddingRight: brandTokens.space.xs },
+  figureNext: { borderLeftWidth: StyleSheet.hairlineWidth, paddingLeft: brandTokens.space.sm },
+  figureLines: { marginTop: brandTokens.space.md, gap: brandTokens.space.sm }, figureLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: brandTokens.space.xs },
   screen: { flex: 1 }, flex: { flex: 1 }, italic: { fontStyle: 'italic' }, soft: { fontWeight: '500' }, strong: { fontWeight: '600' }, right: { textAlign: 'right' },
   bar: { flexDirection: 'row', alignItems: 'center', gap: brandTokens.space.sm, paddingHorizontal: brandTokens.space.md, paddingVertical: brandTokens.space.xs,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'transparent', zIndex: 2 },
