@@ -162,3 +162,10 @@ Evidencia para [#805](https://github.com/IS03/Ownlevel/issues/805). Sin identifi
 - Incluye la extensión de la Live Activity, y en la app el App Intent «Registrar comida» y la acción del menú del ícono.
 - `verify`: OK. Perfil de app y extensión hasta el 01/01/2027, 14:56 de Córdoba (17:56 UTC).
 - Comprobado: instaló y abrió. La QA física está pendiente: [lista](../product/qa-2026-12-25-build-diario.md).
+
+## Build instalada `f7cde67e` (30/12/2026)
+
+- Fuente: `main` en `f7cde67e`, variante **Diario** Release. Instalada encima de la anterior; Dev no se tocó.
+- `ios/` se regeneró antes de compilar porque conservaba los colores de arranque anteriores: `prepare` no detecta ese cambio de `app.json`.
+- `verify`: OK. Perfil de app y extensión hasta el 05/01/2027, 23:52 de Córdoba (2027-01-06 02:52 UTC).
+- Comprobado: instaló y abrió. La QA física está pendiente: [registro y recorrido](../product/qa-2026-12-30-build-diario.md).

@@ -37,6 +37,8 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 **Baseline:** GitHub main comprobado `b34111fd086e6208e297259a76045d8f654ffc35`. E1/E3, I3/I4, D2/D5/D7/D8/D9 y N4/N6/N7: 12 de 17 mejoras 2.0 integradas, con aceptación física incompleta. Biblioteca B1–B5 no implementados; preflight #1009 heredado por #1018. Según traspaso, build B (catálogo habilitado solo local) instalada sobre Diario y abre; A (igual a main, flag apagado) guardada, ambas firmadas y de 75.688 KB. No hay medición Release ni GO; flag main apagado. Firma reportada hasta 05/01/2027 23:52 Córdoba. No se verificaron Mac, dispositivo, firma ni producción en este corte.
 
+**Build Diario vigente (30/12/2026):** `main` `f7cde67e` compilado, firmado e instalado en el iPhone, encima de la anterior y con los frentes 01 a 05 ter. Firma hasta el 05/01/2027 23:52 Córdoba. Flag de Biblioteca apagado: reemplaza en el teléfono a la build B del gate de catálogo, sin medición A/B. **La QA física sigue pendiente completa:** [registro y recorrido por pantalla](docs/product/qa-2026-12-30-build-diario.md).
+
 ### Agenda ejecutiva (orden propuesto)
 
 | Orden | Frente | Issues | Resultado / gate |
@@ -56,7 +58,7 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 01 — Navegación y estabilidad (30/12/2026)
 
-**Integrado en main** tras la revisión de Dirección; todavía sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8210091265).
+**Integrado en main** tras la revisión de Dirección; incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8210091265).
 
 - [#1011](https://github.com/IS03/Ownlevel/issues/1011) · [PR #1022](https://github.com/IS03/Ownlevel/pull/1022) · `3ffd4784`: vuelve la implementación histórica de la mancuerna, separada a la derecha y en la misma fila de la barra. La regresión venía de `bd3aab4f` (#992), que la había pasado al accesorio que iOS dibuja encima. En iOS anterior a 26, el descanso sigue visible dentro de Entrenar.
 - [#1010](https://github.com/IS03/Ownlevel/issues/1010) · [PR #1023](https://github.com/IS03/Ownlevel/pull/1023) · `2f06c01c`: selector sin fechas, carrusel de altura estable al alternar y VoiceOver con la semana correcta. I3/I4 sin cambios.
@@ -66,7 +68,7 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 02 — Entrenamiento y Cuerpo (30/12/2026)
 
-**Integrado en main**, con aprobación de Dirección. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8218601736).
+**Integrado en main**, con aprobación de Dirección. Incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8218601736).
 
 - [#1015](https://github.com/IS03/Ownlevel/issues/1015) · [PR #1026](https://github.com/IS03/Ownlevel/pull/1026), `6db5e13e`: la hoja de cierre queda con una sola acción y encabezado jerarquizado; series, duración y volumen van compactos y el degradado de marca queda solo para un récord real. Animación de cierre, récords, cálculos y guardado sin cambios.
 - [#1012](https://github.com/IS03/Ownlevel/issues/1012) · [PR #1027](https://github.com/IS03/Ownlevel/pull/1027), `62f05d26`: regiones y campos alineados, «Siguiente» y «Listo» sin bloque sólido, el campo enfocado siempre a la vista y cursor con el acento de marca (también en los demás formularios que usan los campos comunes). Guías, modelo y registros parciales sin cambios.
@@ -75,7 +77,7 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 03 — Nutrición y navegación (30/12/2026)
 
-**Integrado en main** ([#1016](https://github.com/IS03/Ownlevel/issues/1016)), aprobado por Dirección. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8219728901).
+**Integrado en main** ([#1016](https://github.com/IS03/Ownlevel/issues/1016)), aprobado por Dirección. Incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8219728901).
 
 - [PR #1029](https://github.com/IS03/Ownlevel/pull/1029) (`6eda317b`): índice alfabético flotante de Liquid Glass en Rápido, reutilizable.
 - [PR #1030](https://github.com/IS03/Ownlevel/pull/1030) (`547d0360`): Buscar muestra fijadas, recientes y la biblioteca A–Z de comidas, recetas y alimentos, con filtro por tipo y sin pedidos nuevos. No usa el historial de N4.
@@ -87,7 +89,7 @@ La QA física atraviesa todos los frentes; no esperar al final si hay una hipót
 
 ### Estado del Frente 04 — Suplementos (30/12/2026)
 
-**Integrado en main** ([#1017](https://github.com/IS03/Ownlevel/issues/1017)), aprobado por Dirección con correcciones. Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8222337644).
+**Integrado en main** ([#1017](https://github.com/IS03/Ownlevel/issues/1017)), aprobado por Dirección con correcciones. Incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8222337644).
 
 - [PR #1033](https://github.com/IS03/Ownlevel/pull/1033) (`f9fc0db3`): editor agrupado, hora de la toma compacta y «Guardar» flotante. Ese pie solo lo usan las tres pantallas de Suplementos con Guardar (alta, nombre e ícono, cambiar pauta); comprobado en simulador con barra de pestañas y scroll al final en la más larga y con teclado, sin superposiciones.
 - [PR #1034](https://github.com/IS03/Ownlevel/pull/1034) (`b906fb6b`): registro por botón, con carga y tilde en la propia fila. Corrección de Dirección: esperas, errores y confirmaciones quedan ligados a su fecha, y el tilde de la tarjeta de Nutrición solo aparece si la lectura del día dice «registrada». La cola vive en memoria; el controlador durable no cambió.
@@ -100,11 +102,11 @@ Incidencias observadas en simulador, sin corregir en este frente:
 - **Sin diagnosticar:** dos cierres de OWNLEVEL Dev («Attempt to recycle a mounted view») al recargar Metro, uno de ellos con el código anterior a este frente. Sin recarga no se reprodujo.
 - **Preexistente:** la hoja abierta se cierra sola al cambiar tamaño de texto o transparencia desde el sistema; también ocurre con el código anterior.
 
-Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
+Siguiente paso: QA física en el iPhone con la build `f7cde67e`.
 
 ### Estado del Frente 05 bis — Registro no bloqueante (30/12/2026)
 
-**Integrado en main** ([#1038](https://github.com/IS03/Ownlevel/issues/1038)) con GO definitivo de Dirección: [PR #1040](https://github.com/IS03/Ownlevel/pull/1040) (`08939d69`). Sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8235529389).
+**Integrado en main** ([#1038](https://github.com/IS03/Ownlevel/issues/1038)) con GO definitivo de Dirección: [PR #1040](https://github.com/IS03/Ownlevel/pull/1040) (`08939d69`). Incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8235529389).
 
 - Comida rápida, alimento por cantidad, Plato, comida a mano y métricas siguen guardándose con la hoja cerrada. La tilde aparece solo con la confirmación del servidor.
 - Métricas: una sola escritura a la vez por cuenta, reservada antes de leer el intento guardado.
@@ -113,7 +115,7 @@ Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
 ### Estado del Frente 05 ter — Entrenamiento activo (30/12/2026)
 
-**Integrado en main** ([#1041](https://github.com/IS03/Ownlevel/issues/1041)) con aprobación de Dirección: [PR #1043](https://github.com/IS03/Ownlevel/pull/1043) (`15c19501`). Comparado en simulador con datos sintéticos; sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8237301984).
+**Integrado en main** ([#1041](https://github.com/IS03/Ownlevel/issues/1041)) con aprobación de Dirección: [PR #1043](https://github.com/IS03/Ownlevel/pull/1043) (`15c19501`). Comparado en simulador con datos sintéticos; incluido en la build Diario `f7cde67e`, con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020#issuecomment-8237301984).
 
 - **Tabla:** filas más bajas; la serie actual va resaltada, las hechas quedan como números y las pendientes como campos. La columna dice KG, PLACAS o SEG según el ejercicio.
 - **Discos:** total, barra dibujada y composición por lado con el cálculo de siempre. Una carga que no se puede armar muestra solo las alternativas reales, sin dibujo.
