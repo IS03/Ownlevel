@@ -1,5 +1,6 @@
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { StyleSheet } from 'react-native';
 
 import { clearConfirmedReads, invalidateConfirmedReads } from '@/api/confirmed-read-cache';
 import type { TrainingHistorySession } from '@/api/training-history';
@@ -62,13 +63,13 @@ function element({ weekStart = WEEK, today = TODAY, read = training(), hidden = 
   </HomePullProvider></HomeViewProvider></OwnlevelThemeProvider>;
 }
 const all = { includeHiddenElements: true };
-async function choose(view: ReturnType<typeof render>, label: string | RegExp) {
-  fireEvent.press(view.getByTestId('home-week-title')); fireEvent.press(view.getByText(label)); await settle();
+async function choose(view: ReturnType<typeof render>, label: string) {
+  fireEvent.press(view.getByTestId('home-week-title')); fireEvent.press(view.getByRole('button', { name: new RegExp(`^${label}$`, 'u') })); await settle();
 }
 async function previous(options?: Parameters<typeof element>[0]) {
   const view = render(element(options)); await settle();
   expect(mockRead).not.toHaveBeenCalled();
-  await choose(view, 'Semana pasada · 5–11 oct');
+  await choose(view, 'Semana pasada');
   return view;
 }
 
@@ -82,6 +83,23 @@ beforeEach(() => {
 });
 
 describe('Inicio › la semana pasada', () => {
+  it('offers the two weeks by name, without their dates (#1010)', async () => {
+    const view = render(element()); await settle();
+    fireEvent.press(view.getByTestId('home-week-title'));
+    expect(view.getAllByRole('button', { name: /^Esta semana$/u })).toHaveLength(2); /* the title and its choice */ expect(view.getByRole('button', { name: /^Semana pasada$/u })).toBeTruthy();
+    expect(view.queryByText(/\d+–\d+|oct/u)).toBeNull();
+  });
+  it('keeps the room, the page and the title box when the other week arrives shorter (#1010)', async () => {
+    const view = render(element()); await settle();
+    const lay = (heights: number[]) => heights.forEach((height, index) => fireEvent(view.getByTestId(`home-week-content-${index}`, all), 'layout', { nativeEvent: { layout: { height } } }));
+    const room = () => StyleSheet.flatten(view.getByTestId('home-week-viewport').props.style).height;
+    const box = () => within(view.getByTestId('home-week-title-sizer', all)).getByText('Semana pasada', all);
+    lay([156, 190, 230]); fireEvent.press(view.getByTestId('home-week-page-2')); expect(room()).toBe(230); expect(box()).toBeTruthy();
+    await choose(view, 'Semana pasada');
+    expect(room()).toBe(230); lay([150, 190, 60]); expect(room()).toBe(230); expect(box()).toBeTruthy();
+    expect(view.getByTestId('home-week-page-2').props.accessibilityState).toEqual({ selected: true });
+    await choose(view, 'Esta semana'); lay([156, 190, 200]); expect(room()).toBe(200);
+  });
   it('asks for nothing until it is chosen; then only for the two readings Inicio does not have, over its exact range', async () => {
     const view = await previous();
     expect(paths().sort()).toEqual(['habits?week=previous', 'report?from=2026-10-05&to=2026-10-11']);
@@ -135,11 +153,11 @@ describe('Inicio › la semana pasada', () => {
   it('keeps the page, and coming back within 30 s asks for nothing; a write that moves a reading asks for that one', async () => {
     const view = render(element()); await settle();
     fireEvent.press(view.getByTestId('home-week-page-1'));
-    await choose(view, /^Semana pasada · /u);
+    await choose(view, 'Semana pasada');
     expect(view.getByTestId('home-week-calories')).toBeTruthy(); // visible: still on Nutrición
     mockRead.mockClear();
     await choose(view, 'Esta semana'); expect(view.getByTestId('home-week-nutrition-loading')).toBeTruthy();
-    await choose(view, /^Semana pasada · /u); expect(paths()).toEqual([]);
+    await choose(view, 'Semana pasada'); expect(paths()).toEqual([]);
     act(() => invalidateConfirmedReads(mockClient as never, '/api/mobile/v1/body/weights/2026-10-06')); await settle();
     expect(paths()).toEqual(['report?from=2026-10-05&to=2026-10-11']);
   });

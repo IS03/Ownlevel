@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { pressOutset, useReduceMotion } from '@/design-system';
@@ -10,8 +10,10 @@ import { useHomeGutter } from './home-ui';
  * Pages span the full screen width (each keeps the gutter inside), so two pages are 2 × gutter apart and
  * leave through the screen edge; the page that leaves also fades with the swipe.
  * The viewport uses the tallest measured page, so the dots and sections below never jump on a swipe.
+ * `period` names what the pages show: changing it keeps the page and the room the period left behind had, so a shorter one (or its
+ * silhouette) does not pull up what is below (#1010).
  */
-export function HomeCarousel({ pages }: { pages: { label: string; content: ReactNode }[] }) {
+export function HomeCarousel({ pages, period }: { pages: { label: string; content: ReactNode }[]; period?: string }) {
   const reduceMotion = useReduceMotion();
   const window = useWindowDimensions();
   const gutter = useHomeGutter();
@@ -21,13 +23,21 @@ export function HomeCarousel({ pages }: { pages: { label: string; content: React
   const currentPage = useRef(0);
   const [offset] = useState(() => new Animated.Value(0));
   const heights = useRef<number[]>([]);
+  const held = useRef(0), shown = useRef(period);
+  useLayoutEffect(() => {
+    if (shown.current === period) return;
+    shown.current = period;
+    held.current = Math.max(0, ...heights.current.filter(value => value !== undefined));
+  }, [period]);
+  // Heights of another width or text size say nothing about this one.
+  useLayoutEffect(() => { held.current = 0; }, [pageWidth, window.fontScale]);
   // The estimate holds the layout until all three pages report their natural height.
   const [height, setHeight] = useState(ESTIMATED_HEIGHT * Math.max(1, window.fontScale));
   const measure = (index: number, next: number) => {
     if (next <= 0 || heights.current[index] === next) return;
     heights.current[index] = next;
     if (pages.every((_, pageIndex) => heights.current[pageIndex] !== undefined)) {
-      setHeight(Math.max(...heights.current.slice(0, pages.length)));
+      setHeight(Math.max(held.current, ...heights.current.slice(0, pages.length)));
     } else setHeight(current => Math.max(current, next));
   };
   const pageAt = (x: number) => Math.max(0, Math.min(pages.length - 1, Math.round(x / pageWidth)));
