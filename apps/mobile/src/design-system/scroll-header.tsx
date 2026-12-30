@@ -12,15 +12,15 @@ import { ScrollEdgeBlur } from './scroll-edge';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
 
+/** One round control at the right of the title (the gear of a record). */
+export type ScrollHeaderAction = { icon: AppIconName; label: string; onPress: () => void; testID?: string };
+
 /**
  * The app's own header for a pushed screen (Diseño 2.0, D2): a glass back button and the title floating over the scroller, with the
  * soft scroll edge once content passes under it. The only child is the scroller itself (ScrollScreen, ScrollView, a list, or a
  * component that forwards scroll props); it receives the insets, so lists stay virtualized. Presentation only: the caller decides
  * what «volver» does, and the route layout hides the native bar. Routes with a native search bar or native menus stay native.
  */
-/** One round control at the right of the title (the gear of a record). */
-export type ScrollHeaderAction = { icon: AppIconName; label: string; onPress: () => void; testID?: string };
-
 export function ScrollHeader({ title, icon, action, onBack, children, compact = false, footer }: {
   /** `icon`: what identifies the subject of the title; decorative, so it gives its place to the title at large text. */
   title: string; icon?: AppIconName; action?: ScrollHeaderAction; onBack: () => void; children: ReactElement<ScrollViewProps>; compact?: boolean; footer?: ReactNode;
