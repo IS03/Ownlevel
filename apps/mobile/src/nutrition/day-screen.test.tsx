@@ -203,6 +203,29 @@ describe('Native Nutrition day', () => {
       expect(mockRequest.mock.calls[1][0]).toMatchObject({ path: '/api/mobile/v1/nutrition/meal-copies/41100000-0000-4000-8000-0000000000d1/undo' });
     } finally { mockHeldNotice = false; }
   });
+  it('«Buscar en el historial…»: finds a meal of another day and copies it with its own confirmation (N4, #1004)', async () => {
+    jest.useFakeTimers();
+    try {
+      const fixture = nutritionFixture('2026-10-01').nutrition;
+      if (fixture.status !== 'ok' || fixture.data.dayState !== 'recorded') throw new Error('fixture');
+      const found = { ...fixture.data.meals[0], title: 'Ñoquis viejos' };
+      mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
+      mockRequest.mockImplementation(async () => ({ status: 'ok', meta: { durationMs: 1, httpStatus: 200, outcome: 'ok' }, data: { days: [{ date: '2025-03-09', meals: [found] }], nextBefore: null } }) as never);
+      const view = render(element());
+      fireEvent.press(await view.findByText('Buscar en el historial…'));
+      fireEvent.changeText(await view.findByLabelText('Buscar en tus registros'), 'ñoquis');
+      await act(async () => { await jest.advanceTimersByTimeAsync(400); });
+      fireEvent.press(await view.findByTestId(`history-result-${found.id}`));
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+      fireEvent.press(view.getByTestId('history-search-copy'));
+      const sheet = () => view.UNSAFE_getAllByType(Modal).find(m => m.props.presentationStyle === 'pageSheet' && m.props.visible === false);
+      await waitFor(() => expect(sheet()).toBeTruthy()); await act(async () => { fireEvent(sheet()!, 'dismiss'); });
+      expect(await view.findByTestId('meal-copy-sheet')).toBeTruthy();
+      expect(view.getByLabelText('Copiar 1 comida a hoy')).toBeTruthy();
+      // Searching and opening the copy wrote nothing.
+      expect(mockRequest).toHaveBeenCalledTimes(1);
+    } finally { jest.useRealTimers(); }
+  });
   it('the calendar is just the month: no average and no report shortcut', async () => {
     mockRead.mockImplementation(async options => ok(options.path.split('/').pop()!) as never);
     const view = render(element()); await view.findByText('Hoy');

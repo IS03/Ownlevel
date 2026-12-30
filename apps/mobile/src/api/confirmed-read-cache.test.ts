@@ -186,6 +186,7 @@ it.each([
   ['/api/mobile/v1/profile/physical', [true, true]],
   ['/api/mobile/v1/metrics/definitions/order', [false, true]],
   ['/api/mobile/v1/nutrition/days/2026-10-04/meal-preview', [false, false]],
+  ['/api/mobile/v1/nutrition/history-search', [false, false]],
   ['/api/mobile/v1/progress/views/v', [false, false]],
 ] as [string, boolean[]][])('maps %s to the Nutrition report and day readings that depend on it', async (path, expected) => {
   const client = {} as MobileApiClient, cache = confirmedReads(client);

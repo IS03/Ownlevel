@@ -18,13 +18,9 @@ export function parseNutritionDate(value: unknown): string {
 }
 
 
-function nutritionData(raw: unknown, date: string): NutritionDayData | undefined {
-  if (!record(raw) || !Array.isArray(raw.meals)) return undefined;
-  if (raw.dayLog === null) return parseNutritionDayData({ dayState: "missing", summary: null, context: null, meals: raw.meals });
-  if (!record(raw.dayLog) || raw.dayLog.log_date !== date) return undefined;
-  const d = raw.dayLog;
-  if (raw.meals.some(m => !record(m) || m.day_log_id !== d.id || m.deleted_at !== null)) return undefined;
-  const meals = (raw.meals as Record<string, unknown>[]).map(m => ({
+/** A stored meal as the app reads it. `date` is the day it belongs to (the time of a meal depends on it). */
+export function nutritionMealFromRow(m: Record<string, unknown>, date: string) {
+  return {
     id: m.id, title: m.title, description: m.description,
     calories: m.final_calories, proteinG: m.final_protein_g, carbsG: m.final_carbs_g, fatG: m.final_fat_g,
     consumedAt: m.consumed_at, updatedAt: m.updated_at,
@@ -32,7 +28,16 @@ function nutritionData(raw: unknown, date: string): NutritionDayData | undefined
     automaticMealLabel: m.source_type === 'chatgpt' ? nutritionAutomaticMealLabel(m, date) : null,
     entryKind: m.entry_kind,
     sourceType: m.source_type, precision: m.precision_level, mealLabel: m.meal_label,
-  }));
+  };
+}
+
+function nutritionData(raw: unknown, date: string): NutritionDayData | undefined {
+  if (!record(raw) || !Array.isArray(raw.meals)) return undefined;
+  if (raw.dayLog === null) return parseNutritionDayData({ dayState: "missing", summary: null, context: null, meals: raw.meals });
+  if (!record(raw.dayLog) || raw.dayLog.log_date !== date) return undefined;
+  const d = raw.dayLog;
+  if (raw.meals.some(m => !record(m) || m.day_log_id !== d.id || m.deleted_at !== null)) return undefined;
+  const meals = (raw.meals as Record<string, unknown>[]).map(m => nutritionMealFromRow(m, date));
   // Totals remain canonical persisted aggregates. Only coverage is derived here.
   const total = (knownTotal: unknown, field: "calories" | "proteinG" | "carbsG" | "fatG") => ({
     knownTotal, missingCount: meals.filter(m => m[field] === null).length,
