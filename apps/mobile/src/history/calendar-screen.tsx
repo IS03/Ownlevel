@@ -42,7 +42,7 @@ function MonthButton({ icon, label, disabled, onPress }: { icon: 'chevronLeft' |
  * says how many days each area has, so there is no legend to read. Unknown stays unknown: a hollow dot, and «—».
  */
 export function HistoryCalendarScreen() {
-  const params = useLocalSearchParams(), router = useRouter(), { colors, isDark } = useOwnlevelTheme(), { fontScale } = useWindowDimensions(), reduced = useReduceMotion();
+  const params = useLocalSearchParams(), router = useRouter(), { colors, scheme } = useOwnlevelTheme(), { fontScale } = useWindowDimensions(), reduced = useReduceMotion();
   const [month, setMonth] = useDomainDate(typeof params.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(params.month) ? params.month : null);
   const [serverToday, setServerToday] = useState<string | null>(null);
   const read = useCallback(async (client: MobileApiClient, signal: AbortSignal) => {
@@ -58,7 +58,7 @@ export function HistoryCalendarScreen() {
   const facts = new Map(data?.days.map(d => [d.date, d]));
   const today = data?.today ?? serverToday;
   const weeks = shownMonth ? buildTrainingMonth(shownMonth) : [];
-  const series = brandTokens.chart[isDark ? 'dark' : 'light'];
+  const series = scheme.chart;
   const describe = (date: string) => {
     const fact = facts.get(date), labels = fact ? historyAreaLabels(fact) : [];
     const incomplete = !fact || Object.values(fact).some(value => value === null);

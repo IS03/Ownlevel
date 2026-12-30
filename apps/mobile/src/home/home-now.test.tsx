@@ -266,7 +266,7 @@ describe('large text and both themes', () => {
       const block = view.getByTestId(id);
       expect(block.findAll(node => typeof node.props.numberOfLines === 'number' || node.props.allowFontScaling === false)).toHaveLength(0);
     }
-    expect(StyleSheet.flatten(view.getByText('Volver a la sesión').props.style).color).toBe(theme === 'dark' ? '#F4F4F5' : '#18181B');
+    expect(StyleSheet.flatten(view.getByText('Volver a la sesión').props.style).color).toBe(theme === 'dark' ? '#F4F4F5' : '#141A24');
   });
 });
 

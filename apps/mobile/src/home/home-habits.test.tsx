@@ -38,7 +38,7 @@ describe('Home weekly habits', () => {
     expect(view.getAllByText('2,1 L').length).toBeGreaterThan(0);
     expect(view.getByText('8.420')).toBeTruthy();
     expect(view.getByText('7 h 10 min')).toBeTruthy();
-    expect(StyleSheet.flatten(view.getByTestId('home-habit-m1-direction').props.style).color).toBe(theme === 'dark' ? '#9F9FA9' : '#5A5A62');
+    expect(StyleSheet.flatten(view.getByTestId('home-habit-m1-direction').props.style).color).toBe(theme === 'dark' ? '#A9B2C2' : '#4C5563');
     fireEvent.press(view.getByTestId('home-habit-steps'));
     expect(view.onOpen).toHaveBeenCalledWith('steps');
     // More metrics than fit scroll inside the same block: every row is there, none behind a «y N más».

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { palette } from "@brand/tokens";
+import { palette, webPalette } from "@brand/tokens";
 import { brandAssets, brandSymbolSize, brandSymbolSources } from "./brand";
 import { ownlevelManifest, ownlevelMetadata } from "./brand-metadata";
 
@@ -77,7 +77,7 @@ describe("identidad OWNLEVEL", () => {
         { src: brandAssets.appIconMaskable512, sizes: "512x512", purpose: "maskable" },
       ],
     });
-    expect(ownlevelManifest().background_color).toBe(palette.dark.bg);
+    expect(ownlevelManifest().background_color).toBe(webPalette.dark.bg);
   });
 
   it("Expo usa los assets oficiales: ícono iOS claro/oscuro/teñido, adaptativo Android y splash por modo", () => {
@@ -89,7 +89,7 @@ describe("identidad OWNLEVEL", () => {
       tinted: "./assets/brand/app-icon/ios/icon-1024-tinted.png",
     });
     expect(expo.android.adaptiveIcon).toEqual({
-      backgroundColor: palette.dark.bg,
+      backgroundColor: "#09090B", // the icon keeps its graphite background
       foregroundImage: "./assets/brand/app-icon/android/adaptive-foreground.png",
       monochromeImage: "./assets/brand/app-icon/android/adaptive-monochrome.png",
     });

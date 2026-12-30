@@ -1,4 +1,4 @@
-import { palette, routinePalette } from "@brand/tokens";
+import { webPalette as palette, webRoutinePalette as routinePalette } from "@brand/tokens";
 
 export const ROUTINE_COLOR_KEYS = [
   "violet",

@@ -20,7 +20,7 @@ function transition({ numeric = true, reduced = false, remaining = false, phase 
 
 describe('Nutrition value transition', () => {
   it.each(['light', 'dark'] as const)('both modes have an explicit readable theme color in %s, without waiting for layout', theme => {
-    const color = theme === 'dark' ? '#F4F4F5' : '#18181B';
+    const color = theme === 'dark' ? '#F4F4F5' : '#141A24';
     const view = render(transition({ theme, phase: 0 }));
     const old = view.getByTestId('value-slot-4-consumed', { includeHiddenElements: true });
     expect(StyleSheet.flatten(old.findByType(Text).props.style).color).toBe(color);

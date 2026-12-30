@@ -2,7 +2,7 @@
 
 Frente 05 · [#1013](https://github.com/IS03/Ownlevel/issues/1013) · 30/12/2026 · solo Mobile iOS.
 
-**Estado: Dirección eligió azul nocturno como identidad principal, en claro y oscuro (30/12/2026).** Grafito cálido queda como alternativa documentada. La implementación va en un PR aparte de [#1013](https://github.com/IS03/Ownlevel/issues/1013). Resultado de la comparación en [§8](#8-ronda-2-resultado) y tokens en [§9](#9-tokens-propuestos); hasta integrar ese PR, los valores de §6 a §9 no son tokens vigentes.
+**Estado: azul nocturno implementado en Mobile en el PR de [#1013](https://github.com/IS03/Ownlevel/issues/1013), en revisión de Dirección.** Es la identidad principal, en claro y oscuro (Dirección, 30/12/2026). Los valores vigentes están en [IDENTIDAD.md](../../brand/ownlevel-marca/IDENTIDAD.md) y `tema/tokens.ts`; §2 a §8 son el registro de cómo se llegó. Grafito cálido queda documentado en [§9](#9-tokens), sin implementar. Resultado de la comparación en [§8](#8-ronda-2-resultado) e implementación en [§13](#13-implementación).
 
 ## 1. Conclusiones
 
@@ -227,9 +227,9 @@ Sin medición: requiere una build Release en el iPhone.
 
 **Recomendación técnica, no decisión: azul nocturno.** Responde mejor al problema de origen, el fondo plano, con accesibilidad equivalente. Grafito cálido es la opción segura si pesa más la continuidad, y la candidata natural a segunda paleta.
 
-## 9. Tokens propuestos
+## 9. Tokens
 
-Sin mención, un token conserva el valor vigente: champagne, acción, hero, colores de rutina, tipografía, radios y espacios.
+Azul nocturno es la paleta implementada; grafito cálido, la alternativa documentada. Sin mención, un token conserva el valor de §2: champagne, acción, hero, colores de rutina, tipografía, radios y espacios.
 
 | Token | Grafito claro | Grafito oscuro | Azul claro | Azul oscuro |
 | --- | --- | --- | --- | --- |
@@ -252,12 +252,12 @@ Sin mención, un token conserva el valor vigente: champagne, acción, hero, colo
 | `intensity` 3 | #7F6C40 | #A39472 | #7E6D42 | #A09478 |
 | `intensity` 4 | #66552E | #C9B68A | #66552E | #C9B68A |
 
-Tokens de fondo, hoy en `atmosphere.ts` y sin lugar en la marca (rgb):
+Tokens de fondo, antes en `atmosphere.ts` y ahora parte de cada paleta (rgb):
 
 | Token | Grafito claro | Grafito oscuro | Azul claro | Azul oscuro |
 | --- | --- | --- | --- | --- |
 | `glow` (arriba a la derecha) | 240,227,200 | 56,50,43 | 211,222,238 | 34,50,72 |
-| `glowLow` (abajo a la izquierda, nuevo) | 236,225,204 | 38,34,30 | 216,225,238 | 21,31,46 |
+| `low` (abajo a la izquierda, nuevo) | 236,225,204 | 38,34,30 | 216,225,238 | 21,31,46 |
 | `band` | 238,226,202 | 34,31,28 | 213,223,238 | 21,29,41 |
 | `bandTextMuted` | #57524B | `textMuted` | #4C5563 | `textMuted` |
 | `accentStrong` | #574825 | `accent` | #574825 | `accent` |
@@ -266,18 +266,18 @@ Tokens de fondo, hoy en `atmosphere.ts` y sin lugar en la marca (rgb):
 | `fieldLight.deep` | 243,239,231 | 43,39,36 | 238,242,248 | 32,42,57 |
 
 - **Geometría:** elipse de 560 × 620 pt en 100 % / −6 % (opacidad 90, 40, 15 y 0 % en 0, 34, 68 y 100 %) y otra de 480 × 520 pt en −8 % / 104 % (90, 40 y 0 % en 0, 50 y 100 %).
-- **Roles nuevos:** `partial`, opacidad de la marca parcial (70 % claro, 55 % oscuro), y `noData`, `textMuted` al 72 % en claro y 60 % en oscuro.
+- **Roles nuevos:** `partial`, opacidad de la marca parcial (70 % claro, 55 % oscuro), y `outline`, `textMuted` al 72 % en claro y 60 % en oscuro: anillo sin datos y borde de los controles sin vidrio.
 
 ## 10. Varias paletas desde Ajustes › Apariencia
 
-Propuesta para después de aprobar la identidad base. No está implementada ni autorizada.
+Propuesta para después de validar la identidad base. El selector no está implementado ni autorizado. La implementación de #1013 dejó hechos los puntos 2 y 3 en lo que depende del modo; faltan 1, 5 y 6.
 
 Hoy Ajustes › App ofrece Sistema, Claro y Oscuro con una vista previa. La preferencia se guarda en el teléfono (`ownlevel.theme.v1`), no en la cuenta.
 
 1. **Dos preferencias independientes.** El modo queda como está. La paleta usa otra clave, `ownlevel.palette.v1`; un valor ausente o desconocido vuelve a la paleta base.
 2. **Un registro cerrado de paletas.** Cada una define claro y oscuro con todos los roles de §9: color, fondo, gráficos e intensidad. El tipo obliga a completarlos, y una prueba verifica los contrastes mínimos.
 3. **El proveedor entrega todo resuelto.** `useOwnlevelTheme()` suma fondo, gráficos e intensidad de la paleta activa. Las pantallas dejan de elegir con `isDark ? … : …`.
-4. **Migración previa, sin cambio visible:** los 7 archivos base y los 19 de pantalla de [§5](#qué-cambia-solo-y-qué-no). Una regla de lint impide volver a leer la paleta fija desde las pantallas.
+4. **Migración previa.** Las pantallas que elegían gráficos, intensidad, luz o banda según el modo ya leen la paleta activa (`scheme`). Quedan lecturas directas de `brandTokens.palette`: casi todas son champagne, que no cambia entre paletas. Al sumar la segunda hay que pasar al proveedor las que dependan de fondo, texto o acento.
 5. **La apariencia nativa depende solo del modo.** Barra, teclado y menús siguen con claro u oscuro del sistema y toman el tinte de la paleta.
 6. **Selector:** debajo de Sistema/Claro/Oscuro, un control compacto con 2 o 3 paletas. Se reutiliza la vista previa actual, que ya dibuja componentes reales con su propio proveedor.
 7. **Quedan fijos:** champagne, colores de rutina, ingreso, logo, actividades en vivo e ícono.
@@ -305,3 +305,15 @@ Resueltas por Dirección (30/12/2026):
 ## Límites
 
 Todo se vio en el simulador: falta el iPhone, con su panel OLED y su brillo real. No se midió rendimiento. En la ronda 2 se revisó una sola hoja modal y no se vieron los 12 colores de rutina ni gráficos de varias series; esos contrastes salen de los valores. En Configuración, Plan, Energía y Datos físicos aparecen como «No disponible ahora» porque los datos sintéticos no los cubren. El cursor de texto sigue en el azul del sistema, igual que hoy.
+
+## 13. Implementación
+
+- **Tokens:** `azulNocturno` es un `BrandPalette` completo y `basePalette` señala la paleta vigente. `useOwnlevelTheme()` entrega sus colores y `scheme`, con el resto de la paleta activa.
+- **Web sin cambios visuales:** Web leía los mismos tokens en la barra del navegador, el manifiesto, las sensaciones de entrenamiento y los colores de rutina. Ahora lee `webPalette` y `webRoutinePalette`, con los valores de siempre fijados por una prueba.
+- **Contraste automático:** `palette.test.ts` exige los mínimos de §8 a cada paleta. Cubre texto, error sobre su tinte, día parcial, día sin datos y los 12 colores de rutina.
+- **Rutinas:** en claro, amarillo pasa a #9A7420 (3,5:1 sobre el fondo; antes 2,6) y arena a #8F7F56 (3,2:1; antes 2,4). También se distinguen más entre sí. Las claves guardadas no cambian.
+- **Reducir transparencia:** los controles son sólidos y llevan un borde neutro de 3:1.
+- **Escalas vacías:** los puntos sin marcar del recibo (por ejemplo, Dolor 0) son aros con ese mismo neutro. Antes casi no se veían.
+- **Texto grande:** la fecha de Inicio pasa a otra línea y «Ejercicios» se apila con «+ Agregar».
+- **Etapas:** en oscuro, déficit usa #A8935F, porque el acento claro ya no se distinguía del fondo.
+- **Pantalla de carga:** toma el fondo nuevo en la próxima build autorizada. El ícono no cambia.

@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { palette, routinePalette } from "@brand/tokens";
+import { webPalette as palette, webRoutinePalette as routinePalette } from "@brand/tokens";
 import { describe, expect, it } from "vitest";
 import {
   LEGACY_ROUTINE_COLOR_TO_KEY,
@@ -67,7 +67,7 @@ describe("routine colors", () => {
   });
 });
 
-it("keeps both Web color schemes aligned with the shared Mobile palette", () => {
+it("keeps both Web color schemes aligned with the brand package", () => {
   const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
   const darkStart = css.indexOf(".dark {");
   const schemes = { light: css.slice(0, darkStart), dark: css.slice(darkStart) };

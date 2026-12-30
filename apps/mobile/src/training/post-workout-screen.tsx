@@ -8,7 +8,7 @@ import type { SessionDetailDto, SessionFinishedDto } from '@/api/active-session'
 import type { SessionSummaryDto, SessionSummaryLoader } from '@/api/session-summary';
 import { AnimatedNumber, LinkRow, AppIcon, AppText, GlassSurface, Heading, ScrollEdgeBlur, brandTokens, pressedStyle, useHeroSurface, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { figuresFitInRow, useMeasuredWidth } from '@/progress/figure-layout';
-import { atmosphere, glowGradient } from '@/design-system/atmosphere';
+import { bandGlow } from '@/design-system/atmosphere';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import { FeelingDots } from './feeling-dots';
 import { RecordedTrainingFeelings } from './recorded-training-feelings';
@@ -81,7 +81,7 @@ function SummaryFigures({ model, still }: { model: PostWorkoutModel; still: bool
  * all `onHero`, the one color that reads on it. An improvement stays on Progreso's band, with the theme's own colors.
  */
 function HeroCard({ hero }: { hero: PostWorkoutHero }) {
-  const reduced = useReduceMotion(), { colors, isDark } = useOwnlevelTheme(), { surface, onHero } = useHeroSurface();
+  const reduced = useReduceMotion(), { colors, scheme } = useOwnlevelTheme(), { surface, onHero } = useHeroSurface();
   const trophy = useSharedValue(reduced ? 1 : 0);
   const record = hero.kind === 'record';
   useEffect(() => {
@@ -92,7 +92,7 @@ function HeroCard({ hero }: { hero: PostWorkoutHero }) {
   }, [record, reduced, trophy]);
   const icon = useAnimatedStyle(() => ({ transform: [{ scale: trophy.get() }] }));
   return <Animated.View entering={reduced ? FadeIn.duration(fast) : FadeInDown.delay(60).springify().damping(spring.damping).stiffness(spring.stiffness)}
-    style={[styles.hero, record ? surface : [styles.heroBorder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border, experimental_backgroundImage: glowGradient(atmosphere[isDark ? 'dark' : 'light'].band) }]]}
+    style={[styles.hero, record ? surface : [styles.heroBorder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border, experimental_backgroundImage: bandGlow(scheme) }]]}
     testID={`post-workout-hero-${hero.kind}`}>
     <View style={styles.heroTitle}>
       <Animated.View style={icon}><AppIcon name={record ? 'trophy' : 'progress'} color={record ? onHero : colors.textMuted} size={20} /></Animated.View>

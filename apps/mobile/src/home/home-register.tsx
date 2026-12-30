@@ -44,7 +44,7 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
   detail: string | null; done: boolean; glass: boolean; icon: AppIconName; label: string; onPress: () => void; testID?: string; width: number;
   onLongPress?:()=>void;pending?:boolean;disabled?:boolean;ring?:React.ReactNode;quick?:boolean;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors, isDark, scheme } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   const image = pending?<ActivityIndicator size="small" color={colors.primary}/>:<AppIcon color={colors.textMuted} name={icon} size={20} />;
   const touch = {
@@ -61,7 +61,7 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
             leaving an empty or filled circle behind. */}
         {glass ? <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle="regular" isInteractive={!reduceMotion} style={styles.circle} testID={`${testID}-glass`}>
           {ring ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-ring-layer`}>{ring}</View> : null}{image}</GlassView>
-          : <View style={[styles.circle, { backgroundColor: colors.surface }]}>
+          : <View style={[styles.circle, { backgroundColor: colors.surface, borderWidth: 1, borderColor: scheme.outline }]}>
             {ring ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-ring-layer`}>{ring}</View> : null}{image}</View>}
         {done ? (
           <View style={[styles.badge, { backgroundColor: colors.background }]}>

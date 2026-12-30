@@ -1,8 +1,7 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
-import { AccessibilityInfo, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 
-import { palette } from './brand';
 import { useOwnlevelTheme } from './theme';
 import { spacing } from './tokens';
 
@@ -22,20 +21,21 @@ export function useReduceTransparency(): boolean {
   return reduced;
 }
 
-const rgbOf = (hex: string) => [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16)).join(',');
-
 /**
  * A floating control's material (IDENTIDAD.md § Vidrio: only on controls). iOS 26: native
- * Liquid Glass. Android, older iOS or Reduce Transparency: the brand surface, nearly opaque
- * (there is no blur fallback), so content passing below never muddies the text.
+ * Liquid Glass. Android, older iOS or Reduce Transparency: the solid brand surface,
+ * so content passing below never muddies the text. A control also gets a neutral outline: over the glow the surface alone
+ * barely stands out (#1013).
  *
  * `visible` switches the glass with its own animation: an opacity of 0 on a GlassView (or a
  * parent) stops it rendering, so fades never go through opacity.
  */
-export function GlassSurface({ children, style, testID, tint, visible = true, interactive = false }: PropsWithChildren<{
+export function GlassSurface({ children, style, testID, tint, visible = true, interactive = false, outlined = interactive }: PropsWithChildren<{
   style?: StyleProp<ViewStyle>; testID?: string; tint?: string; visible?: boolean; interactive?: boolean;
+  /** Without glass, draws the control's outline. On by default for interactive glass; set it when the touch target sits on top. */
+  outlined?: boolean;
 }>) {
-  const { isDark } = useOwnlevelTheme();
+  const { colors, isDark, scheme } = useOwnlevelTheme();
   const reduceTransparency = useReduceTransparency();
   if (liquidGlassSupported() && !reduceTransparency) {
     return (
@@ -45,9 +45,11 @@ export function GlassSurface({ children, style, testID, tint, visible = true, in
       </GlassView>
     );
   }
-  const surface = rgbOf(palette[isDark ? 'dark' : 'light'].surface);
   return (
-    <View style={[{ backgroundColor: visible ? `rgba(${surface},0.94)` : 'transparent' }, style, tint && visible ? { backgroundColor: tint } : null]} testID={testID}>
+    <View testID={testID} style={[{ backgroundColor: visible ? colors.surface : 'transparent' }, style,
+      // A translucent tint is painted over the solid surface, never instead of it.
+      tint && visible ? tint.startsWith('#') ? { backgroundColor: tint } : { experimental_backgroundImage: `linear-gradient(${tint}, ${tint})` } : null,
+      outlined && visible && !tint && !StyleSheet.flatten(style)?.backgroundColor ? { borderWidth: 1, borderColor: scheme.outline } : null]}>
       {children}
     </View>
   );

@@ -7,10 +7,10 @@ import { useOwnlevelTheme } from './theme';
  * `field` color stays underneath as the fallback where gradients are not drawn.
  */
 export function useFieldSurface(kind: 'field' | 'tile' = 'field'): ViewStyle {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors, isDark, scheme } = useOwnlevelTheme();
   return {
     backgroundColor: colors.field,
-    experimental_backgroundImage: fieldGradient(isDark ? 'dark' : 'light', kind === 'tile'),
+    experimental_backgroundImage: fieldGradient(scheme, isDark, kind === 'tile'),
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.fieldBorder,
   };

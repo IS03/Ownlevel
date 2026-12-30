@@ -101,7 +101,7 @@ function HomeHeader({ avatarUrl, concealed, date, onReveal, onSettings, profile 
   return (
     <View style={styles.header}>
       <View style={styles.flex}>
-        <AppText muted numberOfLines={1} variant="subheadline">{headerDate(date)}</AppText>
+        <AppText muted variant="subheadline">{headerDate(date)}</AppText>
         <AppText accessibilityRole="header" style={styles.title}>Hoy</AppText>
       </View>
       {onReveal ? (

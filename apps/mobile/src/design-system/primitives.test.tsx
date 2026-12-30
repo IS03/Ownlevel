@@ -55,13 +55,13 @@ describe('design-system primitives', () => {
     const light = renderWithTheme(<ScrollScreen><Text>contenido</Text></ScrollScreen>);
     const glow = light.getByTestId('screen-glow');
     expect(glow.props.pointerEvents).toBe('none');
-    expect(StyleSheet.flatten(glow.props.style)).toMatchObject({
-      position: 'absolute',
-      experimental_backgroundImage: 'radial-gradient(ellipse 300px 400px at 105% -4%, rgba(228,222,201,1) 0%, rgba(228,222,201,0.55) 38%, rgba(228,222,201,0) 100%)',
-    });
+    const { position, experimental_backgroundImage: image } = StyleSheet.flatten(glow.props.style);
+    expect(position).toBe('absolute');
+    // Two static gradients, top-right and bottom-left, each fading to its own color at alpha 0.
+    expect(image).toMatch(/^radial-gradient\(.* at 100% -6%, .*rgba\(211,222,238,0\) 100%\), radial-gradient\(.* at -8% 104%, .*rgba\(216,225,238,0\) 100%\)$/);
     light.unmount();
     const dark = render(<OwnlevelThemeProvider initialMode="dark"><Screen><Text>contenido</Text></Screen></OwnlevelThemeProvider>);
-    expect(StyleSheet.flatten(dark.getByTestId('screen-glow').props.style).experimental_backgroundImage).toContain('rgba(42,39,32,0)');
+    expect(StyleSheet.flatten(dark.getByTestId('screen-glow').props.style).experimental_backgroundImage).toContain('rgba(34,50,72,0)');
   });
 
   it('focused flows can turn the glow off', () => {

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { FEELING_LABELS, feelingKeysFor, TrainingFeelingsJournal, type FeelingsStorage } from '@/lib/mobile-api/training-feelings-journal';
 import { webTrainingFeelingsApi } from '@/lib/phase2/training-feelings-web';
-import { palette, space, radius, layout, typeScale } from '../../../packages/brand/src/tokens';
+import { webPalette as palette, space, radius, layout, typeScale } from '../../../packages/brand/src/tokens';
 import styles from './training-feelings.module.css';
 
 const storage: FeelingsStorage = {

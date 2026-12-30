@@ -4,7 +4,7 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { THEME_INIT_INLINE_SCRIPT } from "@/lib/app-theme";
-import { palette } from "@brand/tokens";
+import { webPalette as palette } from "@brand/tokens";
 import { ownlevelMetadata } from "@/lib/brand-metadata";
 import "./globals.css";
 

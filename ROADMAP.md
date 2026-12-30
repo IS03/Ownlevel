@@ -103,7 +103,7 @@ Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 
 ### Tema / identidad: azul nocturno
 
-**Dirección eligió azul nocturno (30/12/2026), en claro y oscuro:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). La implementación va en un PR aparte para revisión de Dirección. Grafito cálido queda como alternativa documentada. El selector de paletas no está autorizado: primero se valida la identidad base.
+**Dirección eligió azul nocturno (30/12/2026), en claro y oscuro:** [identidad cromática](docs/product/research/identidad-cromatica.md) ([#1013](https://github.com/IS03/Ownlevel/issues/1013)). La implementación en Mobile está en el PR de #1013, a la espera de la revisión de Dirección; Web no cambia. La QA física va en [#1020](https://github.com/IS03/Ownlevel/issues/1020). Grafito cálido queda como alternativa documentada. El selector de paletas no está autorizado: primero se valida la identidad base.
 
 Origen: el PO quería reemplazar la sensación plana del fondo negro. Se compararon grafito cálido, oliva mineral, azul nocturno y cobre oscuro en las cuatro pestañas reales. Siguen vigentes: separar modo Sistema/Claro/Oscuro de paleta, evitar colores arbitrarios y variantes por pantalla, y mantener la marca y la jerarquía.
 

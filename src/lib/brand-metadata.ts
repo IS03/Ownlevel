@@ -1,5 +1,5 @@
 import type { Metadata, MetadataRoute } from "next";
-import { palette } from "@brand/tokens";
+import { webPalette as palette } from "@brand/tokens";
 import { brandAssets } from "./brand";
 
 export const ownlevelMetadata = {

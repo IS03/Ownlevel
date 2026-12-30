@@ -34,7 +34,7 @@ describe('Home "+ Comida" native menu (iOS)', () => {
     const view = render(<OwnlevelThemeProvider initialMode="light"><HomeAddMenu {...handlers} /></OwnlevelThemeProvider>);
     // The visible label is React Native (hidden from VoiceOver); the native menu carries the accessible name.
     expect(view.getByText('+ Comida', { includeHiddenElements: true })).toBeTruthy();
-    expect(view.getByTestId('home-add-menu-glass', { includeHiddenElements: true }).props.tintColor).toBe('rgba(201,182,138,0.32)');
+    expect(view.getByTestId('home-add-menu-glass', { includeHiddenElements: true }).props.tintColor).toBe('rgba(201,182,138,0.28)');
     expect(view.UNSAFE_getAllByType(View).some(node => {
       const style = StyleSheet.flatten(node.props.style);
       return style?.alignSelf === 'flex-start' && style.width === undefined;

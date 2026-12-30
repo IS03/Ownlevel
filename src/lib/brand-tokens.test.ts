@@ -1,31 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { chart, intensity, layout, palette, radius, space, typeScale } from "@brand/tokens";
+import { chart, intensity, layout, palette, radius, routinePalette, space, typeScale, webPalette, webRoutinePalette } from "@brand/tokens";
 
 // Tripwire against accidental edits: these are the values IDENTIDAD.md states in
 // prose/tables. Changing one is a brand decision; update IDENTIDAD.md first.
 describe("OWNLEVEL brand tokens (shared runtime entry)", () => {
   it("champagne is the single accent; light mode uses the readable dark champagne", () => {
     expect(palette.dark.accent).toBe("#C9B68A");
-    expect(palette.light.accent).toBe("#705F36");
-    expect(palette.dark.accentSoft).toBe("rgba(201,182,138,0.16)");
-    expect(palette.light.accentSoft).toBe("rgba(201,182,138,0.32)");
+    expect(palette.light.accent).toBe("#66552E");
+    expect(palette.dark.accentSoft).toBe("rgba(201,182,138,0.11)");
+    expect(palette.light.accentSoft).toBe("rgba(201,182,138,0.28)");
     expect(chart.dark[0]).toBe(palette.dark.accent);
     expect(chart.light[0]).toBe(palette.light.accent);
     expect(intensity.dark[4]).toBe(palette.dark.accent);
     expect(intensity.light[4]).toBe(palette.light.accent);
   });
 
-  it("graphite neutrals for dark and light", () => {
-    expect(palette.dark).toMatchObject({ bg: "#09090B", surface: "#18181B", elevated: "#27272A", text: "#F4F4F5", textMuted: "#9F9FA9" });
-    // Modo claro: tarjetas arena sólido, sin superficies blancas (IDENTIDAD.md, 19/11, #592); textMuted #5A5A62 sostiene AA sobre ellas.
-    expect(palette.light).toMatchObject({ bg: "#F3F1EC", surface: "#E9E3D6", elevated: "#DFD8C8", border: "#D8D0BF", text: "#18181B", textMuted: "#5A5A62" });
+  it("azul nocturno: cold neutrals for dark and light", () => {
+    expect(palette.dark).toMatchObject({ bg: "#090D15", surface: "#17202D", elevated: "#253041", text: "#F4F4F5", textMuted: "#A9B2C2" });
+    expect(palette.light).toMatchObject({ bg: "#E3E8EF", surface: "#F6F8FB", elevated: "#C9D2DF", border: "#C2CCD9", text: "#141A24", textMuted: "#4C5563" });
     expect(palette.dark.heroFrom).toBe("#DCCBA3");
     expect(palette.dark.heroTo).toBe("#A8935F");
   });
 
+  it("Web keeps its graphite values until M9.4 (#1013 changes Mobile only)", () => {
+    expect(webPalette.dark).toMatchObject({ bg: "#09090B", surface: "#18181B", elevated: "#27272A", textMuted: "#9F9FA9", accentSoft: "rgba(201,182,138,0.16)", error: "#E5736B", field: "#27272A" });
+    expect(webPalette.light).toMatchObject({ bg: "#F3F1EC", surface: "#E9E3D6", elevated: "#DFD8C8", border: "#D8D0BF", text: "#18181B", textMuted: "#5A5A62", accent: "#705F36", accentSoft: "rgba(201,182,138,0.32)", error: "#B4392F", field: "#FAF8F4" });
+    expect(webRoutinePalette.dark).toEqual(routinePalette.dark);
+    expect(webRoutinePalette.light).toEqual({ ...routinePalette.light, yellow: "#B08A3E", sand: "#A8935F" });
+  });
+
   it("only a system error state exists: no success/warning token to judge user data", () => {
-    expect(palette.dark.error).toBe("#E5736B");
-    expect(palette.light.error).toBe("#B4392F");
+    expect(palette.dark.error).toBe("#F2978E");
+    expect(palette.light.error).toBe("#932A22");
     for (const scheme of [palette.dark, palette.light]) {
       expect(Object.keys(scheme).filter(k => /success|warning|positive|negative|good|bad/i.test(k))).toEqual([]);
     }

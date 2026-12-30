@@ -1,11 +1,12 @@
 /**
  * OWNLEVEL · tokens de diseño
  * Fuente única de verdad para mobile (Expo) y web (Tailwind).
- * Paleta: grafito + champagne (pantallas 38 oscuro / 43 claro del canvas).
+ * Paleta: azul nocturno + champagne (30/12/2026, #1013). Web conserva grafito + champagne en
+ * `webPalette` hasta M9.4.
  *
  * Reglas que el código no puede imponer, pero hay que respetar:
  * - Un solo acento. Champagne = lo importante (CTA, serie activa, récord).
- * - En claro, el acento de texto/íconos es #705F36 (16/10: antes #7D6A3C, oscurecido para AA 4,5:1); #C9B68A solo para fondos/hero.
+ * - En claro, el acento de texto/íconos es #66552E (AA 4,5:1); #C9B68A solo para fondos/hero.
  * - Sin semáforo rojo/verde sobre datos del usuario. `error` es solo para fallas
  *   del sistema (sync, pagos) y acciones destructivas.
  * - Subas/bajas se marcan con flecha, no con color.
@@ -24,7 +25,110 @@
 
 export type ColorScheme = 'dark' | 'light';
 
-export const palette = {
+type PaletteColors = Record<
+  | 'bg' | 'surface' | 'elevated' | 'border' | 'text' | 'textMuted' | 'accent' | 'accentSoft' | 'onAccent'
+  | 'heroFrom' | 'heroTo' | 'onHero' | 'error' | 'errorSoft' | 'field' | 'fieldBorder' | 'action' | 'onAction', string>;
+
+/** Todo lo que una paleta define para un modo. Los `rgb` van sin alfa ("r,g,b"): cada degradado pone la suya. */
+export type PaletteScheme = {
+  colors: PaletteColors;
+  /** Series de gráficos, en orden de uso. Máximo 4 por gráfico. */
+  chart: readonly [string, string, string, string, string, string];
+  /** Escala de intensidad/constancia (calendario, heatmap): 0 = nada, 4 = máximo. */
+  intensity: readonly [string, string, string, string, string];
+  /** Resplandor del fondo: `glow` arriba a la derecha y `low` abajo a la izquierda. */
+  glow: string;
+  low: string;
+  /** Banda destacada, con su texto secundario. */
+  band: string;
+  bandTextMuted: string;
+  /** Acento de texto sobre vidrio teñido. */
+  accentStrong: string;
+  /** Luz de los campos: `sheen` arriba, `base` el campo, `deep` donde se asienta. `glow`: brillo de los accesos. */
+  fieldLight: { sheen: string; base: string; deep: string; glow: string };
+  /** Opacidad de la marca de un día parcial: distinta de la completa y visible sobre el fondo (3:1). */
+  partial: number;
+  /** Trazo neutro que llega a 3:1 sobre el fondo: día sin datos y borde de los controles sin vidrio. */
+  outline: string;
+};
+/** Una paleta es completa: siempre define los dos modos. El modo (Sistema/Claro/Oscuro) se elige aparte. */
+export type BrandPalette = Record<ColorScheme, PaletteScheme>;
+
+const champagne = { heroFrom: '#DCCBA3', heroTo: '#A8935F', onHero: '#1A1710', action: '#C9B68A', onAction: '#1A1710' } as const;
+
+/** Azul nocturno: fondo frío y profundo, champagne como única luz cálida. */
+export const azulNocturno = {
+  dark: {
+    colors: {
+      ...champagne,
+      bg: '#090D15',
+      surface: '#17202D',
+      elevated: '#253041',
+      border: 'rgba(255,255,255,0.08)',
+      text: '#F4F4F5',
+      textMuted: '#A9B2C2',
+      accent: '#C9B68A',
+      accentSoft: 'rgba(201,182,138,0.11)',
+      onAccent: '#1A1710',
+      error: '#F2978E',
+      errorSoft: 'rgba(242,151,142,0.12)',
+      field: '#253041',
+      fieldBorder: 'rgba(255,255,255,0.06)',
+    },
+    chart: ['#C9B68A', '#7FA3C9', '#A99BD6', '#D08C6A', '#6FB3AA', '#8E8E96'],
+    intensity: ['#17202D', '#505354', '#777366', '#A09478', '#C9B68A'],
+    glow: '34,50,72',
+    low: '21,31,46',
+    band: '21,29,41',
+    bandTextMuted: '#A9B2C2',
+    accentStrong: '#C9B68A',
+    fieldLight: { sheen: '46,59,79', base: '37,48,65', deep: '32,42,57', glow: '201,182,138' },
+    partial: 0.55,
+    outline: 'rgba(169,178,194,0.6)',
+  },
+  // Las tarjetas son más claras que el fondo, sin llegar a blanco.
+  light: {
+    colors: {
+      ...champagne,
+      bg: '#E3E8EF',
+      surface: '#F6F8FB',
+      elevated: '#C9D2DF',
+      border: '#C2CCD9',
+      text: '#141A24',
+      textMuted: '#4C5563',
+      accent: '#66552E',
+      accentSoft: 'rgba(201,182,138,0.28)',
+      onAccent: '#FFFFFF',
+      error: '#932A22',
+      errorSoft: 'rgba(147,42,34,0.09)',
+      field: '#F9FBFD',
+      fieldBorder: '#C6CFDB',
+    },
+    chart: ['#66552E', '#3F6A96', '#6B5BA8', '#A3573A', '#2F7A72', '#6A6A72'],
+    intensity: ['#D6DDE7', '#BDB28E', '#9A8A62', '#7E6D42', '#66552E'],
+    glow: '211,222,238',
+    low: '216,225,238',
+    band: '213,223,238',
+    bandTextMuted: '#4C5563',
+    accentStrong: '#574825',
+    fieldLight: { sheen: '253,254,255', base: '249,251,253', deep: '238,242,248', glow: '201,182,138' },
+    partial: 0.7,
+    outline: 'rgba(76,85,99,0.72)',
+  },
+} as const satisfies BrandPalette;
+
+/** La identidad vigente. Otra paleta se suma como otro `BrandPalette`; no hay selector todavía (#1013). */
+export const basePalette = azulNocturno;
+
+export const palette = { dark: basePalette.dark.colors, light: basePalette.light.colors } as const;
+
+export type ColorToken = keyof PaletteColors;
+
+/**
+ * Grafito + champagne, la paleta que Web sigue mostrando. Congelada: Web adopta la identidad en M9.4.
+ * Mobile no la usa.
+ */
+export const webPalette = {
   dark: {
     bg: '#09090B',
     surface: '#18181B',
@@ -70,14 +174,15 @@ export const palette = {
   },
 } as const satisfies Record<ColorScheme, Record<string, string>>;
 
-export type ColorToken = keyof (typeof palette)['dark'];
-
-/** Colores de rutina (C4): identidad mediante tira/punto, nunca acento de acciones o estados. */
+/**
+ * Colores de rutina (C4): identidad mediante tira/punto, nunca acento de acciones o estados.
+ * Amarillo y arena claros se oscurecieron con el mismo matiz para llegar a 3:1 sobre el fondo (30/12/2026).
+ */
 export const routinePalette = {
   light: {
     violet: '#6B5BA8', indigo: '#4A5694', blue: '#3F6A96', cyan: '#2F7A72',
-    green: '#5E7346', yellow: '#B08A3E', orange: '#A3573A', rose: '#9C4A6B',
-    sand: '#A8935F', stone: '#8A7F72', slate: '#5B6B7A', graphite: '#3F3F46',
+    green: '#5E7346', yellow: '#9A7420', orange: '#A3573A', rose: '#9C4A6B',
+    sand: '#8F7F56', stone: '#8A7F72', slate: '#5B6B7A', graphite: '#3F3F46',
   },
   dark: {
     violet: '#A99BD6', indigo: '#8E97D0', blue: '#7FA3C9', cyan: '#6FB3AA',
@@ -86,17 +191,15 @@ export const routinePalette = {
   },
 } as const;
 
-/** Series de gráficos, en orden de uso. Máximo 4 por gráfico. */
-export const chart = {
-  dark: ['#C9B68A', '#7FA3C9', '#A99BD6', '#D08C6A', '#6FB3AA', '#8E8E96'],
-  light: ['#705F36', '#3F6A96', '#6B5BA8', '#A3573A', '#2F7A72', '#6A6A72'],
+/** Web conserva los tonos claros anteriores de amarillo y arena, iguales a su CSS, hasta M9.4. */
+export const webRoutinePalette = {
+  ...routinePalette,
+  light: { ...routinePalette.light, yellow: '#B08A3E', sand: '#A8935F' },
 } as const;
 
-/** Escala de intensidad/constancia (calendario, heatmap): 0 = nada, 4 = máximo. */
-export const intensity = {
-  dark: ['#27272A', '#504B42', '#786E5A', '#A09272', '#C9B68A'],
-  light: ['#EAE7DF', '#CFC8B6', '#B4A88E', '#988965', '#705F36'],
-} as const;
+export const chart = { dark: basePalette.dark.chart, light: basePalette.light.chart } as const;
+
+export const intensity = { dark: basePalette.dark.intensity, light: basePalette.light.intensity } as const;
 
 /**
  * Tipografía: SF Pro (fuente del sistema en iOS). En Android cae en Roboto,
@@ -158,7 +261,7 @@ export const layout = {
 
 /** Vidrio (imitación para Android/web; en iOS 26 usar el vidrio del sistema). */
 export const glass = {
-  dark: { fill: 'rgba(38,38,42,0.55)', border: 'rgba(255,255,255,0.12)', highlight: 'rgba(255,255,255,0.14)', blur: 22 },
+  dark: { fill: 'rgba(37,48,65,0.55)', border: 'rgba(255,255,255,0.12)', highlight: 'rgba(255,255,255,0.14)', blur: 22 },
   light: { fill: 'rgba(255,255,255,0.62)', border: 'rgba(255,255,255,0.90)', highlight: 'rgba(255,255,255,0.90)', blur: 22 },
 } as const;
 

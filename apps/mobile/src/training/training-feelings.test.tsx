@@ -351,7 +351,7 @@ describe('compact start capture (#512)', () => {
     expect(write).not.toHaveBeenCalled(); // Saving stays explicit.
   });
   it('uses the light field for the scales in light and the same grey as before in dark (#829)', () => {
-    expect(lightColors.field).toBe('#FAF8F4'); expect(darkColors.field).toBe(darkColors.surfaceRaised);
+    expect(lightColors.field).toBe('#F9FBFD'); expect(darkColors.field).toBe(darkColors.surfaceRaised);
   });
   it('folds behind a chevron header: no «Responder», no timestamp paragraph, 0/1/2 confirmed answers summarised', async () => {
     const empty = journalWith(); await empty.journal.refresh();

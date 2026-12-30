@@ -1,5 +1,5 @@
 /**
- * pulido-02 · En claro `colors.primary` (#705F36) es el champagne de texto e íconos y no se usa como relleno (IDENTIDAD.md,
+ * pulido-02 · En claro `colors.primary` (#66552E) es el champagne de texto e íconos y no se usa como relleno (IDENTIDAD.md,
  * «Campos y acción»): botones, selecciones y estados activos llevan `action` con `onAction`. Las marcas de datos (barras,
  * puntos, líneas) siguen en `primary`. En oscuro ambos valen lo mismo, así que nada cambia.
  */
@@ -46,7 +46,7 @@ describe('rellenos de acción en claro (pulido-02)', () => {
   });
 
   it('en claro primary es el champagne de texto, no de relleno', () => {
-    expect(lightColors.primary).toBe('#705F36');
+    expect(lightColors.primary).toBe('#66552E');
     expect(lightColors.primary).not.toBe(lightColors.action);
   });
 

@@ -12,7 +12,7 @@ jest.mock('expo-glass-effect', () => {
 afterEach(() => { jest.restoreAllMocks(); mockGlass = true; });
 
 describe('Home champagne glass actions', () => {
-  it.each([{ theme: 'light' as const, tint: 'rgba(201,182,138,0.32)' }, { theme: 'dark' as const, tint: 'rgba(201,182,138,0.16)' }])('uses native tinted glass in $theme without changing the action', ({ theme, tint }) => {
+  it.each([{ theme: 'light' as const, tint: 'rgba(201,182,138,0.28)' }, { theme: 'dark' as const, tint: 'rgba(201,182,138,0.11)' }])('uses native tinted glass in $theme without changing the action', ({ theme, tint }) => {
     const onPress = jest.fn();
     const view = render(<OwnlevelThemeProvider initialMode={theme}><HomeButton label="+ Nueva sesión" testID="new-session" tone="soft" onPress={onPress} /></OwnlevelThemeProvider>);
     expect(view.getByTestId('new-session-glass').props.tintColor).toBe(tint);
@@ -25,7 +25,8 @@ describe('Home champagne glass actions', () => {
     const view = render(<OwnlevelThemeProvider initialMode="light"><HomeButton label="+ Nueva sesión" testID="new-session" tone="soft" onPress={() => {}} /></OwnlevelThemeProvider>);
     const material = view.getByTestId('new-session-glass');
     expect(material.props.tintColor).toBeUndefined();
-    expect(StyleSheet.flatten(material.props.style).backgroundColor).toBe('rgba(201,182,138,0.32)');
+    // Solid surface with the champagne tint over it, so what scrolls below never shows through (#1013).
+    expect(StyleSheet.flatten(material.props.style)).toMatchObject({ backgroundColor: '#F6F8FB', experimental_backgroundImage: 'linear-gradient(rgba(201,182,138,0.28), rgba(201,182,138,0.28))' });
   });
   it('honors Reduce Transparency with the same fallback', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceTransparencyEnabled').mockResolvedValue(true);

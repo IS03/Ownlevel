@@ -21,7 +21,7 @@ import { ScrollEdgeBlur } from './scroll-edge';
 import { ScrollBottomBoundary, ScrollBottomBackdrop } from './scroll-bottom-backdrop';
 import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements/Header/HeaderHeightContext';
 
-import { atmosphere, glowGradient } from './atmosphere';
+import { screenGlow } from './atmosphere';
 import { layout } from './brand';
 import { AppIcon, appIconSize, type AppIconName } from './icons';
 import { PressFeedback } from './press-feedback';
@@ -68,7 +68,7 @@ export function Heading({ level = 1, style, onTextLayout, ...props }: HeadingPro
 }
 
 /**
- * The screen's background glow (top-right radial gradient): fixed to the screen, behind
+ * The screen's background glow (radial gradients at the top-right and bottom-left): fixed to the screen, behind
  * the content, static and never touchable. Screen and ScrollScreen render it, so every
  * screen built on them inherits it.
  *
@@ -76,11 +76,10 @@ export function Heading({ level = 1, style, onTextLayout, ...props }: HeadingPro
  * a hard edge. Extending it under headers needs transparent headers (follow-up PR).
  */
 export function ScreenGlow() {
-  const { isDark } = useOwnlevelTheme();
+  const { scheme } = useOwnlevelTheme();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   if (headerHeight > 0) return null;
-  const rgb = atmosphere[isDark ? 'dark' : 'light'].glow;
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: glowGradient(rgb) }]} testID="screen-glow" />;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: screenGlow(scheme) }]} testID="screen-glow" />;
 }
 
 type ScreenProps = PropsWithChildren<{

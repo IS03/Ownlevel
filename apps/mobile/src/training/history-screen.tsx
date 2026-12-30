@@ -159,7 +159,7 @@ function SessionsTab({ initialDate, today, refreshKey, endKey, expanded, onExpan
   initialDate: string | null; today: string; refreshKey: number; endKey: number; expanded: boolean; onExpanded: (open: boolean) => void; onOpen: (id: string) => void;
 }) {
   const { client } = useMobileApi();
-  const { isDark } = useOwnlevelTheme();
+  const { isDark, scheme } = useOwnlevelTheme();
   const [selected, setSelected] = useState<string | null>(initialDate);
   const [month, setMonth] = useState((initialDate ?? today).slice(0, 7));
   // The day redirect can reuse this mounted route; only a new route date replaces a local calendar choice.
@@ -187,7 +187,7 @@ function SessionsTab({ initialDate, today, refreshKey, endKey, expanded, onExpan
       {expanded ? <Pressable accessibilityLabel="Cerrar calendario" onPress={() => onExpanded(false)} style={[styles.backdrop, { backgroundColor: isDark ? 'rgba(0,0,0,0.4)' : 'rgba(0,0,0,0.18)' }]} /> : null}
       <View style={styles.calendarFloat}>
         <TrainingWeekCalendar expanded={expanded} marks={marks} month={month} monthCells={cells} today={today} years={pickerYears(today)}
-          monthStatus={levels ? 'ready' : intensity.unavailable ? 'unavailable' : 'loading'} intensity={brandTokens.intensity[isDark ? 'dark' : 'light']} selected={selected}
+          monthStatus={levels ? 'ready' : intensity.unavailable ? 'unavailable' : 'loading'} intensity={scheme.intensity} selected={selected}
           onExpand={() => onExpanded(true)} onCollapse={() => onExpanded(false)} onOpenDay={choose}
           onMonth={value => setMonth(value > today.slice(0, 7) ? today.slice(0, 7) : value)}
           onCollapsedHeight={height => setCollapsedHeight(current => Math.abs(current - height) < 1 ? current : height)} />

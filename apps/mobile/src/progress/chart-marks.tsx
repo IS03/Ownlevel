@@ -13,10 +13,10 @@ type BarProps = {
 };
 /** Exact baseline, modest rounding, no outline or glass. Missing observations never create this mark. */
 export function ChartBar({ height, zero = false, negative = false, soft = false, color, style, testID, compact = false, animate = true, zeroColor }: BarProps) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, scheme } = useOwnlevelTheme();
   const curve = zero ? 0 : Math.min(spacing.xs, height / 2);
   const ink = color ?? colors.primary;
-  const shape: ViewStyle = { width: '100%', overflow: 'hidden', opacity: soft ? 0.4 : 1,
+  const shape: ViewStyle = { width: '100%', overflow: 'hidden', opacity: soft ? scheme.partial : 1,
     borderTopLeftRadius: negative ? 0 : curve, borderTopRightRadius: negative ? 0 : curve,
     borderBottomLeftRadius: negative ? curve : 0, borderBottomRightRadius: negative ? curve : 0,
     backgroundColor: zero ? (zeroColor ?? colors.border) : compact ? ink : 'transparent' };
