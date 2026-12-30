@@ -36,6 +36,15 @@ export function phaseIsFailure(phase: ExercisePhase): boolean {
 }
 // Header and data rows share the same cells. Do not put flex styles on
 // Text in the header and View in rows: Text measurement can change the columns.
+/**
+ * How far the numbers of the table follow Dynamic Type: as long as «102,25» (57 pt at the base size) is whole in its field. An iOS field
+ * does not shrink its text, it cuts it, and a cut «20» reads as «2».
+ */
+export function setNumberScale(screenWidth: number, timed: boolean): number {
+  const row = screenWidth - 2 * spacing.lg - sizes.touchTarget;
+  const column = timed ? (row - sizes.touchTarget - 4 * spacing.sm) / 3 : (row - sizes.touchTarget - 4 * spacing.sm) / 2;
+  return Math.max(1, (column - 2 * spacing.xs - 2) / 57);
+}
 function SeriesColumns({ ordinal, kg, reps, stopwatch, completed, header = false }: {
   ordinal: ReactNode; kg: ReactNode; reps: ReactNode; stopwatch?: ReactNode; completed: ReactNode; header?: boolean;
 }) {
@@ -60,7 +69,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const state = useSyncExternalStore(subscribe, get, get);
   const { colors } = useOwnlevelTheme();
   const loadStep = useLoadStep(state?.exercise.exerciseId, state?.exercise.weightModeSnapshot ?? null);
-  const large = useWindowDimensions().fontScale > 1.3;
+  const { fontScale, width: screenWidth } = useWindowDimensions(), large = fontScale > 1.3, numberScale = setNumberScale(screenWidth, state?.exercise.weightModeSnapshot === TIME_MODE);
   const [noteOpen, setNoteOpen] = useState(false), [durationOpen, setDurationOpen] = useState(false), [dialogOpen, setDialogOpen] = useState(false), [platesOpen, setPlatesOpen] = useState(false);
   const card = useRef<View>(null);
   const [nextOpen, setNextOpen] = useState(false);
@@ -163,10 +172,10 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
       {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
       <View>
-      <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="caption">#</AppText>}
-        kg={<AppText muted style={styles.columnTitle} variant="caption">{column.title}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="caption">REPS</AppText>}
+      <SeriesColumns header ordinal={<AppText muted maxFontSizeMultiplier={numberScale} style={styles.columnTitle} variant="caption">#</AppText>}
+        kg={<AppText muted maxFontSizeMultiplier={numberScale} style={styles.columnTitle} variant="caption">{column.title}</AppText>} reps={<AppText muted maxFontSizeMultiplier={numberScale} style={styles.columnTitle} variant="caption">REPS</AppText>}
         stopwatch={timed ? <View accessible accessibilityLabel="Cronómetro" style={styles.columnIcon}><AppIcon name="timer" color={colors.textMuted} size={15} /></View> : undefined}
-        completed={<AppText muted style={styles.columnTitle} variant="caption">✓</AppText>} />
+        completed={<AppText muted maxFontSizeMultiplier={numberScale} style={styles.columnTitle} variant="caption">✓</AppText>} />
       <NativeReorderList ids={draft.sets.map(set => set.localId)} onLift={() => { const accepted = controller.beginSetDrag(id); if (accepted) Keyboard.dismiss(); return accepted; }}
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
         {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId} gap={0} floating>
@@ -304,7 +313,7 @@ function ActiveSetRow({ controller, id, name, set, current, index, count, editab
   const { colors } = useOwnlevelTheme();
   const [tapped, setTapped] = useState(false);
   const [typing, setTyping] = useState<'load' | 'reps' | null>(null);
-  const large = useWindowDimensions().fontScale > 1.3;
+  const { fontScale, width: screenWidth } = useWindowDimensions(), large = fontScale > 1.3, numberScale = setNumberScale(screenWidth, timed);
   const [beforeOpen, setBeforeOpen] = useState(false);
   if (beforeOpen && !record) setBeforeOpen(false); // It left; if it comes back, nothing opens by itself.
   const recordMark = record ? <SetRecordMark open={beforeOpen} onPress={() => setBeforeOpen(value => !value)} testID={`set-record-${set.localId}`} /> : null;
@@ -388,11 +397,11 @@ function ActiveSetRow({ controller, id, name, set, current, index, count, editab
       <SeriesColumns ordinal={<NativeDragHandle testID={`set-handle-${set.localId}`} disabled={!editable} accessibilityRole="button" accessibilityLabel={`Mover ${label.toLocaleLowerCase('es-AR')}`}
         accessibilityHint={`Mantené presionado para arrastrar. Deslizá a la izquierda para ${kinds ? 'marcar calentamiento, ' : ''}resetear o eliminar.`} accessibilityActions={actions} onAccessibilityAction={accessibilityAction} style={styles.controlTrack}>
         {/* A warm-up shows «C» in grey, never a number: the working sets keep 1, 2, 3. */}
-        <AppText testID={`set-ordinal-${set.localId}`} numeric muted={!current} style={current && { color: colors.primary, fontWeight: '600' }} variant="subheadline">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
-        kg={<TextInput accessibilityLabel={`${loadTitle} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={loadBar.id}
+        <AppText testID={`set-ordinal-${set.localId}`} maxFontSizeMultiplier={numberScale} numeric muted={!current} style={current && { color: colors.primary, fontWeight: '600' }} variant="subheadline">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
+        kg={<TextInput accessibilityLabel={`${loadTitle} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={loadBar.id}
           placeholder={plannedLoad ?? '—'} accessibilityHint={plannedHint(plannedLoad)} placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
           onFocus={() => setTyping('load')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedLoad !== null && styles.plannedInput, field('load'), { color: colors.text }]} />}
-        reps={<View style={styles.repsCell}><TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={repsBar.id}
+        reps={<View style={styles.repsCell}><TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={repsBar.id}
           placeholder={plannedReps ?? '—'} accessibilityHint={plannedHint(plannedReps)} placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
           onFocus={() => setTyping('reps')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, styles.flex, plannedReps !== null && styles.plannedInput, field('reps'), { color: colors.text }]} />{large ? null : recordMark}</View>}
         stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}

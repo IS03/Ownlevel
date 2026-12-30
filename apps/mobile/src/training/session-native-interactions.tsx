@@ -204,11 +204,30 @@ function RowSeparator({ raised }: { raised: SharedValue<number> }) {
 type Swipe = { x: SharedValue<number>; width: SharedValue<number>; disabled: boolean; settled: (open: boolean) => void };
 const SwipeContext = createContext<Swipe | null>(null);
 export type SwipeAction = { label: string; onPress: () => void; destructive?: boolean; disabled?: boolean };
-/** The destructive action is only the bin; the others need their words. Every one keeps a gap before it, so none touches the row. */
-const ACTION_WIDTH = { destructive: 52, plain: 88, letter: 7 } as const, ACTION_GAP = spacing.sm;
-/** Wide enough for its longest word, so «Calentamiento» is never broken in two. */
-const actionWidthOf = (action: SwipeAction, textScale: number) => Math.round(textScale * (action.destructive ? ACTION_WIDTH.destructive
-  : Math.max(ACTION_WIDTH.plain, spacing.sm + ACTION_WIDTH.letter * Math.max(...action.label.split(' ').map(word => word.length)))));
+/**
+ * The destructive action is only the bin; the others need their words. Every one keeps a gap before it, so none touches the row.
+ * `strip`: what stays of the open row, which with the screen margin leaves a full touch target to close it.
+ */
+const ACTION_WIDTH = { destructive: 52, plain: 84, letter: 7, strip: sizes.touchTarget - spacing.lg } as const, ACTION_GAP = spacing.sm;
+/** Letters of the longer line once a label is split in at most two, always between words. */
+const lineLetters = (label: string) => {
+  const words = label.split(' ');
+  return Math.min(...words.map((_, cut) => Math.max(words.slice(0, cut + 1).join(' ').length, words.slice(cut + 1).join(' ').length)));
+};
+/**
+ * How the actions share the row. Their text follows Dynamic Type as far as they all fit: every button holds its words whole and
+ * none leaves the row. `textScale` is the size they can reach. The narrowest iPhone (320 pt, a 288 pt row) fits three at the base size.
+ */
+export function swipeActionLayout(actions: readonly SwipeAction[], rowWidth: number, fontScale: number): { textScale: number; widths: number[]; total: number } {
+  const layout = (textScale: number) => {
+    const widths = actions.map(action => action.destructive ? ACTION_WIDTH.destructive
+      : Math.max(ACTION_WIDTH.plain, Math.ceil(2 * spacing.xs + ACTION_WIDTH.letter * textScale * lineLetters(action.label))));
+    return { textScale, widths, total: widths.reduce((sum, item) => sum + item + ACTION_GAP, 0) };
+  };
+  let result = layout(Math.max(1, fontScale));
+  while (result.textScale > 1 && result.total > rowWidth - ACTION_WIDTH.strip) result = layout(Math.max(1, result.textScale - 0.05));
+  return result;
+}
 // One open row at a time across the app: opening another closes the previous one,
 // and scrolling past a small threshold closes it (see `closeSwipeOnScroll`).
 let openSwipeClose: (() => void) | null = null;
@@ -233,8 +252,8 @@ export function swipeSettlesOpen(start: number, x: number, velocityX: number): b
   return x < -42 || (velocityX < -500 && x < -8);
 }
 export function NativeSwipeActions({ actions, disabled, children, label }: { actions: SwipeAction[]; disabled: boolean; children: ReactNode; label: string }) {
-  const textScale = Math.min(1.5, Math.max(1, useWindowDimensions().fontScale));
-  const x = useSharedValue(0), widths = actions.map(action => actionWidthOf(action, textScale)), width = widths.reduce((total, item) => total + item + ACTION_GAP, 0);
+  const screen = useWindowDimensions(), [rowWidth, setRowWidth] = useState<number | null>(null);
+  const x = useSharedValue(0), { textScale, widths, total: width } = swipeActionLayout(actions, rowWidth ?? screen.width - 2 * spacing.lg, screen.fontScale);
   const actionWidth = useSharedValue(width);
   const [open, setOpen] = useState(false);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -257,9 +276,9 @@ export function NativeSwipeActions({ actions, disabled, children, label }: { act
       .onEnd(event => { const stay = swipeSettlesOpen(closeStart.value, x.value, event.velocityX); x.set(withSpring(stay ? -actionWidth.value : 0, spring)); runOnJS(settled)(stay); }),
     Gesture.Tap().maxDistance(10).onEnd((_event, success) => { if (success) { x.set(withSpring(0, spring)); runOnJS(settled)(false); } }),
   ), [actionWidth, closeStart, settled, x]);
-  return <SwipeContext.Provider value={value}><View style={styles.swipe}>
+  return <SwipeContext.Provider value={value}><View testID={`swipe-row-${label}`} onLayout={event => setRowWidth(event.nativeEvent.layout.width)}>
     <View style={styles.actions} accessibilityElementsHidden={!open || disabled} importantForAccessibility={open && !disabled ? 'auto' : 'no-hide-descendants'}>
-      {actions.map((action, index) => <SwipeActionButton key={action.label} action={action} row={label} x={x} width={widths[index]!}
+      {actions.map((action, index) => <SwipeActionButton key={action.label} action={action} row={label} x={x} width={widths[index]!} textScale={textScale}
         before={widths.slice(index + 1).reduce((total, item) => total + item + ACTION_GAP, 0)} disabled={disabled || action.disabled || !open}
         onPress={() => { settled(false); x.set(withSpring(0, spring)); action.onPress(); }} />)}
     </View>
@@ -272,7 +291,7 @@ export function NativeSwipeActions({ actions, disabled, children, label }: { act
   </View></SwipeContext.Provider>;
 }
 /** Each action appears as the row uncovers its own place: `before` is what has to be uncovered first. */
-function SwipeActionButton({ action, before, disabled, onPress, row, width, x }: { action: SwipeAction; before: number; disabled: boolean; onPress: () => void; row: string; width: number; x: SharedValue<number> }) {
+function SwipeActionButton({ action, before, disabled, onPress, row, textScale, width, x }: { action: SwipeAction; before: number; disabled: boolean; onPress: () => void; row: string; textScale: number; width: number; x: SharedValue<number> }) {
   const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion();
   const appear = useAnimatedStyle(() => {
     const shown = interpolate(-x.value, [before + ACTION_GAP, before + ACTION_GAP + width], [0, 1], 'clamp');
@@ -283,7 +302,7 @@ function SwipeActionButton({ action, before, disabled, onPress, row, width, x }:
       disabled={disabled} accessibilityState={{ disabled }} onPress={onPress}
       style={[styles.action, { backgroundColor: action.destructive ? colors.dangerSoft : colors.surfaceRaised }, action.disabled && styles.unavailable]}>
       {action.destructive ? <AppIcon name="trash" color={colors.danger} size={20} />
-        : <AppText variant="caption" numberOfLines={2} style={styles.actionText}>{action.label}</AppText>}
+        : <AppText variant="caption" maxFontSizeMultiplier={textScale} numberOfLines={2} style={styles.actionText}>{action.label}</AppText>}
     </PressFeedback>
   </Animated.View>;
 }
@@ -365,7 +384,7 @@ export function DragScrollView({ children, onScroll, onContentSizeChange, scroll
 const styles = StyleSheet.create({
   item: { shadowColor: '#000', shadowRadius: 10, shadowOffset: { width: 0, height: 4 } },
   // Not clipped: the row slides to the edge of the screen instead of being cut at the margin.
-  swipe: {}, actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
+  actions: { position: 'absolute', right: 0, top: 0, bottom: 0, flexDirection: 'row', alignItems: 'center' },
   action: { minHeight: sizes.touchTarget, borderRadius: radius.button, paddingHorizontal: spacing.xs, justifyContent: 'center', alignItems: 'center' },
   actionText: { textAlign: 'center' }, unavailable: { opacity: 0.4 },
   floating: { position: 'absolute', top: 0, left: -spacing.sm, right: -spacing.sm, borderRadius: radius.inner, borderWidth: StyleSheet.hairlineWidth,

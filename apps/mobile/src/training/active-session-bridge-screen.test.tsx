@@ -22,6 +22,7 @@ import { DRAG_DELAY, LIFT_SCALE, PRESS_SCALE } from './session-native-interactio
 import { exercisePayload } from './active-session-model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { loadSteps, loadStepsKey } from './load-step-storage';
+import { setNumberScale } from './active-session-exercise-card';
 import { TrainingFeelingsJournal } from '@/api/training-feelings';
 import type { FeelingsInput, FeelingsPort } from '../../../../src/lib/mobile-api/training-feelings-journal';
 import type { FeelingsResponse } from '../../../../src/lib/mobile-api/training-feelings-contract';
@@ -734,6 +735,16 @@ describe('native active session screen', () => {
     await act(async () => { await controller.flush(EXERCISE_ID); });
     expect(api.save).toHaveBeenLastCalledWith(EXERCISE_ID, expect.any(String), expect.objectContaining({ applyToRoutine: true, decision: 'maintain' }));
     expect(api.finish).not.toHaveBeenCalled(); expect(api.add).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+  it('never lets the text of a load outgrow its field, where iOS would cut its last digits', async () => {
+    const { controller, Screen } = fixture(testDetail()); await controller.refresh(); const view = renderWithPressOpen(<Screen />);
+    // The test screen is 750 pt wide: the cap is there, far from the size in use.
+    expect(view.getByLabelText('Peso serie 1 de PRESS').props.maxFontSizeMultiplier).toBeCloseTo(setNumberScale(750, false));
+    expect(view.getByLabelText('Reps serie 1 de PRESS').props.maxFontSizeMultiplier).toBeCloseTo(setNumberScale(750, false));
+    // «102,25» is 57 pt wide at the base size; a field on a 320 pt phone has 74 pt inside.
+    expect(57 * setNumberScale(320, false)).toBeLessThanOrEqual(74); expect(setNumberScale(320, false)).toBeGreaterThan(1.25);
+    expect(setNumberScale(393, false)).toBeGreaterThan(1.9); expect(setNumberScale(320, true)).toBe(1);
     controller.dispose();
   });
   it('drags complete series directly, renumbers once, then swipes reset/delete with a minimum of one', async () => {

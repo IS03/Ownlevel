@@ -39,6 +39,14 @@ describe('session scroll header', () => {
     view.rerender(wrap(true, true)); await act(async () => {});
     expect(view.getByLabelText('Finalizar entrenamiento')).toBeVisible(); expect(view.getByText('11 min · 3/24 series')).toBeVisible();
   });
+  it('at the largest sizes going back keeps its arrow and its name, so finishing never leaves the screen', async () => {
+    const header = <OwnlevelThemeProvider><SessionScrollHeader title="PUSH" clock={<Text>11 min</Text>} compact={false} controls pinned={false} disabled={false} top={47} completed={3} total={24} onBack={jest.fn()} onCancel={jest.fn()} onFinish={jest.fn()} onHeight={jest.fn()} /></OwnlevelThemeProvider>;
+    mockFontScale = 1.35; const view = render(header); await act(async () => {});
+    expect(view.getByText('Entrenar')).toBeVisible(); view.unmount();
+    mockFontScale = 3.12; const largest = render(header); await act(async () => {});
+    expect(largest.queryByText('Entrenar')).toBeNull(); expect(largest.getByLabelText('Volver a Entrenar')).toBeVisible();
+    expect(largest.getByText('Finalizar')).toBeVisible();
+  });
   it('with large text the title gives way to the controls and the time stays, on its own line', async () => {
     mockFontScale = 2;
     const header = (controls: boolean) => <OwnlevelThemeProvider><SessionScrollHeader title="PUSH" clock={<Text>11 min</Text>} compact controls={controls} pinned={false} disabled={false} top={47} completed={3} total={24} onBack={jest.fn()} onCancel={jest.fn()} onFinish={jest.fn()} onHeight={jest.fn()} /></OwnlevelThemeProvider>;
