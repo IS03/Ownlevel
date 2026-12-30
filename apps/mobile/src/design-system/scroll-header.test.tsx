@@ -78,4 +78,15 @@ describe('ScrollHeader', () => {
     refresh.props.onRefresh();
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
+
+  it('floats a fixed action clear of the measured safe area, over no solid block, and lets the last row scroll above it', () => {
+    const view = render(<SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, bottom: 83, left: 0, right: 0 } }}>
+      <OwnlevelThemeProvider initialMode="light"><ScrollHeader title="Cambiar pauta" onBack={onBack} footer={<Text>Guardar</Text>}><ScrollView testID="reader"><Text>contenido</Text></ScrollView></ScrollHeader></OwnlevelThemeProvider>
+    </SafeAreaProvider>);
+    const footer = view.getByTestId('fixed-form-footer');
+    expect(StyleSheet.flatten(footer.props.style)).toMatchObject({ bottom: 83 + 8 });
+    expect(StyleSheet.flatten(footer.props.style).backgroundColor).toBeUndefined();
+    fireEvent(footer, 'layout', { nativeEvent: { layout: { height: 72 } } });
+    expect(StyleSheet.flatten(view.getByTestId('reader').props.contentContainerStyle).paddingBottom).toBeGreaterThanOrEqual(72 + 8);
+  });
 });

@@ -7,6 +7,7 @@ import { GlassSurface, useReduceTransparency } from './glass';
 import { AppIcon, appIconSize } from './icons';
 import { PressFeedback } from './press-feedback';
 import { Heading, ScrollScreen } from './primitives';
+import { ScrollBottomBackdrop } from './scroll-bottom-backdrop';
 import { ScrollEdgeBlur } from './scroll-edge';
 import { radius, spacing } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -28,7 +29,7 @@ export function ScrollHeader({ title, onBack, children, compact = false, footer 
   const minimum = compact
     ? Math.max(layout.minTouch, typeScale.title2.lineHeight * scale) + 2 * spacing.xs
     : (layout.minTouch + 2 * spacing.xs) * scale;
-  const [measured, setMeasured] = useState(0), [scrolled, setScrolled] = useState(false);
+  const [measured, setMeasured] = useState(0), [footerHeight, setFooterHeight] = useState<number>(layout.buttonHeight), [scrolled, setScrolled] = useState(false);
   const barHeight = Math.max(minimum, measured), headerHeight = insets.top + barHeight;
   const content = StyleSheet.flatten(children.props.contentContainerStyle) ?? {};
   const paddingTop = content.paddingTop ?? content.paddingVertical ?? content.padding ?? layout.screenPadding;
@@ -40,7 +41,7 @@ export function ScrollHeader({ title, onBack, children, compact = false, footer 
       contentInsetAdjustmentBehavior: 'never',
       automaticallyAdjustContentInsets: false,
       contentInset: managed ? children.props.contentInset : { ...children.props.contentInset, bottom: (children.props.contentInset?.bottom ?? 0) + insets.bottom },
-      contentContainerStyle: [children.props.contentContainerStyle, { paddingTop: headerHeight + (typeof paddingTop === 'number' ? paddingTop : layout.screenPadding), ...(footer ? { paddingBottom: layout.tabBarHeight + layout.tabBarInset + layout.buttonHeight + spacing.xl } : {}) }],
+      contentContainerStyle: [children.props.contentContainerStyle, { paddingTop: headerHeight + (typeof paddingTop === 'number' ? paddingTop : layout.screenPadding), ...(footer ? { paddingBottom: footerHeight + spacing.sm + spacing.xl } : {}) }],
       scrollEventThrottle: 16,
       onScroll: event => {
         const next = event.nativeEvent.contentOffset.y > spacing.xs;
@@ -49,7 +50,10 @@ export function ScrollHeader({ title, onBack, children, compact = false, footer 
       },
       ...(refresh ? { refreshControl: cloneElement(refresh, { progressViewOffset: headerHeight }) } : {}),
     })}
-    {footer ? <View testID="fixed-form-footer" style={[styles.footer, { bottom: layout.tabBarHeight + layout.tabBarInset + spacing.sm, backgroundColor: colors.background }]}>{footer}</View> : null}
+    {/* The control floats over the last rows, clear of the tab bar by the measured safe area (which already includes the bar): the content
+        dissolves beneath both instead of being cut by a solid block. */}
+    {footer ? <ScrollBottomBackdrop inset={insets.bottom + spacing.sm + footerHeight} /> : null}
+    {footer ? <View pointerEvents="box-none" testID="fixed-form-footer" onLayout={event => setFooterHeight(event.nativeEvent.layout.height)} style={[styles.footer, { bottom: insets.bottom + spacing.sm }]}>{footer}</View> : null}
     {/* With Reduce Transparency the whole header is solid, and the soft edge starts below it. */}
     <ScrollEdgeBlur visible={scrolled} opaque height={headerHeight + (reduceTransparency ? spacing.md : spacing.sm)} fade={spacing.md} testID="detail-scroll-edge" />
     <View testID="detail-header" pointerEvents="box-none" style={[styles.header, { paddingTop: insets.top }]}>
@@ -70,7 +74,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 }, header: { position: 'absolute', top: 0, left: 0, right: 0 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: layout.screenPadding, paddingVertical: spacing.xs },
   title: { flex: 1 },
-  footer: { position: 'absolute', left: 0, right: 0, paddingHorizontal: layout.screenPadding, paddingVertical: spacing.sm },
+  footer: { position: 'absolute', left: 0, right: 0, paddingHorizontal: layout.screenPadding },
   back: { width: layout.minTouch, height: layout.minTouch, borderRadius: radius.full, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   backHit: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });
