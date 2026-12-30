@@ -34,7 +34,7 @@ export function ExerciseVariantRow({ journal, sessionExerciseId, name, editable 
   if (!view.item) return snapshot.ready && snapshot.error && !snapshot.busy ? <View style={styles.row} testID={`exercise-variant-${sessionExerciseId}`}>
     <AppIcon name="filter" color={colors.textMuted} size={17} />
     <AppText muted variant="caption" style={styles.flex}>Variante no disponible por ahora</AppText>
-    <Button label="Reintentar" onPress={() => void journal.refresh()} variant="quiet" />
+    <View style={styles.trailing}><Button label="Reintentar" onPress={() => void journal.refresh()} variant="quiet" /></View>
   </View> : null;
   const unconfirmed = view.state === 'unconfirmed';
   const after = view.state === 'saved' && view.item?.value?.recordedPhase === 'after_session';
@@ -44,8 +44,8 @@ export function ExerciseVariantRow({ journal, sessionExerciseId, name, editable 
       <AppIcon name="filter" color={colors.textMuted} size={17} />
       <AppText muted={view.value === null} numberOfLines={2} variant="caption" style={styles.flex}
         accessibilityLabel={`Variante de ${name}: ${variantText(view.value)}${after ? ', registrada después de la sesión' : ''}${unconfirmed ? ', sin confirmar' : ''}`}>Variante · {variantText(view.value)}{after ? ' · registrada después' : ''}</AppText>
-      {unconfirmed ? <Button disabled={snapshot.busy} label="Reintentar" onPress={() => void journal.retry()} variant="quiet" />
-        : <Button disabled={!editable || snapshot.busy || !!snapshot.pending} label={view.value === null ? 'Registrar' : 'Cambiar'} onPress={() => { Keyboard.dismiss(); haptics.selection(); setOpen(true); }} variant="quiet" />}
+      <View style={styles.trailing}>{unconfirmed ? <Button disabled={snapshot.busy} label="Reintentar" onPress={() => void journal.retry()} variant="quiet" />
+        : <Button disabled={!editable || snapshot.busy || !!snapshot.pending} label={view.value === null ? 'Registrar' : 'Cambiar'} onPress={() => { Keyboard.dismiss(); haptics.selection(); setOpen(true); }} variant="quiet" />}</View>
     </View>
     {mixed ? <AppText muted variant="caption">{CONFIGURATION_MIXED_NOTE}</AppText> : null}
     {unconfirmed || (snapshot.error && view.state === 'saved' && !snapshot.pending) ? <AppText accessibilityLiveRegion="polite" muted variant="caption">{snapshot.error ?? 'Variante sin confirmar.'}</AppText> : null}
@@ -219,7 +219,9 @@ export function SessionVariantsSection({ journal, exercises, editable, open, onT
 const styles = StyleSheet.create({
   notice: { gap: spacing.xs }, noticeText: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, noticeActions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 }, flipped: { transform: [{ rotate: '180deg' }] },
-  flex: { flex: 1 }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 },
+  flex: { flex: 1 }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: brandTokens.layout.minTouch },
+  // The label of a quiet button ends on the margin, like everything above and below it.
+  trailing: { marginRight: -spacing.lg },
   shrink: { flexShrink: 1 },
   content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.md, gap: spacing.md }, header: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   icon: { width: brandTokens.layout.minTouch, height: brandTokens.layout.minTouch, alignItems: 'center', justifyContent: 'center' },

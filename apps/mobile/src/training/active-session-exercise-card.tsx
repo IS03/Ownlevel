@@ -11,7 +11,7 @@ import type { ActiveSessionController, ExercisePhase } from './active-session-co
 import { appendSessionSet, completionValues, draftIncomplete, knowsSetKinds, nextReminder, removeSessionSet, resetSessionSet, setOrdinal, setProgress, SET_STEPS, stepSetValue, stopwatchSeconds, TIME_MODE, toggleSetKind, type SessionExerciseDraft } from './active-session-model';
 import { SessionRestDuration } from './session-rest-duration';
 import { restSeconds } from './active-session-model';
-import { weightModeUnit } from './history-model';
+import { loadColumn, weightModeUnit } from './history-model';
 import { usesPlates } from './plates';
 import { repsGoalLabel, spokenLoad, usableRange } from './session-today-model';
 import { SessionPlates } from './session-plates';
@@ -89,7 +89,7 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
   const editingIncomplete = expanded && state.phase === 'validation' && draftIncomplete(draft);
   const completion = setProgress(draft);
   const reminder = nextReminder(exercise);
-  const timed = exercise.weightModeSnapshot === TIME_MODE;
+  const timed = exercise.weightModeSnapshot === TIME_MODE, column = loadColumn(exercise.weightModeSnapshot);
   // #994: the range the routine had when the session started, next to the pending working set. It changes no value and says nothing at the top.
   const pendingIndex = draft.sets.findIndex(set => set.localId === pendingSet), range = usableRange(exercise.repsRangeSnapshot, exercise.weightModeSnapshot);
   const pendingText = !pendingSet ? 'Series completadas' : range && !setOrdinal(draft.sets, pendingIndex).warmup ? `${pendingLabel(draft.sets, pendingIndex)} · ${repsGoalLabel(range)} reps` : pendingLabel(draft.sets, pendingIndex);
@@ -111,8 +111,8 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
     ids.splice(index, 1); ids.splice(to, 0, id);
     void controller.dropExercises(ids).then(confirmed => { if (confirmed) haptics.selection(); });
   };
-  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(id, top))); }} style={[styles.card, { borderBottomColor: colors.border }]} testID={`session-exercise-${id}`}>
-    <NativeSwipeActions backgroundColor={colors.background} label={exercise.nameSnapshot} disabled={!contextual} actions={[
+  return <View ref={card} onLayout={() => { if (expanded && onReveal) requestAnimationFrame(() => card.current?.measureInWindow((_x, top) => onReveal(id, top))); }} style={styles.card} testID={`session-exercise-${id}`}>
+    <NativeSwipeActions label={exercise.nameSnapshot} disabled={!contextual} actions={[
       { label: draft.notes.trim() ? 'Editar nota' : 'Agregar nota', disabled: !editable, onPress: () => { Keyboard.dismiss(); setNoteOpen(true); } },
        ...(canDiscard ? [{ label: 'Descartar cambios', disabled: refreshing, onPress: discardChanges }] : []),
       { label: 'Quitar', destructive: true, disabled: !editable || refreshing, onPress: () => onRemove(id, exercise.nameSnapshot) },
@@ -161,19 +161,20 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
           <AppIcon name="clock" color={colors.textMuted} size={17} /><AppText muted variant="caption">Historial</AppText>
         </PressFeedback></View>
       {loadStep?.unsaved ? <AppText accessibilityLiveRegion="polite" muted variant="footnote">{LOAD_STEP_UNSAVED}</AppText> : null}
-      {configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={id} name={exercise.nameSnapshot} editable={editable} /> : null}
       {usesPlates(exercise.implementSnapshot, exercise.weightModeSnapshot) ? <SessionPlates name={exercise.nameSnapshot} onOpenChange={setPlatesOpen} sets={draft.sets} /> : null}
-      <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="footnote">#</AppText>}
-        kg={<AppText muted style={styles.columnTitle} variant="footnote">{timed ? 'SEG' : 'KG'}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="footnote">REPS</AppText>}
+      <View>
+      <SeriesColumns header ordinal={<AppText muted style={styles.columnTitle} variant="caption">#</AppText>}
+        kg={<AppText muted style={styles.columnTitle} variant="caption">{column.title}</AppText>} reps={<AppText muted style={styles.columnTitle} variant="caption">REPS</AppText>}
         stopwatch={timed ? <View accessible accessibilityLabel="Cronómetro" style={styles.columnIcon}><AppIcon name="timer" color={colors.textMuted} size={15} /></View> : undefined}
-        completed={<AppText muted style={styles.columnTitle} variant="footnote">✓</AppText>} />
+        completed={<AppText muted style={styles.columnTitle} variant="caption">✓</AppText>} />
       <NativeReorderList ids={draft.sets.map(set => set.localId)} onLift={() => { const accepted = controller.beginSetDrag(id); if (accepted) Keyboard.dismiss(); return accepted; }}
         onDrop={ids => controller.dropSets(id, ids)} onCancel={() => controller.cancelDrag()}>
-        {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId}>
-          <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
+        {draft.sets.map((set, index) => <NativeReorderItem key={set.localId} id={set.localId} gap={0} floating>
+          <ActiveSetRow key={reveal} controller={controller} id={id} name={exercise.nameSnapshot} set={set} current={set.localId === pendingSet} index={index} count={draft.sets.length} editable={editable} entering={addedSet === set.localId ? 0 : Math.min(index, 8) * 55} reducedMotion={reducedMotion} onDialogChange={setDialogOpen}
             record={record?.localId === set.localId ? record : null} ordinal={setOrdinal(draft.sets, index)} kinds={knowsSetKinds(draft)} timed={timed} mode={exercise.weightModeSnapshot} loadStep={loadStep?.step} loadStepLabel={loadStep?.label} />
         </NativeReorderItem>)}
       </NativeReorderList>
+      </View>
       {state.phase !== 'closed' && state.phase !== 'removed' ? <Animated.View layout={reducedMotion ? undefined : LinearTransition.duration(300)} style={styles.row}>
         <SessionGlassButton style={styles.flex} disabled={!editable || draft.sets.length >= 50} label="+ Agregar serie" onPress={() => {
           if (controller.getSnapshot().interaction || !controller.canEdit(id)) return;
@@ -200,10 +201,13 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
             }} />
         </View>
       </Animated.View> : null}
-      <View style={styles.restRow} testID={`exercise-rest-${id}`}>
-        <AppIcon name="clock" color={colors.textMuted} size={17} />
-        <AppText numeric muted variant="caption" style={styles.flex}>Descanso · {[exercise.restMinSecondsSnapshot, exercise.restMaxSecondsSnapshot].filter((value, i, array) => value !== null && (i === 0 || value !== array[0])).map(formatRest).join(' – ') || 'sin rango'}</AppText>
-        <Button disabled={!editable} label={timer?.exerciseId === id ? 'Saltar descanso' : 'Iniciar descanso'} onPress={() => { haptics.selection(); if (timer?.exerciseId === id) controller.skipRest(); else if (restSeconds(exercise) === null) setDurationOpen(true); else controller.startRest(id); }} variant="quiet" />
+      <View>
+      {configurations ? <ExerciseVariantRow journal={configurations} sessionExerciseId={id} name={exercise.nameSnapshot} editable={editable} /> : null}
+      <View style={[styles.restRow, large && styles.restRowLarge]} testID={`exercise-rest-${id}`}>
+        <View style={[styles.restText, !large && styles.flex]}><AppIcon name="clock" color={colors.textMuted} size={17} />
+        <AppText numeric muted variant="caption" style={styles.shrink}>Descanso · {[exercise.restMinSecondsSnapshot, exercise.restMaxSecondsSnapshot].filter((value, i, array) => value !== null && (i === 0 || value !== array[0])).map(formatRest).join(' – ') || 'sin rango'}</AppText></View>
+        <View style={large ? styles.leading : styles.trailing}><Button disabled={!editable} label={timer?.exerciseId === id ? 'Saltar descanso' : 'Iniciar descanso'} onPress={() => { haptics.selection(); if (timer?.exerciseId === id) controller.skipRest(); else if (restSeconds(exercise) === null) setDurationOpen(true); else controller.startRest(id); }} variant="quiet" /></View>
+      </View>
       </View>
     </View> : null}
      {durationOpen ? <SessionRestDuration onClose={() => setDurationOpen(false)} onStart={seconds => controller.startRest(id, seconds)} /> : null}
@@ -220,12 +224,12 @@ export const ActiveExerciseCard = memo(function ActiveExerciseCard({ controller,
 /**
  * Only a local tap animates the tick. A restored or remotely updated row appears still.
  */
-function SetCheck({ checked, animate, reducedMotion }: { checked: boolean; animate: boolean; reducedMotion: boolean }) {
+function SetCheck({ checked, current, animate, reducedMotion }: { checked: boolean; current: boolean; animate: boolean; reducedMotion: boolean }) {
   const { colors } = useOwnlevelTheme();
   const entering = !animate ? undefined : reducedMotion ? FadeIn.duration(200) : checked ? ZoomIn.springify().damping(13).stiffness(260) : FadeIn.duration(200);
   return checked
     ? <Animated.View key="done" testID="set-check-done" entering={entering}><AppIcon name="check" color={colors.textMuted} size={26} /></Animated.View>
-    : <Animated.View key="open" testID="set-check-open" entering={entering} style={[styles.unchecked, { borderColor: colors.textMuted }]} />;
+    : <Animated.View key="open" testID="set-check-open" entering={entering} style={[styles.unchecked, { borderColor: current ? colors.primary : colors.textMuted }, current && styles.uncheckedCurrent]} />;
 }
 /**
  * #931 · The set holds the record so far. It fades in and never scales; a tap says what it beat. VoiceOver hears both on the check, so
@@ -290,8 +294,8 @@ function SetSteppers({ value, kind, step = SET_STEPS[kind].step, amount = `${Str
     </PressFeedback></View>;
   })}</GlassSurface>;
 }
-function ActiveSetRow({ controller, id, name, set, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
-  controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
+function ActiveSetRow({ controller, id, name, set, current, index, count, editable, entering, reducedMotion, onDialogChange, record, ordinal, kinds, timed = false, mode = null, loadStep, loadStepLabel }: {
+  controller: ActiveSessionController; id: string; name: string; set: SessionExerciseDraft['sets'][number]; /** The first pending set: the one that comes now. */ current: boolean; index: number; count: number; editable: boolean; /** Entering delay in ms: rows cascade in one under the other. */ entering: number; reducedMotion: boolean; onDialogChange: (open: boolean) => void;
   /** This set holds the exercise's record so far. */ record: SessionRecord | null;
   /** Working sets are numbered among themselves; a warm-up shows «C». */ ordinal: ReturnType<typeof setOrdinal>; /** The server knows set kinds (#537). */ kinds: boolean;
   /** Measured in time (#645): seconds in the load field and a stopwatch. */ timed?: boolean; mode?: string | null;
@@ -299,6 +303,7 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
 }) {
   const { colors } = useOwnlevelTheme();
   const [tapped, setTapped] = useState(false);
+  const [typing, setTyping] = useState<'load' | 'reps' | null>(null);
   const large = useWindowDimensions().fontScale > 1.3;
   const [beforeOpen, setBeforeOpen] = useState(false);
   if (beforeOpen && !record) setBeforeOpen(false); // It left; if it comes back, nothing opens by itself.
@@ -367,31 +372,34 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   const plannedHint = (value: string | null) => value === null ? undefined : `Vacío. Si completás la serie se guarda el objetivo, ${value}`;
   const saves = set.isCompleted ? undefined : !shown.reps ? 'Faltan las reps. Abre el campo'
     : `Guarda ${timing ? 'el tiempo del cronómetro por ' : shown.weight ? `${shown.weight} ${timed ? 'segundos' : weightModeUnit(mode) ?? 'kg'} por ` : ''}${shown.reps} ${shown.reps === '1' ? 'rep' : 'reps'}`;
+  // Done: the numbers alone, nothing left to fill in. Pending: a field. The one being typed, outlined.
+  const field = (name: 'load' | 'reps') => typing === name ? { backgroundColor: colors.field, borderColor: colors.primary }
+    : set.isCompleted ? styles.doneInput : { backgroundColor: colors.field, borderColor: colors.fieldBorder };
+  const loadName = loadColumn(mode).spoken, loadTitle = loadName.charAt(0).toLocaleUpperCase('es-AR') + loadName.slice(1);
   const loadKind = timed ? 'seconds' : 'kg';
   const loadBar = useKeyboardDone('decimal-pad', undefined, <SetSteppers value={set.actualWeightKg} kind={loadKind} step={loadStep} amount={loadStepLabel} editable={editable}
-    target={`${timed ? 'segundos' : 'peso'} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />, large, true);
+    target={`${loadName} de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualWeightKg', loadKind, direction, loadStep)} />, large, true);
   const repsBar = useKeyboardDone('number-pad', undefined, <SetSteppers value={set.actualReps} kind="reps" editable={editable}
     target={`reps de ${label.toLocaleLowerCase('es-AR')}`} onStep={direction => step('actualReps', 'reps', direction)} />, large, true);
-  // The gap between rows lives outside the swipe area, so the swiped row and its buttons line up.
-  return <View style={styles.setGap}><NativeSwipeActions backgroundColor={colors.background} label={label} disabled={!editable} actions={[
+  return <View><NativeSwipeActions label={label} disabled={!editable} actions={[
     ...(kinds ? [{ label: kindLabel, onPress: toggleKind }] : []), { label: 'Resetear', onPress: reset }, { label: 'Eliminar', destructive: true, disabled: count <= 1, onPress: remove }]}>
     <Animated.View testID={`session-set-${set.localId}`} entering={reducedMotion ? FadeIn.duration(200) : FadeInUp.delay(entering).duration(260)}
-      style={[styles.setBlock, { backgroundColor: colors.background }]}>
+      style={[styles.setBlock, current && { backgroundColor: colors.brandSubtle }]}>
       <SeriesColumns ordinal={<NativeDragHandle testID={`set-handle-${set.localId}`} disabled={!editable} accessibilityRole="button" accessibilityLabel={`Mover ${label.toLocaleLowerCase('es-AR')}`}
         accessibilityHint={`Mantené presionado para arrastrar. Deslizá a la izquierda para ${kinds ? 'marcar calentamiento, ' : ''}resetear o eliminar.`} accessibilityActions={actions} onAccessibilityAction={accessibilityAction} style={styles.controlTrack}>
         {/* A warm-up shows «C» in grey, never a number: the working sets keep 1, 2, 3. */}
-        <AppText testID={`set-ordinal-${set.localId}`} numeric muted variant="caption">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
-        kg={<TextInput accessibilityLabel={`${timed ? 'Segundos' : 'Peso'} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={loadBar.id}
+        <AppText testID={`set-ordinal-${set.localId}`} numeric muted={!current} style={current && { color: colors.primary, fontWeight: '600' }} variant="subheadline">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
+        kg={<TextInput accessibilityLabel={`${loadTitle} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus inputAccessoryViewID={loadBar.id}
           placeholder={plannedLoad ?? '—'} accessibilityHint={plannedHint(plannedLoad)} placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
-          onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedLoad !== null && styles.plannedInput, { borderColor: colors.border, color: colors.text }]} />}
+          onFocus={() => setTyping('load')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedLoad !== null && styles.plannedInput, field('load'), { color: colors.text }]} />}
         reps={<View style={styles.repsCell}><TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus inputAccessoryViewID={repsBar.id}
           placeholder={plannedReps ?? '—'} accessibilityHint={plannedHint(plannedReps)} placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
-          onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, styles.flex, plannedReps !== null && styles.plannedInput, { borderColor: colors.border, color: colors.text }]} />{large ? null : recordMark}</View>}
+          onFocus={() => setTyping('reps')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, styles.flex, plannedReps !== null && styles.plannedInput, field('reps'), { color: colors.text }]} />{large ? null : recordMark}</View>}
         stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}
         completed={<NativeDragHandle testID={`set-check-${set.localId}`} accessibilityRole="checkbox" accessibilityLabel={record ? `${label}, completada, récord por ahora. ${record.spoken}` : `${label} completada`} accessibilityHint={saves} accessibilityState={{ checked: set.isCompleted, disabled: !editable }} disabled={!editable}
           accessibilityActions={actions} onAccessibilityAction={accessibilityAction}
           onTap={tapCompleted} style={[styles.controlTrack, styles.completeTrack]}>
-          <SetCheck checked={set.isCompleted} animate={tapped} reducedMotion={reducedMotion} /></NativeDragHandle>} />
+          <SetCheck checked={set.isCompleted} current={current} animate={tapped} reducedMotion={reducedMotion} /></NativeDragHandle>} />
       {/* With large text the trophy goes under the row instead of squeezing the reps. */}
       {record && (beforeOpen || large) ? <View style={styles.recordLine} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {beforeOpen ? <Animated.View entering={FadeIn.duration(motionDurations.fast)} style={styles.recordText}><AppText muted numeric variant="footnote" testID={`set-record-before-${set.localId}`}>{record.before}</AppText></Animated.View> : null}
@@ -401,26 +409,27 @@ function ActiveSetRow({ controller, id, name, set, index, count, editable, enter
   </NativeSwipeActions>{loadBar.accessory}{repsBar.accessory}</View>;
 }
 const styles = StyleSheet.create({
-  card: { paddingVertical: spacing.md, gap: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth }, flex: { flex: 1 },
-  header: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', minHeight: 64 }, exerciseName: {},
+  card: { paddingVertical: spacing.sm, gap: spacing.xs }, flex: { flex: 1 },
+  header: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', minHeight: 56 }, exerciseName: {},
   badge: { borderRadius: 10, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, minWidth: 40, alignItems: 'center' },
   badgeDone: { flexDirection: 'row', gap: 3 },
   reminder: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: 10, marginTop: spacing.xs },
   noteIndicator: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, body: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, wrap: { flexWrap: 'wrap' }, full: { width: '100%' },
-  columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, ordinalColumn: { width: sizes.touchTarget }, numericColumn: { flex: 1, minWidth: 0 },
+  columns: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, ordinalColumn: { width: sizes.touchTarget }, numericColumn: { flex: 1, minWidth: 0 }, trailing: { marginRight: -spacing.lg }, leading: { marginLeft: -spacing.lg },
   completedColumn: { width: sizes.touchTarget }, completedWideColumn: { width: sizes.touchTarget + spacing.sm }, columnTitle: { textAlign: 'center' },
-  controlTrack: { minHeight: 48, width: sizes.touchTarget, justifyContent: 'center', alignItems: 'center' },
+  controlTrack: { minHeight: sizes.touchTarget, width: sizes.touchTarget, justifyContent: 'center', alignItems: 'center' },
   completeTrack: { width: '100%' }, repsCell: { flexDirection: 'row', alignItems: 'center' },
   recordLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingTop: spacing.xs, paddingRight: spacing.sm }, recordText: { flexShrink: 1 }, unchecked: { borderWidth: 1.5, borderRadius: radius.pill, height: 26, width: 26 },
   /** Planned, not typed: lighter as well as muted. */ plannedInput: { fontWeight: '400' },
-  numberInput: { borderRadius: 12, borderWidth: 1, minHeight: 48, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
-  setBlock: { borderRadius: 12, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' }, setGap: { marginBottom: spacing.sm },
+  numberInput: { borderRadius: radius.input, borderWidth: 1, minHeight: sizes.touchTarget, fontSize: brandTokens.typeScale.headline.fontSize, fontWeight: '600', textAlign: 'center', paddingHorizontal: spacing.xs, fontVariant: ['tabular-nums'] },
+  doneInput: { backgroundColor: 'transparent', borderColor: 'transparent' }, uncheckedCurrent: { borderWidth: 2 },
+  setBlock: { borderRadius: radius.inner, paddingVertical: spacing.xs }, dim: { opacity: 0.45 }, columnIcon: { alignItems: 'center' },
   steppers: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.full },
   stepperGroup: { flexDirection: 'row', alignItems: 'center' },
   stepperDivider: { width: StyleSheet.hairlineWidth, height: spacing.lg },
   stepper: { minHeight: sizes.touchTarget, minWidth: sizes.touchTarget, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
-  restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 50 }, recovery: { gap: spacing.sm },
+  restRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: sizes.touchTarget }, restRowLarge: { flexDirection: 'column', alignItems: 'flex-start', gap: 0 }, shrink: { flexShrink: 1 }, restText: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, recovery: { gap: spacing.sm },
   // Fixed width: the label changes with the choice and must not move the popover's anchor.
   nextAnchor: { width: 148 },
   historyTrigger: { minHeight: sizes.touchTarget, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

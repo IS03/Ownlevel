@@ -48,7 +48,7 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 | 4 | Suplementos | #1017 (H11–H14) | Editor, tomas, selector de hora, feedback en botón, ficha individual con engranaje arriba, resumen/calendario/historial y scroll hasta última fila. Priorizar el bloqueo de scroll y feedback de guardado dentro del frente. |
 | 5 | Identidad visual | #1013 (H15) | **Integrado, con QA física pendiente en #1020.** Azul nocturno, claro y oscuro, aprobado por Dirección como identidad definitiva (30/12/2026, [#1039](https://github.com/IS03/Ownlevel/pull/1039)). Sin selector de paletas ni rediseño de la estructura. |
 | 5 bis | Registro no bloqueante | [#1038](https://github.com/IS03/Ownlevel/issues/1038) | **Integrado, con QA física pendiente en #1020** ([#1040](https://github.com/IS03/Ownlevel/pull/1040), `08939d69`, 30/12/2026). Confirmar un registro, cerrar la hoja y seguir usando la app, con una cápsula global de estado. [Reglas, preflight y limitaciones](docs/product/specs/registro-no-bloqueante.md). |
-| 5 ter | Entrenamiento activo | [#1041](https://github.com/IS03/Ownlevel/issues/1041) | **Siguiente; sin iniciar, requiere autorización.** Rediseño de la sesión activa: tabla de series, calculadora de discos, gesto lateral para quitar y reordenamiento de ejercicios. Sin cambiar cargas, cálculos, guardado ni descanso. Antes de Biblioteca 2.0. |
+| 5 ter | Entrenamiento activo | [#1041](https://github.com/IS03/Ownlevel/issues/1041) | **En revisión de Dirección, sin fusionar.** Tabla de series, calculadora de discos, gesto lateral para quitar y reordenamiento de la sesión activa. Sin cambiar cargas, cálculos, guardado ni descanso. Antes de Biblioteca 2.0. |
 | 6 | Biblioteca 2.0 | [#1018](https://github.com/IS03/Ownlevel/issues/1018) (B1–B5 + H02) | **Sin iniciar.** Tras gate GO de F4.3 y autorización: ficha/anatomía/técnica (incluye refinamiento del detalle mostrado), rendimiento, alternativas, sustitución, activación final. Incluye unificar ejercicios personales y catálogo con continuidad íntegra del historial y las comparaciones: requisito de B1/B2 y condición de aceptación de B5. No duplicar H02. |
 | 7 | Aceptación consolidada y deuda | #1020, #1019 | QA progresiva y final con SHA Diario real; medir residuales #689, avisos #785 y checklist #805. Deuda de pruebas no bloqueante, no ocultar fallos. |
 
@@ -111,9 +111,20 @@ Siguiente paso: QA física en el iPhone cuando haya una build autorizada.
 - Validación local del árbol integrado: typecheck, lint y config check correctos; 5.395 pruebas aprobadas. La corrección de concurrencia no se probó en simulador ni en iPhone.
 - Limitaciones vigentes: un registro pendiente por familia; un segundo borrador solo en memoria. Dirección decidió no sumar por ahora una cola persistente. [Detalle](docs/product/specs/registro-no-bloqueante.md#limitaciones-vigentes).
 
+### Estado del Frente 05 ter — Entrenamiento activo (30/12/2026)
+
+**En revisión, sin fusionar** ([#1041](https://github.com/IS03/Ownlevel/issues/1041)). Comparado en simulador con datos sintéticos; sin build de Diario y con la QA física pendiente en [#1020](https://github.com/IS03/Ownlevel/issues/1020).
+
+- **Tabla:** filas más bajas; la serie actual va resaltada, las hechas quedan como números y las pendientes como campos. La columna dice KG, PLACAS o SEG según el ejercicio.
+- **Discos:** total, barra dibujada y composición por lado con el cálculo de siempre. Una carga que no se puede armar muestra solo las alternativas reales, sin dibujo.
+- **Gestos:** «Quitar» es una papelera separada que aparece a medida que se desliza; la confirmación y el deshacer no cambian. Al mantener presionado, la fila sube sobre una superficie propia, opaca con Reducir transparencia y sin escala con Reducir movimiento.
+- **Texto grande:** el título ya no se superpone con los botones de arriba y el descanso no se corta.
+- **Sin reproducir:** los botones superiores vacíos en claro. Al bajar por la sesión se ocultan enteros a propósito, en los dos temas.
+- **Sin tocar:** «Variante no disponible por ahora» aparece solo cuando falla la lectura de las variantes; la causa de esa falla en la app real sigue sin diagnosticar.
+
 ### Decisiones de Dirección para los próximos frentes (30/12/2026)
 
-Ninguno está iniciado ni autorizado a programarse. El alcance completo y la aceptación viven en cada issue.
+El Frente 05 ter está en revisión; el Frente 06 no está iniciado ni autorizado a programarse. El alcance completo y la aceptación viven en cada issue.
 
 - **Frente 05 ter, [#1041](https://github.com/IS03/Ownlevel/issues/1041).** Tabla de series más compacta, con la serie actual, las hechas y las pendientes distinguibles sin depender del color. Calculadora de discos con total, barra y composición por lado, sin inventar discos ni redondear en silencio. Fila elevada ligera al reordenar y acción «Quitar» compacta al deslizar, sin borrados ni reordenamientos accidentales. Diagnosticar primero los controles que se ven vacíos en modo claro.
 - **Frente 06, [#1018](https://github.com/IS03/Ownlevel/issues/1018).** Un ejercicio personal vinculado y su equivalente del catálogo son una sola ficha: ilustraciones, músculos y técnica del catálogo, con el historial, los récords, las rutinas y las notas de la persona. Elegirlo desde la biblioteca continúa ese historial, sin copiar series ni crear otro ejercicio, y sin falsa primera vez ni falso récord. No se comparan variantes, implementos ni formas de anotar la carga incompatibles. Los duplicados los resuelve la persona, sin fusionar por nombre. Empieza por un preflight de identidad y datos; no se asume que haga falta una migración, y cualquier cambio de contrato o persistencia se aprueba aparte. El gate A/B no cambia.

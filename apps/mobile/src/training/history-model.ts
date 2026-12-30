@@ -140,6 +140,9 @@ export function weightModeUnit(mode: string | null): string | null {
   if (mode === 'Peso corporal') return null;
   return mode === 'Lingotes (no kg)' ? 'placas' : mode === 'Tiempo (segundos)' ? 's' : 'kg';
 }
+/** What the load column of a set table is called, and how it is said. A block of plates is never «KG». */
+export const LOAD_COLUMN: Record<string, { title: string; spoken: string }> = { kg: { title: 'KG', spoken: 'peso' }, placas: { title: 'PLACAS', spoken: 'placas' }, s: { title: 'SEG', spoken: 'segundos' } };
+export const loadColumn = (mode: string | null) => LOAD_COLUMN[weightModeUnit(mode) ?? 'kg']!;
 export type HistoryBar = { sessionId: string; date: string; value: number | null };
 /** Best set per session, oldest → newest, up to 8. A session without a weight is a gap, never a 0 bar. */
 export function bestSetBars(sessions: readonly { sessionId: string; logDate: string; mark: TrainingHistoryMark | null }[], limit = 8): HistoryBar[] {

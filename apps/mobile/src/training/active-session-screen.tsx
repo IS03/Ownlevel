@@ -25,6 +25,7 @@ import { ExerciseEditorModal } from './exercise-editor-modal';
 import { useActiveSession } from './use-active-session';
 import { NativeReorderItem, NativeReorderList, SessionDragScrollContext, closeSwipeOnScroll } from './session-native-interactions';
 import { FinishSessionSheet } from './finish-session-sheet';
+import { ScrollBottomFade } from '@/design-system/scroll-bottom-backdrop';
 import { TrainingFeelings } from './training-feelings';
 import { useExerciseConfigurations } from './exercise-variant';
 import type { ExerciseConfigurationJournal } from '@/api/training-exercise-configuration';
@@ -293,11 +294,11 @@ export function ActiveSessionView({ controller, state, client, configurations }:
         {controller.feelings ? <TrainingFeelings journal={controller.feelings} phase="pre" controller={controller} disabled={!active || state.finishing || !!state.intent} /> : null}
       {state.notice && !state.intent && !state.storageError && !isLocalSessionRead(state) ? <InlineUnavailable message={state.notice} actionLabel="Comprobar sesión" onAction={() => void controller.refresh()} /> : null}
       <View onLayout={event => { const { y, height } = event.nativeEvent.layout; sectionTitle.set({ top: y, bottom: y + height }); }} style={[styles.row, largeText && styles.stacked]} testID="session-exercises-title"><Heading level={2} style={largeText ? undefined : styles.flex}>Ejercicios</Heading>
-        {active ? <Button disabled={structuralLocked || Boolean(state.interaction)} label="+ Agregar" onPress={() => { afterRemoval(() => setPickerOpen(true)); }} variant="quiet" /> : null}</View>
+        {active ? <View style={largeText ? styles.leading : styles.trailing}><Button disabled={structuralLocked || Boolean(state.interaction)} label="+ Agregar" onPress={() => { afterRemoval(() => setPickerOpen(true)); }} variant="quiet" /></View> : null}</View>
       {detail.exercises.length ? <NativeReorderList ids={detail.exercises.map(exercise => exercise.id)}
         onLift={() => { const accepted = !structuralLocked && controller.beginExerciseDrag(); if (accepted) Keyboard.dismiss(); return accepted; }}
         onDrop={ids => controller.dropExercises(ids)} onCancel={() => controller.cancelDrag()}>
-        {detail.exercises.map(exercise => <NativeReorderItem key={exercise.id} id={exercise.id} gap={0}>
+        {detail.exercises.map(exercise => <NativeReorderItem key={exercise.id} id={exercise.id} gap={0} floating separator>
           <ActiveExerciseCard reveal={revealed?.id === exercise.id ? revealed.n : 0} addToRoutineName={detail.session.routineId ? detail.session.routineNameSnapshot ?? detail.session.name : null} controller={controller} id={exercise.id} expanded={expanded === exercise.id} locked={locked} refreshing={state.refreshing} sessionStorageError={state.storageError} reorderDisabled={structuralLocked} onToggle={toggle} onHistory={showHistory} onRemove={remove} onSheetChange={cardSheet}
             onReveal={revealCard}
             configurations={configurations} recordReference={detail.recordReference?.status === 'ok' ? detail.recordReference.data[exercise.exerciseId] : undefined}
@@ -309,6 +310,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
     <SessionScrollHeader title={detail.session.name} clock={<SessionClock session={detail.session} progress={progress} />} compact={header.compact} controls={header.controls}
       pinned={reader || reduceMotion || keyboard || dialog || pickerOpen || creatorOpen || !!historyId || finishOpen || Object.values(cardSheets).some(Boolean) || !!state.interaction} disabled={!canFinish} top={insets.top}
       completed={progress.completedSets} total={progress.totalSets} onBack={returnToTraining} onCancel={requestCancel} onFinish={() => { Keyboard.dismiss(); afterRemoval(() => setFinishOpen(true)); }} onHeight={setHeaderHeight} />
+    <ScrollBottomFade inset={visibleRestHeight} />
     {actionState.notice ? <ExerciseNotice bottomOffset={Math.max(insets.bottom, restOverlayHeight) - insets.bottom} message={actionState.notice.message} disabled={locked || actionState.working} undo={actionState.notice.undo ? () => void actions.undo() : undefined}
       pending={actionState.notice.tone === 'pending'} onDismiss={actionState.notice.tone === 'confirmed' && !actionState.working ? () => actions.dismissNotice() : undefined} /> : null}
     <SessionRestClock controller={controller} exerciseId={expanded ?? detail.exercises[0]?.id} hidden={keyboard || !active || locked || finishOpen} onHeightChange={setRestOverlayHeight} />
@@ -327,7 +329,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
   </View>;
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1 }, flex: { flex: 1 }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, stacked: { flexDirection: 'column', alignItems: 'flex-start' },
+  screen: { flex: 1 }, flex: { flex: 1 }, trailing: { marginRight: -spacing.lg }, leading: { marginLeft: -spacing.lg }, content: { alignSelf: 'center', flexGrow: 1, maxWidth: sizes.contentMaxWidth, width: '100%', padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xl }, row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, stacked: { flexDirection: 'column', alignItems: 'flex-start' },
   receiptExit: { zIndex: 10 },
   sessionHeader: { gap: spacing.sm, paddingVertical: spacing.sm }, sessionTitle: { fontSize: brandTokens.typeScale.largeTitle.fontSize }, clock: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, progress: { gap: spacing.sm, marginTop: spacing.sm },
 });
