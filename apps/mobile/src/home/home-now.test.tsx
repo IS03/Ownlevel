@@ -341,5 +341,7 @@ describe('Inicio as the account chose it', () => {
     const view = choose({ balance: true }, { home: ready(home({ nutrition })) }, 'dark');
     expect(view.getByLabelText(label)).toBeTruthy();
     expect(view.getByTestId('home-balance-value', { includeHiddenElements: true })).toHaveTextContent(text);
+    // #1051: the title and the value say it; only a missing value is explained.
+    expect(view.getByTestId('home-balance')).toHaveTextContent(`Balance estimado${text}${text === '—' ? 'Faltan datos para estimarlo.' : ''}`);
   });
 });

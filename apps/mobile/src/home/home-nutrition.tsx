@@ -172,7 +172,7 @@ function Balance({ partial, value }: { partial: boolean; value: number | null })
         <AppText variant="subheadline">Balance estimado</AppText>
         <AppText numeric testID="home-balance-value" variant="headline">{size === null ? '—' : `${value! < 0 ? '↘ ' : value! > 0 ? '↗ ' : ''}${size}${note}`}</AppText>
       </View>
-      <AppText muted variant="footnote">{size === null ? 'Faltan datos para estimarlo.' : 'Lo que comiste hasta ahora menos tu gasto estimado del día.'}</AppText>
+      {size === null ? <AppText muted variant="footnote">Faltan datos para estimarlo.</AppText> : null}
     </View>
   );
 }
@@ -264,5 +264,5 @@ const styles = StyleSheet.create({
   legendItem: { flex: 1, gap: 2, minWidth: 0 },
   link: { alignItems: 'center', alignSelf: 'flex-start', flexDirection: 'row', gap: 2, minHeight: 44 },
   note: { marginTop: spacing.sm },
-  balanceRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between', minHeight: 44 },
+  balanceRow: { alignItems: 'center', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, justifyContent: 'space-between' },
 });
