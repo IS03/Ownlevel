@@ -5,7 +5,7 @@ import type {
   NutritionDayFactor,
   NutritionDayMetric,
 } from '@/api/nutrition-day';
-import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, type AppIconName } from '@/design-system';
+import { AppIcon, AppText, PressFeedback, radius, useOwnlevelTheme, type AppIconName } from '@/design-system';
 import { canWriteDay } from './day-write-model';
 import { number } from './day-format';
 import { dayBalance, nutrientReading } from './day-home-model';
@@ -79,7 +79,7 @@ function EnergyBar({
               styles.bar,
               {
                 width: `${(value / scale) * 100}%`,
-                backgroundColor: muted ? colors.textMuted : brandTokens.palette.dark.accent,
+                backgroundColor: muted ? colors.textMuted : colors.action,
                 opacity: muted ? 0.5 : 1,
               },
             ]}

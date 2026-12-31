@@ -1,4 +1,3 @@
-import { palette } from './brand';
 import { useOwnlevelTheme } from './theme';
 
 /** The brand hero gradient (IDENTIDAD.md § Color, «Hero»), always from the tokens. */
@@ -9,6 +8,6 @@ export const heroGradient = (scheme: { heroFrom: string; heroTo: string }) => `l
  * (≥ 4.5:1 at both ends). Only for a real record (#1015), never a daily background, a common card or the figures of a finished workout.
  */
 export function useHeroSurface() {
-  const { isDark } = useOwnlevelTheme(), scheme = palette[isDark ? 'dark' : 'light'];
+  const { scheme: { colors: scheme } } = useOwnlevelTheme();
   return { surface: { backgroundColor: scheme.heroFrom, experimental_backgroundImage: heroGradient(scheme) }, onHero: scheme.onHero };
 }

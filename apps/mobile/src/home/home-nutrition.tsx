@@ -185,8 +185,8 @@ type NutritionData = Extract<MobileHomeResponse['nutrition'], { status: 'ok' }>[
 function NutritionBody({ balance, band, colors, date, fresh, n, now, onConfigure, onRetry, today }: {
   balance: boolean; band: BandColors; colors: { primary: string }; date: string; fresh: boolean; n: NutritionData; now?: number; onConfigure: () => void; onRetry: () => void; today: HomeResource<HistoryDay>;
 }) {
-  const { isDark } = useOwnlevelTheme();
-  const tones = nutritionIndicatorStops(isDark);
+  const { isDark, scheme } = useOwnlevelTheme();
+  const tones = nutritionIndicatorStops(scheme.colors, isDark);
   const { band: rhythm } = useHomeLayout();
   const [remaining, setRemaining] = useState(false);
   const reduceMotion = useReduceMotion();

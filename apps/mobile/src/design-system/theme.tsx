@@ -10,9 +10,12 @@ import {
 } from 'react';
 import { type ColorSchemeName, useColorScheme } from 'react-native';
 
+import type { Appearance, AppearanceStorage } from './appearance';
+import type { BrandPalette, PaletteScheme } from './brand';
+import { composePalette, defaultAccent } from './palettes';
 import type { ThemePreferenceStorage } from './theme-preference';
-import { basePalette, type PaletteScheme } from './brand';
-import { darkColors, lightColors, type ThemeColors } from './tokens';
+import { colorRoles, type ThemeColors } from './tokens';
+import { useAppearanceState } from './use-appearance-state';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type ResolvedTheme = Exclude<ThemeMode, 'system'>;
@@ -32,23 +35,45 @@ type ThemeContextValue = {
   colors: ThemeColors;
   /** The rest of the active palette in this mode: charts, intensity, glow, bands and marks. Screens read it here, never by mode. */
   scheme: PaletteScheme;
+  /** Both modes of the active palette, for the few surfaces that never follow the mode (a scrim, the week's celebration). */
+  palette: BrandPalette;
   isDark: boolean;
   mode: ThemeMode;
   resolvedMode: ResolvedTheme;
   setMode: (mode: ThemeMode) => void;
+  /** Palette and the rest of the look, independent of the mode. A change applies at once in every mounted screen. */
+  appearance: Appearance;
+  setAppearance: (patch: Partial<Appearance>) => void;
   /** The last change applied but could not be saved on this device. */
   persistenceFailed: boolean;
 };
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+/** Everything an appearance decides, in one mode. */
+function useLook({ palette: paletteId }: Appearance, resolvedMode: ResolvedTheme) {
+  const palette = useMemo(() => composePalette(paletteId, defaultAccent(paletteId)), [paletteId]);
+  return useMemo(() => ({ palette, scheme: palette[resolvedMode], colors: colorRoles(palette[resolvedMode].colors), resolvedMode, isDark: resolvedMode === 'dark' }), [palette, resolvedMode]);
+}
+
+/** Draws a piece of the app in another look (a miniature) without touching the person's choice: what is not given follows it. */
+export function ThemeScope({ children, mode, appearance }: PropsWithChildren<{ mode?: ResolvedTheme; appearance?: Partial<Appearance> }>) {
+  const parent = useOwnlevelTheme();
+  const shown = useMemo(() => ({ ...parent.appearance, ...appearance }), [appearance, parent.appearance]);
+  const look = useLook(shown, mode ?? parent.resolvedMode);
+  const value = useMemo(() => ({ ...parent, ...look, appearance: shown }), [look, parent, shown]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 type OwnlevelThemeProviderProps = PropsWithChildren<{
   initialMode?: ThemeMode;
+  initialAppearance?: Partial<Appearance>;
   /** When provided, the preference is restored on start and saved on change. */
   persistence?: ThemePreferenceStorage;
+  appearancePersistence?: AppearanceStorage;
 }>;
 
-export function OwnlevelThemeProvider({ children, initialMode = 'system', persistence }: OwnlevelThemeProviderProps) {
+export function OwnlevelThemeProvider({ children, initialMode = 'system', initialAppearance, persistence, appearancePersistence }: OwnlevelThemeProviderProps) {
   const systemScheme = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>(initialMode);
   const [persistenceFailed, setPersistenceFailed] = useState(false);
@@ -74,19 +99,20 @@ export function OwnlevelThemeProvider({ children, initialMode = 'system', persis
       .catch(() => setPersistenceFailed(true));
   }, [persistence]);
 
+  const { appearance, setAppearance, saveFailed } = useAppearanceState(appearancePersistence, initialAppearance);
   const resolvedMode = resolveThemeMode(mode, systemScheme);
+  const look = useLook(appearance, resolvedMode);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      colors: resolvedMode === 'dark' ? darkColors : lightColors,
-      scheme: basePalette[resolvedMode],
-      isDark: resolvedMode === 'dark',
+      ...look,
       mode,
-      resolvedMode,
       setMode,
-      persistenceFailed,
+      appearance,
+      setAppearance,
+      persistenceFailed: persistenceFailed || saveFailed,
     }),
-    [mode, resolvedMode, setMode, persistenceFailed],
+    [appearance, look, mode, setAppearance, setMode, persistenceFailed, saveFailed],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

@@ -44,7 +44,7 @@ type DayNutrient = { total: { knownTotal: number; missingCount: number }; entrie
  * and announced as loading, so nothing of one day is ever read as another's. Its arcs then move to the new day.
  */
 export function NutritionDaySummary({ data, onProtein, pending = false }: { data: MobileNutritionDayResponse; onProtein?: () => void; pending?: boolean }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors, isDark, scheme } = useOwnlevelTheme();
   const { width, fontScale } = useWindowDimensions();
   const reduced = useReduceMotion();
   const [remaining, setRemaining] = useState(false);
@@ -75,9 +75,9 @@ export function NutritionDaySummary({ data, onProtein, pending = false }: { data
     <View style={[styles.legend, stacked && styles.stackedLegend]}>
       <AppText muted variant="caption" testID="nutrition-summary-mode">{status}</AppText>
       <SummaryValue label="Calorías" pending={pending} reading={raw.calories} unit="kcal" progress={progress} remaining={remaining} reduced={reduced}
-        color={brandTokens.palette.dark.accent} testID="nutrition-calorie-value" />
+        color={colors.action} testID="nutrition-calorie-value" />
       <SummaryValue label="Proteína" pending={pending} reading={raw.protein} unit="g" progress={progress} remaining={remaining} reduced={reduced}
-        color={isDark ? brandTokens.palette.dark.heroTo : colors.primary} testID="nutrition-protein-value" onPress={pending ? undefined : onProtein} />
+        color={isDark ? scheme.colors.heroTo : colors.primary} testID="nutrition-protein-value" onPress={pending ? undefined : onProtein} />
       <View style={[styles.macros, { opacity: remaining ? 0.55 : 1 }]} testID="nutrition-summary-macros">
         {(['carbsG', 'fatG'] as const).map((key, i) => <Macro key={key} label={i === 0 ? 'Carbos' : 'Grasas'} value={macro(key)}
           empty={confirmedEmpty ? '0 g' : 'Sin dato'} pending={pending} />)}

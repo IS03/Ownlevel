@@ -56,7 +56,7 @@ export function MealDetailSheet({ meal, calories, protein, entries, actions, onC
 function DetailBody({ meal, calories, protein, entries, actions }: {
   meal: NutritionDayMeal; calories: NutritionNutrientTotal; protein: NutritionNutrientTotal; entries: number; actions: MealDetailActions;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors, isDark, scheme } = useOwnlevelTheme();
   const dismiss = useAppSheetDismiss();
   // Short content never scrolls, so a drag anywhere on the sheet closes it; long content scrolls.
   const [frame, setFrame] = useState(0), [content, setContent] = useState(0);
@@ -106,8 +106,8 @@ function DetailBody({ meal, calories, protein, entries, actions }: {
     </View>
     {calorieShare !== null || proteinShare !== null ? <View style={styles.shares}>
       <AppText muted variant="footnote">En tu día</AppText>
-      {calorieShare !== null ? <Share label="Calorías" share={calorieShare} color={brandTokens.palette.dark.accent} /> : null}
-      {proteinShare !== null ? <Share label="Proteína" share={proteinShare} color={isDark ? brandTokens.palette.dark.heroTo : colors.primary} /> : null}
+      {calorieShare !== null ? <Share label="Calorías" share={calorieShare} color={colors.action} /> : null}
+      {proteinShare !== null ? <Share label="Proteína" share={proteinShare} color={isDark ? scheme.colors.heroTo : colors.primary} /> : null}
     </View> : null}
     {showDescription ? <AppText muted selectable>{meal.description}</AppText> : null}
     {readOnlyNote ? <View style={[styles.note, { backgroundColor: colors.surface }]}>

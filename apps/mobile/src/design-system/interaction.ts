@@ -3,7 +3,7 @@
  * recibir foco. Todos los valores se derivan de la marca (`brand.ts` → packages/brand): ningún color ni duración nuevos.
  * Los consume `PressFeedback`; las pantallas no usan estos números sueltos.
  */
-import { motion, palette, space } from './brand';
+import { motion, space } from './brand';
 import { useOwnlevelTheme } from './theme';
 
 function rgb(hex: string): [number, number, number] {
@@ -17,17 +17,14 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${alpha})`;
 }
 
-/** Champagne de la marca (el acento de oscuro, `201,182,138`) con alfa 0,24 en claro y 0,13 en oscuro. */
-export const pressedVeil = {
-  light: withAlpha(palette.dark.accent, 0.24),
-  dark: withAlpha(palette.dark.accent, 0.13),
-} as const;
+/** El relleno de acción de la paleta activa (champagne `201,182,138` en la predeterminada) con alfa 0,24 en claro y 0,13 en oscuro. */
+export const pressedVeil = (action: string, isDark: boolean) => withAlpha(action, isDark ? 0.13 : 0.24);
 
 /**
- * Sobre un relleno de acción (champagne o blanco) el velo champagne no se ve: ahí va un velo cálido oscuro, el `onAction` de la
+ * Sobre un relleno de acción (el acento o blanco) el velo del acento no se ve: ahí va un velo cálido oscuro, el `onAction` de la
  * marca con transparencia, igual en claro y oscuro (pulido-04b).
  */
-export const pressedVeilOnFill = withAlpha(palette.dark.onAction, 0.16);
+export const pressedVeilOnFill = (onAction: string) => withAlpha(onAction, 0.16);
 
 /** Entra rápido (120 ms) y sale con la duración `fast` de la marca (200 ms), con su curva. */
 export const pressTiming = {
@@ -57,8 +54,8 @@ export type PressVariant = 'row' | 'card' | 'control' | 'text';
 export function useInteractionColors() {
   const { colors, isDark } = useOwnlevelTheme();
   return {
-    veil: isDark ? pressedVeil.dark : pressedVeil.light,
-    veilOnFill: pressedVeilOnFill,
+    veil: pressedVeil(colors.action, isDark),
+    veilOnFill: pressedVeilOnFill(colors.onAction),
     selectedFill: { backgroundColor: colors.action, color: colors.onAction },
     selectedSoft: { backgroundColor: colors.brandSubtle, borderColor: colors.primary },
     focusRing: { borderColor: colors.primary, borderWidth: focusRingWidth },

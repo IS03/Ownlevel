@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type TextLayoutEventData, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { layout, palette } from './brand';
+import { layout } from './brand';
 import { GlassSurface } from './glass';
 import { AppIcon, appIconSize } from './icons';
 import { triggerMetricHaptic } from '@/platform/haptics';
@@ -111,7 +111,7 @@ const trackTint = (hex: string) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice
  * as one would be cut inside a word (large text), the options stack, one per line, and the selected one carries the thumb.
  */
 export function SegmentedControl<T extends string>({ accessibilityLabel, disabled = false, onChange, options, value }: GroupProps<T>) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors } = useOwnlevelTheme();
   const reduced = useReduceMotion();
   const index = options.findIndex(option => option.value === value);
   const share = 100 / Math.max(1, options.length);
@@ -123,7 +123,7 @@ export function SegmentedControl<T extends string>({ accessibilityLabel, disable
   const thumb = <GlassSurface style={[styles.thumbGlass, stacked && styles.thumbStacked, { borderColor: colors.fieldBorder }]} />;
   return (
     <View accessibilityLabel={accessibilityLabel} accessibilityRole="radiogroup" style={disabled && styles.disabled}>
-    <GlassSurface style={[styles.segmented, stacked && styles.segmentedStacked]} tint={trackTint(palette[isDark ? 'dark' : 'light'].elevated)}>
+    <GlassSurface style={[styles.segmented, stacked && styles.segmentedStacked]} tint={trackTint(colors.surfaceRaised)}>
       <View style={stacked ? null : styles.segmentRow} testID="segmented-options">
         {index >= 0 && !stacked ? (
           <Animated.View layout={reorderTransition(reduced)}
