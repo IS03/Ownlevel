@@ -140,11 +140,10 @@ export function Capsule({ accessibilityHint, accessibilityLabel, label, onPress,
 export function Hero({ actions, label, subtitle, testID, title }: {
   actions: React.ReactNode; label: string; subtitle: string; testID: string; title: string;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
-  const scheme = brandTokens.palette[isDark ? 'dark' : 'light'];
+  const { colors, scheme } = useOwnlevelTheme();
   return (
     <View accessibilityLabel="Entrenamiento" style={[styles.hero,
-      { backgroundColor: colors.brandSurface, experimental_backgroundImage: heroGradient(scheme) }]} testID={testID}>
+      { backgroundColor: colors.brandSurface, experimental_backgroundImage: heroGradient(scheme.colors) }]} testID={testID}>
       <View style={styles.flex}>
         <AppText style={[styles.heroLabel, { color: colors.onBrand }]}>{label}</AppText>
         <AppText accessibilityRole="header" numberOfLines={2} style={[styles.heroTitle, { color: colors.onBrand }]}>{title}</AppText>

@@ -5,12 +5,12 @@ import { RoutineSheetButton } from './routine-sheet-button';
 
 /** A local editor: X discards this edit; check only updates the existing summary draft. */
 export function FinishNoteSheet({ value, onSave, onClose }: { value: string; onSave: (value: string) => void; onClose: () => void }) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, palette } = useOwnlevelTheme();
   const [text, setText] = useState(value);
   const input = useRef<TextInput>(null);
   const close = () => { Keyboard.dismiss(); onClose(); };
   return <Modal visible transparent animationType="fade" presentationStyle="overFullScreen" onRequestClose={close} onShow={() => input.current?.focus()}>
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: `${palette.dark.colors.bg}66` }]}>
     {/* The sheet's own background pads under the keyboard: its rounded top corners sit on the sheet, not on the dimmed backdrop. */}
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.keyboard, { backgroundColor: colors.background }]} testID="finish-note-keyboard">
       <View style={styles.sheet} testID="finish-note-sheet">
@@ -30,7 +30,7 @@ export function FinishNoteSheet({ value, onSave, onClose }: { value: string; onS
   </Modal>;
 }
 const styles = StyleSheet.create({
-  root: { flex: 1, justifyContent: 'flex-end', backgroundColor: `${brandTokens.palette.dark.bg}66` },
+  root: { flex: 1, justifyContent: 'flex-end' },
   keyboard: { borderTopLeftRadius: brandTokens.radius.sheet, borderTopRightRadius: brandTokens.radius.sheet },
   sheet: { padding: brandTokens.space.md, gap: brandTokens.space.sm },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

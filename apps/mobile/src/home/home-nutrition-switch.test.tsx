@@ -2,10 +2,10 @@ import { render } from '@testing-library/react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import { Animated, StyleSheet, Text } from 'react-native';
 
-import { OwnlevelThemeProvider } from '@/design-system';
+import { brandTokens, OwnlevelThemeProvider } from '@/design-system';
 import { HomeBar } from './home-ui';
-import { nutritionIndicatorStops } from '@/nutrition/indicator-gradient';
 import { NutritionSwitchText, nutritionReelSlots } from './home-nutrition-switch';
+import { nutritionIndicatorStops } from '@/nutrition/indicator-gradient';
 
 let mockFontScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true,
@@ -115,7 +115,7 @@ describe('Nutrition value transition', () => {
 });
 
 it.each(['light', 'dark'] as const)('keeps the gradient inside the existing progress width in %s', mode => {
-  const tones = nutritionIndicatorStops(mode === 'dark');
+  const tones = nutritionIndicatorStops(brandTokens.palette[mode], mode === 'dark');
   expect(tones.calories).not.toEqual(tones.protein);
   const gradient = `linear-gradient(to right, ${tones.calories.join(', ')})`;
   const bar = (fraction: number, decorated: boolean) => <OwnlevelThemeProvider initialMode={mode}>

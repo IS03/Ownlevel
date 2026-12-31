@@ -11,7 +11,7 @@ export type SaveOrigin = { x: number; y: number; width: number };
 export function FinishSaveAnimation({ running, confirmed, origin, reveal, onReady }: {
   running: boolean; confirmed: boolean; origin: SaveOrigin; reveal: SharedValue<number>; onReady: () => void;
 }) {
-  const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion();
+  const { colors, palette } = useOwnlevelTheme(), reduceMotion = useReduceMotion();
   const shape = useSharedValue(0), rotation = useSharedValue(0), ring = useSharedValue(0.25);
   const notified = useRef(false), ready = useRef(onReady);
   useEffect(() => { ready.current = onReady; }, [onReady]);
@@ -51,7 +51,7 @@ export function FinishSaveAnimation({ running, confirmed, origin, reveal, onRead
       <Animated.View style={[styles.symbol, spinning]}><Svg width={50} height={50}><AnimatedCircle animatedProps={ringProps} cx={25} cy={25} r={18}
         stroke={colors.onAction} strokeWidth={2} strokeDasharray={[2 * Math.PI * 18]} fill="none" /></Svg></Animated.View>
     </Animated.View>
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.wash, wash]} />
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: palette.light.colors.heroFrom }, wash]} />
   </>;
 }
-const styles = StyleSheet.create({ wash: { backgroundColor: brandTokens.palette.light.heroFrom }, circle: { position: 'absolute', justifyContent: 'center', alignItems: 'center' }, symbol: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center' } });
+const styles = StyleSheet.create({ circle: { position: 'absolute', justifyContent: 'center', alignItems: 'center' }, symbol: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, justifyContent: 'center', alignItems: 'center' } });

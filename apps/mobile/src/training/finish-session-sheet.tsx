@@ -55,7 +55,7 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   controller: ActiveSessionController; onClose: () => void; onDiscard?: () => void;
   readSummary?: SessionSummaryLoader; readWeek?: FinishWeekLoader; onDone: () => void; onViewSession: () => void; leavingReceipt?: boolean;
 }) {
-  const { colors } = useOwnlevelTheme(), reduceMotion = useReduceMotion(), window = useWindowDimensions();
+  const { colors, palette } = useOwnlevelTheme(), reduceMotion = useReduceMotion(), window = useWindowDimensions();
   // The header and the action float over the content: the scroll reserves their measured height, so nothing is ever cut by a solid
   // edge. The inherited inset includes the tab bar, which this sheet covers: the device's own is the ceiling (#1015).
   const inherited = useContext(SafeAreaInsetsContext)?.bottom ?? 0, bottomInset = Math.min(inherited, initialWindowMetrics?.insets.bottom ?? inherited);
@@ -94,7 +94,7 @@ export function FinishSessionSheet({ controller, onClose, onDiscard, readSummary
   const titles = <View style={large ? styles.titlesLarge : styles.titles}><AppText accessibilityRole="header" variant="title2">Finalizar entrenamiento</AppText>
     {routine ? <AppText variant="subheadline">{routine}</AppText> : null}<AppText muted numeric variant="footnote">{subtitle}</AppText></View>;
   return <Modal visible transparent presentationStyle="overFullScreen" animationType={animationType} onRequestClose={close}>
-    <GestureHandlerRootView style={[styles.root, { backgroundColor: `${brandTokens.palette.dark.bg}66` }]}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: `${palette.dark.colors.bg}66` }]}>
       <Animated.View style={[styles.sheet, { backgroundColor: colors.background, maxHeight: window.height * 0.94 }, sheetAnimation]}>
         <View style={styles.flex} testID="finish-session-sheet">
           <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} scrollEventThrottle={16} onScroll={event => setScrolled(event.nativeEvent.contentOffset.y > 0)}

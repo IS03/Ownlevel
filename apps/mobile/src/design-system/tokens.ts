@@ -1,6 +1,6 @@
 import type { TextStyle } from 'react-native';
 
-import { layout, palette, radius as brandRadius, space, typeScale } from './brand';
+import { layout, palette, radius as brandRadius, space, typeScale, type PaletteScheme } from './brand';
 
 // Mobile adapter over the shared OWNLEVEL brand tokens (packages/brand). Every value
 // comes from the brand; this file only maps the design-system names onto it.
@@ -28,7 +28,8 @@ type ColorRoles = {
   onAction: string;
 };
 
-function colorRoles(scheme: (typeof palette)['dark'] | (typeof palette)['light']): ColorRoles {
+/** The app's roles over one mode of any palette. */
+export function colorRoles(scheme: PaletteScheme['colors']): ColorRoles {
   return {
     background: scheme.bg,
     surface: scheme.surface,
@@ -53,6 +54,7 @@ function colorRoles(scheme: (typeof palette)['dark'] | (typeof palette)['light']
   };
 }
 
+/** The default palette's roles: only for what has no theme around it and for tests. Screens read `useOwnlevelTheme()`. */
 export const lightColors = colorRoles(palette.light);
 export const darkColors = colorRoles(palette.dark);
 

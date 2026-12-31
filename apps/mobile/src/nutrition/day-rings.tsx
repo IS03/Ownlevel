@@ -1,6 +1,6 @@
 import { memo, useId } from 'react';
 import Svg, { Circle, Defs, G, LinearGradient, Stop } from 'react-native-svg';
-import { brandTokens, useOwnlevelTheme, useTweenedNumber } from '@/design-system';
+import { useOwnlevelTheme, useTweenedNumber } from '@/design-system';
 import { nutritionIndicatorStops, type NutritionIndicatorStops } from './indicator-gradient';
 import { ringFraction, type DayRings, type RingReading } from './day-home-model';
 
@@ -64,10 +64,10 @@ function Ring({ color, gradient, radius, reading, stroke, testID, track, quietUn
 /** Decorative geometry only; the containing control provides exact values and data-state labels. */
 export function NutritionRings({ readings, size = 148, gradient = false, tone = gradient ? 1 : 0, testID = 'nutrition-rings' }: { readings: DayRings; size?: number; gradient?: boolean; testID?: string;
   /** On the way between the flat ring (0) and the gradient one (1). */ tone?: number }) {
-  const { colors, isDark } = useOwnlevelTheme();
-  const stops = nutritionIndicatorStops(isDark);
-  const outer = brandTokens.palette.dark.accent;
-  const inner = isDark ? brandTokens.palette.dark.heroTo : colors.primary;
+  const { colors, isDark, scheme } = useOwnlevelTheme();
+  const stops = nutritionIndicatorStops(scheme.colors, isDark);
+  const outer = colors.action;
+  const inner = isDark ? scheme.colors.heroTo : colors.primary;
   const tones = tone > 0 ? { calories: toned(outer, stops.calories, tone), protein: toned(inner, stops.protein, tone) } : undefined;
   return <Svg accessibilityElementsHidden importantForAccessibility="no-hide-descendants" width={size} height={size} viewBox="0 0 160 160" testID={testID}>
     <Ring gradient={tones?.calories} color={outer} radius={69} reading={readings.calories} stroke={16} testID={`${testID}-calories`} track={colors.surfaceRaised} />
@@ -100,6 +100,6 @@ export function NutritionCalorieRing({ reading, size = 40, testID, track, quietU
   track?: string; quietUnknown?: boolean }) {
   const { colors } = useOwnlevelTheme();
   return <Svg accessibilityElementsHidden width={size} height={size} viewBox="0 0 160 160" testID={testID}>
-    <Ring color={brandTokens.palette.dark.accent} radius={69} reading={reading} stroke={10} track={track ?? colors.surfaceRaised} testID={testID} quietUnknown={quietUnknown} />
+    <Ring color={colors.action} radius={69} reading={reading} stroke={10} track={track ?? colors.surfaceRaised} testID={testID} quietUnknown={quietUnknown} />
   </Svg>;
 }

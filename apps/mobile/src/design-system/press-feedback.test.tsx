@@ -23,8 +23,8 @@ beforeEach(() => { mockedReduce.mockReturnValue(false); jest.mocked(withTiming).
 describe('interaction tokens (derived from the brand, no new hex)', () => {
   it('the veil is the brand champagne with alpha 0.24 (light) and 0.13 (dark)', () => {
     expect(palette.dark.accent).toBe('#C9B68A');
-    expect(pressedVeil.light).toBe('rgba(201,182,138,0.24)');
-    expect(pressedVeil.dark).toBe('rgba(201,182,138,0.13)');
+    expect(pressedVeil(palette.dark.accent, false)).toBe('rgba(201,182,138,0.24)');
+    expect(pressedVeil(palette.dark.accent, true)).toBe('rgba(201,182,138,0.13)');
   });
   it('timing and scales come from the brand motion', () => {
     expect(pressTiming).toMatchObject({ inMs: 120, outMs: motion.duration.fast, easing: motion.easing });
@@ -142,8 +142,8 @@ describe('pulido-04b: fill veil and glass targets', () => {
   const veilColor = (view: ReturnType<typeof render>) => StyleSheet.flatten(view.getByTestId('press-veil', { includeHiddenElements: true }).props.style).backgroundColor;
   it('on an action fill the veil is the warm dark onAction, the same in light and dark, so it shows on champagne', () => {
     expect(palette.dark.onAction).toBe('#1A1710');
-    expect(veilColor(setup({ surface: 'fill' }))).toBe(pressedVeilOnFill);
-    expect(veilColor(setup())).toBe(pressedVeil.light);
+    expect(veilColor(setup({ surface: 'fill' }))).toBe(pressedVeilOnFill(palette.dark.onAction));
+    expect(veilColor(setup())).toBe(pressedVeil(palette.dark.accent, false));
   });
   it('a small glass control keeps the 44 pt target over the glass, never inside a wrapper that scales it', () => {
     const onPress = jest.fn();

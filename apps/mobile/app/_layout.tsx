@@ -10,7 +10,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { MobileAuthProvider, useMobileAuth } from '@/auth';
 import { MobileApiProvider, useMobileApi } from '@/api';
-import { brandTokens, createThemePreferenceStorage, OwnlevelThemeProvider, useOwnlevelTheme } from '@/design-system';
+import { brandTokens, createAppearanceStorage, createThemePreferenceStorage, OwnlevelThemeProvider, useOwnlevelTheme } from '@/design-system';
 import { NutritionStagesProvider } from '@/stages/stages-provider';
 import { MetricPresentationProvider } from '@/metrics/presentation-provider';
 import { NutritionConfigurationProvider } from '@/nutrition/config-provider';
@@ -26,6 +26,7 @@ import { EntryTransitionProvider } from '@/entry/transition';
 import { IntegrationIntentHost } from '@/integrations/intent-host';
 
 const themePreference = createThemePreferenceStorage(AsyncStorage);
+const appearancePreference = createAppearanceStorage(AsyncStorage);
 initHapticsPreference(createHapticsPreferenceStorage(AsyncStorage));
 void removeRetiredLocalData(AsyncStorage);
 
@@ -106,7 +107,7 @@ function EntryNavigator() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}><SafeAreaProvider>
-      <OwnlevelThemeProvider persistence={themePreference}>
+      <OwnlevelThemeProvider appearancePersistence={appearancePreference} persistence={themePreference}>
         <MobileAuthProvider>
           <MobileApiProvider>
             <EntryNavigator />

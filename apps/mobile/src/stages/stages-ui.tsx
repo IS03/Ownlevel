@@ -13,7 +13,6 @@ import {
   Button,
   Skeleton,
   SkeletonRows,
-  brandTokens,
   useOwnlevelTheme,
   motionTiming,
   useReduceMotion,
@@ -73,14 +72,14 @@ export function useStagesLeaveGuard(
   );
 }
 export function useStageColor() {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { colors, isDark, palette, scheme } = useOwnlevelTheme();
   return (kind: StageKind | null) =>
     kind === "surplus"
-      ? brandTokens.palette.dark.heroFrom
+      ? scheme.colors.heroFrom
       : kind === "deficit"
-        ? isDark ? brandTokens.palette.dark.heroTo : colors.primary
+        ? isDark ? scheme.colors.heroTo : colors.primary
         : kind === "maintenance" || !kind
-          ? brandTokens.palette.light.elevated
+          ? palette.light.colors.elevated
           : colors.textMuted;
 }
 export function StageStripe({ kind }: { kind: StageKind | null }) {

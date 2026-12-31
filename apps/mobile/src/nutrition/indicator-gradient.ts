@@ -1,4 +1,4 @@
-import { brandTokens } from '@/design-system';
+import type { brandTokens } from '@/design-system';
 
 type Stops = readonly [string, string];
 export type NutritionIndicatorStops = Stops;
@@ -11,8 +11,7 @@ function mute(hex: string, neutral: string) {
   }).join('');
 }
 
-export function nutritionIndicatorStops(isDark: boolean): { calories: Stops; protein: Stops } {
-  const palette = brandTokens.palette[isDark ? 'dark' : 'light'];
+export function nutritionIndicatorStops(palette: brandTokens.PaletteScheme['colors'], isDark: boolean): { calories: Stops; protein: Stops } {
   const calories: Stops = isDark ? [palette.heroFrom, palette.heroTo] : [palette.heroTo, palette.accent];
   return { calories, protein: [mute(calories[0], palette.textMuted), mute(calories[1], palette.textMuted)] };
 }

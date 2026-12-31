@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
-import { azulNocturno, routinePalette, type BrandPalette } from './brand';
+import { azulNocturno, basePalette, routinePalette } from './brand';
+import { composePalette, defaultAccent, defaultPalette, paletteAccents, palettes, type AccentId, type PaletteId } from './palettes';
 
 type Rgb = [number, number, number];
 const hex = (value: string) => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16)) as Rgb;
@@ -19,9 +20,25 @@ const contrast = (a: Rgb, b: Rgb) => {
   return (high + 0.05) / (low + 0.05);
 };
 
-// Every palette must pass, so a future one cannot be added without its contrast (#1013).
-const palettes: [string, BrandPalette][] = [['azul nocturno', azulNocturno]];
-describe.each(palettes.flatMap(([name, palette]) => (['light', 'dark'] as const).map(mode => ({ name, mode, scheme: palette[mode] }))))('$name · $mode', ({ mode, scheme }) => {
+// Every palette with every accent it offers must pass, so none can be added without its contrast (#1013, #1046).
+const combinations = (Object.keys(palettes) as PaletteId[]).flatMap(palette => paletteAccents[palette].map(accent => ({ palette, accent })));
+describe('the registry', () => {
+  it('the default is azul nocturno with champagne, exactly as the brand package defines it', () => {
+    expect([defaultPalette, defaultAccent(defaultPalette)]).toEqual(['azul', 'champagne']);
+    expect(composePalette('azul', 'champagne')).toBe(azulNocturno);
+    expect(azulNocturno).toBe(basePalette);
+  });
+  it('a palette changes the ground and keeps the accent it is given; an accent never touches the ground or the error', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const grounds = (Object.keys(palettes) as PaletteId[]).map(id => composePalette(id, defaultAccent(id))[mode].colors);
+      for (const role of ['bg', 'surface', 'elevated', 'accent', 'action'] as const) expect(new Set(grounds.map(c => c[role])).size).toBe(4);
+      const [a, b] = (['champagne', 'cobre'] as AccentId[]).map(accent => composePalette('oliva', accent)[mode]);
+      expect(a!.colors.accent).not.toBe(b!.colors.accent);
+      for (const role of ['bg', 'surface', 'text', 'textMuted', 'error', 'errorSoft', 'field'] as const) expect(a!.colors[role]).toBe(b!.colors[role]);
+    }
+  });
+});
+describe.each(combinations.flatMap(({ palette, accent }) => (['light', 'dark'] as const).map(mode => ({ name: `${palette} + ${accent}`, mode, scheme: composePalette(palette, accent)[mode] }))))('$name · $mode', ({ mode, scheme }) => {
   const { colors } = scheme;
   // The glow never paints above 90 % over the page.
   const glow = triplet(scheme.glow).map((c, i) => c * 0.9 + hex(colors.bg)[i] * 0.1) as Rgb;
@@ -51,6 +68,14 @@ describe.each(palettes.flatMap(([name, palette]) => (['light', 'dark'] as const)
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
     expect(scheme.intensity[4]).toBe(colors.accent);
     expect(scheme.chart[0]).toBe(colors.accent);
+  });
+  it('the six chart series are told apart from the card and from each other', () => {
+    expect(new Set(scheme.chart).size).toBe(6);
+    for (const color of scheme.chart) expect(contrast(hex(color), surfaces.surface)).toBeGreaterThanOrEqual(3);
+  });
+  it('the accent is never mistaken for an error', () => {
+    // Euclidean distance in RGB: 33 is a visible step; the closest pair today is copper on light.
+    expect(Math.hypot(...hex(colors.accent).map((c, i) => c - hex(colors.error)[i]!))).toBeGreaterThan(33);
   });
   it('every routine color is visible as a dot or strip on the page, cards and fields', () => {
     for (const [key, color] of Object.entries(routinePalette[mode]))

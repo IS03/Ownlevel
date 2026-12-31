@@ -1,10 +1,10 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
-import { AppText, Button, OwnlevelThemeProvider, radius, spacing, useOwnlevelTheme, type ResolvedTheme } from '@/design-system';
+import { AppText, Button, ThemeScope, radius, spacing, useOwnlevelTheme, type ResolvedTheme } from '@/design-system';
 
 const themes: { mode: ResolvedTheme; label: string }[] = [{ mode: 'light', label: 'Claro' }, { mode: 'dark', label: 'Oscuro' }];
 const noop = () => undefined;
 
-/** A piece of a screen drawn with the app's own components, in whichever theme its provider says. */
+/** A piece of a screen drawn with the app's own components, in whichever theme its scope says. */
 function Sample() {
   const { colors } = useOwnlevelTheme();
   return <View style={[styles.sample, { backgroundColor: colors.background, borderColor: colors.border }]}>
@@ -33,7 +33,7 @@ export function ThemePreview() {
         accessibilityLabel={`Vista previa del tema ${label.toLocaleLowerCase('es-AR')}${current ? ', en uso' : ''}`}
         style={[styles.option, !stacked && styles.half]}>
         <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <OwnlevelThemeProvider initialMode={mode}><Sample /></OwnlevelThemeProvider>
+          <ThemeScope mode={mode}><Sample /></ThemeScope>
         </View>
         {/* The element's own label says this; hidden so it is not a second «Oscuro» next to the selector's. */}
         <AppText accessibilityElementsHidden importantForAccessibility="no-hide-descendants" muted={!current} variant="footnote" style={styles.caption}>{current ? `${label} · en uso` : label}</AppText>
