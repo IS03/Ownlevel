@@ -48,6 +48,7 @@ Recopilación de observaciones terminada. GitHub main verificado `cace09f95e305f
 | A1 | Regresión de mancuerna nativa | #1011 | **Activo: diagnóstico focalizado y corrección si se confirma la causa.** Validar selección nativo/fallback y composición de la fila; PR sin fusionar, QA física de Diario pendiente hasta build autorizada. |
 | A2 | Parpadeo de Progreso | #1050 | Diagnóstico y corrección focalizados; eliminar flash global antes de animar gráficos. No iniciado. |
 | A3 | Inicio de rutina continuo | #1049 | Coordinar carga y navegación sin intermedio vacío. No iniciado. |
+| A4 | Limpieza visual de balance en Inicio | #1051 | Quitar leyenda redundante debajo de Balance estimado; compactar espacio, conservar cálculo, datos y estados. No iniciado. |
 | B | Biblioteca 2.0 | #1018 | Gate Release A/B y preflight de identidad/historial; bloqueado para implementación hasta GO. Si sigue bloqueado, continuar C sin activar catálogo. |
 | C | Apariencia personalizable (05 quater) | #1046 | Investigación y matriz de tokens/contraste; paleta, acento, tipografía y difuminado. No iniciado. |
 | D | Movimiento integral y gráficos | #1047 | Sistema de movimiento y piloto de gráficos; después de estabilizar navegación y tokens. No iniciado. |
