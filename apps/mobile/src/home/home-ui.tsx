@@ -7,6 +7,7 @@ import {
   AppText,
   GlassSurface,
   PressFeedback,
+  ProgressFill,
   brandTokens,
   radius,
   spacing,
@@ -114,14 +115,14 @@ export function HomeButton({ accessibilityHint, label, onPress, testID, tone }: 
 
 /**
  * A capsule filled to the actual `fraction` (0–1) on the first render. Binary training
- * markers and consumed ratios must never depend on a mount animation to show truth.
+ * markers and consumed ratios must never depend on a mount animation to show truth: only a later, confirmed change moves the fill.
  */
 export function HomeBar({ color, fraction, gradient, height, testID, track }: { color: string; fraction: number; gradient?: string; height: number; testID?: string; track?: string }) {
   const { colors } = useOwnlevelTheme();
   const target = Math.min(1, Math.max(0, fraction));
   return (
     <View style={[styles.track, { backgroundColor: track ?? colors.surfaceRaised, height }]} testID={testID}>
-      {target > 0 ? <View style={[styles.fill, { backgroundColor: color, width: `${target * 100}%` }, gradient ? { experimental_backgroundImage: gradient } : null]} testID={testID ? `${testID}-fill` : undefined} /> : null}
+      <ProgressFill fraction={target} style={[styles.fill, { backgroundColor: color }, gradient ? { experimental_backgroundImage: gradient } : null]} testID={testID && target > 0 ? `${testID}-fill` : undefined} />
     </View>
   );
 }

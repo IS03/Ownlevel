@@ -24,6 +24,7 @@ import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements
 import { screenGlow } from './atmosphere';
 import { layout } from './brand';
 import { AppIcon, appIconSize, type AppIconName } from './icons';
+import { ProgressFill } from './motion-parts';
 import { PressFeedback } from './press-feedback';
 import { radius, sizes, spacing, typography } from './tokens';
 import { useOwnlevelTheme } from './theme';
@@ -336,7 +337,6 @@ export function ProgressBar({
   const { colors } = useOwnlevelTheme();
   const safeMaximum = maximumValue > 0 ? maximumValue : 100;
   const safeValue = Math.min(safeMaximum, Math.max(0, value));
-  const percentage = (safeValue / safeMaximum) * 100;
 
   return (
     <View
@@ -353,12 +353,7 @@ export function ProgressBar({
         { backgroundColor: trackColor ?? colors.surfaceRaised },
       ]}
     >
-      <View
-        style={[
-          styles.progressFill,
-          { backgroundColor: color ?? colors.primary, width: `${percentage}%` },
-        ]}
-      />
+      <ProgressFill fraction={safeValue / safeMaximum} style={[styles.progressFill, { backgroundColor: color ?? colors.primary }]} />
     </View>
   );
 }
@@ -726,10 +721,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     width: '100%',
   },
-  progressFill: {
-    borderRadius: radius.full,
-    height: '100%',
-  },
+  progressFill: { borderRadius: radius.full },
   iconCircle: {
     alignItems: 'center',
     borderRadius: radius.full,

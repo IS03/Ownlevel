@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions, type NativeSyntheticEvent, type TextLayoutEventData, type ViewStyle } from 'react-native';
-import Animated, { LinearTransition } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
-import { layout, motion, palette } from './brand';
+import { layout, palette } from './brand';
 import { GlassSurface } from './glass';
 import { AppIcon, appIconSize } from './icons';
 import { triggerMetricHaptic } from '@/platform/haptics';
-import { useReduceMotion } from './motion';
+import { reorderTransition, useReduceMotion } from './motion';
 import { PressFeedback } from './press-feedback';
 import { AppText } from './primitives';
 import { radius, spacing } from './tokens';
@@ -126,7 +126,7 @@ export function SegmentedControl<T extends string>({ accessibilityLabel, disable
     <GlassSurface style={[styles.segmented, stacked && styles.segmentedStacked]} tint={trackTint(palette[isDark ? 'dark' : 'light'].elevated)}>
       <View style={stacked ? null : styles.segmentRow} testID="segmented-options">
         {index >= 0 && !stacked ? (
-          <Animated.View layout={reduced ? undefined : LinearTransition.springify().damping(motion.spring.damping).stiffness(motion.spring.stiffness).mass(motion.spring.mass)}
+          <Animated.View layout={reorderTransition(reduced)}
             pointerEvents="none" style={[styles.thumb, { left: `${index * share}%`, width: `${share}%` }]} testID="segmented-thumb">
             {thumb}
           </Animated.View>

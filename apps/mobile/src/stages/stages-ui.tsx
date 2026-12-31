@@ -15,6 +15,7 @@ import {
   SkeletonRows,
   brandTokens,
   useOwnlevelTheme,
+  motionTiming,
   useReduceMotion,
 } from "@/design-system";
 import { NutritionToast } from "@/nutrition/nutrition-toast";
@@ -101,7 +102,7 @@ export function StageProgressBar({ value }: { value: number }) {
   const reduced = useReduceMotion();
   const progress = useSharedValue(reduced ? value : 0);
   useEffect(() => {
-    progress.set(reduced ? value : withTiming(value, { duration: 300 }));
+    progress.set(reduced ? value : withTiming(value, motionTiming.count));
   }, [value, reduced, progress]);
   const style = useAnimatedStyle(() => ({
     width: `${Math.max(0, Math.min(1, progress.value)) * 100}%`,

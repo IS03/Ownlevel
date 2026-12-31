@@ -107,3 +107,31 @@ Resueltas el 19/12/2026: el PO aprobó las cinco en la alternativa recomendada.
 | D3 | Precargas | A quietas como hoy + fundido al llegar; B pulso suave 0,6↔1 | **A**, aprobada: la doc ya las quiere quietas y el fundido da la sensación de vida |
 | D4 | Vibración al elegir (segmento, ficha, día) | A tic de selección, respetando el interruptor de Ajustes; B sin vibración | **A**, aprobada |
 | D5 | Bento, degradado de logros y parallax de la ficha | A hacerlos después de 01–06; B dejarlos para más adelante | **A**, aprobada: pulido-07 una vez visto 01–06 en el iPhone |
+
+## Sistema de movimiento (#1047, bloque D)
+
+Todo movimiento sale de estas piezas de `@/design-system`. Una pantalla no define duraciones, curvas ni relojes propios.
+
+| Qué se mueve | Pieza | Cuándo se activa |
+| --- | --- | --- |
+| Número suelto | `AnimatedNumber` | Cambia el valor confirmado, sube o baja. |
+| Barra de progreso, horizontal o vertical | `ProgressFill` | Cambia la fracción. Monta ya en su tamaño real. |
+| Anillo con su total | `useTweenedNumber` | Cambia el valor. Sale de lo que se ve, nunca de cero. |
+| Línea y puntos de un gráfico | `DrawIn from="left"` | Al aparecer y cuando cambia el rango **de los datos**. |
+| Barras de un gráfico | `DrawIn from="base"` y `ChartBar` | Crecen al aparecer o al cambiar de unidad; con el mismo rango y unidad van de alto a alto. |
+| Selección que se desliza | `SlidingSelection`, `SegmentedControl` | Cambia lo elegido. |
+| Filas que cambian de lugar | `reorderTransition` con `key` estable | Cambia el orden. |
+| Contenido que ocupa el mismo lugar | `ContentSwap` | Cambia su identidad (día, sección). |
+| Carga | `LoadedFade`, `PreviousReading` | Silueta a contenido; lectura anterior atenuada y anunciada. |
+| Confirmación | `SaveCapsule`, `SaveButton` | Solo después de la respuesta del servidor. |
+
+Reglas:
+
+- **Dos curvas** (`motionTiming`): `count` acompaña a un número; `move`, todo lo demás. `draw` es la entrada de un gráfico entero.
+- **Se anima un cambio, no un render.** El mismo valor, una revalidación o el desplazamiento no mueven nada.
+- **Se interrumpe.** Un cambio nuevo sale de lo que hay en pantalla y no se encola.
+- **No se anima la verdad.** Dato faltante no cuenta desde ni hacia cero en el texto. Los huecos de una línea siguen siendo huecos mientras se dibuja.
+- **Unidades distintas no se comparan.** Entre kcal y gramos, un gráfico se va y el otro crece desde la base.
+- **Un reloj por gráfico**, en el hilo de interfaz: cientos de marcas cuestan lo mismo que una.
+- **Reducir movimiento**: cambio directo. **VoiceOver**: solo valores finales.
+- **Nunca** se funde un vidrio, ni se animan cronómetros, descanso o la lectura del gráfico al deslizar.
