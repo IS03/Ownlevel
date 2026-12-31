@@ -20,6 +20,7 @@ import { createHapticsPreferenceStorage } from '@/platform/haptics-preference';
 import { removeRetiredLocalData } from '@/platform/retired-local-data';
 import { useStackScreenOptions } from '@/navigation/use-stack-screen-options';
 import { SessionPresenceProvider } from '@/training/session-presence-provider';
+import { SessionStartCoverHost } from '@/training/session-start-cover-host';
 import { NoticesLifetime } from '@/notices/notices-lifetime';
 import { EntryTransitionProvider } from '@/entry/transition';
 import { IntegrationIntentHost } from '@/integrations/intent-host';
@@ -86,6 +87,7 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       <IntegrationIntentHost />
+      <SessionStartCoverHost />
       </NoticesLifetime>
       </SessionPresenceProvider>
       </MetricPresentationProvider>

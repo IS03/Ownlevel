@@ -1,30 +1,14 @@
-import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Modal, StyleSheet, View } from 'react-native';
+import { Alert } from 'react-native';
 
-import { AppText, GlassSurface, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { useMobileApi } from '@/api';
 
+import { sessionStartCover } from './session-start-cover';
 import { useWorkoutStart } from './use-workout-start';
 
 export type SessionStartRequest = { free?: boolean; routineId?: string };
 
 const AMBIGUOUS = 'No pudimos iniciar el entrenamiento. Revisá la conexión e intentá nuevamente.';
-
-/** Small "Iniciando…" HUD on glass; it also blocks touches so a second tap can't start twice. */
-function StartingHud() {
-  useBlocksExternalEntry();
-  const { colors } = useOwnlevelTheme();
-  return (
-    <Modal animationType="fade" statusBarTranslucent transparent visible>
-      <View accessibilityLabel="Iniciando entrenamiento" accessibilityRole="progressbar" style={styles.backdrop} testID="session-starting">
-        <GlassSurface style={styles.hud}>
-          <ActivityIndicator color={colors.primary} />
-          <AppText variant="subheadline">Iniciando…</AppText>
-        </GlassSurface>
-      </View>
-    </Modal>
-  );
-}
 
 /**
  * Starts the chosen session with no chooser UI: the same shared flow as before (active
@@ -76,20 +60,24 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
       void flow.submit();
     }
   });
-  return <StartingHud />;
+  return null;
 }
 
-/** One start at a time; `start` is safe to call from a confirmation or after a sheet closes. */
+/**
+ * One start at a time in the whole app; `start` is safe to call from a confirmation or after a sheet closes. "Iniciando…" stays from here
+ * until the session is complete on screen (#1049): `onSession` navigates once that cover is opaque.
+ */
 export function useSessionStarter({ onSession }: { onSession: (id: string) => void }): { element: ReactNode; start: (request: SessionStartRequest) => void } {
+  const { client } = useMobileApi();
   const [request, setRequest] = useState<(SessionStartRequest & { id: number }) | null>(null);
   const counter = useRef(0);
+  const starting = useRef(false);
+  // Its screen left before the start had an answer: nobody else would take "Iniciando…" away.
+  useEffect(() => () => { if (starting.current) sessionStartCover.cancel(); }, []);
+  const leave = () => { starting.current = false; setRequest(null); };
   const element = request ? (
-    <HeadlessStart key={request.id} onDone={() => setRequest(null)} onSession={id => { setRequest(null); onSession(id); }} request={request} />
+    <HeadlessStart key={request.id} onDone={() => { leave(); sessionStartCover.cancel(); }}
+      onSession={id => { leave(); sessionStartCover.open(client, id, () => onSession(id)); }} request={request} />
   ) : null;
-  return { element, start: next => setRequest(current => current ?? { ...next, id: ++counter.current }) };
+  return { element, start: next => { if (sessionStartCover.begin()) { starting.current = true; setRequest({ ...next, id: ++counter.current }); } } };
 }
-
-const styles = StyleSheet.create({
-  backdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.08)', flex: 1, justifyContent: 'center' },
-  hud: { alignItems: 'center', borderRadius: radius.card, gap: spacing.sm, justifyContent: 'center', minWidth: 140, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
-});
