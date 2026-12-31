@@ -10,8 +10,10 @@ import { activeStartRoutines, initialStartSelection, sameStartSelection, StartIn
 const unavailableResult = { status: 'unavailable' as const, reason: 'invalid_response' as const, meta: { durationMs: 0, httpStatus: null, outcome: 'unavailable' as const } };
 
 /** Shared start flow (active-session check, idempotency, conflicts); driven by the session starter. */
-export function useWorkoutStart({ initialFree = false, initialRoutineId, onClose, onStarted }: {
-  initialFree?: boolean; initialRoutineId?: string; onClose: () => void; onStarted: (id: string) => void;
+export function useWorkoutStart({ initialFree = false, initialRoutineId, isCurrent, onClose, onStarted }: {
+  initialFree?: boolean; initialRoutineId?: string;
+  /** False once this start lost its screen or its account: it sends nothing more and its late answer is dropped. */
+  isCurrent: () => boolean; onClose: () => void; onStarted: (id: string) => void;
 }) {
   const { client } = useMobileApi();
   const loadActive = useCallback((signal: AbortSignal) => client
@@ -54,7 +56,7 @@ export function useWorkoutStart({ initialFree = false, initialRoutineId, onClose
     setError(null);
   };
   const submit = async () => {
-    if (pendingRef.current || !verifiedNoActive || !selected || !client || keyConflict ||
+    if (!isCurrent() || pendingRef.current || !verifiedNoActive || !selected || !client || keyConflict ||
       (selected.kind === 'routine' && !routineConfirmed)) return;
     pendingRef.current = true;
     setPending(true);
@@ -63,6 +65,7 @@ export function useWorkoutStart({ initialFree = false, initialRoutineId, onClose
       routineId: selected.kind === 'free' ? null : selected.routineId,
       idempotencyKey: intent.current.keyFor(selected),
     });
+    if (!isCurrent()) return;
     pendingRef.current = false;
     setPending(false);
     if (result.status === 'ok' && result.data.status === 'started') {

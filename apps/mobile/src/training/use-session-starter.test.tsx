@@ -106,7 +106,7 @@ describe('Session starter (no chooser)', () => {
     expect(view.onSession).toHaveBeenCalledTimes(1);
   });
 
-  it('signing out while it opens neither navigates nor stays covered', async () => {
+  it('a root that goes away while it opens neither navigates nor stays covered', async () => {
     mockStart.mockResolvedValue({ status: 'ok', data: { status: 'started', session }, meta });
     const view = renderStarter({ routineId: pushId });
     fireEvent.press(view.getByText('start'));

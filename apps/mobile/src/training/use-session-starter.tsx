@@ -15,8 +15,9 @@ const AMBIGUOUS = 'No pudimos iniciar el entrenamiento. Revisá la conexión e i
  * session check, idempotency key, explicit retry with the same key, conflicts), with native
  * alerts for the cases that need a decision.
  */
-function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onSession: (id: string) => void; request: SessionStartRequest }) {
-  const flow = useWorkoutStart({ initialFree: request.free, initialRoutineId: request.routineId, onClose: onDone, onStarted: onSession });
+function HeadlessStart({ attempt, onDone, onSession, request }: { attempt: number; onDone: () => void; onSession: (id: string) => void; request: SessionStartRequest }) {
+  const isCurrent = () => sessionStartCover.isStarting(attempt);
+  const flow = useWorkoutStart({ initialFree: request.free, initialRoutineId: request.routineId, isCurrent, onClose: onDone, onStarted: onSession });
   const submitted = useRef(false);
   const alerted = useRef<string | null>(null);
   const activeState = flow.active.state;
@@ -26,6 +27,7 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
   const routineGone = !!request.routineId && flow.routineConfirmed && flow.selected === null;
 
   useEffect(() => {
+    if (!isCurrent()) return;
     const once = (key: string, show: () => void) => { if (alerted.current !== key) { alerted.current = key; show(); } };
     if (flow.activeSession) {
       const active = flow.activeSession;
@@ -38,7 +40,7 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
     if (activeUnknown && !submitted.current) {
       once('verify', () => Alert.alert('No pudimos verificar tu sesión', 'No sabemos si tenés una sesión en curso. Revisá la conexión e intentá nuevamente.', [
         { onPress: onDone, style: 'cancel', text: 'Cancelar' },
-        { onPress: () => { alerted.current = null; void flow.active.refresh(); }, text: 'Reintentar' },
+        { onPress: () => { if (!isCurrent()) return; alerted.current = null; void flow.active.refresh(); }, text: 'Reintentar' },
       ]));
       return;
     }
@@ -69,15 +71,25 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
  */
 export function useSessionStarter({ onSession }: { onSession: (id: string) => void }): { element: ReactNode; start: (request: SessionStartRequest) => void } {
   const { client } = useMobileApi();
-  const [request, setRequest] = useState<(SessionStartRequest & { id: number }) | null>(null);
-  const counter = useRef(0);
-  const starting = useRef(false);
+  const [request, setRequest] = useState<(SessionStartRequest & { attempt: number }) | null>(null);
+  const starting = useRef<number | null>(null);
   // Its screen left before the start had an answer: nobody else would take "Iniciando…" away.
-  useEffect(() => () => { if (starting.current) sessionStartCover.cancel(); }, []);
-  const leave = () => { starting.current = false; setRequest(null); };
+  useEffect(() => () => { if (starting.current !== null) sessionStartCover.cancel(starting.current); }, []);
+  // An answer or an alert button may arrive when its attempt is long gone, with another start on its way: then it does nothing.
+  const end = (attempt: number, finish: () => void) => {
+    if (!sessionStartCover.isStarting(attempt)) return;
+    starting.current = null;
+    setRequest(null);
+    finish();
+  };
   const element = request ? (
-    <HeadlessStart key={request.id} onDone={() => { leave(); sessionStartCover.cancel(); }}
-      onSession={id => { leave(); sessionStartCover.open(client, id, () => onSession(id)); }} request={request} />
+    <HeadlessStart attempt={request.attempt} key={request.attempt} onDone={() => end(request.attempt, () => sessionStartCover.cancel(request.attempt))}
+      onSession={id => end(request.attempt, () => sessionStartCover.open(request.attempt, client, id, () => onSession(id)))} request={request} />
   ) : null;
-  return { element, start: next => { if (sessionStartCover.begin()) { starting.current = true; setRequest({ ...next, id: ++counter.current }); } } };
+  return { element, start: next => {
+    const attempt = sessionStartCover.begin();
+    if (attempt === null) return;
+    starting.current = attempt;
+    setRequest({ ...next, attempt });
+  } };
 }

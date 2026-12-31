@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { AccessibilityInfo, ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
+import { useMobileApi } from '@/api';
 import { AppText, GlassSurface, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 
@@ -14,8 +15,10 @@ const fadeOut = FadeOut.duration(COVER_FADE_MS).reduceMotion(ReduceMotion.Never)
 /** The single "Iniciando…" of the app, above the tabs. It also takes the touches, so a second tap can't start twice. */
 export function SessionStartCoverHost() {
   const { phase } = useSessionStartCover();
-  // Signing out or switching accounts unmounts it: nothing may navigate or stay covered afterwards.
-  useEffect(() => () => sessionStartCover.reset(), []);
+  const { client } = useMobileApi();
+  // The client belongs to one account. Signing out keeps this mounted and changing accounts recreates it: either way,
+  // nothing of the previous account may navigate, hand over a detail or stay covered.
+  useLayoutEffect(() => () => sessionStartCover.reset(), [client]);
   return phase === 'idle' ? null : <Cover opaque={phase === 'opening'} />;
 }
 

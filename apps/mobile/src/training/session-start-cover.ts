@@ -24,22 +24,28 @@ export class SessionStartCover {
   private state: SessionStartCoverState = idle;
   private readonly listeners = new Set<() => void>();
   private timers: ReturnType<typeof setTimeout>[] = [];
+  private attempts = 0;
+  /** The start that owns the cover. Whatever an earlier one still has pending (an answer, an alert) no longer counts. */
+  private attempt: number | null = null;
   private handed: { client: MobileApiClient; sessionId: string; read: DetailRead } | null = null;
 
   getSnapshot = () => this.state;
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   private set(state: SessionStartCoverState) { this.state = state; this.listeners.forEach(listener => listener()); }
 
-  /** False while another start is still on its way. */
-  begin(): boolean {
-    if (this.state.phase !== 'idle') return false;
+  /** The identity of this start, or null while another one is still on its way. */
+  begin(): number | null {
+    if (this.state.phase !== 'idle') return null;
+    this.attempt = ++this.attempts;
     this.set({ phase: 'starting', sessionId: null });
-    return true;
+    return this.attempt;
   }
+  /** Whether this start is still the one waiting for its answer. */
+  isStarting(attempt: number) { return this.attempt === attempt && this.state.phase === 'starting'; }
   /** The start ended with no session to open. */
-  cancel() { if (this.state.phase === 'starting') this.reset(); }
-  open(client: MobileApiClient | null, sessionId: string, navigate: () => void) {
-    if (this.state.phase !== 'starting') return;
+  cancel(attempt: number) { if (this.isStarting(attempt)) this.reset(); }
+  open(attempt: number, client: MobileApiClient | null, sessionId: string, navigate: () => void) {
+    if (!this.isStarting(attempt)) return;
     if (client) {
       const read = fetchSessionDetail(client, sessionId);
       void read.catch(() => undefined); // The session screen reports it.
@@ -58,7 +64,7 @@ export class SessionStartCover {
   /** The session is complete on screen, or it has something to say (unavailable, closed). */
   reveal(sessionId: string) { if (this.state.sessionId === sessionId) this.reset(); }
   reset() {
-    this.timers.forEach(clearTimeout); this.timers = []; this.handed = null;
+    this.timers.forEach(clearTimeout); this.timers = []; this.handed = null; this.attempt = null;
     if (this.state.phase !== 'idle') this.set(idle);
   }
 }
