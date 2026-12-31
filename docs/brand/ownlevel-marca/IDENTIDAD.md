@@ -69,7 +69,7 @@ En Ajustes → Apariencia ([#1046](https://github.com/IS03/Ownlevel/issues/1046)
 | Acento | Relleno | Tinta en claro |
 |---|---|---|
 | Champagne | #C9B68A | #66552E |
-| Perla | #D3D6DC | #3E434C |
+| Perla | #D3D6DC (en claro, #A3A8B2) | #3E434C |
 | Acero | #8FB9E0 | #285680 |
 | Salvia | #A9C28C | #435C29 |
 | Cobre | #DCA06E | #7C451B |

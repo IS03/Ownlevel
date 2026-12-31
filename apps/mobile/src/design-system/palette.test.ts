@@ -52,6 +52,11 @@ describe.each(combinations.flatMap(({ palette, accent }) => (['light', 'dark'] a
     expect(contrast(hex(colors.onAction), hex(colors.action))).toBeGreaterThanOrEqual(4.5);
     for (const end of [colors.heroFrom, colors.heroTo]) expect(contrast(hex(colors.onHero), hex(end))).toBeGreaterThanOrEqual(4.5);
   });
+  it('the fill of rings, bars and buttons does not get lost in the page or in its own track', () => {
+    // The approved champagne is the floor (1.6 and 1.3 on light): a paler fill would erase the daily rings.
+    expect(contrast(hex(colors.action), surfaces.bg)).toBeGreaterThanOrEqual(1.5);
+    expect(contrast(hex(colors.action), hex(colors.elevated))).toBeGreaterThanOrEqual(1.25);
+  });
   it('partial and no-data marks stand out on every surface, and a partial day is not a complete one', () => {
     // Bars are drawn in the accent, or in the neutral for a compared period, over any of these surfaces.
     for (const [name, back] of Object.entries(surfaces)) {
