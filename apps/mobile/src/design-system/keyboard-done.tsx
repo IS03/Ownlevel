@@ -1,3 +1,4 @@
+import { AppTextInput } from './app-text-input';
 import { createContext, forwardRef, useContext, useId, type PropsWithChildren, type ReactElement, type ReactNode } from 'react';
 import { InputAccessoryView, Keyboard, Platform, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
@@ -54,7 +55,7 @@ export function useKeyboardDone(keyboardType: TextInputProps['keyboardType'], ow
 export const DoneTextInput = forwardRef<TextInput, TextInputProps>(function DoneTextInput(props, ref) {
   const done = useKeyboardDone(props.keyboardType, props.inputAccessoryViewID);
   return <>
-    <TextInput ref={ref} {...props} inputAccessoryViewID={done.id} />
+    <AppTextInput ref={ref} {...props} inputAccessoryViewID={done.id} />
     {done.accessory}
   </>;
 });

@@ -1,4 +1,4 @@
-import { useContext, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { Children, useContext, useState, type PropsWithChildren, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -23,6 +23,7 @@ import { HeaderHeightContext } from 'expo-router/build/react-navigation/elements
 
 import { screenGlow } from './atmosphere';
 import { layout } from './brand';
+import { SYMBOLS } from './fonts';
 import { AppIcon, appIconSize, type AppIconName } from './icons';
 import { ProgressFill } from './motion-parts';
 import { PressFeedback } from './press-feedback';
@@ -45,14 +46,21 @@ type AppTextProps = TextProps & {
 
 const numericStyle: TextStyle = { fontVariant: ['tabular-nums'] };
 
-export function AppText({ muted = false, numeric = false, style, variant = 'body', ...props }: AppTextProps) {
-  const { colors } = useOwnlevelTheme();
+/** The symbols of a text in the system typeface, for one that has none: same size, weight and color as the words around them. */
+function withSymbols(children: ReactNode): ReactNode {
+  if (typeof children === 'string') return SYMBOLS.test(children)
+    ? children.split(SYMBOLS).map((part, index) => index % 2 ? <Text key={index} style={styles.symbol}>{part}</Text> : part) : children;
+  return Array.isArray(children) ? Children.map(children, withSymbols) : children;
+}
+
+export function AppText({ children, muted = false, numeric = false, style, variant = 'body', ...props }: AppTextProps) {
+  const { colors, font } = useOwnlevelTheme();
 
   return (
     <Text
       {...props}
-      style={[typography[variant], { color: muted ? colors.textMuted : colors.text }, numeric && numericStyle, style]}
-    />
+      style={[typography[variant], { color: muted ? colors.textMuted : colors.text }, font.family ? { fontFamily: font.family } : null, numeric && numericStyle, style]}
+    >{font.lacksSymbols ? withSymbols(children) : children}</Text>
   );
 }
 
@@ -645,6 +653,7 @@ export function UnavailableState(props: StateProps) {
 }
 
 const styles = StyleSheet.create({
+  symbol: { fontFamily: 'system-ui' },
   screen: {
     flex: 1,
   },

@@ -47,6 +47,8 @@ describe('appearance', () => {
   it('unreadable or unknown values fall back to the default, field by field', () => {
     for (const raw of [null, '', 'oliva', '{', 'null', '[]', '7', '{"palette":"violeta"}', '{"palette":3}', '{"palette":"toString"}']) expect(parseAppearance(raw)).toEqual({});
     expect(parseAppearance('{"palette":"cobre","otro":"x"}')).toEqual({ palette: 'cobre' });
+    expect(parseAppearance('{"palette":"violeta","font":"serif"}')).toEqual({ font: 'serif' });
+    expect(parseAppearance('{"palette":"oliva","font":"comic"}')).toEqual({ palette: 'oliva' });
   });
 
   it('a choice made before the saved one arrives wins, and is what stays', async () => {

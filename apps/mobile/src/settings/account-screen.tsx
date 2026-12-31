@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
 import {
-  AppIcon,
+  AppTextInput, AppIcon,
   AppText,
   BlockError,
   Button,
@@ -120,7 +120,7 @@ export function AccountScreen() {
         {state?.editor ? (
           // Edited in place, at the same size it is shown; cancel and save as small controls beside it.
           <View style={styles.nameRow}>
-            <TextInput
+            <AppTextInput
               accessibilityLabel="Cómo querés que te llamemos"
               autoFocus
               value={state.editor.draft}

@@ -1,3 +1,4 @@
+import { AppTextInput } from './app-text-input';
 import { Children, Fragment, isValidElement, useRef, type PropsWithChildren } from 'react';
 import { Pressable, StyleSheet, TextInput, View, useWindowDimensions, type TextInputProps } from 'react-native';
 
@@ -57,7 +58,7 @@ export function FieldRow({ disabled = false, error, hint, label, multiline = fal
         <AppText variant="body">{label}</AppText>
         {unit ? <AppText muted variant="footnote">{unit}</AppText> : null}
       </View>
-      <TextInput
+      <AppTextInput
         ref={input}
         accessibilityHint={hint}
         accessibilityLabel={label}

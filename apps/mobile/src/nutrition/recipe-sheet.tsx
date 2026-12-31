@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { RECIPE_MEALS_MAX, RECIPE_MEALS_MIN, RECIPE_NAME_MAX } from '@/api/nutrition-saved';
-import { AppIcon, AppText, Button, PressFeedback, SaveButton, brandTokens, radius, spacing, useFieldSurface, useOwnlevelTheme } from '@/design-system';
+import { AppTextInput, AppIcon, AppText, Button, PressFeedback, SaveButton, brandTokens, radius, spacing, useFieldSurface, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { mealCount, shortDay, type CopyRequest } from './copy-model';
 import { amount, nutritionToday } from './day-format';
@@ -43,7 +43,7 @@ export function RecipeSheet({ request, controller, state, onClose }: { request: 
   ].filter((note): note is string => note !== null);
   return <MealSheet title="Guardar como receta" subtitle={`Desde ${shortDay(request.sourceDate, nutritionToday())}`} visible={visible} onClosed={onClose}
     onClose={() => { if (!running) setVisible(false); }} dismissable={!running && !chosen.size && !name} running={running} testID="meal-recipe-sheet">
-    <TextInput accessibilityLabel="Nombre de la receta" placeholder="Nombre de la receta" placeholderTextColor={colors.textMuted} editable={!locked} value={name} maxLength={RECIPE_NAME_MAX}
+    <AppTextInput accessibilityLabel="Nombre de la receta" placeholder="Nombre de la receta" placeholderTextColor={colors.textMuted} editable={!locked} value={name} maxLength={RECIPE_NAME_MAX}
       onChangeText={value => { setName(value); controller.clearMessage(); }} style={[shared.input, { ...fieldSurface, color: colors.text }]} testID="meal-recipe-name" />
     {mealGroups(usable).filter(group => group.meals.length > 0).map(group => <View key={group.key}>
       {group.label ? <AppText muted variant="footnote" style={styles.groupLabel}>{group.label}</AppText> : null}

@@ -12,6 +12,7 @@ import { type ColorSchemeName, useColorScheme } from 'react-native';
 
 import { accentOf, type Appearance, type AppearanceStorage } from './appearance';
 import type { BrandPalette, PaletteScheme } from './brand';
+import { fonts } from './fonts';
 import { composePalette } from './palettes';
 import type { ThemePreferenceStorage } from './theme-preference';
 import { colorRoles, type ThemeColors } from './tokens';
@@ -37,6 +38,8 @@ type ThemeContextValue = {
   scheme: PaletteScheme;
   /** Both modes of the active palette, for the few surfaces that never follow the mode (a scrim, the week's celebration). */
   palette: BrandPalette;
+  /** The chosen typeface. `AppText`, `AppTextInput`, `ChartText` and `useNativeFont` already apply it: screens never name a family. */
+  font: (typeof fonts)[Appearance['font']];
   isDark: boolean;
   mode: ThemeMode;
   resolvedMode: ResolvedTheme;
@@ -54,7 +57,8 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function useLook(appearance: Appearance, resolvedMode: ResolvedTheme) {
   const paletteId = appearance.palette, accent = accentOf(appearance);
   const palette = useMemo(() => composePalette(paletteId, accent), [accent, paletteId]);
-  return useMemo(() => ({ palette, scheme: palette[resolvedMode], colors: colorRoles(palette[resolvedMode].colors), resolvedMode, isDark: resolvedMode === 'dark' }), [palette, resolvedMode]);
+  const font = fonts[appearance.font];
+  return useMemo(() => ({ palette, font, scheme: palette[resolvedMode], colors: colorRoles(palette[resolvedMode].colors), resolvedMode, isDark: resolvedMode === 'dark' }), [font, palette, resolvedMode]);
 }
 
 /** Draws a piece of the app in another look (a miniature) without touching the person's choice: what is not given follows it. */

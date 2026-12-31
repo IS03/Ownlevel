@@ -1,6 +1,7 @@
 import { HStack, Picker, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
-import { font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { useNativeFont } from '@/design-system/native-font';
+import { foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useOwnlevelTheme } from '@/design-system';
 import type { MonthWheelProps } from './month-wheel';
 
@@ -9,6 +10,7 @@ const FIRST_YEAR = 2020;
 
 /** The system month/year wheels. A month after today snaps back to today's month. */
 export function MonthWheel({ month, today, onChange }: MonthWheelProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const year = Number(month.slice(0, 4)), index = Number(month.slice(5, 7));
   const lastYear = Number(today.slice(0, 4)), lastMonth = Number(today.slice(5, 7));

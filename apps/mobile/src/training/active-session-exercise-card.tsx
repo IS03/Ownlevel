@@ -1,6 +1,6 @@
 import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Alert, Keyboard, Pressable, Platform, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { AppIcon, AppText, Button, GlassSurface, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
+import { AppTextInput, AppIcon, AppText, Button, GlassSurface, radius, sizes, spacing, useOwnlevelTheme, useReduceMotion, brandTokens, motionDurations, PressFeedback, useKeyboardDone } from '@/design-system';
 import Animated, { FadeIn, FadeInUp, LinearTransition, ZoomIn, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 import { SessionNextOptions } from './session-next-options';
 import { SessionNextTrigger } from './session-next-trigger';
@@ -398,10 +398,10 @@ function ActiveSetRow({ controller, id, name, set, current, index, count, editab
         accessibilityHint={`Mantené presionado para arrastrar. Deslizá a la izquierda para ${kinds ? 'marcar calentamiento, ' : ''}resetear o eliminar.`} accessibilityActions={actions} onAccessibilityAction={accessibilityAction} style={styles.controlTrack}>
         {/* A warm-up shows «C» in grey, never a number: the working sets keep 1, 2, 3. */}
         <AppText testID={`set-ordinal-${set.localId}`} maxFontSizeMultiplier={numberScale} numeric muted={!current} style={current && { color: colors.primary, fontWeight: '600' }} variant="subheadline">{ordinal.warmup ? 'C' : ordinal.number}</AppText></NativeDragHandle>}
-        kg={<TextInput accessibilityLabel={`${loadTitle} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={loadBar.id}
+        kg={<AppTextInput accessibilityLabel={`${loadTitle} ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="decimal-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={loadBar.id}
           placeholder={plannedLoad ?? '—'} accessibilityHint={plannedHint(plannedLoad)} placeholderTextColor={colors.textMuted} value={set.actualWeightKg} onChangeText={value => updateActual('actualWeightKg', value)}
           onFocus={() => setTyping('load')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, plannedLoad !== null && styles.plannedInput, field('load'), { color: colors.text }]} />}
-        reps={<View style={styles.repsCell}><TextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={repsBar.id}
+        reps={<View style={styles.repsCell}><AppTextInput ref={repsInput} accessibilityLabel={`Reps ${label.toLocaleLowerCase('es-AR')} de ${name}`} editable={editable} keyboardType="number-pad" selectTextOnFocus maxFontSizeMultiplier={numberScale} inputAccessoryViewID={repsBar.id}
           placeholder={plannedReps ?? '—'} accessibilityHint={plannedHint(plannedReps)} placeholderTextColor={colors.textMuted} value={set.actualReps} onChangeText={value => updateActual('actualReps', value)}
           onFocus={() => setTyping('reps')} onBlur={() => setTyping(null)} onEndEditing={() => void controller.flush(id)} style={[styles.numberInput, styles.flex, plannedReps !== null && styles.plannedInput, field('reps'), { color: colors.text }]} />{large ? null : recordMark}</View>}
         stopwatch={timed ? <SetStopwatchCell controller={controller} id={id} set={set} label={label} editable={editable} onCompleted={stopwatchCompleted} /> : undefined}

@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMobileApi } from '@/api';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
 import { fetchTrainingExerciseHistory, type TrainingExerciseHistorySession, type TrainingHistoryMark } from '@/api/training-history';
-import { PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { ChartText, PullRefreshControl, LinkRow, AppIcon, AppText, EmptyState, SkeletonBlock, SkeletonRows, SkeletonText, pressedStyle, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { SessionPreviewLink } from './session-preview';
 import { isTimeMode } from '@/api/weight-modes';
 import { haptics } from '@/platform/haptics';
@@ -102,7 +102,6 @@ function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistor
           const last = index === bands.length - 1, left = slot * band.start + 1, w = slot * (band.end - band.start + 1) - 2;
           return <G key={band.start}>
             <Rect x={left} y={0} width={w} height={CHART_H - BOTTOM + 14} rx={8} fill={last ? colors.primary : colors.textMuted} fillOpacity={last ? 0.14 : 0.08} />
-            {w >= 44 && !timed ? <SvgText x={left + 6} y={CHART_H - BOTTOM + 8} fontSize={11} fill={last ? colors.primary : colors.textMuted} fontWeight={last ? '600' : '400'}>{weightText(band.weight)}</SvgText> : null}
             {points.slice(band.start, band.end + 1).map((point, offset) => {
               const index = band.start + offset, next = points[index + 1];
               return point.reps !== null && next && index < band.end && next.reps !== null
@@ -112,9 +111,15 @@ function RepsChart({ sessions, unit, timed }: { sessions: TrainingExerciseHistor
         })}
         {points.map((point, index) => point.reps === null ? null : <Circle key={point.sessionId} cx={x(index)} cy={y(point.reps)} r={index === points.length - 1 ? DOT + 1.5 : DOT}
           fill={colors.primary} fillOpacity={index === points.length - 1 ? 1 : 0.55} />)}
-        {points.map((point, index) => point.reps !== null && (index === points.length - 1 || bands.some(band => band.start === index))
-          ? <SvgText key={`t${point.sessionId}`} x={x(index)} y={y(point.reps) - 8} fontSize={11} textAnchor="middle" fill={colors.text}>{number(point.reps)}</SvgText> : null)}
       </Svg> : null}
+      {width ? <>
+        {timed ? null : bands.map((band, index) => {
+          const last = index === bands.length - 1, left = slot * band.start + 1, w = slot * (band.end - band.start + 1) - 2;
+          return w >= 44 ? <ChartText key={band.start} x={left + 6} y={CHART_H - BOTTOM + 8} size={11} color={last ? colors.primary : colors.textMuted} weight={last ? '600' : undefined}>{weightText(band.weight)}</ChartText> : null;
+        })}
+        {points.map((point, index) => point.reps !== null && (index === points.length - 1 || bands.some(band => band.start === index))
+          ? <ChartText key={point.sessionId} x={x(index)} y={y(point.reps) - 8} size={11} anchor="middle" color={colors.text}>{number(point.reps)}</ChartText> : null)}
+      </> : null}
     </Pressable>
     </ChartScrub>
     <View style={styles.axis}><AppText muted numeric variant="caption">{shortDate(points[0]!.date)}</AppText><AppText muted numeric variant="caption">{shortDate(points.at(-1)!.date)}</AppText></View>

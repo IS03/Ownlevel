@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, LinearTransition } from 'react-native-reanimated';
-import { AppIcon, AppText, Button, GlassSurface, LinkRow, PressFeedback, SegmentedControl, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion, useFieldSurface, DoneTextInput } from '@/design-system';
+import { AppTextInput, AppIcon, AppText, Button, GlassSurface, LinkRow, PressFeedback, SegmentedControl, Skeleton, SkeletonRows, brandTokens, useOwnlevelTheme, useReduceMotion, useFieldSurface, DoneTextInput } from '@/design-system';
 import { haptics, triggerHaptic } from '@/platform/haptics';
 import type { PlateController, PlateState } from './plate-controller';
 import { itemEstimate, parsePlateQuantity, plateable, plateEstimate, plateStep, PLATE_MAX, sourceId, sourceName, sourceUnit, unitLabel,
@@ -208,7 +208,7 @@ function PlateEditorContent({ controller, state, externalLocked, food, visible, 
       onRegister={() => void controller.save(true)} onEmpty={state.intent ? undefined : empty} /> : undefined}
     right={<MealDateControl date={state.date} disabled={locked} onChange={date => controller.changeDate(date)} />}>
     {review ? <>
-      <TextInput accessibilityLabel="Nombre del plato" placeholder="Plato" placeholderTextColor={colors.textMuted} editable={!locked} value={draft.title} maxLength={140}
+      <AppTextInput accessibilityLabel="Nombre del plato" placeholder="Plato" placeholderTextColor={colors.textMuted} editable={!locked} value={draft.title} maxLength={140}
         onChangeText={value => controller.rename(value)} style={[shared.input, { ...fieldSurface, color: colors.text }]} testID="plate-title" />
       {state.errors.title ? <AppText accessibilityRole="alert" variant="footnote">{state.errors.title}</AppText> : null}
       {/* The same block stays put: the instant estimate first, then the server's confirmed total. */}

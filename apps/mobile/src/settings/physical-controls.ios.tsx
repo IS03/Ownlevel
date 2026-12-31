@@ -1,10 +1,10 @@
 import { Picker, Text, DatePicker } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
+import { useNativeFont } from '@/design-system/native-font';
 import {
   accessibilityLabel,
   datePickerStyle,
   environment,
-  font,
   foregroundStyle,
   frame,
   labelsHidden,
@@ -46,6 +46,7 @@ export function BirthPicker({ value, today, onChange }: BirthPickerProps) {
   );
 }
 export function HeightWheel({ value, onChange }: HeightWheelProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   return (
     // A fixed height like the birth wheel: sized from the first frame, no jump while SwiftUI measures it.
