@@ -270,7 +270,9 @@ Tokens de fondo, antes en `atmosphere.ts` y ahora parte de cada paleta (rgb):
 
 ## 10. Varias paletas desde Ajustes › Apariencia
 
-Propuesta para después de validar la identidad base. El selector no está implementado ni autorizado. La implementación de #1013 dejó hechos los puntos 2 y 3 en lo que depende del modo; faltan 1, 5 y 6.
+> **Implementado el 31/12/2026** en [#1046](https://github.com/IS03/Ownlevel/issues/1046), con más alcance: cuatro paletas, acentos por paleta, tipografía, profundidad y vidrio. Lo vigente está en [IDENTIDAD.md](../../brand/ownlevel-marca/IDENTIDAD.md#apariencia-personal). Dos diferencias con lo que sigue: hay una sola clave (`ownlevel.appearance.v1`) y champagne no es fijo. El texto queda como antecedente.
+
+Propuesta para después de validar la identidad base. La implementación de #1013 dejó hechos los puntos 2 y 3 en lo que depende del modo; faltan 1, 5 y 6.
 
 Hoy Ajustes › App ofrece Sistema, Claro y Oscuro con una vista previa. La preferencia se guarda en el teléfono (`ownlevel.theme.v1`), no en la cuenta.
 
