@@ -8,6 +8,7 @@ import { ChartReadout, type ChartReading } from './chart-reading';
 import { ComparisonChart } from './comparison-chart';
 import { ChartBar } from './chart-marks';
 import { FittedChart } from './fitted-chart';
+import { TrainingTimingColumns } from './training-times-chart';
 import { PeriodChart } from './period-chart';
 import { haptics } from '@/platform/haptics';
 import type { ProgressSpark } from '@/api/progress';
@@ -65,7 +66,43 @@ it('#814 · D5: dragging reads the nearest point once each, keeps the last one a
   jest.mocked(haptics.selection).mockClear();
   drag('drag-scrub', 16, 16, 150, 150, 290);
   expect(selected.mock.calls).toEqual([['2'], ['3']]);
+  // Both points in the same instant: one tap under the finger, not a buzz (#1047).
+  expect(haptics.selection).toHaveBeenCalledTimes(1);
+});
+it('#1047: points read apart in time are felt one by one', () => {
+  const now = jest.spyOn(Date, 'now');
+  render(<OwnlevelThemeProvider><FittedChart mode="bars" selectedKey="1" onSelect={jest.fn()} testID="slow" range={{ start: '2026-11-01', end: '2026-11-03' }} points={days} /></OwnlevelThemeProvider>);
+  jest.mocked(haptics.selection).mockClear();
+  let time = 10_000; now.mockImplementation(() => (time += 200));
+  drag('slow-scrub', 16, 150, 290);
+  now.mockRestore();
   expect(haptics.selection).toHaveBeenCalledTimes(2);
+});
+it('#1047: the point being read is marked by its date, with a ring only where there is a value', () => {
+  const tree = (selectedKey: string | null) => <OwnlevelThemeProvider><FittedChart mode="dots" selectedKey={selectedKey} onSelect={jest.fn()} testID="mark" range={{ start: '2026-11-01', end: '2026-11-03' }} points={days} /></OwnlevelThemeProvider>;
+  const view = render(tree(null)), part = (id: string) => view.queryByTestId(id, { includeHiddenElements: true });
+  expect(part('mark-cursor')).toBeNull();
+  view.rerender(tree('3')); expect(part('mark-cursor')).toBeTruthy(); expect(part('mark-cursor-ring')).toBeTruthy();
+  view.rerender(tree('2')); expect(part('mark-cursor')).toBeTruthy(); expect(part('mark-cursor-ring')).toBeNull();
+});
+it('#1047: the dates under a plot end where the plot ends, not under the room kept for its values', () => {
+  const dims = jest.spyOn(jest.requireActual<typeof import('react-native')>('react-native'), 'useWindowDimensions').mockReturnValue({ width: 390, height: 844, scale: 3, fontScale: 1 });
+  const tree = (showExtrema: boolean) => <OwnlevelThemeProvider><FittedChart mode="dots" showExtrema={showExtrema} selectedKey="3" onSelect={jest.fn()} testID="axis" range={{ start: '2026-11-01', end: '2026-11-03' }} points={days} /></OwnlevelThemeProvider>;
+  const view = render(tree(false)), margin = () => StyleSheet.flatten(view.getByTestId('axis-axis').props.style).marginRight;
+  const last = () => StyleSheet.flatten(view.getByTestId('axis-cursor', { includeHiddenElements: true }).props.style).left as number;
+  expect(margin()).toBe(0); const free = last();
+  view.rerender(tree(true));
+  expect(margin()).toBeGreaterThan(0); expect(margin()).toBe(free - last());
+  dims.mockRestore();
+});
+it('#1047: dragging over the hours previews them here and chooses once, on release', () => {
+  const choose = jest.fn();
+  const view = render(<OwnlevelThemeProvider><TrainingTimingColumns testID="hours" prefix="hour" label="Horas" caption="Hora de inicio" selected={null} onSelect={choose}
+    items={[1, 2, 3].map(n => ({ label: `${n}`, value: n, spoken: `Franja ${n}` }))} /></OwnlevelThemeProvider>);
+  // Three columns across the 750 pt of the test window.
+  drag('hours-scrub', 10, 375, 740);
+  expect(choose.mock.calls).toEqual([[2]]);
+  expect(view.getByText('Hora de inicio')).toBeTruthy();
 });
 it('#814 · D5: period buckets are read by dragging only where they can be inspected', () => {
   const selected = jest.fn();

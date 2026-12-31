@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { motionDurations, motionTiming, spacing, useMarkEntrance, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { motionDurations, motionTiming, radius, spacing, useMarkEntrance, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { useScrubbing } from './chart-scrub';
 
 type BarProps = {
   height: number; zero?: boolean; negative?: boolean; soft?: boolean; color?: string; style?: StyleProp<ViewStyle>; testID?: string;
@@ -44,9 +45,32 @@ function AnimatedBar({ enter, negative, height, zero, flat, ink, shape, style, t
     </LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg></Animated.View> : null}
   </Animated.View>;
 }
+/** Which column is being read: an outline around its place. It says nothing about the value, so it never looks like a bar of its own. */
 export function ChartSelectionRule({ selected }: { selected: boolean }) {
-  const { colors } = useOwnlevelTheme();
-  return selected ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-    style={[styles.rule, { backgroundColor: colors.textMuted }]} /> : null;
+  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), scrubbing = useScrubbing();
+  return selected ? <Animated.View entering={reduced || scrubbing ? undefined : FadeIn.duration(motionDurations.fast)} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[styles.band, StyleSheet.absoluteFill, { borderColor: colors.primary }]} /> : null;
 }
-const styles = StyleSheet.create({ rule: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: StyleSheet.hairlineWidth, opacity: 0.6 } });
+/**
+ * The same marker on a plot drawn as a whole: one, that slides to the point chosen and follows a finger without lag. Bars get the outline;
+ * dots, a rule on their exact date and a ring around the point (`top`), absent where that date has no value.
+ */
+export function ChartMarker({ x, width, top = null, kind, testID }: { x: number; width: number; top?: number | null; kind: 'bars' | 'dots'; testID: string }) {
+  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), scrubbing = useScrubbing(), still = reduced || scrubbing;
+  const ring = top ?? 0;
+  const place = useAnimatedStyle(() => ({ left: still ? x : withTiming(x, { duration: motionDurations.fast, easing: motionTiming.move.easing }) }), [still, x]);
+  const height = useAnimatedStyle(() => ({ top: still ? ring : withTiming(ring, { duration: motionDurations.fast, easing: motionTiming.move.easing }) }), [ring, still]);
+  return <Animated.View testID={testID} entering={still ? undefined : FadeIn.duration(motionDurations.fast)} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[styles.marker, place]}>
+    {kind === 'bars' ? <View style={[styles.marker, styles.band, { left: -width / 2, width, borderColor: colors.primary }]} /> : <><View style={[styles.rule, { backgroundColor: colors.textMuted }]} />
+      {top === null ? null : <Animated.View testID={`${testID}-ring`} style={[styles.ring, { borderColor: colors.text }, height]} />}</>}
+  </Animated.View>;
+}
+const RULE = 1.5, RING = spacing.lg;
+const styles = StyleSheet.create({
+  marker: { position: 'absolute', top: 0, bottom: 0 },
+  // An outline, never a fill: over a zero, a filled column would read as a tall bar.
+  band: { borderRadius: radius.chip, borderWidth: 1 },
+  rule: { position: 'absolute', top: 0, bottom: 0, left: -RULE / 2, width: RULE },
+  ring: { position: 'absolute', left: -RING / 2, marginTop: -RING / 2, width: RING, height: RING, borderRadius: radius.full, borderWidth: 2 },
+});

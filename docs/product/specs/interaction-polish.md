@@ -138,3 +138,13 @@ Reglas:
 - **Un reloj por gráfico**, en el hilo de interfaz: cientos de marcas cuestan lo mismo que una.
 - **Reducir movimiento**: cambio directo. **VoiceOver**: solo valores finales.
 - **Nunca** se funde un vidrio, ni se animan cronómetros, descanso o la lectura del gráfico al deslizar.
+
+### Leer un gráfico con el dedo
+
+- **Tocar o deslizar** (`ChartScrub`): de costado se recorren los puntos reales; hacia arriba o abajo se desplaza la pantalla. Al soltar, queda elegido el último.
+- **Se ve qué se lee.** `ChartMarker`: en líneas, una regla con un anillo en el punto; en barras, un contorno sin relleno, porque una columna llena sobre un cero parecería una barra. Sin dato en esa fecha no hay anillo.
+- **Fecha, valor y unidad** en un lugar fijo, fuera del dedo, con el acceso al registro original donde existe.
+- **Un toque háptico por punto**, como máximo cada 50 ms: un recorrido rápido no zumba.
+- **Columnas** (`useColumnScrub`): si entran en el ancho se recorren deslizando; si no entran, el gesto de costado desplaza y se elige tocando.
+- **Si elegir pide datos**, deslizar solo muestra lo que ya está en pantalla y se elige al soltar: un pedido, igual que un toque.
+- **Las fechas del eje miden lo mismo que el dibujo**, sin contar el lugar de los valores máximo y mínimo.
