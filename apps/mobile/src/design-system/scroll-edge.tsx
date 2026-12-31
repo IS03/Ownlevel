@@ -22,13 +22,13 @@ export function ScrollEdgeBlur({ visible, height, fade, opaque = false, testID }
   /** Length of the soft bottom edge; by default the lower 45 %. A header with its own bar keeps the whole bar solid. */
   fade?: number;
 }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { appearance, colors, isDark } = useOwnlevelTheme();
   const reduceTransparency = useReduceTransparency();
   const shown = useSharedValue(visible ? 1 : 0);
   useEffect(() => { shown.set(withTiming(visible ? 1 : 0, { duration: motion.duration.fast })); }, [shown, visible]);
   const appear = useAnimatedStyle(() => ({ opacity: shown.value }));
   const blur = Platform.OS === 'ios' && !reduceTransparency;
-  const wash = blur ? 0.35 : opaque && reduceTransparency ? 1 : 0.94;
+  const wash = blur ? appearance.glass === 'reducida' ? 0.75 : 0.35 : opaque && reduceTransparency ? 1 : 0.94;
   return <Animated.View pointerEvents="none" style={[styles.edge, { height }, appear]} testID={testID}>
     <MaskedView style={StyleSheet.absoluteFill} maskElement={<View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: fadeMask(fade === undefined ? 0.55 : Math.max(0, 1 - fade / height)) }]} />}>
       {blur ? <BlurView intensity={isDark ? 80 : 75} tint={isDark ? 'systemThinMaterialDark' : 'systemThinMaterialLight'} style={StyleSheet.absoluteFill} /> : null}

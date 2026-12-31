@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { Circle, GlassEffectContainer, Grid, HStack, Image, Picker, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
 import { useNativeFont } from '@/design-system/native-font';
@@ -7,7 +7,7 @@ import {
   Animation, accessibilityAddTraits, accessibilityLabel, animation, clipShape, contentShape, fixedSize, foregroundStyle, frame, glassEffect, monospacedDigit,
   onGeometryChange, onTapGesture, padding, pickerStyle, shapes, strokeBorder, tag,
 } from '@expo/ui/swift-ui/modifiers';
-import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useGlassTint, useLiquidGlass } from '@/design-system/glass';
 
 import { useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { traceStartupNative } from '@/entry/first-data';
@@ -30,21 +30,6 @@ const COLLAPSED_FALLBACK = 106;
 const MONTH_EXTRA = 16 + 44 + 8 + MONTH_AREA;
 // Any glass taller than this is the open month (the strip uses fixed font sizes, about 106 pt).
 const OPEN_THRESHOLD = 250;
-
-function liquidGlass(): boolean {
-  try { return isGlassEffectAPIAvailable() && isLiquidGlassAvailable(); } catch { return false; }
-}
-
-function useReduceTransparency(): boolean {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceTransparencyEnabled?.().then(value => { if (alive) setReduced(value); }).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener?.('reduceTransparencyChanged', setReduced);
-    return () => { alive = false; subscription?.remove(); };
-  }, []);
-  return reduced;
-}
 
 const alpha = (hex: string, value: number) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(',')},${value})`;
 
@@ -125,7 +110,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
   const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
-  const reduceTransparency = useReduceTransparency();
+  const liquid = useLiquidGlass(), glassTint = useGlassTint();
   const { expanded, marks, month, monthCells, monthStatus, onCollapse, onCollapsedHeight, onExpand, onMonth, onOpenDay, onRetry, years, intensity, selected = null } = props;
   // The month/year wheel always starts closed when the calendar opens again.
   const [picking, setPicking] = useState(false);
@@ -146,7 +131,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
     const timer = setTimeout(() => setClosing(false), CLOSE_HOLD_MS);
     return () => clearTimeout(timer);
   }, [closing]);
-  if (!liquidGlass() || reduceTransparency) return <TrainingWeekCalendarRN {...props} />;
+  if (!liquid) return <TrainingWeekCalendarRN {...props} />;
 
   const palette: Palette = { action: colors.action, halo: alpha(colors.primary, 0.28), onAction: colors.onAction, primary: colors.primary, text: colors.text, textMuted: colors.textMuted, background: colors.background, intensity };
   const motion = reduceMotion ? Animation.easeInOut({ duration: 0.2 }) : Animation.smooth({ duration: 0.35 });
@@ -171,7 +156,7 @@ export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
       {/* minHeight 0 pins the container to the host's height: the glass stays at the top even when the sizes differ for a frame. */}
       <GlassEffectContainer modifiers={[frame({ alignment: 'top', maxHeight: FILL, minHeight: 0 })]}>
         <VStack modifiers={[padding({ horizontal: 8, vertical: 12 }), frame({ maxWidth: FILL }),
-          glassEffect({ glass: { interactive: true, variant: 'regular' }, cornerRadius: WEEK_CALENDAR_RADIUS, shape: 'roundedRectangle' }),
+          glassEffect({ glass: { interactive: true, variant: 'regular', tint: glassTint }, cornerRadius: WEEK_CALENDAR_RADIUS, shape: 'roundedRectangle' }),
           fixedSize({ horizontal: false, vertical: true }), onGeometryChange(onGlassGeometry),
           animation(motion, expanded), animation(motion, monthCells.length)]} spacing={0}>
           <HStack modifiers={[contentShape(shapes.rectangle()), onTapGesture(expanded ? onCollapse : onExpand), accessibilityAddTraits(['isButton']),

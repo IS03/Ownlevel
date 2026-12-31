@@ -40,8 +40,8 @@ describe('the registry', () => {
 });
 describe.each(combinations.flatMap(({ palette, accent }) => (['light', 'dark'] as const).map(mode => ({ name: `${palette} + ${accent}`, mode, scheme: composePalette(palette, accent)[mode] }))))('$name · $mode', ({ mode, scheme }) => {
   const { colors } = scheme;
-  // The glow never paints above 90 % over the page.
-  const glow = triplet(scheme.glow).map((c, i) => c * 0.9 + hex(colors.bg)[i] * 0.1) as Rgb;
+  // The deepest background («Intenso») reaches the light itself, never past it (atmosphere.ts).
+  const glow = triplet(scheme.glow);
   const surfaces = { bg: hex(colors.bg), surface: hex(colors.surface), elevated: hex(colors.elevated), field: hex(colors.field), glow };
 
   it.each(Object.entries(surfaces))('text, muted text, accent and errors read on %s (AA)', (_name, back) => {

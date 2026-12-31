@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type {MetricDefinition} from '@/api/metric-definitions';
 import type {QuickMetricTap} from './use-home-metric-entry';
 import {NutritionCalorieRing} from '@/nutrition/day-rings';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { GlassView } from 'expo-glass-effect';
+import { useGlassTint, useLiquidGlass } from '@/design-system/glass';
 
 import type { HistoryDay } from '@/api/history';
 import type { NutritionDayMetric } from '@/api/nutrition-day';
@@ -45,7 +46,7 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
   onLongPress?:()=>void;pending?:boolean;disabled?:boolean;ring?:React.ReactNode;quick?:boolean;
 }) {
   const { colors, isDark, scheme } = useOwnlevelTheme();
-  const reduceMotion = useReduceMotion();
+  const reduceMotion = useReduceMotion(), glassTint = useGlassTint();
   const image = pending?<ActivityIndicator size="small" color={colors.primary}/>:<AppIcon color={colors.textMuted} name={icon} size={20} />;
   const touch = {
     accessibilityHint: quick?'Un toque suma tu porción. Mantené apretado para cargar otro valor.':done ? 'Ya lo registraste hoy' : 'Abre la carga de hoy',
@@ -59,7 +60,7 @@ export function RegisterCircle({ detail, done, glass, icon, label, onPress, test
       <View style={styles.circleWrap}>
         {/* QA: the progress ring lives inside the glass, so the interactive glass carries it when it stretches on touch instead of
             leaving an empty or filled circle behind. */}
-        {glass ? <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle="regular" isInteractive={!reduceMotion} style={styles.circle} testID={`${testID}-glass`}>
+        {glass ? <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle="regular" isInteractive={!reduceMotion} tintColor={glassTint} style={styles.circle} testID={`${testID}-glass`}>
           {ring ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-ring-layer`}>{ring}</View> : null}{image}</GlassView>
           : <View style={[styles.circle, { backgroundColor: colors.surface, borderWidth: 1, borderColor: scheme.outline }]}>
             {ring ? <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`${testID}-ring-layer`}>{ring}</View> : null}{image}</View>}
@@ -98,21 +99,8 @@ function MetricCircle({metric,definition,confirmed,date,onRegister,pending,disab
   onPress={()=>onRegister({kind:'metric',metric,date,...(quick?{quick:{portion:definition!.quickValue!,value:metric.value,updatedAt:metric.updatedAt,definitionUpdatedAt:metric.definitionUpdatedAt,date}}:{})})}
   onLongPress={()=>onRegister({kind:'metric',metric,date})}/>;
 }
-/** Whether the register circles are Liquid Glass here (iOS 26 with transparency allowed): Inicio and the editor's preview agree. */
-export function useRegisterGlass() {
-  const supported = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
-  const [reduceTransparency, setReduceTransparency] = useState(true);
-  useEffect(() => {
-    if (!supported) return;
-    let alive = true;
-    void AccessibilityInfo.isReduceTransparencyEnabled().then(value => { if (alive) setReduceTransparency(value); }).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', value => { if (alive) setReduceTransparency(value); });
-    return () => { alive = false; subscription.remove(); };
-  }, [supported]);
-  return supported && !reduceTransparency;
-}
 export function HomeRegister({ choice = null, date, now, onRegister, onRetry, today,metricDefinitions=[],metricBusyId,metricsLocked=false }: { choice?: HomeMetricChoice | null; date: string; now?: number; onRegister: (target: HomeRegisterTarget) => void; onRetry?: () => void; today: HomeResource<HistoryDay> }&MetricPresentationProps) {
-  const glass = useRegisterGlass();
+  const glass = useLiquidGlass({ confirmed: true });
   const window = useWindowDimensions();
   const gutter = useHomeGutter();
   const [width, setWidth] = useState(Math.max(1, window.width - gutter.paddingLeft - gutter.paddingRight));

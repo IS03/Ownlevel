@@ -10,18 +10,19 @@ import { useOwnlevelTheme } from './theme';
 
 /** Blur the content beneath floating controls. Only the backing is masked, never the rows. */
 export function ScrollBottomBackdrop({ inset }: { inset: number }) {
-  const { colors, isDark } = useOwnlevelTheme();
+  const { appearance, colors, isDark } = useOwnlevelTheme();
   const reduced = useReduceTransparency();
   if (inset <= 0) return null;
   const height = inset + spacing.xl;
+  const blur = <BlurView intensity={isDark ? 80 : 75} tint={isDark ? 'systemThinMaterialDark' : 'systemThinMaterialLight'} style={StyleSheet.absoluteFill} />;
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={[styles.backdrop, { height }]} testID="scroll-bottom-backdrop">
     <MaskedView style={StyleSheet.absoluteFill} maskElement={<View style={[StyleSheet.absoluteFill, {
       experimental_backgroundImage: `linear-gradient(to bottom, transparent 0px, black ${spacing.xl}px, black 100%)`,
     }]} />}>
-      {Platform.OS === 'ios' && !reduced
-        ? <BlurView intensity={isDark ? 80 : 75} tint={isDark ? 'systemThinMaterialDark' : 'systemThinMaterialLight'} style={StyleSheet.absoluteFill} />
-        : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />}
+      {Platform.OS !== 'ios' || reduced
+        ? <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]} />
+        : appearance.glass === 'reducida' ? <View style={StyleSheet.absoluteFill}>{blur}<View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background, opacity: 0.7 }]} /></View> : blur}
     </MaskedView>
   </View>;
 }

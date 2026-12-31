@@ -27,7 +27,8 @@ import { EditorialExpansion, EditorialMove } from '@/settings/editorial';
 import { SaveButton } from '@/nutrition/save-button';
 import { NutritionGlassButton } from '@/nutrition/day-controls';
 import { homeMetricIcon } from '@/home/home-metric-icons';
-import { RegisterCircle, useRegisterGlass } from '@/home/home-register';
+import { useLiquidGlass } from '@/design-system/glass';
+import { RegisterCircle } from '@/home/home-register';
 import { MetricDuration } from '@/nutrition/metric-duration';
 import { MetricIconPicker } from './metric-icon-picker';
 import type {
@@ -87,7 +88,7 @@ function EditorBody({ editor, state, controller }: Props) {
     d.valueType,
   );
   const icon = homeMetricIcon(b?.systemKey ?? null, d.icon);
-  const glass = useRegisterGlass();
+  const glass = useLiquidGlass({ confirmed: true });
   const hasQuick = quick != null && quick > 0;
   const quickText = hasQuick ? quickAmount({ valueType: d.valueType, unit: d.unit || null }, quick!) : '';
   const fixedMeaning = !!b && !b.actions.editMeaning;

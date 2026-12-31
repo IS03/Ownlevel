@@ -52,7 +52,7 @@ export function ScreenTitle({ children }: { children: ReactNode }) {
   return Platform.OS === 'ios' ? null : <Heading>{children}</Heading>;
 }
 export function EditorialScreen({ children,scrollEnabled=true,adjustKeyboardInsets=true }: PropsWithChildren<{scrollEnabled?:boolean;adjustKeyboardInsets?:boolean}>) {
-  const { colors, scheme } = useOwnlevelTheme();
+  const { appearance, colors, scheme } = useOwnlevelTheme();
   const scroll = (glow: boolean) => (
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
         scrollEnabled={scrollEnabled}
@@ -61,7 +61,7 @@ export function EditorialScreen({ children,scrollEnabled=true,adjustKeyboardInse
         automaticallyAdjustKeyboardInsets={adjustKeyboardInsets}
         keyboardDismissMode="interactive"
         // iOS: the scroll view is the screen's first view, so the native large title collapses with it; the glow is its background.
-        style={glow ? { flex: 1, backgroundColor: colors.background, experimental_backgroundImage: screenGlow(scheme) } : undefined}
+        style={glow ? { flex: 1, backgroundColor: colors.background, experimental_backgroundImage: screenGlow(scheme, appearance.depth) } : undefined}
         contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 40 }}
       >
         {children}
@@ -78,7 +78,7 @@ export function EditorialScreen({ children,scrollEnabled=true,adjustKeyboardInse
         style={[
           StyleSheet.absoluteFill,
           {
-            experimental_backgroundImage: screenGlow(scheme),
+            experimental_backgroundImage: screenGlow(scheme, appearance.depth),
           },
         ]}
       />
