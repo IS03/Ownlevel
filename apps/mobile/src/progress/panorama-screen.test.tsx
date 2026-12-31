@@ -225,6 +225,59 @@ it('does not read while hidden, reuses a confirmed read on return, and keeps it 
     await act(async () => resolve({ status: 'unavailable', reason: 'network', meta: { ...meta, httpStatus: null, outcome: 'unavailable' } }));
     expect(view.getByText('No pudimos actualizar. Conservamos la última lectura confirmada.')).toBeTruthy();
 });
+const leave = () => act(async () => { mockFocused = false; [...mockLife].forEach(x => x.blur()); });
+const enter = () => act(async () => { mockFocused = true; [...mockLife].forEach(x => x.focus()); });
+it('#1050: before its first visit it already draws its glow and title, never the bare page, and reads nothing', async () => {
+    mockFocused = false;
+    const view = render(wrap());
+    await act(async () => {});
+    expect(view.getByTestId('screen-glow')).toBeTruthy();
+    expect(view.getByText('Progreso')).toBeTruthy();
+    expect(view.queryByTestId('panorama-skeleton')).toBeNull();
+    expect(read).not.toHaveBeenCalled();
+});
+it('#1050: leaving and coming back keeps the same portada on screen, also while a write is read again', async () => {
+    const view = render(wrap());
+    await view.findByTestId('progress-panorama');
+    // The mounted instance, not an equal one: a rebuilt portada is what flashed.
+    const mounted: unknown = view.UNSAFE_getByType(RefreshControl).instance;
+    expect(mounted).toBeTruthy();
+    await leave();
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
+    // Hidden, a confirmed write waits: it is read on the way back, over the last confirmed reading.
+    await act(async () => { invalidateConfirmedReads(mockClient, '/api/mobile/v1/body/weight'); });
+    expect(read).toHaveBeenCalledTimes(4);
+    let resolve!: (r: unknown) => void;
+    nextSummary(() => new Promise(r => { resolve = r as typeof resolve; }));
+    await enter();
+    expect(read.mock.calls.length).toBeGreaterThan(4);
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
+    expect(view.queryByTestId('panorama-skeleton')).toBeNull();
+    expect(view.UNSAFE_getByType(RefreshControl).instance === mounted).toBe(true);
+    await act(async () => resolve({ status: 'unavailable', reason: 'network', meta: { ...meta, httpStatus: null, outcome: 'unavailable' } }));
+    expect(view.getByTestId('progress-panorama')).toBeTruthy();
+});
+it('#1050: a hidden portada drops the previous account at once and reads the new one only when it opens', async () => {
+    const view = render(wrap());
+    await view.findByTestId('progress-panorama');
+    await leave();
+    const nextRead = jest.fn<MobileApiClient['read']>().mockResolvedValue({ status: 'unavailable', reason: 'network', meta: { ...meta, httpStatus: null, outcome: 'unavailable' } });
+    mockClient = { read: nextRead } as unknown as MobileApiClient;
+    await act(async () => view.rerender(wrap()));
+    expect(view.queryByText('79,8 kg')).toBeNull();
+    expect(view.getByTestId('screen-glow')).toBeTruthy();
+    expect(nextRead).not.toHaveBeenCalled();
+    await enter();
+    expect(nextRead).toHaveBeenCalled();
+});
+it('#1050: the comparison sheet does not stay open behind another tab', async () => {
+    const view = render(wrap());
+    await view.findByTestId('progress-panorama');
+    fireEvent.press(view.getByTestId('panorama-tool-compare'));
+    expect(view.getByTestId('progress-compare-sheet')).toBeTruthy();
+    await leave();
+    expect(view.queryByTestId('progress-compare-sheet')).toBeNull();
+});
 it('does not show another account reading and invalidates the overview after a confirmed body/nutrition write', async () => {
     const view = render(wrap());
     await view.findByTestId('progress-panorama');
