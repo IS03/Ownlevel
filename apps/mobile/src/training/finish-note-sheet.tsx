@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Modal, Platform, StyleSheet, TextInput, View } from 'react-native';
-import { AppText, brandTokens, useOwnlevelTheme } from '@/design-system';
+import { AppTextInput, AppText, brandTokens, useOwnlevelTheme } from '@/design-system';
 import { RoutineSheetButton } from './routine-sheet-button';
 
 /** A local editor: X discards this edit; check only updates the existing summary draft. */
@@ -19,7 +19,7 @@ export function FinishNoteSheet({ value, onSave, onClose }: { value: string; onS
           <AppText accessibilityRole="header" variant="headline">Nota</AppText>
           <RoutineSheetButton label="Guardar nota" icon="check" accent onPress={() => { onSave(text); close(); }} />
         </View>
-        <TextInput ref={input} autoFocus multiline accessibilityLabel="Nota del entrenamiento" value={text} onChangeText={setText}
+        <AppTextInput ref={input} autoFocus multiline accessibilityLabel="Nota del entrenamiento" value={text} onChangeText={setText}
           placeholder="Cómo te sentiste, algo para la próxima…" placeholderTextColor={colors.textMuted} scrollEnabled
           style={[styles.input, { backgroundColor: colors.surface, color: colors.text }]} testID="finish-note-input" />
         {/* The session contract has no character cap. Do not import the exercise-note limit or truncate existing text. */}

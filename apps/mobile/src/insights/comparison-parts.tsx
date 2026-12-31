@@ -1,8 +1,8 @@
 import { ChartBar, ChartSelectionRule } from '@/progress/chart-marks';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg';
-import { AppIcon, AppSheet, AppText, Heading, PressFeedback, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
+import { ChartText, AppIcon, AppSheet, AppText, Heading, PressFeedback, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { formatExercisePct, formatPct, type ArrivalFact } from './comparison-change';
 import { LANE_TITLE, PARTIAL_LIMIT, type Lane } from './insights-model';
@@ -170,15 +170,17 @@ export function ArrivalTimeline({ start, meals, uncertain, sleep, big = false, o
   const radius = (kcal: number | null) => kcal === null ? 4 : Math.max(4, Math.min(9, Math.sqrt(kcal) / 3));
   const body = <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={{ height }}>
     {width ? <Svg width={width} height={height}>
-      <SvgText x={0} y={12} fontSize={10} fill={colors.textMuted}>{sleep ? `Noche · ${sleep}` : 'Noche · sin registrar'}</SvgText>
-      {big ? [0, 4, 8].map(h => <SvgText key={h} x={x(from + h * 3_600_000)} y={height - 4} fontSize={10} fill={colors.textMuted} textAnchor={h ? 'middle' : 'start'}>{clock(from + h * 3_600_000)}</SvgText>) : null}
       <Line x1={0} y1={axis} x2={width - gym} y2={axis} stroke={colors.border} strokeWidth={1} />
       {known.map((meal, index) => <Circle key={index} cx={x(meal.at)} cy={axis} r={radius(meal.calories)} fill={colors.primary} fillOpacity={meal === last ? 1 : 0.6} />)}
-      {last ? <SvgText x={Math.min(x(last.at), width - gym - 30)} y={axis + 22} fontSize={10} fill={colors.textMuted} textAnchor="middle">{ago((start - last.at) / 3_600_000)}</SvgText> : null}
       <Rect x={width - gym} y={axis - 16} width={gym} height={32} rx={6} fill={colors.text} />
-      <SvgText x={width} y={12} fontSize={10} fill={colors.textMuted} textAnchor="end">{clock(start)}</SvgText>
-      {uncertain ? <SvgText x={0} y={axis + 22} fontSize={10} fill={colors.textMuted}>{uncertain === 'some' ? 'Hay comidas sin hora' : `${uncertain} ${uncertain === 1 ? 'comida' : 'comidas'} sin hora`}</SvgText> : null}
     </Svg> : null}
+    {width ? <>
+      <ChartText x={0} y={12} size={10} color={colors.textMuted}>{sleep ? `Noche · ${sleep}` : 'Noche · sin registrar'}</ChartText>
+      <ChartText x={width} y={12} size={10} color={colors.textMuted} anchor="end">{clock(start)}</ChartText>
+      {big ? [0, 4, 8].map(h => <ChartText key={h} x={x(from + h * 3_600_000)} y={height - 4} size={10} color={colors.textMuted} anchor={h ? 'middle' : 'start'}>{clock(from + h * 3_600_000)}</ChartText>) : null}
+      {last ? <ChartText x={Math.min(x(last.at), width - gym - 30)} y={axis + 22} size={10} color={colors.textMuted} anchor="middle">{ago((start - last.at) / 3_600_000)}</ChartText> : null}
+      {uncertain ? <ChartText x={0} y={axis + 22} size={10} color={colors.textMuted}>{uncertain === 'some' ? 'Hay comidas sin hora' : `${uncertain} ${uncertain === 1 ? 'comida' : 'comidas'} sin hora`}</ChartText> : null}
+    </> : null}
   </View>;
   if (!onPress) return <View accessible accessibilityRole="image" accessibilityLabel={label} testID="comparisons-timeline">{body}</View>;
   return <PressFeedback variant="card" accessibilityRole="button" accessibilityLabel={`${label}. Ver cómo llegaste`} onPress={() => { haptics.selection(); onPress(); }} testID="comparisons-timeline">{body}</PressFeedback>;

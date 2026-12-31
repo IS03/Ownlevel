@@ -111,13 +111,13 @@ const trackTint = (hex: string) => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice
  * as one would be cut inside a word (large text), the options stack, one per line, and the selected one carries the thumb.
  */
 export function SegmentedControl<T extends string>({ accessibilityLabel, disabled = false, onChange, options, value }: GroupProps<T>) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, font } = useOwnlevelTheme();
   const reduced = useReduceMotion();
   const index = options.findIndex(option => option.value === value);
   const share = 100 / Math.max(1, options.length);
   // What the labels were measured against: another text size, width or set of options tries the single line again.
   const { fontScale, width } = useWindowDimensions();
-  const fit = [fontScale, width, ...options.map(option => option.label)].join('|');
+  const fit = [font.design, fontScale, width, ...options.map(option => option.label)].join('|');
   const [brokenFor, setBrokenFor] = useState<string | null>(null);
   const stacked = brokenFor === fit;
   const thumb = <GlassSurface style={[styles.thumbGlass, stacked && styles.thumbStacked, { borderColor: colors.fieldBorder }]} />;

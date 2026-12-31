@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button as NativeButton, HStack, Image, Menu, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
-import { accessibilityLabel, disabled as nativeDisabled, font, foregroundStyle, frame, glassEffect, padding } from '@expo/ui/swift-ui/modifiers';
+import { useNativeFont } from '@/design-system/native-font';
+import { accessibilityLabel, disabled as nativeDisabled, foregroundStyle, frame, glassEffect, padding } from '@expo/ui/swift-ui/modifiers';
 import { AppText, GlassSurface, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import { MealClockModal } from './meal-clock-modal';
 import { mealMoments, mealTimingPresentation, type MealTimingProps } from './meal-timing-model';
 export function MealTiming({ date, value, reference, disabled, onClear, onChange }: MealTimingProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const [clockOpen, setClockOpen] = useState(false);
   const [clock, setClock] = useState('12:00');

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { AccessibilityInfo, StyleSheet } from 'react-native';
 import { Circle, GlassEffectContainer, Grid, HStack, Image, Picker, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
+import { useNativeFont } from '@/design-system/native-font';
 import {
-  Animation, accessibilityAddTraits, accessibilityLabel, animation, clipShape, contentShape, fixedSize, font, foregroundStyle, frame, glassEffect, monospacedDigit,
+  Animation, accessibilityAddTraits, accessibilityLabel, animation, clipShape, contentShape, fixedSize, foregroundStyle, frame, glassEffect, monospacedDigit,
   onGeometryChange, onTapGesture, padding, pickerStyle, shapes, strokeBorder, tag,
 } from '@expo/ui/swift-ui/modifiers';
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -54,6 +55,7 @@ const levelText = (palette: Palette, level: number | undefined, future: boolean)
 
 /** One day of the strip: letter over a 40 pt circle (filled = trained; ring = today; halo = today trained). */
 function StripDay({ index, mark, palette, selected }: { index: number; mark: HubDayMark; palette: Palette; selected: boolean }) {
+  const font = useNativeFont();
   const { future, isToday, trained } = mark;
   if (palette.intensity) {
     const fill = levelFill(palette, mark.level), ring = selected ? palette.text : isToday ? palette.primary : null;
@@ -86,6 +88,7 @@ function StripDay({ index, mark, palette, selected }: { index: number; mark: Hub
 function MonthDay({ cell, ready, onOpenDay, palette, weekday, selected }: {
   cell: HubMonthCell; ready: boolean; onOpenDay: (date: string) => void; palette: Palette; weekday: number; selected: boolean;
 }) {
+  const font = useNativeFont();
   if (palette.intensity) {
     const fill = levelFill(palette, cell.level), ring = selected ? palette.text : cell.isToday ? palette.primary : null;
     const label = `${HUB_WEEKDAY_NAMES[weekday]} ${cell.day}${cell.isToday ? ', hoy' : ''}${cell.future ? '' : `, ${!ready ? 'actividad no disponible' : cell.level ? `intensidad ${cell.level} de 4` : 'sin entrenamiento'}`}`;
@@ -119,6 +122,7 @@ function MonthDay({ cell, ready, onOpenDay, palette, weekday, selected }: {
  * Native version on the brand surface.
  */
 export function TrainingWeekCalendar(props: TrainingWeekCalendarProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
   const reduceTransparency = useReduceTransparency();

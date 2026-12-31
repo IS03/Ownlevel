@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { BottomSheet, Button, Group, HStack, Image, NavigationDestination, NavigationStack, ScrollView, Spacer, Text, Toolbar, ToolbarItem, VStack, ZStack } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
+import { useNativeFont } from '@/design-system/native-font';
 import {
-  accessibilityAddTraits, accessibilityLabel, background, containerBackground, contentShape, font, foregroundStyle, frame, lineLimit, navigationBarTitleDisplayMode, navigationTitle,
+  accessibilityAddTraits, accessibilityLabel, background, containerBackground, contentShape, foregroundStyle, frame, lineLimit, navigationBarTitleDisplayMode, navigationTitle,
   onGeometryChange, onTapGesture, padding, presentationDetents, presentationDragIndicator, shapes, type PresentationDetent,
 } from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from 'sf-symbols-typescript';
@@ -24,6 +25,7 @@ type Palette = { action: string; border: string; muted: string; onAction: string
 function Row({ icon, onPress, palette, subtitle, title, trailing }: {
   icon: SFSymbol; onPress?: () => void; palette: Palette; subtitle: string; title: string; trailing?: string | null;
 }) {
+  const font = useNativeFont();
   const tap = onPress ? [contentShape(shapes.rectangle()), onTapGesture(onPress), accessibilityAddTraits(['isButton'] as const)] : [];
   return (
     <HStack modifiers={[padding({ all: 14 }), frame({ maxWidth: FILL }), background(palette.surface, shapes.roundedRectangle({ cornerRadius: 14 })), ...tap,
@@ -56,6 +58,7 @@ function LoadingRow({ palette }: { palette: Palette }) {
 }
 
 function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneToday: boolean; onPress: () => void; palette: Palette; routine: NewSessionRoutine; weekday: string }) {
+  const font = useNativeFont();
   const chips = [doneToday ? COPY.doneToday : COPY.mostRepeated, routineDetail(routine)];
   return (
     <VStack alignment="leading" modifiers={[padding({ all: 18 }), frame({ alignment: 'leading', maxWidth: FILL }), background(palette.action, shapes.roundedRectangle({ cornerRadius: 20 })),
@@ -82,6 +85,7 @@ function Recommended({ doneToday, onPress, palette, routine, weekday }: { doneTo
  * the system's (Liquid Glass on iOS 26).
  */
 export function NewSessionSheet({ onClose, onCreateRoutine, onDismissed, onFree, onPage, onPickRoutine, onRetryRoutines, open, page, recommendation, routines }: NewSessionSheetProps) {
+  const font = useNativeFont();
   useBlocksExternalEntry(open);
   const { colors } = useOwnlevelTheme();
   const palette: Palette = { action: colors.action, border: colors.border, muted: colors.textMuted, onAction: colors.onAction, primary: colors.primary, soft: colors.brandSubtle,

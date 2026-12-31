@@ -2,12 +2,14 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Picker, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
-import { font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { useNativeFont } from '@/design-system/native-font';
+import { foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { AppText, Button, spacing, useOwnlevelTheme } from '@/design-system';
 import { RoutineFormSheet } from './routine-form-sheet';
 import { RoutineSheetButton } from './routine-sheet-button';
 import { formatRest } from './exercise-library-model';
 export function SessionRestDuration({ onClose, onStart }: { onClose: () => void; onStart: (seconds: number) => void }) {
+  const font = useNativeFont();
   const [seconds, setSeconds] = useState(60), { colors } = useOwnlevelTheme();
   const [open, setOpen] = useState(true);
   const closing = useRef(false), dismissed = useRef(false);

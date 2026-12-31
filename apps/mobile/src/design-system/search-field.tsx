@@ -1,4 +1,5 @@
-import { StyleSheet, TextInput, View } from 'react-native';
+import { AppTextInput } from './app-text-input';
+import { StyleSheet, View } from 'react-native';
 
 import { layout, typeScale } from './brand';
 import { AppIcon, appIconSize } from './icons';
@@ -15,7 +16,7 @@ export function SearchField({ value, onChange, label, testID }: { value: string;
   const fieldSurface = useFieldSurface();
   return <View style={[styles.field, fieldSurface]}>
     <AppIcon name="search" color={colors.textMuted} size={appIconSize.inline} />
-    <TextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={colors.textMuted} value={value} onChangeText={onChange}
+    <AppTextInput accessibilityLabel={label} placeholder={label} placeholderTextColor={colors.textMuted} value={value} onChangeText={onChange}
       autoCorrect={false} autoCapitalize="none" returnKeyType="search" clearButtonMode="while-editing" enablesReturnKeyAutomatically
       style={[styles.input, { color: colors.text }]} testID={testID} />
   </View>;

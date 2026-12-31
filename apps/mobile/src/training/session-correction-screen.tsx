@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View, type ScrollViewProps } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View, type ScrollViewProps } from 'react-native';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { ReturnToHistoryDay } from '@/history/return-to-day';
 import { ScrollHeaderScreen } from '@/navigation/scroll-header-screen';
@@ -9,7 +9,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchSessionDetail, type SessionDetailDto } from '@/api/active-session';
 import { correctSession, type SessionCorrectionInput } from '@/api/training-history';
 import { forgetSessionSummary } from '@/api/session-summary';
-import { AppText, Button, SaveButton, ScrollScreen, SkeletonButton, SkeletonRows, SkeletonSection, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens, DoneTextInput } from '@/design-system';
+import { AppTextInput, AppText, Button, SaveButton, ScrollScreen, SkeletonButton, SkeletonRows, SkeletonSection, Surface, UnavailableState, radius, sizes, spacing, useOwnlevelTheme, brandTokens, DoneTextInput } from '@/design-system';
 import { compactHistoryDate } from './active-session-model';
 import { SummaryScale } from './finish-session-sheet';
 import { correctionDraft, correctionInput, correctionIsDirty, type CorrectionDraft } from './history-model';
@@ -117,7 +117,7 @@ function CorrectionForm({ client, detail, onReload }: { client: MobileApiClient;
         <SummarySlider field="painLevel" label="Dolor" minimumLabel="sin dolor" minimum={0} maximum={10} value={draft.painLevel} disabled={!editable}
           onChange={painLevel => update({ painLevel })} />
         <View style={styles.notesBlock}><AppText variant="label">Notas de la sesión</AppText>
-          <TextInput accessibilityLabel="Notas de la sesión" editable={editable} multiline value={draft.notes} onChangeText={notes => update({ notes })}
+          <AppTextInput accessibilityLabel="Notas de la sesión" editable={editable} multiline value={draft.notes} onChangeText={notes => update({ notes })}
             placeholder="Sin notas" placeholderTextColor={colors.textMuted}
             style={[styles.notes, { borderColor: colors.border, backgroundColor: colors.surface, color: colors.text }]} /></View>
       </Surface>

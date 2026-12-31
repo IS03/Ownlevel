@@ -1,3 +1,4 @@
+import { defaultFont, fonts, type FontId } from './fonts';
 import { defaultAccent, defaultPalette, paletteAccents, palettes, type AccentId, type PaletteId } from './palettes';
 
 /** How the app looks besides light and dark (#1046). The mode keeps its own preference (`theme-preference.ts`). */
@@ -5,8 +6,9 @@ export type Appearance = {
   palette: PaletteId;
   /** The accent chosen for each palette. One without a choice wears its own, so going back to a palette finds it as it was left. */
   accents: Partial<Record<PaletteId, AccentId>>;
+  font: FontId;
 };
-export const defaultAppearance: Appearance = { palette: defaultPalette, accents: {} };
+export const defaultAppearance: Appearance = { palette: defaultPalette, accents: {}, font: defaultFont };
 
 export const accentOf = ({ palette, accents }: Pick<Appearance, 'palette' | 'accents'>): AccentId => accents[palette] ?? defaultAccent(palette);
 
@@ -19,9 +21,10 @@ export function parseAppearance(raw: string | null): Partial<Appearance> {
   let saved: unknown;
   try { saved = JSON.parse(raw); } catch { return {}; }
   if (typeof saved !== 'object' || saved === null) return {};
-  const { palette, accents } = saved as Record<string, unknown>;
+  const { palette, accents, font } = saved as Record<string, unknown>;
   const read: Partial<Appearance> = {};
   if (isKey(palettes, palette)) read.palette = palette;
+  if (isKey(fonts, font)) read.font = font;
   if (typeof accents === 'object' && accents !== null) {
     // An accent this version does not offer for that palette would not have its contrast proven.
     read.accents = Object.fromEntries(Object.entries(accents).filter(([key, accent]) => isKey(palettes, key) && (paletteAccents[key] as readonly unknown[]).includes(accent)));

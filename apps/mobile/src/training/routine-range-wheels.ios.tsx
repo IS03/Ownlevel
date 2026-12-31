@@ -1,9 +1,11 @@
 import { HStack, Picker, Text, VStack } from '@expo/ui/swift-ui';
-import { disabled as disable, font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { disabled as disable, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useOwnlevelTheme } from '@/design-system';
 import { BrandHost } from '@/design-system/brand-host';
+import { useNativeFont } from '@/design-system/native-font';
 import type { RoutineRangeWheelsProps } from './routine-range-wheels.types';
 export function RoutineRangeWheels({ wheels, format, disabled, onChange }: RoutineRangeWheelsProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   return <BrandHost matchContents={{ vertical: true }} style={{ width: '100%' }}>
     <HStack spacing={12} modifiers={[frame({ maxWidth: Infinity }), disable(disabled)]}>

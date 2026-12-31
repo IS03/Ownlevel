@@ -1,7 +1,8 @@
 import { useRef } from 'react';
 import { Button, HStack, Image, LazyVStack, ProgressView, Rectangle, ScrollView, Spacer, Text, TextField, VStack, useNativeState, type TextFieldRef } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
-import { accessibilityAddTraits, accessibilityHidden, accessibilityLabel, background, buttonStyle, glassEffect, scrollClipDisabled, scrollDismissesKeyboard, tint, contentShape, disabled, fixedSize, font, foregroundStyle, frame, onTapGesture, padding, shapes, submitLabel } from '@expo/ui/swift-ui/modifiers';
+import { useNativeFont } from '@/design-system/native-font';
+import { accessibilityAddTraits, accessibilityHidden, accessibilityLabel, background, buttonStyle, glassEffect, scrollClipDisabled, scrollDismissesKeyboard, tint, contentShape, disabled, fixedSize, foregroundStyle, frame, onTapGesture, padding, shapes, submitLabel } from '@expo/ui/swift-ui/modifiers';
 import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { MobileTrainingExercise } from '@/api/exercises';
 import { brandTokens, useOwnlevelTheme } from '@/design-system';
@@ -16,6 +17,7 @@ const rowFrame = frame({ maxWidth: Infinity, minHeight: layout.inputHeight, alig
 
 /** «Crear…» as its own quiet group: the only champagne label in the list, so it is not mistaken for an exercise. */
 function CreateCard({ label, systemImage, disabled: off, onPress }: { label: string; systemImage: 'square.and.pencil' | 'plus'; disabled: boolean; onPress: () => void }) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   return <Button onPress={onPress} modifiers={[buttonStyle('plain'), disabled(off), accessibilityLabel(label)]}>
     <HStack spacing={12} modifiers={[rowPadding, rowFrame, contentShape(shapes.rectangle()), cardShape(colors.surface)]}>
@@ -27,6 +29,7 @@ function CreateCard({ label, systemImage, disabled: off, onPress }: { label: str
 }
 
 function ExerciseRow({ exercise, last, props }: { exercise: MobileTrainingExercise; last: boolean; props: RoutineExercisePickerBodyProps }) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const existing = props.existing.has(exercise.id), selected = props.selected.includes(exercise.id), summary = exerciseSummary(exercise);
   const stateLabel = props.session ? 'En la sesión' : 'En la rutina';

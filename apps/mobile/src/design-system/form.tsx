@@ -1,3 +1,4 @@
+import { AppTextInput } from './app-text-input';
 import type { Ref } from 'react';
 import { StyleSheet, TextInput, type TextInputProps, type TextStyle, View, type ViewStyle } from 'react-native';
 
@@ -48,7 +49,7 @@ export function TextField({
           {label}{unit ? <AppText muted variant="subheadline">{`  ${unit}`}</AppText> : null}
         </AppText>
       )}
-      <TextInput
+      <AppTextInput
         ref={inputRef}
         accessibilityHint={hint}
         accessibilityLabel={accessibilityLabel ?? label}

@@ -62,7 +62,7 @@ export function FinishScaleControl({ field, value, disabled, onChange, label, an
 }
 /** The thumb glides continuously on the UI thread and settles on the nearest whole number; only that integer crosses to the draft. */
 export function FinishPainControl({ field, value, disabled, onChange, label }: FinishControlProps) {
-  const { colors } = useOwnlevelTheme();
+  const { colors, font } = useOwnlevelTheme();
   const commitValue = useCommit(value, onChange);
   const [width, setWidth] = useState(1);
   const current = useSharedValue(value ?? 0), answered = useSharedValue(value !== null);
@@ -94,7 +94,7 @@ export function FinishPainControl({ field, value, disabled, onChange, label }: F
     <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}><Animated.View style={[styles.fill, { backgroundColor: colors.primary }, fill]} /></View>
     <Animated.View pointerEvents="none" style={[styles.thumb, thumb]}><GlassSurface style={styles.thumb}>
       <AnimatedInput animatedProps={number} defaultValue={value === null ? '' : String(value)} editable={false} pointerEvents="none" accessibilityElementsHidden
-        style={[styles.number, { color: colors.primary }]} underlineColorAndroid="transparent" />
+        style={[styles.number, { color: colors.primary, fontFamily: font.family }]} underlineColorAndroid="transparent" />
     </GlassSurface></Animated.View>
   </View></GestureDetector>;
 }

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ScreenStack, ScreenStackItem } from 'react-native-screens';
-import { AppIcon, AppText, radius, sizes, spacing, useOwnlevelTheme, brandTokens, PressFeedback } from '@/design-system';
+import { AppTextInput, AppIcon, AppText, radius, sizes, spacing, useOwnlevelTheme, brandTokens, PressFeedback } from '@/design-system';
 
 export function SessionNoteSheet({ name, value, editable, onSave, onClose }: {
   name: string; value: string; editable: boolean; onSave: (notes: string) => Promise<boolean>; onClose: () => void;
@@ -47,7 +47,7 @@ export function SessionNoteSheet({ name, value, editable, onSave, onClose }: {
     <KeyboardAvoidingView testID="note-keyboard-body" style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
         <AppText muted variant="caption">{name}</AppText>
-        <TextInput ref={input} accessibilityLabel={`Nota de ${name}`} editable={editable && !saving} multiline value={text} onChangeText={setText}
+        <AppTextInput ref={input} accessibilityLabel={`Nota de ${name}`} editable={editable && !saving} multiline value={text} onChangeText={setText}
           onContentSizeChange={event => setInputHeight(Math.max(144, Math.min(220, event.nativeEvent.contentSize.height)))}
           placeholder="Algo para recordar…" placeholderTextColor={colors.textMuted}
           style={[styles.input, { height: inputHeight, backgroundColor: colors.surface, borderColor: colors.border, color: colors.text }]} />

@@ -1,6 +1,7 @@
 import { HStack, Picker, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
-import { accessibilityLabel, disabled as disable, font, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
+import { useNativeFont } from '@/design-system/native-font';
+import { accessibilityLabel, disabled as disable, foregroundStyle, frame, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { useOwnlevelTheme } from '@/design-system';
 import { triggerHaptic } from '@/platform/haptics';
 import type { MetricDurationProps } from './metric-duration';
@@ -16,6 +17,7 @@ export function durationHours(current: string) {
   return [...new Set([...Array.from({ length: 169 }, (_, i) => i), ...(Number.isSafeInteger(saved) && saved > 168 ? [saved] : [])])].sort((a, b) => a - b);
 }
 export function MetricDuration({ value, disabled, allowEmpty = false, onChange }: MetricDurationProps) {
+  const font = useNativeFont();
   const { colors } = useOwnlevelTheme();
   const empty = !value.hours.trim() && !value.minutes.trim();
   const select = (field: 'hours' | 'minutes', next: number) => {
