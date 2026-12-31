@@ -3,7 +3,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { APPEARANCE_KEY, createAppearanceStorage, defaultAppearance, parseAppearance } from './appearance';
+import { accentOf, APPEARANCE_KEY, createAppearanceStorage, defaultAppearance, parseAppearance } from './appearance';
 import { composePalette, defaultAccent } from './palettes';
 import { OwnlevelThemeProvider, ThemeScope, useOwnlevelTheme } from './theme';
 
@@ -59,6 +59,30 @@ describe('appearance', () => {
     await act(async () => { arrive(); });
     expect(page(view)).toBe(bg('grafito'));
     await waitFor(() => expect(JSON.parse(memory.get(APPEARANCE_KEY)!)).toMatchObject({ palette: 'grafito' }));
+  });
+
+  it('an accent changes actions, charts and selection at once, leaves the ground alone, and each palette remembers its own', async () => {
+    const { port, memory } = memoryPort();
+    const view = render(app(port));
+    const ground = theme.colors.background, error = theme.colors.danger;
+    act(() => theme.setAppearance({ accents: { ...theme.appearance.accents, azul: 'acero' } }));
+    const { dark } = composePalette('azul', 'acero');
+    expect(theme.colors).toMatchObject({ background: ground, danger: error, primary: dark.colors.accent, action: dark.colors.action, onAction: dark.colors.onAction });
+    expect(theme.scheme.chart[0]).toBe(dark.colors.accent);
+    act(() => theme.setAppearance({ palette: 'oliva' }));
+    expect(accentOf(theme.appearance)).toBe('salvia');
+    act(() => theme.setAppearance({ palette: 'azul' }));
+    expect(accentOf(theme.appearance)).toBe('acero');
+    await waitFor(() => expect(JSON.parse(memory.get(APPEARANCE_KEY)!)).toMatchObject({ palette: 'azul', accents: { azul: 'acero' } }));
+    view.unmount();
+  });
+
+  it('drops an accent the palette does not offer and keeps the rest; an early choice does not lose the saved ones', async () => {
+    expect(parseAppearance('{"palette":"oliva","accents":{"oliva":"malva","azul":"perla","otra":"perla","cobre":4}}')).toEqual({ palette: 'oliva', accents: { azul: 'perla' } });
+    const { port, memory } = memoryPort('{"palette":"oliva","accents":{"oliva":"perla"}}');
+    render(app(port));
+    act(() => theme.setAppearance({ palette: 'grafito', accents: { grafito: 'malva' } }));
+    await waitFor(() => expect(JSON.parse(memory.get(APPEARANCE_KEY)!)).toMatchObject({ palette: 'grafito', accents: { oliva: 'perla', grafito: 'malva' } }));
   });
 
   it('a failed save keeps the change on screen and says so; a failed read keeps the default', async () => {

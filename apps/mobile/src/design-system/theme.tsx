@@ -10,9 +10,9 @@ import {
 } from 'react';
 import { type ColorSchemeName, useColorScheme } from 'react-native';
 
-import type { Appearance, AppearanceStorage } from './appearance';
+import { accentOf, type Appearance, type AppearanceStorage } from './appearance';
 import type { BrandPalette, PaletteScheme } from './brand';
-import { composePalette, defaultAccent } from './palettes';
+import { composePalette } from './palettes';
 import type { ThemePreferenceStorage } from './theme-preference';
 import { colorRoles, type ThemeColors } from './tokens';
 import { useAppearanceState } from './use-appearance-state';
@@ -51,8 +51,9 @@ type ThemeContextValue = {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 /** Everything an appearance decides, in one mode. */
-function useLook({ palette: paletteId }: Appearance, resolvedMode: ResolvedTheme) {
-  const palette = useMemo(() => composePalette(paletteId, defaultAccent(paletteId)), [paletteId]);
+function useLook(appearance: Appearance, resolvedMode: ResolvedTheme) {
+  const paletteId = appearance.palette, accent = accentOf(appearance);
+  const palette = useMemo(() => composePalette(paletteId, accent), [accent, paletteId]);
   return useMemo(() => ({ palette, scheme: palette[resolvedMode], colors: colorRoles(palette[resolvedMode].colors), resolvedMode, isDark: resolvedMode === 'dark' }), [palette, resolvedMode]);
 }
 
