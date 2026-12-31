@@ -85,7 +85,9 @@ If the identity conflicts with product invariants or the current implementation:
 report it, do not bend either side silently.
 
 Permanent rules (summary; IDENTIDAD.md wins on detail):
-- One accent only: champagne (dark #C9B68A; light #66552E for text/icons) over azul nocturno (PO direction, 30/12/2026). Web keeps graphite (`webPalette`) until M9.4.
+- One accent at a time. Default: champagne (dark #C9B68A; light #66552E for text/icons) over azul nocturno (PO direction, 30/12/2026).
+  Mobile lets the person choose palette, accent, typeface, background depth and glass (#1046, IDENTIDAD.md «Apariencia personal»): read
+  `useOwnlevelTheme()` (`colors`, `scheme`, `font`), never `brandTokens.palette`, a fixed champagne or a font family in a screen. Web keeps graphite (`webPalette`) until M9.4.
   Reserved for what matters: primary action, active set, record.
 - No red/green "good/bad" on the user's personal data (weight, intake, volume, trends).
   Ups/downs use an arrow, not a color.

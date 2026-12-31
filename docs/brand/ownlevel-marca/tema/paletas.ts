@@ -78,11 +78,11 @@ export const palettes: Record<PaletteId, { name: string; grounds: Record<ColorSc
   },
 };
 
-/** `fill`: relleno de acción y acento en oscuro. `ink`: acento de texto, íconos y datos en claro. `series`: el resto de los gráficos, sin su familia. */
+/** `fill`: relleno de acción y acento en oscuro. `fillLight`: relleno en claro, si el otro se pierde contra el fondo. `ink`: acento de texto, íconos y datos en claro. `series`: el resto de los gráficos, sin su familia. */
 type Series = 'champagne' | 'blue' | 'violet' | 'copper' | 'teal' | 'grey';
-export const accents: Record<AccentId, { name: string; fill: string; ink: string; series: readonly [Series, Series, Series, Series, Series] }> = {
+export const accents: Record<AccentId, { name: string; fill: string; fillLight?: string; ink: string; series: readonly [Series, Series, Series, Series, Series] }> = {
   champagne: { name: 'Champagne', fill: '#C9B68A', ink: '#66552E', series: ['blue', 'violet', 'copper', 'teal', 'grey'] },
-  perla: { name: 'Perla', fill: '#D3D6DC', ink: '#3E434C', series: ['blue', 'copper', 'violet', 'teal', 'champagne'] },
+  perla: { name: 'Perla', fill: '#D3D6DC', fillLight: '#A3A8B2', ink: '#3E434C', series: ['blue', 'copper', 'violet', 'teal', 'champagne'] },
   acero: { name: 'Acero', fill: '#8FB9E0', ink: '#285680', series: ['champagne', 'copper', 'violet', 'teal', 'grey'] },
   salvia: { name: 'Salvia', fill: '#A9C28C', ink: '#435C29', series: ['blue', 'copper', 'violet', 'champagne', 'grey'] },
   cobre: { name: 'Cobre', fill: '#DCA06E', ink: '#7C451B', series: ['blue', 'violet', 'teal', 'champagne', 'grey'] },
@@ -109,7 +109,7 @@ const hex = (rgb: number[]) => '#' + rgb.map(c => Math.round(c).toString(16).pad
 export const mixHex = (from: string, to: string, amount: number) => { const b = channels(to); return hex(channels(from).map((c, i) => c + (b[i]! - c) * amount)); };
 
 function composeScheme(mode: ColorScheme, ground: Ground, accent: (typeof accents)[AccentId]): PaletteScheme {
-  const dark = mode === 'dark', { fill, ink, series } = accent, main = dark ? fill : ink, rgb = channels(fill).join(',');
+  const dark = mode === 'dark', { ink, series } = accent, fill = dark ? accent.fill : accent.fillLight ?? accent.fill, main = dark ? fill : ink, rgb = channels(fill).join(',');
   const { zero, glow, low, band, partial, outline, fieldLight, ...colors } = ground;
   const onAction = mixHex(fill, '#000000', 0.88);
   return {

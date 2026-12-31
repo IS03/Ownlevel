@@ -22,7 +22,7 @@ Pendiente: registro en el INPI, clases 9 (software) y 41 (servicios de entrenami
 - **Android:** ícono adaptativo con fondo #09090B y versión monocromática.
 
 ## Colores
-**Azul nocturno y un solo acento champagne** (Dirección, 30/12/2026, [#1013](https://github.com/IS03/Ownlevel/issues/1013)). Un fondo frío y profundo, con el champagne como única luz cálida. Las tablas completas están en `tema/tokens.ts` (`azulNocturno`).
+**Identidad predeterminada: Azul nocturno y un solo acento champagne** (Dirección, 30/12/2026, [#1013](https://github.com/IS03/Ownlevel/issues/1013)). En la app móvil, cada persona puede elegir otra: [Apariencia](#apariencia-personal). Un fondo frío y profundo, con el champagne como única luz cálida. Las tablas completas están en `tema/tokens.ts` (`azulNocturno`).
 
 | Rol | Oscuro | Claro |
 |---|---|---|
@@ -47,17 +47,44 @@ Pendiente: registro en el INPI, clases 9 (software) y 41 (servicios de entrenami
 
 **Web** sigue en grafito + champagne hasta M9.4. Sus valores están congelados en `webPalette`; Mobile no los usa.
 
-**Grafito cálido** es la alternativa documentada, no implementada: [identidad cromática §9](../../product/research/identidad-cromatica.md#9-tokens). Una paleta nueva define los dos modos completos (`BrandPalette`). El modo Sistema, Claro u Oscuro se elige aparte.
+**Grafito cálido** quedó como estudio, no implementado: [identidad cromática §9](../../product/research/identidad-cromatica.md#9-tokens). Una paleta nueva define los dos modos completos (`BrandPalette`). El modo Sistema, Claro u Oscuro se elige aparte.
 
 **Reglas:**
-- **Un solo acento.** El champagne es para lo importante: botón principal, serie activa y récord.
-- **En modo claro,** el champagne #C9B68A no se usa para texto, porque no se lee.
+- **Un solo acento a la vez.** El acento activo (champagne, si no se elige otro) es para lo importante: botón principal, serie activa y récord.
+- **En modo claro,** el relleno del acento (champagne #C9B68A) no se usa para texto, porque no se lee: el texto lleva su tinta (#66552E).
 - **Sin rojo ni verde de "bien/mal"** sobre los datos del usuario. El rojo es solo para fallas del sistema (sincronización, pagos) y para acciones de borrar.
 - **Subas y bajas** se marcan con flecha, no con color.
 
+### Apariencia personal
+
+En Ajustes → Apariencia ([#1046](https://github.com/IS03/Ownlevel/issues/1046)). Se guarda en el teléfono y no cambia datos. Los valores viven en `tema/paletas.ts`; las pantallas solo leen la paleta activa.
+
+| Paleta | Carácter | Acento propio | Otros acentos |
+|---|---|---|---|
+| **Azul nocturno** (predeterminada) | Frío y profundo | Champagne | Acero, Perla, Cobre, Malva |
+| Grafito neutro | Negro y gris, sin tinte | Perla | Champagne, Acero, Salvia, Cobre, Malva |
+| Oliva mineral | Verde seco | Salvia | Champagne, Perla, Cobre |
+| Cobre oscuro | Marrón rojizo | Cobre | Champagne, Perla, Salvia |
+
+| Acento | Relleno | Tinta en claro |
+|---|---|---|
+| Champagne | #C9B68A | #66552E |
+| Perla | #D3D6DC (en claro, #A3A8B2) | #3E434C |
+| Acero | #8FB9E0 | #285680 |
+| Salvia | #A9C28C | #435C29 |
+| Cobre | #DCA06E | #7C451B |
+| Malva | #C2ABDD | #5B4585 |
+
+- **Paleta completa.** Cambia fondo, superficies, luz, bordes, acento, gráficos, anillos, intensidad y selección, en claro y en oscuro. El modo se elige aparte.
+- **Combinaciones curadas.** Cada paleta ofrece solo los acentos que pasan los mínimos de contraste; no hay selector libre de color. Cada paleta recuerda el suyo.
+- **Series.** El acento es siempre la primera; las demás se ordenan para no parecérsele.
+- **No cambian:** el rojo de error, los colores de rutina, el logo, el ícono, la pantalla de carga, el ingreso y las actividades en vivo.
+- **Profundidad del fondo.** Desactivado, Suave, Normal e Intenso. Intenso extiende la luz, no la aclara, para que el texto se siga leyendo.
+- **Transparencia de los controles** (iOS). Sistema, Reducida y Sólida. «Reducir transparencia» de iOS siempre prevalece. La barra de pestañas la dibuja iOS y solo sigue ese ajuste.
+
 ### Colores de rutina · C4
 
-Las claves guardadas identifican rutinas; no califican los datos personales. Solo pintan una tira o un punto de identidad y las muestras del selector de color. Nunca cambian el color de botones, acciones principales ni estados activos: esos siguen usando el único acento champagne. Un color ausente o desconocido no agrega una tira gris ni oculta la rutina.
+Las claves guardadas identifican rutinas; no califican los datos personales. Solo pintan una tira o un punto de identidad y las muestras del selector de color. Nunca cambian el color de botones, acciones principales ni estados activos: esos siguen usando el acento activo. Un color ausente o desconocido no agrega una tira gris ni oculta la rutina.
 
 Amarillo y Arena claros se oscurecieron con el mismo matiz para llegar a 3:1 sobre fondo, tarjeta y campo (30/12/2026). Las claves guardadas no cambian. Web conserva los tonos anteriores hasta M9.4: #B08A3E y #A8935F.
 
@@ -81,7 +108,7 @@ Decisión aprobada el 12 de octubre de 2026: conservar las ocho claves existente
 El check de selección usa el token de marca con mayor contraste sobre cada muestra, con al menos 3:1. No se presupone que deba ser blanco; los tonos oscuros de interfaz necesitan un check oscuro.
 
 ## Tipografía
-- **Fuente:** SF Pro (la del sistema) en toda la interfaz. En Android se ve Roboto y en la web la fuente del sistema de cada equipo.
+- **Fuente:** SF Pro (la del sistema) en toda la interfaz, salvo que la persona elija otra en Ajustes → Apariencia: **Redondeada** (SF Rounded) o **Serif** (New York). Las tres vienen con iOS: no se agregan archivos ni licencias y conservan pesos, cifras tabulares y Dynamic Type. Las flechas se dibujan siempre en SF. Los títulos de las barras de iOS, la barra de pestañas, los menús y los segmentados nativos quedan en SF Pro. En Android se ve Roboto y en la web la fuente del sistema de cada equipo.
 - **Escala de iOS:**
 
 | Estilo | Tamaño / peso |
@@ -189,8 +216,8 @@ Cálido y argentino. Frases cortas, alguna exclamación, nunca exagerado.
 - **Nunca** usar datos de ejemplo con el color de acento ni con números que parezcan reales del usuario.
 
 ## Gráficos
-- **Un solo dato:** champagne, con el período anterior en gris.
-- **Comparar:** máximo 4 series, en este orden:
+- **Un solo dato:** el acento, con el período anterior en gris.
+- **Comparar:** máximo 4 series, en este orden (Azul nocturno con Champagne; las demás combinaciones, en `tema/paletas.ts`):
 
 | Orden | Oscuro | Claro |
 |---|---|---|
@@ -207,6 +234,7 @@ Cálido y argentino. Frases cortas, alguna exclamación, nunca exagerado.
 ## Archivos
 - `logo/`, `app-icon/`, `web/` y `splash/`: archivos listos para usar (ver `LEEME.md`).
 - `tema/tokens.ts`: fuente única de todos los valores, incluida la paleta congelada de Web.
+- `tema/paletas.ts`: paletas y acentos elegibles en la app móvil. Web no lo usa.
 - `tema/theme.ts`: tema para Expo.
 - `tema/haptics.ts`: vibración.
 - `tema/theme.css`: Tailwind v4, referencia para M9.4. Web todavía no lo usa.

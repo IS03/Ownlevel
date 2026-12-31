@@ -11,7 +11,7 @@ function liquidGlassSupported(): boolean {
 }
 
 /** iOS's Reduce Transparency; null until it is read, and when it could not be. */
-function useSystemReduction(): boolean | null {
+export function useSystemReduction(): boolean | null {
   const [reduced, setReduced] = useState<boolean | null>(null);
   useEffect(() => {
     let alive = true;

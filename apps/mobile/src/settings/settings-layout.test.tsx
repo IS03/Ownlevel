@@ -25,6 +25,7 @@ describe('Settings stack', () => {
       { name: 'diagnostics', title: 'Diagnóstico' },
       { name: 'account', title: 'Cuenta' },
       { name: 'delete-account', title: 'Eliminar cuenta' },
+      { name: 'appearance', title: 'Apariencia' },
       { name: 'app', title: 'App' },
       { name: 'home', title: 'Inicio' },
       { name: 'notices', title: 'Avisos' },
@@ -38,6 +39,6 @@ describe('Settings stack', () => {
     ]);
     expect(mockTransparentHeaders).toEqual(expect.arrayContaining(['index', 'diagnostics']));
     // iOS: one title per screen, the native large title (big, then small in the bar while scrolling); the screen draws none.
-    expect(mockLargeTitles).toEqual(['metrics', 'meal-moments', 'nutrition', 'account', 'delete-account', 'app', 'home', 'notices', 'integrations', 'energy', 'physical', 'stages', 'stage-plan', 'stage-sequence']);
+    expect(mockLargeTitles).toEqual(['metrics', 'meal-moments', 'nutrition', 'account', 'delete-account', 'appearance', 'app', 'home', 'notices', 'integrations', 'energy', 'physical', 'stages', 'stage-plan', 'stage-sequence']);
   });
 });

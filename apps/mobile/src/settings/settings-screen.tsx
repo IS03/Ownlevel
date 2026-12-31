@@ -9,6 +9,7 @@ import { AppText, Button, Heading, PressFeedback, SkeletonBlock, UnavailableStat
 import { useHapticsPreference } from '@/platform/haptics';
 import { useMealMomentBands } from '@/nutrition/moment-bands-provider';
 import { bandsSummary } from './meal-moments-screen';
+import { appearanceSummary } from './appearance-screen';
 import { AccountAvatar } from './account-avatar';
 import { CountingNumber, EditorialRow, EditorialScreen, Reveal } from './editorial';
 import { stageNames } from './settings-model';
@@ -29,7 +30,7 @@ export function SettingsScreen() {
   const { session } = useMobileAuth();
   const notices = useNoticePreferences(session?.user.id);
   const homePreferences = useHomePreferences(session?.user.id).snapshot;
-  const { colors, mode } = useOwnlevelTheme();
+  const { appearance, colors, mode } = useOwnlevelTheme();
   const haptics = useHapticsPreference();
   const overview = useSettingsOverview();
   const moments = useMealMomentBands();
@@ -171,11 +172,17 @@ export function SettingsScreen() {
             onPress={() => router.push('/settings/home')}
           >{homeSummary(homePreferences)}</EditorialRow>,
           <EditorialRow
+            key="appearance"
+            large
+            title="Apariencia"
+            onPress={() => router.push('/settings/appearance')}
+          >{appearanceSummary(appearance, mode)}</EditorialRow>,
+          <EditorialRow
             key="app"
             large
             title="App"
             onPress={() => router.push('/settings/app')}
-          >{`${mode === 'system' ? 'Tema del sistema' : mode === 'dark' ? 'Oscuro' : 'Claro'} · ${haptics.enabled ? 'vibración' : 'sin vibración'}`}</EditorialRow>,
+          >{haptics.enabled ? 'Con vibración' : 'Sin vibración'}</EditorialRow>,
           <EditorialRow
             key="notices"
             large
