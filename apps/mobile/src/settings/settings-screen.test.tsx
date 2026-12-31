@@ -14,6 +14,7 @@ import { nutritionFixture } from '@/nutrition/day-fixture.test-helper';
 import { SettingsScreen } from './settings-screen';
 import { AccountScreen } from './account-screen';
 import { AppSettingsScreen } from './app-screen';
+import { AppearanceSettingsScreen } from './appearance-screen';
 import { ConfigurationScreen } from './configuration-screen';
 import { hapticsPreference, resetHapticsForTests } from '@/platform/haptics';
 
@@ -203,6 +204,7 @@ describe('Editorial settings', () => {
     for (const [label, path] of [
       ['Datos físicos', '/settings/physical'],
       ['Métricas', '/settings/metrics'],
+      ['Apariencia', '/settings/appearance'],
       ['App', '/settings/app'],
       ['Integraciones', '/settings/integrations'],
     ] as const) {
@@ -336,8 +338,9 @@ describe('Account and local App preferences', () => {
     alert.mockRestore();
   });
   it('theme and vibration stay device-local and never write to the API', async () => {
-    const view = render(element(<AppSettingsScreen />));
+    const view = render(element(<><AppearanceSettingsScreen /><AppSettingsScreen /></>));
     fireEvent.press(view.getByText('Oscuro'));
+    expect(view.getByRole('radio', { name: 'Oscuro' })).toBeChecked();
     await act(async () => fireEvent(view.getByLabelText('Vibración'), 'valueChange', false));
     expect(hapticsPreference().enabled).toBe(false);
     expect(mockRequest).not.toHaveBeenCalled();
