@@ -1,10 +1,10 @@
 import { ChartBar } from './chart-marks';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, pressOutset, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, motionTiming, pressOutset, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -52,7 +52,7 @@ export function TrainingDisclosure(props: DisclosureProps) {
   return <Disclosure {...props} animate />;
 }
 
-const revealTiming = { duration: brandTokens.motion.duration.base, easing: Easing.bezier(...brandTokens.motion.easing) };
+const revealTiming = motionTiming.move;
 // Reduced motion replaces the size animation with an opacity-only transition.
 const fadeTiming = { ...revealTiming, duration: brandTokens.motion.duration.fast, reduceMotion: ReduceMotion.Never };
 

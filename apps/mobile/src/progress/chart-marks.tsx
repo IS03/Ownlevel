@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { motionDurations, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { motionDurations, motionTiming, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 
 type BarProps = {
   height: number; zero?: boolean; negative?: boolean; soft?: boolean; color?: string; style?: StyleProp<ViewStyle>; testID?: string;
@@ -30,7 +30,7 @@ function AnimatedBar({ animate, height, zero, flat, ink, shape, style, testID }:
   const id = `bar${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const previous = useRef(height), shown = useSharedValue(height), alpha = useSharedValue(1);
   useEffect(() => {
-    shown.value = reduced || !animate ? height : withTiming(height, { duration: motionDurations.base });
+    shown.value = reduced || !animate ? height : withTiming(height, motionTiming.move);
     if (animate && reduced && previous.current !== height) { alpha.value = 0; alpha.value = withTiming(1, { duration: motionDurations.fast }); }
     previous.current = height;
   }, [alpha, animate, height, reduced, shown]);
