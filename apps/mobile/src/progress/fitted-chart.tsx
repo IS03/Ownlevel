@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
-import { AppText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, DrawIn, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
 import { formatValue } from './progress-format';
 import { nutritionValue } from './nutrition-values';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
@@ -12,11 +12,11 @@ import { addDays, daysBetween, shortRange, type DateRange } from './progress-ran
 type BarValue = { value: number | null; target?: number | null; partial?: boolean; soft?: boolean };
 export type FittedPoint = DateRange & BarValue & { key: string; text: string; kind?: string; companion?: BarValue };
 /** One full-period plot. Touching or dragging chooses the closest real date; VoiceOver steps through the same observations. */
-export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, animateBars = true, maxBarWidth = spacing.xl, selectedDate, alignExtrema = false }: {
+export function FittedChart({ points, range, mode, selectedKey, onSelect, testID, label, unit, color, bounds, connect = false, bands = [], currentTarget, valueType, showScale = true, showExtrema = false, highlightLast = false, maxBarWidth = spacing.xl, selectedDate, alignExtrema = false }: {
   points: FittedPoint[]; range: DateRange; mode: 'bars' | 'dots'; selectedKey: string | null; onSelect: (key: string) => void;
   /** Linked plots select exact calendar dates, even where one of the series has a gap. */
   selectedDate?: string | null; alignExtrema?: boolean;
-  showScale?: boolean; showExtrema?: boolean; highlightLast?: boolean; animateBars?: boolean; maxBarWidth?: number; currentTarget?: number | null; valueType?: 'integer' | 'decimal' | 'duration';
+  showScale?: boolean; showExtrema?: boolean; highlightLast?: boolean; maxBarWidth?: number; currentTarget?: number | null; valueType?: 'integer' | 'decimal' | 'duration';
   testID: string; label?: string; unit?: string; color?: string; bounds?: {low: number; high: number}; connect?: boolean; bands?: (DateRange & {label: string})[];
 }) {
   const { colors } = useOwnlevelTheme(), {fontScale} = useWindowDimensions();
@@ -73,13 +73,15 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
   const renderBar = (bar: BarValue, key: string, companion = false) => {
     const v = bar.value;
     if (v === null) return null;
-    return <ChartBar testID={`${testID}-bar-ink-${key}${companion ? '-B' : ''}`} animate={animateBars} zeroColor={colors.textMuted}
+    return <ChartBar testID={`${testID}-bar-ink-${key}${companion ? '-B' : ''}`} enter={false} zeroColor={colors.textMuted}
       height={v === 0 ? 1 : Math.max(2, Math.abs(y(v) - baseline))} zero={v === 0} negative={v < 0}
       soft={!!(bar.partial || bar.soft)} color={companion ? colors.textMuted : ink}
       style={{ position: 'absolute', width: inkWidth, ...(paired ? companion ? { right: 0 } : { left: 0 } : {}),
         ...(v < 0 ? { top: baseline } : { bottom: height - baseline }) }} />;
   };
   const number = (v: number) => unit==='kcal'||unit==='g'?nutritionValue(v,unit):formatValue(v,unit??null,valueType);
+  // What is drawn, not what was asked for: while another period loads, the marks on screen are still these ones.
+  const drawing = `${mode}:${points[0]?.start}:${points.at(-1)?.end}:${unit ?? ''}:${paired}`;
   const hasScale = values.length > 0 && Number.isFinite(low) && Number.isFinite(high);
   return <View testID={testID} style={styles.wrap} onLayout={event => setWidth(event.nativeEvent.layout.width)}>
     {(showScale || (showExtrema && !paintExtrema)) && hasScale ?<AppText numeric muted variant="caption">Escala · {number(low)} – {number(high)}</AppText>:null}
@@ -105,8 +107,11 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
         {mode === 'bars' && baseline >= 0 && baseline <= height
           ? <Line testID={`${testID}-baseline`} x1={0} x2={width} y1={baseline} y2={baseline} stroke={colors.border} strokeWidth={StyleSheet.hairlineWidth} />
           : null}
-        {connect ? points.map((p,i) => i>0 && p.value!==null && points[i-1].value!==null ? <Line testID={`${testID}-line-${p.key}`} key={p.key} x1={x(points[i-1].start,points[i-1].end)} y1={y(points[i-1].value!)} x2={x(p.start,p.end)} y2={y(p.value)} stroke={ink} strokeWidth={1.5} /> : null) : null}
       </Svg>
+      <DrawIn id={drawing} from={mode === 'bars' ? 'base' : 'left'} origin={baseline / height} testID={`${testID}-drawing`}>
+      {connect ? <Svg style={StyleSheet.absoluteFill} width="100%" height={height} pointerEvents="none" accessibilityElementsHidden>
+        {points.map((p,i) => i>0 && p.value!==null && points[i-1].value!==null ? <Line testID={`${testID}-line-${p.key}`} key={p.key} x1={x(points[i-1].start,points[i-1].end)} y1={y(points[i-1].value!)} x2={x(p.start,p.end)} y2={y(p.value)} stroke={ink} strokeWidth={1.5} /> : null)}
+      </Svg> : null}
       {points.map(p => <View key={p.key} accessible={false} pointerEvents="none" testID={`${testID}-${p.key}-${p.kind ?? (p.value===null?'gap':mode==='bars'?'bar':'mark')}`} accessibilityLabel={p.text} accessibilityState={{selected:p.key===selectedKey}}
         style={[styles.mark,{borderRadius:radius.inner,left:x(p.start,p.end)-barWidth/2,width:barWidth,bottom:0, backgroundColor:'transparent'}]}>
         {!linked ? <ChartSelectionRule selected={p.key === selectedKey} /> : null}
@@ -117,6 +122,7 @@ export function FittedChart({ points, range, mode, selectedKey, onSelect, testID
             </View>
             : <View style={[styles.dot, { position: 'absolute', top: y(p.value) - spacing.xs / 2, backgroundColor: ink }]} />}
       </View>)}
+      </DrawIn>
       {selectedDate ? <View testID={`${testID}-cursor`} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[styles.cursor, { left: x(selectedDate), backgroundColor: colors.textMuted }]} /> : null}
       {paintExtrema && hasScale ? [...new Set([high, low])].map((value, index) => <AppText key={value}

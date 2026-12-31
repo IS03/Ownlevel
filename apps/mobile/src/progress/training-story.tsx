@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 're
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useRouter } from 'expo-router';
 import type { ProgressTraining, ProgressTrainingInPeriod, TrainingPerformanceStatus } from '@/api/progress';
-import { AnimatedNumber, LinkRow, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, motionTiming, pressOutset, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AnimatedNumber, ContentSwap, DrawIn, LinkRow, ProgressFill, reorderTransition, useMarkEntrance, AppIcon, AppText, ChipGroup, Heading, PressFeedback, brandTokens, motionTiming, pressOutset, radius, spacing, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
@@ -97,6 +97,20 @@ function Stat({ label, value, previous }: { label: string; value: string; previo
 }
 export const hasTrainingBlocks = (data: ProgressTraining) => data.series.length > 0 && Math.max(0, ...data.series.map(b => b.sessions)) <= 7;
 
+/** One block per session. The filled ones rise block by block over the empty column, and go up or down from what is on screen. */
+function WeekBlocks({ count, max, fit, soft }: { count: number; max: number; fit: boolean; soft: boolean }) {
+  const { colors } = useOwnlevelTheme(), reduced = useReduceMotion(), drawn = !!useMarkEntrance().bar;
+  const gap = fit ? 2 : spacing.xs, height = (n: number) => n * spacing.md + Math.max(0, n - 1) * gap, filled = height(count);
+  const shown = useSharedValue(drawn ? 0 : filled);
+  useEffect(() => { shown.value = reduced ? filled : withTiming(filled, motionTiming.draw); }, [filled, reduced, shown]);
+  const rising = useAnimatedStyle(() => ({ height: shown.value }));
+  const column = (color: string, n: number) => Array.from({ length: n }, (_, i) => <View key={i} style={[styles.block, fit && styles.fitBlock, { backgroundColor: color }]} />);
+  return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.blocks, { gap }]}>{column(colors.border, max)}</View>
+    <Animated.View style={[styles.filledBlocks, rising]}><View style={[styles.blocks, styles.risingBlocks, { gap, opacity: soft ? 0.4 : 1 }]}>{column(colors.primary, count)}</View></Animated.View>
+  </View>;
+}
+
 function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
   const { colors } = useOwnlevelTheme(), { fontScale } = useWindowDimensions(), { compareOn } = useProgressRange();
   // The block chosen belongs to its period; the block itself stays mounted across periods so its number counts.
@@ -125,7 +139,7 @@ function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
       const columns = data.series.map(b => <Pressable key={b.start} testID={`training-week-${b.start}`} accessibilityRole="button" accessibilityState={{ selected: selected === b.start }}
         accessibilityLabel={`${date(b.start)} – ${date(b.end)}, ${plural(b.sessions, 'sesión', 'sesiones')}${b.end >= data.today ? ', en curso' : ''}`}
         onPress={() => select(selected === b.start ? null : b.start)} style={[styles.week, fit && styles.fitWeek, { borderColor: selected === b.start ? colors.primary : 'transparent' }]}>
-        <View style={[styles.blocks, fit && styles.fitBlocks]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{Array.from({ length: max }, (_, i) => <View key={i} style={[styles.block, fit && styles.fitBlock, { backgroundColor: i < b.sessions ? colors.primary : colors.border, opacity: i < b.sessions && b.end >= data.today ? 0.4 : 1 }]} />)}</View>
+        <WeekBlocks count={b.sessions} max={max} fit={fit} soft={b.end >= data.today} />
         {fit ? null : <AppText muted numeric variant="caption">{date(b.start)}</AppText>}
       </Pressable>);
       return fit ? <View accessibilityLabel={`Sesiones por ${bucket}`}>
@@ -145,9 +159,18 @@ function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
   </View>;
 }
 
-function Routines({ data, open }: { data: ProgressTraining; open: (id: string) => void }) {
+type RoutineSort = 'sessions' | 'averageMinutes' | 'averageExercises';
+type RoutinesView = { scope: string; sort: RoutineSort; expanded: string | null; reordering: boolean };
+function Routines({ data, open, scope }: { data: ProgressTraining; open: (id: string) => void; scope: string }) {
   const { colors } = useOwnlevelTheme(), { fontScale } = useWindowDimensions(), { compareOn } = useProgressRange(), router = useRouter();
-  const [sort, setSort] = useState<'sessions' | 'averageMinutes' | 'averageExercises'>('sessions'), [expanded, expand] = useState<string | null>(null);
+  const reduced = useReduceMotion();
+  // It stays mounted across periods so its bars go from one to the other; what was chosen still starts over with the period.
+  const initial: RoutinesView = { scope, sort: 'sessions', expanded: null, reordering: false };
+  const [saved, setView] = useState(initial);
+  if (saved.scope !== scope) setView(initial);
+  const view = saved.scope === scope ? saved : initial, { sort, expanded } = view;
+  // Rows slide only when their order changes. Opening one pushes the rest down at once, or they would cross over its detail.
+  const setSort = (sort: RoutineSort) => setView({ ...view, sort, reordering: true }), expand = (expanded: string | null) => setView({ ...view, expanded, reordering: false });
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
   const routines: Routine[] = data.story?.routines ?? data.routines.map(r => ({ ...r, previousSessions: 0, lastDate: null, averageMinutes: null,
     averageExercises: null, exerciseIds: [], improved: 0, stable: 0, declined: 0, insufficient: 0 }));
@@ -157,12 +180,12 @@ function Routines({ data, open }: { data: ProgressTraining; open: (id: string) =
   const names = new Map(data.exercises.map(e => [e.id, e.name]));
   return <View style={styles.section} testID="training-routines"><SectionTitle description="Qué repetís y cuánto te lleva.">Tus rutinas</SectionTitle>
     <Selector accessibilityLabel="Ordenar rutinas" value={sortKey} onChange={setSort} options={[{ value: 'sessions', label: 'Más veces' }, ...(data.story ? [{ value: 'averageMinutes' as const, label: 'Más tiempo' }, { value: 'averageExercises' as const, label: 'Más ejercicios' }] : [])]} />
-    {current.map(r => <View key={r.id} style={[styles.routine, { borderColor: colors.border }]}>
+    {current.map(r => <Animated.View key={r.id} layout={view.reordering ? reorderTransition(reduced) : undefined} style={[styles.routine, { borderColor: colors.border }]}>
       <PressFeedback variant="row" radius={radius.inner} testID={`training-routine-${r.id}`} accessibilityRole="button" accessibilityState={{ expanded: expanded === r.id }} onPress={() => expand(expanded === r.id ? null : r.id)} style={[styles.between, fontScale > 1.3 && styles.vertical]}>
         <View style={styles.flex}><AppText variant="title2">{r.name}</AppText>{r.lastDate ? <AppText muted numeric variant="caption">Última vez · {date(r.lastDate)}</AppText> : null}</View>
-        <View style={styles.stack}><AppText numeric variant="title2">{sortKey === 'sessions' ? plural(r.sessions, 'vez', 'veces') : sortKey === 'averageMinutes' ? r.averageMinutes === null ? 'Sin dato' : `${fmt(r.averageMinutes)} min` : plural(r.averageExercises!, 'ejercicio', 'ejercicios')}</AppText><AppText muted variant="caption">{sortKey === 'sessions' ? compareOn && data.story ? `${r.previousSessions} en la referencia` : 'en el período' : 'promedio por sesión'}</AppText></View><AppIcon name="chevronDown" color={colors.textMuted} size={17} />
+        <ContentSwap id={sortKey} style={[styles.stack, fontScale <= 1.3 && styles.trailing]}><AppText numeric variant="title2">{sortKey === 'sessions' ? plural(r.sessions, 'vez', 'veces') : sortKey === 'averageMinutes' ? r.averageMinutes === null ? 'Sin dato' : `${fmt(r.averageMinutes)} min` : plural(r.averageExercises!, 'ejercicio', 'ejercicios')}</AppText><AppText muted variant="caption">{sortKey === 'sessions' ? compareOn && data.story ? `${r.previousSessions} en la referencia` : 'en el período' : 'promedio por sesión'}</AppText></ContentSwap><AppIcon name="chevronDown" color={colors.textMuted} size={17} />
       </PressFeedback>
-      {r[sortKey] !== null ? <View style={[styles.rail, { backgroundColor: colors.border }]}><View style={[styles.fill, { width: `${(r[sortKey] ?? 0) / max * 100}%`, backgroundColor: colors.primary }]} /></View> : null}
+      {r[sortKey] !== null ? <View style={[styles.rail, { backgroundColor: colors.border }]}><ProgressFill testID={`routine-fill-${r.id}`} fraction={(r[sortKey] ?? 0) / max} style={[styles.fill, { backgroundColor: colors.primary }]} /></View> : null}
       {expanded === r.id ? <View style={[styles.detail, { backgroundColor: colors.surfaceRaised }]} testID={`training-routine-detail-${r.id}`}>
         <View style={styles.stats}><Stat value={fmt(r.sessions)} label="sesiones" /><Stat value={fmt(r.sets)} label="series" /><Stat value={r.averageMinutes === null ? 'Sin dato' : `${fmt(r.averageMinutes)} min`} label="duración media" />{r.averageExercises !== null ? <Stat value={fmt(r.averageExercises)} label="ejercicios por sesión" /> : null}</View>
         {data.story ? <><AppText>{r.improved + r.stable + r.declined > 0 ? `${r.improved} de ${r.improved + r.stable + r.declined} ejercicios comparables subieron.` : 'Sin ejercicios comparables dentro de esta rutina.'}</AppText><AppText muted variant="footnote">{data.inPeriod?.method ? 'Última sesión frente a su referencia dentro de esta rutina.' : 'Primera y última sesión dentro de esta rutina.'} {r.insufficient} sin comparación suficiente.</AppText></> : null}
@@ -170,7 +193,7 @@ function Routines({ data, open }: { data: ProgressTraining; open: (id: string) =
         {r.exerciseIds.map(id => <LinkRow key={id} label={names.get(id) ?? 'Ver ejercicio'} onPress={() => open(id)} />)}
         {r.lastDate ? <LinkRow label="Ver último día y sesiones" onPress={() => router.push({ pathname: '/history/day/[date]', params: { date: r.lastDate! } })} /> : null}
       </View> : null}
-    </View>)}
+    </Animated.View>)}
     {!current.length ? <AppText muted>Sin rutinas registradas en este período.</AppText> : null}
     {compareOn ? routines.filter(r => r.sessions === 0 && r.previousSessions > 0).map(r => <View key={r.id} style={[styles.detail, { borderColor: colors.border, borderWidth: StyleSheet.hairlineWidth }]}>
       <AppText variant="headline">{r.name}</AppText><AppText muted>Sin sesiones en este período. En la referencia: {plural(r.previousSessions, 'sesión', 'sesiones')}.</AppText><AppText muted variant="footnote">Puede ser un cambio de programa; no se cuenta como una falta.</AppText><ProgressRow label="Revisar historial" onPress={() => router.push('/(tabs)/train/history')}><AppText style={styles.flex}>Revisar historial</AppText></ProgressRow>
@@ -218,7 +241,7 @@ function Muscles({ data, open }: { data: ProgressTraining; open: (id: string) =>
     {compareOn && data.story ? <AppText muted variant="caption">Barra: actual · línea fina: referencia</AppText> : null}
     {items.map(m => <View key={m.key}><PressFeedback variant="row" radius={radius.inner} accessibilityRole="button" accessibilityState={{ expanded: selected === m.key }} accessibilityLabel={`${m.label}: ${plural(m.sets, 'serie', 'series')}, ${plural(m.sessions, 'sesión', 'sesiones')}${compareOn && data.story ? `; antes ${m.previousSets} series` : ''}`}
       onPress={() => select(selected === m.key ? null : m.key)} style={[styles.muscle, fontScale > 1.3 && styles.vertical]}>
-      <AppText style={styles.flex}>{m.label}</AppText><View style={styles.muscleBars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><View style={[styles.fill, { width: `${m.sets / max * 100}%`, backgroundColor: colors.primary }]} />{compareOn && data.story ? <View style={[styles.previousBar, { width: `${m.previousSets / max * 100}%`, backgroundColor: colors.textMuted }]} /> : null}</View>
+      <AppText style={styles.flex}>{m.label}</AppText><View style={styles.muscleBars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><ProgressFill fraction={m.sets / max} style={[styles.fill, { backgroundColor: colors.primary }]} />{compareOn && data.story ? <View style={[styles.previousBar, { width: `${m.previousSets / max * 100}%`, backgroundColor: colors.textMuted }]} /> : null}</View>
       <View><AppText numeric variant="subheadline">{plural(m.sets, 'serie', 'series')}</AppText>{compareOn && data.story ? <AppText muted numeric variant="caption">{m.previousSets} antes</AppText> : null}</View>
     </PressFeedback>{selected === m.key ? <View style={[styles.detail, { backgroundColor: colors.surfaceRaised }]}><AppText numeric>{plural(m.sessions, 'sesión', 'sesiones')} con este grupo.</AppText><AppText muted variant="footnote">Menos series no equivale a trabajo insuficiente.</AppText>{m.exerciseIds.map(id => <LinkRow key={id} label={data.exercises.find(e => e.id === id)?.name ?? 'Ver ejercicio'} onPress={() => open(id)} />)}</View> : null}</View>)}
     {!items.length ? <AppText muted>Sin grupos musculares registrados en este período.</AppText> : null}
@@ -243,12 +266,14 @@ export function TrainingStory({ data, chart, scope }: { data: ProgressTraining; 
     {chart}
     {!data.summary.sessions ? <AppText muted>Sin entrenamientos en este período.</AppText> : null}
     {!data.story ? <AppText muted variant="footnote">El detalle ampliado por rutina no está disponible en esta lectura. Podés consultar las sesiones y los ejercicios.</AppText> : null}
-    <Routines data={data} open={open} />
+    </Fragment>
+    <Routines data={data} open={open} scope={scope} />
+    <Fragment key={`${scope}|rest`}>
     <View style={styles.section} testID="training-times-entry"><SectionTitle description="Cuándo entrenás, cuánto dura y cómo llegás.">Tus horarios</SectionTitle>
       {data.times ? <View style={styles.stack} accessible accessibilityLabel={`${data.times.timed} sesiones con inicio utilizable. Distribución por hora: ${data.times.bins.map((n, i) => `${i * 2} a ${(i + 1) * 2} horas, ${n}`).join('; ')}. ${data.times.excluded} sesiones excluidas.`}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs, height: 48 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={{ height: 48 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><DrawIn id={`${data.period.start}:${data.period.end}`} from="base" style={styles.hours}>
           {data.times.bins.map((n, i) => <View key={i} style={{ flex: 1, height: 48, justifyContent: 'flex-end' }}><ChartBar compact height={n ? 48 * n / Math.max(1, ...data.times!.bins) : 1} zero={n === 0} /></View>)}
-        </View>
+        </DrawIn></View>
         <View style={styles.between}><AppText muted variant="caption">00 h</AppText><AppText muted numeric variant="caption">{data.times.timed} sesiones · inicio guardado</AppText><AppText muted variant="caption">24 h</AppText></View>
       </View> : null}
       <ProgressRow label="Explorar tus horarios" onPress={() => router.push('/(tabs)/progress/trends/training-times')}><AppText style={styles.flex}>Sesiones, duración, energía y ejercicios</AppText></ProgressRow>
@@ -273,9 +298,10 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   stat: { flexGrow: 1, flexBasis: 88, gap: spacing.xs }, weeks: { gap: spacing.xs, flexGrow: 1, paddingVertical: spacing.xs },
   week: { flex: 1, minWidth: brandTokens.layout.minTouch, gap: spacing.xs, padding: spacing.xs, borderWidth: 1, borderRadius: radius.inner },
-  blocks: { flexDirection: 'column-reverse', gap: spacing.xs }, block: { height: spacing.md, borderRadius: spacing.xs },
+  blocks: { flexDirection: 'column-reverse' }, block: { height: spacing.md, borderRadius: spacing.xs },
   fitRow: { flexDirection: 'row', paddingVertical: spacing.xs }, fitWeek: { minWidth: 0, padding: 1, borderRadius: brandTokens.space.xxs },
-  fitBlocks: { gap: 2 }, fitBlock: { borderRadius: 2 }, fitEnds: { flexDirection: 'row', justifyContent: 'space-between' },
+  filledBlocks: { position: 'absolute', left: 0, right: 0, bottom: 0, overflow: 'hidden' }, risingBlocks: { position: 'absolute', left: 0, right: 0, bottom: 0 }, fitBlock: { borderRadius: 2 }, fitEnds: { flexDirection: 'row', justifyContent: 'space-between' },
+  trailing: { alignItems: 'flex-end' }, hours: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.xs },
   routine: { paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, gap: spacing.sm },
   rail: { height: 6, borderRadius: radius.full }, fill: { height: 6, borderRadius: radius.full },
   detail: { padding: spacing.md, borderRadius: radius.inner, gap: spacing.sm },

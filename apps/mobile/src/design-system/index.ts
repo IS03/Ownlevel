@@ -36,7 +36,7 @@ export { SheetHandle, SheetHeader, SheetSurface } from './sheet';
 export { AppSheetScrollView } from './app-sheet-scroll-view';
 export { AppSheet, useAppSheetDismiss, type AppSheetDismiss } from './app-sheet';
 export { motionDurations, motionTiming, pressedStyle, pressScale, reorderTransition, useReduceMotion, useTurnedOn } from './motion';
-export { ContentSwap, DrawIn, ProgressFill, SlidingSelection } from './motion-parts';
+export { ContentSwap, DrawIn, ProgressFill, SlidingSelection, useMarkEntrance } from './motion-parts';
 export { focusRingWidth, pressedTextOpacity, pressedVeil, pressedVeilOnFill, pressOutset, pressScaleByVariant, pressTiming, useInteractionColors, type PressVariant } from './interaction';
 export { GlassPressTarget, PressFeedback, type GlassPressTargetProps, type PressFeedbackProps } from './press-feedback';
 export { PullRefreshControl } from './pull-refresh-control';

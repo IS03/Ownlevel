@@ -1,7 +1,7 @@
 import { ChartBar } from './chart-marks';
 import { StyleSheet, View } from 'react-native';
 import type { ProgressSparkPoint } from '@/api/progress';
-import { useOwnlevelTheme } from '@/design-system';
+import { DrawIn, useOwnlevelTheme } from '@/design-system';
 
 export type SparkMode = 'bars' | 'level';
 export type SparkMark = { key: string; tone: 'current' | 'reference'; kind: 'missing' | 'zero' | 'mark'; height: number };
@@ -37,7 +37,8 @@ export function MiniChart({ current, reference, mode, testID }: { current: Progr
   const gap = count > 20 ? 1 : 2;
   const width = Math.max(1, (W - GROUP_GAP * (groups.length - 1) - gap * (count - groups.length)) / count);
   const dot = Math.min(6, Math.max(3, width));
-  return <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.chart, { gap: GROUP_GAP }]}>
+  return <View testID={testID} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.chart}>
+    <DrawIn id={`${mode}:${groups.map(g => `${g[0]?.key}:${g.length}`).join()}`} from={mode === 'bars' ? 'base' : 'left'} style={styles.drawing}>
     {groups.map((g, i) => <View key={i} style={[styles.group, { gap }]}>
       {g.map(m => {
         const color = m.tone === 'current' ? colors.primary : colors.textMuted;
@@ -50,6 +51,7 @@ export function MiniChart({ current, reference, mode, testID }: { current: Progr
         </View>;
       })}
     </View>)}
+    </DrawIn>
   </View>;
 }
-const styles = StyleSheet.create({ chart: { width: W, height: H, flexDirection: 'row', alignItems: 'flex-end' }, group: { flexDirection: 'row', alignItems: 'flex-end' } });
+const styles = StyleSheet.create({ chart: { width: W, height: H }, drawing: { flexDirection: 'row', alignItems: 'flex-end', gap: GROUP_GAP }, group: { flexDirection: 'row', alignItems: 'flex-end' } });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -26,6 +26,23 @@ export function ProgressFill({ fraction, axis = 'x', style, testID, duration = m
   return <Animated.View pointerEvents="none" testID={testID} style={[axis === 'x' ? styles.fillX : styles.fillY, style, animated]} />;
 }
 
+/** On while the reading on screen is the previous one, dimmed until its replacement arrives (`PreviousReading`): nothing draws itself on old data. */
+export const HeldDrawing = createContext(false);
+
+const growMark = () => {
+  'worklet';
+  return { initialValues: { transform: [{ scaleY: 0 }] }, animations: { transform: [{ scaleY: withTiming(1, motionTiming.draw) }] } };
+};
+/**
+ * The entrance of charts whose marks live in their own column (each one a button), where `DrawIn` cannot wrap them together: bars grow
+ * from their axis and dots show up from left to right, with the same clock. `at` is the place of the mark in the chart (0–1).
+ */
+export function useMarkEntrance() {
+  const reduced = useReduceMotion(), held = useContext(HeldDrawing);
+  return reduced || held ? { bar: undefined, dot: () => undefined }
+    : { bar: growMark, dot: (at: number) => FadeIn.duration(motion.duration.fast).delay(share(at) * motionTiming.draw.duration) };
+}
+
 /**
  * Draws a chart once, as it appears (#1047): `left` uncovers a line and its points together from left to right, `base` grows every bar
  * from the axis. One clock moves the whole drawing, so 200 marks cost the same as one, and nothing is interpolated: gaps stay gaps.
@@ -37,11 +54,11 @@ export function ProgressFill({ fraction, axis = 'x', style, testID, duration = m
 export function DrawIn({ id, from, origin = 1, enabled = true, children, style, testID }: PropsWithChildren<{
   id: string; from: 'left' | 'base'; origin?: number; enabled?: boolean; style?: StyleProp<ViewStyle>; testID?: string;
 }>) {
-  const reduced = useReduceMotion();
-  return <Drawing key={id} from={from} origin={origin} still={reduced || !enabled} style={style} testID={testID}>{children}</Drawing>;
+  const reduced = useReduceMotion(), held = useContext(HeldDrawing);
+  return <Drawing key={id} from={from} origin={origin} reduced={reduced} still={reduced || held || !enabled} style={style} testID={testID}>{children}</Drawing>;
 }
-function Drawing({ from, origin, still, children, style, testID }: PropsWithChildren<{
-  from: 'left' | 'base'; origin: number; still: boolean; style?: StyleProp<ViewStyle>; testID?: string;
+function Drawing({ from, origin, still, reduced, children, style, testID }: PropsWithChildren<{
+  from: 'left' | 'base'; origin: number; still: boolean; reduced: boolean; style?: StyleProp<ViewStyle>; testID?: string;
 }>) {
   const drawn = useSharedValue(still ? 1 : 0), [width, setWidth] = useState(0);
   // The line waits for its real width: a percentage would squeeze the drawing instead of uncovering it.
@@ -50,7 +67,7 @@ function Drawing({ from, origin, still, children, style, testID }: PropsWithChil
   const grow = useAnimatedStyle(() => ({ transform: [{ scaleY: drawn.value }] }));
   // Before the first layout there is nothing to measure against: the whole drawing when it is still, none of it when it is to be drawn.
   const uncover = useAnimatedStyle(() => ({ width: width === 0 ? (still ? '100%' as const : 0) : drawn.value * (width + 2 * CLIP_BLEED) }), [still, width]);
-  const exiting = still ? undefined : FadeOut.duration(motion.duration.fast);
+  const exiting = reduced ? undefined : FadeOut.duration(motion.duration.fast);
   if (from === 'base') return <Animated.View exiting={exiting} pointerEvents="box-none" testID={testID}
     style={[StyleSheet.absoluteFill, { transformOrigin: ['50%', `${origin * 100}%`, 0] }, style, grow]}>{children}</Animated.View>;
   return <Animated.View exiting={exiting} pointerEvents="box-none" testID={testID} style={[StyleSheet.absoluteFill, style]}

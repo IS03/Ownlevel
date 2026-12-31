@@ -4,7 +4,8 @@ import Svg, { Line } from 'react-native-svg';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { ChartScrub } from './chart-scrub';
 import { haptics } from '@/platform/haptics';
-import { AppText, brandTokens, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, brandTokens, spacing, useOwnlevelTheme, useMarkEntrance } from '@/design-system';
+import Animated from 'react-native-reanimated';
 
 export type PeriodChartPoint = { key: string; label: string; value: number | null; text: string; onPress?: () => void; hint?: string; soft?: boolean;
   /** `dots` only: the value written over the dot ("62,7"); shown for every point when there are few, otherwise first, last, lowest and highest. */
@@ -28,7 +29,7 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
   inspection?: { selectedKey: string | null; onSelect: (key: string) => void };
 }) {
   const { colors, scheme } = useOwnlevelTheme();
-  const [width, setWidth] = useState(300);
+  const [width, setWidth] = useState(300), entrance = useMarkEntrance();
   const plotHeight = compact ? brandTokens.layout.minTouch : H;
   const known = points.map(p => p.value).filter((v): v is number => v !== null);
   const high = Math.max(mode === 'bars' ? 1 : -Infinity, ...known, ...(mode === 'bars' && target ? [target] : []));
@@ -64,7 +65,7 @@ export function PeriodChart({ points, mode, target, bands, testID, inspection, c
       const color = colors.primary, opacity = full ? 1 : scheme.partial;
       const mark = p.value === null ? null
         : mode === 'dots' ? <>
-          <View style={[styles.dot, { bottom: y(p.value), backgroundColor: color, opacity }]} />
+          <Animated.View entering={entrance.dot(i / Math.max(1, n - 1))} style={StyleSheet.absoluteFill}><View style={[styles.dot, { bottom: y(p.value), backgroundColor: color, opacity }]} /></Animated.View>
           {written.has(i) && p.valueText ? <AppText numeric variant="caption" numberOfLines={1} accessibilityElementsHidden importantForAccessibility="no"
             style={[styles.value, { bottom: y(p.value) + DOT + 2, color: full ? colors.text : colors.textMuted }]}>{p.valueText}</AppText> : null}
         </>

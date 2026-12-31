@@ -15,7 +15,7 @@ import {
   type ProgressExerciseCharts,
   type ProgressExercisePoint,
 } from '@/api/progress';
-import { AppIcon, AppText, Button, ChipGroup, Heading, PressFeedback, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
+import { AppIcon, AppText, Button, ChipGroup, Heading, PressFeedback, UnavailableState, brandTokens, radius, spacing, useOwnlevelTheme, useMarkEntrance, useReduceMotion, BlockError, Skeleton, SkeletonBlock, SkeletonRows, SkeletonSection } from '@/design-system';
 import { ProgressScroll } from './progress-scroll';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { periodHeading } from './progress-range';
@@ -101,7 +101,7 @@ function Moving({ to, prop, reduced, style, children }: { to: number; prop: 'hei
 function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTrainingExerciseDetail; measure: Measure; selected: PointSelection; onSelect: (point: PointSelection) => void }) {
   const { colors } = useOwnlevelTheme(),
     router = useRouter(),
-    reduced = useReduceMotion();
+    reduced = useReduceMotion(), entrance = useMarkEntrance();
   const { compareOn, compareText, compare } = useProgressRange();
   const { fontScale } = useWindowDimensions();
   const [width, setWidth] = useState(300);
@@ -187,8 +187,10 @@ function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTr
                               </AppText>
                             </Moving>
                           ) : null}
-                          <Moving to={lift} reduced={reduced} prop="marginBottom"
-                            style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: color, opacity }} />
+                          <Animated.View entering={entrance.dot(index / Math.max(1, slots.length - 1))}>
+                            <Moving to={lift} reduced={reduced} prop="marginBottom"
+                              style={{ width: 8, height: 8, borderRadius: radius.full, backgroundColor: color, opacity }} />
+                          </Animated.View>
                         </>
                       ) : (
                         <ChartBar height={p.value === 0 ? 1 : Math.max(2, height * 144)} zero={p.value === 0} color={color}

@@ -119,6 +119,7 @@ Todo movimiento sale de estas piezas de `@/design-system`. Una pantalla no defin
 | Anillo con su total | `useTweenedNumber` | Cambia el valor. Sale de lo que se ve, nunca de cero. |
 | Línea y puntos de un gráfico | `DrawIn from="left"` | Al aparecer y cuando cambia el rango **de los datos**. |
 | Barras de un gráfico | `DrawIn from="base"` y `ChartBar` | Crecen al aparecer o al cambiar de unidad; con el mismo rango y unidad van de alto a alto. |
+| Marcas en columnas propias, cada una un botón | `useMarkEntrance` (`ChartBar` ya lo usa) | Al aparecer: barras desde el eje, puntos de izquierda a derecha. |
 | Selección que se desliza | `SlidingSelection`, `SegmentedControl` | Cambia lo elegido. |
 | Filas que cambian de lugar | `reorderTransition` con `key` estable | Cambia el orden. |
 | Contenido que ocupa el mismo lugar | `ContentSwap` | Cambia su identidad (día, sección). |
@@ -129,6 +130,8 @@ Reglas:
 
 - **Dos curvas** (`motionTiming`): `count` acompaña a un número; `move`, todo lo demás. `draw` es la entrada de un gráfico entero.
 - **Se anima un cambio, no un render.** El mismo valor, una revalidación o el desplazamiento no mueven nada.
+- **No se dibuja lo viejo.** Mientras `PreviousReading` sostiene la lectura anterior, nada se vuelve a dibujar; se dibuja la que llega.
+- **Las filas se deslizan solo al reordenar.** Al desplegar una, las demás bajan de una vez y no la tapan.
 - **Se interrumpe.** Un cambio nuevo sale de lo que hay en pantalla y no se encola.
 - **No se anima la verdad.** Dato faltante no cuenta desde ni hacia cero en el texto. Los huecos de una línea siguen siendo huecos mientras se dibuja.
 - **Unidades distintas no se comparan.** Entre kcal y gramos, un gráfico se va y el otro crece desde la base.
