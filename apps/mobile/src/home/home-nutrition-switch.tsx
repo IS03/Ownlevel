@@ -24,6 +24,8 @@ function NutritionDigitReels({ alternate, color, direction, progress, remaining,
   return <View accessible accessibilityLabel={remaining ? alternate : value} style={styles.reels} testID={testID}>
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.reels}>
       {model.slots.map((slot, index) => {
+        // A place only the other value uses takes no room: it would read as an indent, and jump in and out while the total counts.
+        if ((remaining ? slot.next : slot.old) === ' ') return null;
         const id = `${testID}-slot-${index}`;
         const digit = /\d/.test(slot.old + slot.next);
         if (slot.old === slot.next) return <AppText key={index} numeric style={textStyle} testID={id} variant={variant}>{slot.old}</AppText>;

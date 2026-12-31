@@ -1,5 +1,6 @@
 import { PeriodReading } from './period-reading';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
+import { ChartScrub, useColumnScrub } from './chart-scrub';
 import { ChartReadout, ChartExplanation, ChartOpenAction, type ChartReading } from './chart-reading';
 import { haptics } from '@/platform/haptics';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -98,6 +99,7 @@ function Moving({ to, prop, reduced, style, children }: { to: number; prop: 'hei
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }
 
+const slotKey = (slot: { reference: boolean; sessionId: string }) => `${slot.reference ? 'reference' : 'current'}-${slot.sessionId}`;
 function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTrainingExerciseDetail; measure: Measure; selected: PointSelection; onSelect: (point: PointSelection) => void }) {
   const { colors } = useOwnlevelTheme(),
     router = useRouter(),
@@ -141,6 +143,7 @@ function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTr
   const selectedSlot = slots.find(slot => slot.sessionId === selected?.sessionId && slot.reference === selected.reference);
   const first = measure.points[0];
   const referenceSession = data.charts?.measures.find(m => m.key === 'best_set' || m.key === 'best_time')?.reference?.at(-1);
+  const columns = useColumnScrub(slots.map(slotKey), 56 * Math.max(1, fontScale));
   const comparisonPoint = compareOn ? reference?.find(p => p.sessionId === referenceSession?.sessionId) : first;
   const frame = selectedSlot?.reference ? `Período de comparación · ${compare ? `${fullDate(compare.start)} – ${fullDate(compare.end)}` : compareText}` : `Período elegido · ${fullDate(data.period.start)} – ${fullDate(data.period.end)}`;
   const interpretation = ['volume', 'total_reps', 'total_time'].includes(measure.key)
@@ -162,9 +165,11 @@ function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTr
         candidates={slots.map((slot): ChartReading => ({ title: fullDate(slot.date), value: slot.point ? pointText(measure, slot.point) : 'Sin dato', detail: `${measure.label}${!slot.point ? ' · No equivale a cero' : ''}${slot.reference ? ' · Período de comparación' : ''}` }))}
         accessibilityLabel={selectedSlot ? `${fullDate(selectedSlot.date)}, ${measure.label}, ${selectedSlot.point ? pointText(measure, selectedSlot.point) : 'Sin dato'}, ${frame}` : 'Tocá un punto para consultar fecha, valor y referencia sin salir del gráfico.'}
         onClear={selectedSlot ? () => onSelect(null) : undefined} />
-      <View onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-        <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '100%' }} accessibilityLabel={`Evolución de ${measure.label.toLocaleLowerCase('es-AR')}`}>
-          <View testID="exercise-trend-chart" style={[styles.plot, { width: Math.max(width, slots.length * 56 * Math.max(1, fontScale)), minHeight: 144 + 32 * Math.max(1, fontScale) }]} >
+      <View onLayout={e => { setWidth(e.nativeEvent.layout.width); columns.onLayout(e); }}>
+        <ScrollView showsVerticalScrollIndicator={false} horizontal scrollEnabled={columns.scrollEnabled} showsHorizontalScrollIndicator={false} contentContainerStyle={{ minWidth: '100%' }} accessibilityLabel={`Evolución de ${measure.label.toLocaleLowerCase('es-AR')}`}>
+          <ChartScrub scrubID="exercise-trend-scrub" {...columns.scrub} selected={selectedSlot ? slotKey(selectedSlot) : null}
+            onSelect={key => { const slot = slots.find(s => slotKey(s) === key); if (slot) onSelect({ sessionId: slot.sessionId, reference: slot.reference }); }}
+            testID="exercise-trend-chart" style={[styles.plot, { width: Math.max(width, slots.length * 56 * Math.max(1, fontScale)), minHeight: 144 + 32 * Math.max(1, fontScale) }]}>
             {slots.map((slot, index) => {
               const p = slot.point;
               const height = p ? (level ? (high === low ? 0.5 : (p.value - low) / (high - low)) : (high === 0 ? 0 : p.value / high)) : 0;
@@ -172,7 +177,7 @@ function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTr
               const isSelected = slot.sessionId === selectedSlot?.sessionId && slot.reference === selectedSlot.reference;
               const color = slot.reference ? colors.textMuted : colors.primary;
               const opacity = slot.reference ? 0.4 : slot.sessionId === last ? 1 : 0.38;
-              const key = `${slot.reference ? 'reference' : 'current'}-${slot.sessionId}`;
+              const key = slotKey(slot);
               const mark = (
                 <>
                   <View style={styles.column} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -224,7 +229,7 @@ function ExerciseChart({ data, measure, selected, onSelect }: { data: ProgressTr
                 </Pressable>
               );
             })}
-          </View>
+          </ChartScrub>
         </ScrollView>
       </View>
       {selected && !selectedSlot ? <AppText muted variant="caption">La sesión seleccionada ya no está en esta lectura. Elegí otro punto.</AppText> : null}

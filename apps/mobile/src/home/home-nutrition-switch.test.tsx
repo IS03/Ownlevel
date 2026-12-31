@@ -51,6 +51,14 @@ describe('Nutrition value transition', () => {
     expect(StyleSheet.flatten(view.getByTestId('value-slot-4', { includeHiddenElements: true }).props.style).overflow).toBe('hidden');
   });
 
+  it('#1047: a place only the other value uses takes no room, so a shorter total never looks indented', () => {
+    const slots = (view: ReturnType<typeof render>) => view.queryAllByTestId(/^value-slot-\d+$/, { includeHiddenElements: true }).length;
+    const view = render(transition({ phase: 0 }));
+    expect(slots(view)).toBe(5); // 1.348
+    view.rerender(transition({ phase: 1, remaining: true }));
+    expect(slots(view)).toBe(3); // 752
+  });
+
   it('Reduce Motion only crossfades: no number roll or label reveal movement', () => {
     const view = render(transition({ reduced: true }));
     expect(StyleSheet.flatten(view.getByTestId('value-consumed').props.style).transform).toEqual([]);

@@ -9,6 +9,8 @@ import { ExerciseSegmented } from '@/training/exercise-segmented';
 import { useComparisonText, useProgressRange } from './progress-range-context';
 import { daysBetween, shortRange } from './progress-range';
 import { formatValue } from './progress-format';
+import { ChartScrub, useColumnScrub } from './chart-scrub';
+import { haptics } from '@/platform/haptics';
 import { ProgressRow } from './progress-row';
 import { REASON_LABELS, signalLine } from './training-presenters';
 
@@ -126,6 +128,7 @@ function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
   const max = Math.max(1, ...data.series.map(b => b.sessions));
   const inspected = data.series.find(b => b.start === selected);
   const blocks = hasTrainingBlocks(data);
+  const weeks = useColumnScrub(data.series.map(b => b.start), data.series.length > 7 ? 0 : brandTokens.layout.minTouch + spacing.xs);
   const bucket = { day: 'día', week: 'semana', month: 'mes' }[data.period.bucket];
   const incompleteDuration = data.story?.routines.some(r => r.sessions > 0 && r.averageMinutes === null);
   return <View style={[styles.hero, { backgroundColor: colors.surfaceRaised }]} testID="training-summary">
@@ -138,15 +141,16 @@ function Activity({ data, scope }: { data: ProgressTraining; scope: string }) {
       const fit = data.series.length > 7;
       const columns = data.series.map(b => <Pressable key={b.start} testID={`training-week-${b.start}`} accessibilityRole="button" accessibilityState={{ selected: selected === b.start }}
         accessibilityLabel={`${date(b.start)} – ${date(b.end)}, ${plural(b.sessions, 'sesión', 'sesiones')}${b.end >= data.today ? ', en curso' : ''}`}
-        onPress={() => select(selected === b.start ? null : b.start)} style={[styles.week, fit && styles.fitWeek, { borderColor: selected === b.start ? colors.primary : 'transparent' }]}>
+        onPress={() => { haptics.selection(); select(selected === b.start ? null : b.start); }} style={[styles.week, fit && styles.fitWeek, { borderColor: selected === b.start ? colors.primary : 'transparent' }]}>
         <WeekBlocks count={b.sessions} max={max} fit={fit} soft={b.end >= data.today} />
         {fit ? null : <AppText muted numeric variant="caption">{date(b.start)}</AppText>}
       </Pressable>);
       return fit ? <View accessibilityLabel={`Sesiones por ${bucket}`}>
-        <View style={styles.fitRow}>{columns}</View>
+        <ChartScrub scrubID="training-weeks-scrub" {...weeks.scrub} selected={selected} onSelect={select} onLayout={weeks.onLayout} style={styles.fitRow}>{columns}</ChartScrub>
         <View style={styles.fitEnds}><AppText muted numeric variant="caption">{date(data.series[0]!.start)}</AppText><AppText muted numeric variant="caption">{date(data.series.at(-1)!.start)}</AppText></View>
-      </View> : <ScrollView key={scope} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.weeks} accessibilityLabel={`Sesiones por ${bucket}`}>{columns}</ScrollView>;
-    })()}<AppText muted numeric variant="footnote" accessibilityLiveRegion="polite">{inspected ? `${date(inspected.start)} – ${date(inspected.end)} · ${plural(inspected.sessions, 'sesión', 'sesiones')}${inspected.end >= data.today ? ' · intervalo en curso' : ''}` : `Cada bloque es una sesión. Tocá una columna para ver sus fechas.`}</AppText></> : null}
+      </View> : <ScrollView key={scope} horizontal scrollEnabled={weeks.scrollEnabled} onLayout={weeks.onLayout} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.weeksContent} accessibilityLabel={`Sesiones por ${bucket}`}>
+        <ChartScrub scrubID="training-weeks-scrub" {...weeks.scrub} selected={selected} onSelect={select} style={styles.weeks}>{columns}</ChartScrub></ScrollView>;
+    })()}<AppText muted numeric variant="footnote" accessibilityLiveRegion="polite">{inspected ? `${date(inspected.start)} – ${date(inspected.end)} · ${plural(inspected.sessions, 'sesión', 'sesiones')}${inspected.end >= data.today ? ' · intervalo en curso' : ''}` : `Cada bloque, una sesión. Tocá o deslizá.`}</AppText></> : null}
     <View style={[styles.stats, { borderColor: colors.border }]}>
       <Stat value={fmt(s.sessions)} label="sesiones" previous={compareOn ? c.previous === null ? null : fmt(c.previous) : null} />
       <Stat value={fmt(s.sets)} label="series" previous={compareOn && s.comparisons.sets.previous !== null ? fmt(s.comparisons.sets.previous) : null} />
@@ -296,7 +300,7 @@ const styles = StyleSheet.create({
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }, vertical: { flexDirection: 'column', alignItems: 'stretch' },
   hero: { padding: brandTokens.layout.cardPadding, borderRadius: radius.card, gap: spacing.md },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  stat: { flexGrow: 1, flexBasis: 88, gap: spacing.xs }, weeks: { gap: spacing.xs, flexGrow: 1, paddingVertical: spacing.xs },
+  stat: { flexGrow: 1, flexBasis: 88, gap: spacing.xs }, weeks: { flexDirection: 'row', gap: spacing.xs, flexGrow: 1, paddingVertical: spacing.xs }, weeksContent: { flexGrow: 1 },
   week: { flex: 1, minWidth: brandTokens.layout.minTouch, gap: spacing.xs, padding: spacing.xs, borderWidth: 1, borderRadius: radius.inner },
   blocks: { flexDirection: 'column-reverse' }, block: { height: spacing.md, borderRadius: spacing.xs },
   fitRow: { flexDirection: 'row', paddingVertical: spacing.xs }, fitWeek: { minWidth: 0, padding: 1, borderRadius: brandTokens.space.xxs },

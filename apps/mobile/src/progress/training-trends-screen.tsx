@@ -1,6 +1,7 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { PeriodReading } from './period-reading';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
+import { ChartScrub, useColumnScrub } from './chart-scrub';
 import { ChartReadout, ChartOpenAction, type ChartReading } from './chart-reading';
 import { haptics } from '@/platform/haptics';
 import { shortRange } from './progress-range';
@@ -91,6 +92,7 @@ function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining
   const Selector = fontScale > 1.3 ? ChipGroup : ExerciseSegmented;
   // Same temporal buckets; only their drawing width changes. Never fill a missing interval.
   const slot = Math.max(brandTokens.layout.minTouch, (brandTokens.layout.minTouch + brandTokens.space.lg) * Math.max(1, fontScale));
+  const columns = useColumnScrub(data.series.map(p => p.start), slot);
   const read = (p: ProgressTraining['series'][number]): ChartReading => ({
     title: p.start === p.end ? fullDate(p.start) : shortRange(p, data.today), value: shown(p[metric]),
     detail: `${plural(p.sessions, 'sesión', 'sesiones')} · Total del intervalo${p.start <= data.today && p.end >= data.today ? ' · En curso' : ''}`,
@@ -109,9 +111,10 @@ function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining
     <ChartReadout testID={selected ? "training-bucket-inspection" : "training-bucket-overview"} reading={selected ? read(selected) : overview}
       candidates={[overview, ...data.series.map(read)]} accessibilityLabel={selected ? `${fullDate(selected.start)} – ${fullDate(selected.end)}, ${shown(selected[metric])}, ${read(selected).detail}` : undefined} onClear={selected ? () => onInspect({ metric, bucket: null }) : undefined} />
     <View>
-      <ScrollView showsVerticalScrollIndicator={false} horizontal showsHorizontalScrollIndicator={false} style={styles.chartScroll}
+      <ScrollView showsVerticalScrollIndicator={false} horizontal scrollEnabled={columns.scrollEnabled} onLayout={columns.onLayout} showsHorizontalScrollIndicator={false} style={styles.chartScroll}
         contentContainerStyle={styles.chartContent} accessibilityLabel={`Actividad: ${SERIES_LABELS[metric].toLocaleLowerCase('es-AR')} por ${bucket}`}>
-        <View testID="training-chart" style={[styles.bars, { minWidth: data.series.length * slot }]}>
+        <ChartScrub scrubID="training-chart-scrub" {...columns.scrub} selected={selected?.start ?? null} testID="training-chart" style={[styles.bars, { minWidth: data.series.length * slot }]}
+          onSelect={start => { const p = data.series.find(p => p.start === start); if (p) onInspect({ metric, bucket: { start: p.start, end: p.end } }); }}>
           {data.series.map(p => {
             const value = p[metric], current = p.start <= data.today && p.end >= data.today;
             const isSelected = selected?.start === p.start && selected?.end === p.end;
@@ -129,7 +132,7 @@ function TrainingChart({ data, inspection, onInspect }: { data: ProgressTraining
               <AppText muted numeric variant="caption" style={styles.center}>{shortDate(p.start)}{p.start !== p.end ? `\n– ${shortDate(p.end)}` : ''}</AppText>
             </Pressable>;
           })}
-        </View>
+        </ChartScrub>
       </ScrollView>
     </View>
     <AppText muted variant="caption">{SERIES_LABELS[metric]} por {bucket}{inCourse ? ` · ${data.period.bucket === 'day' ? 'hoy' : data.period.bucket === 'week' ? 'esta semana' : 'este mes'} en curso` : ''}</AppText>
