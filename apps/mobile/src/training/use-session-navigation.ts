@@ -39,4 +39,12 @@ export function useSessionNavigation() {
 }
 
 export type SessionNavigation = ReturnType<typeof useSessionNavigation>;
-export const supportsNativeSessionNavigation = Platform.OS === 'ios' && Number(Platform.Version) >= 26;
+
+/**
+ * iOS 26 brings the detached tab and the bottom accessory. Compare the major only: iOS reports a string, and a patch release has three
+ * parts ("27.3.1"), which `Number` turns into NaN; that sent an up-to-date iPhone to the dock that floats above the bar (#1011).
+ */
+export function hasNativeSessionNavigation(os: string, version: string | number | undefined): boolean {
+  return os === 'ios' && Number.parseInt(String(version), 10) >= 26;
+}
+export const supportsNativeSessionNavigation = hasNativeSessionNavigation(Platform.OS, Platform.Version);
