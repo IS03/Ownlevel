@@ -16,7 +16,7 @@ export function useAppearanceState(storage: AppearanceStorage | undefined, initi
     let cancelled = false;
     queue.current = storage.read().then(saved => {
       if (cancelled || !Object.keys(saved).length) return;
-      latest.current = { ...latest.current, ...saved, ...early.current };
+      latest.current = { ...latest.current, ...saved, ...early.current, accents: { ...saved.accents, ...early.current.accents } };
       setState(latest.current);
     }).catch(() => undefined);
     return () => { cancelled = true; };
