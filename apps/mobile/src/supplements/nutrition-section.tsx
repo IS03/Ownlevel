@@ -23,11 +23,16 @@ export function NutritionSupplementsPill({ surface, onPress }: { surface: Supple
   const active = day?.supplements.some(supplement => !supplement.archivedAt) ?? false;
   const { registered, scheduled } = day?.summary ?? {};
   const count = active && typeof registered === 'number' && typeof scheduled === 'number' && scheduled > 0 ? `${registered}/${scheduled}` : null;
+  // While another day's reading arrives the capsule keeps its width: the last count stays as an invisible spacer, never as that day's.
+  const [spacer, setSpacer] = useState<string | null>(null);
+  if (count && count !== spacer) setSpacer(count);
+  const waiting = !day && (!entry || entry.load === 'loading');
   return <GlassPressTarget height={brandTokens.layout.chipHeight} radius={radius.full} glassStyle={styles.pill} onPress={controller ? onPress : undefined}
     disabled={!controller} accessibilityRole="button" accessibilityLabel={count ? `Suplementos, ${registered} de ${scheduled} tomas registradas` : 'Suplementos, abrir registro del día'}
     testID="nutrition-supplements-pill">
     <AppIcon color={colors.textMuted} name="pill" size={17} />
-    {count ? <AppText muted numeric variant="footnote">{count}</AppText> : null}
+    {count ? <AppText muted numeric variant="footnote">{count}</AppText>
+      : waiting && spacer ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.spacer}><AppText numeric variant="footnote">{spacer}</AppText></View> : null}
   </GlassPressTarget>;
 }
 
@@ -177,6 +182,7 @@ function TakeRow({ row, disabled, write, onMark, onRecover }: { row: DayRow; dis
 }
 
 const styles = StyleSheet.create({
+  spacer: { opacity: 0 },
   pill: { alignItems: 'center', flexDirection: 'row', gap: spacing.xs, justifyContent: 'center', minWidth: brandTokens.layout.chipHeight, paddingHorizontal: spacing.md },
   // The surface, padding and radius of «Tu día» (`day-panel.tsx`).
   card: { borderRadius: brandTokens.radius.card, gap: spacing.md, padding: brandTokens.layout.cardPadding },

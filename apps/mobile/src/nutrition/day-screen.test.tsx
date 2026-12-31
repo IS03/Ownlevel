@@ -662,6 +662,46 @@ describe('Native Nutrition day', () => {
     const view = render(<StrictMode>{element()}</StrictMode>);
     await view.findByText('Comida 2026-10-02');
   });
+  describe('from one day to another the screen stays (#1047)', () => {
+    const day = (date: string, calories: number) => { const data = nutritionFixture(date); if (data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded') data.nutrition.data.summary.calories = { knownTotal: calories, missingCount: 0 }; return data; };
+    const waiting = () => { const pending: { date: string; resolve: (r: unknown) => void }[] = [];
+      mockBackgroundRead.mockImplementation(() => new Promise(() => {}) as never);
+      mockRead.mockImplementation(options => { const date = options.path.split('/').pop()!; return date === '2026-10-02' ? Promise.resolve(ok(date, day(date, 1111)) as never) : new Promise(resolve => pending.push({ date, resolve: resolve as never })); });
+      return pending; };
+    const open = async () => { const view = render(element()); await waitFor(() => expect(view.getByTestId('nutrition-calorie-value')).toBeTruthy()); return view; };
+    it('while the next day is read nothing of the previous one can be read as its own, then it takes the place in the same screen', async () => {
+      const pending = waiting(), view = await open();
+      const strip = view.getByTestId('nutrition-week-selection', { includeHiddenElements: true });
+      const before = StyleSheet.flatten(strip.props.style).left;
+      fireEvent.press(view.getByTestId('nutrition-week-2026-10-01'));
+      await waitFor(() => expect(pending.some(p => p.date === '2026-10-01')).toBe(true));
+      expect(view.queryByTestId('nutrition-day-skeleton')).toBeNull();
+      expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toBe('Cargando el día elegido');
+      expect(view.queryByLabelText(/1\.111 kcal/)).toBeNull();
+      expect(view.queryAllByTestId(/^nutrition-meal-/)).toHaveLength(0);
+      expect(view.queryByTestId('protein-day-open')).toBeNull();
+      expect(StyleSheet.flatten(view.getByTestId('nutrition-week-selection', { includeHiddenElements: true }).props.style).left).not.toBe(before);
+      await act(async () => { pending.filter(p => p.date === '2026-10-01').forEach(p => p.resolve(ok(p.date, day(p.date, 2222)))); });
+      await waitFor(() => expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toMatch(/^Llevás\. Calorías: 2\.222 kcal/));
+      expect(view.queryAllByTestId('pending-value')).toHaveLength(0);
+    });
+    it.each([['a failure', failure], ['a denial', { status: 'unauthorized', meta: { durationMs: 1, httpStatus: 401, outcome: 'unauthorized' } }]])('%s of the next day lets go of the previous one', async (_name, result) => {
+      const pending = waiting(), view = await open();
+      fireEvent.press(view.getByTestId('nutrition-week-2026-10-01'));
+      await waitFor(() => expect(pending.some(p => p.date === '2026-10-01')).toBe(true));
+      await act(async () => { pending.filter(p => p.date === '2026-10-01').forEach(p => p.resolve(result)); });
+      await waitFor(() => expect(view.getByText('No pudimos cargar este día')).toBeTruthy());
+      expect(view.queryByTestId('nutrition-summary')).toBeNull();
+    });
+    it('quick taps end on the last day, whatever order the answers come in', async () => {
+      const pending = waiting(), view = await open();
+      for (const date of ['2026-10-01', '2026-09-30', '2026-09-29']) { fireEvent.press(view.getByTestId(`nutrition-week-${date}`)); await act(async () => {}); }
+      await waitFor(() => expect(pending.some(p => p.date === '2026-09-29')).toBe(true));
+      await act(async () => { pending.filter(p => p.date === '2026-09-29').forEach(p => p.resolve(ok(p.date, day(p.date, 2929)))); });
+      await act(async () => { pending.filter(p => p.date !== '2026-09-29').forEach(p => p.resolve(ok(p.date, day(p.date, 1001)))); });
+      await waitFor(() => expect(view.getByTestId('nutrition-summary').props.accessibilityLabel).toMatch(/2\.929 kcal/));
+    });
+  });
   it('aborts the old date and ignores a late response after fast changes', async () => {
     const pending: { signal?: AbortSignal; resolve: (r: unknown) => void; date: string }[] = [];
     mockRead.mockImplementation(options => new Promise(resolve => pending.push({ signal: options.signal,
@@ -766,7 +806,7 @@ describe('Native Nutrition day', () => {
       expect(view.queryByText(/^\d{2}:\d{2} · P /)).toBeNull();
       expect(view.getByText('450')).toBeTruthy(); expect(view.getByText('—')).toBeTruthy();
       // 450 of 1800 kcal is a quarter; 900 is half; a meal without calories draws no line.
-      const widths = view.getAllByTestId('nutrition-meal-share').map(node => StyleSheet.flatten(node.props.children.props.style).width);
+      const widths = view.getAllByTestId('nutrition-meal-share').map(node => `${node.props.children.props.fraction * 100}%`);
       expect(widths).toEqual(['25%', '50%']);
       expect(view.getByLabelText(/^SEGUNDA, 450 kcal\. 12:56/)).toBeTruthy();
     } finally { Dimensions.set(original); }

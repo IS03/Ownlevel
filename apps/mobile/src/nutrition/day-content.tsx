@@ -6,7 +6,7 @@ import Animated, { FadeOut, Keyframe, LinearTransition, useAnimatedStyle, useSha
 import type { MobileNutritionDayResponse, NutritionDayMetric } from '@/api/nutrition-day';
 import type { NutritionDayMeal } from '../../../../src/lib/mobile-api/nutrition-day-contract';
 import { PROTEIN_SUBTOTALS_ENABLED } from '@/config/protein-subtotals-feature';
-import { AppIcon, AppText, PressFeedback, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { AppIcon, AppText, ContentSwap, PressFeedback, ProgressFill, Skeleton, SkeletonRows, brandTokens, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
 import { TrainingContextMenu } from '@/training/routine-context-menu';
 import type { TrainingMenuAction } from '@/training/routine-context-menu.types';
 import { MealDetailSheet, mealEditable, mealTitle } from './meal-detail-sheet';
@@ -28,6 +28,9 @@ const time = new Intl.DateTimeFormat('es-AR', { timeZone: 'America/Argentina/Cor
 export function rowGrams(value: number | null) {
   return value === null ? '—' : `${new Intl.NumberFormat('es-AR', { maximumFractionDigits: value < 10 ? 1 : 0 }).format(value)} g`;
 }
+
+/** How long the totals of a day take to settle (`useTweenedNumber`). */
+const TOTALS_COUNT = brandTokens.motion.duration.slow + 150;
 
 /** «Almuerzo · P 42 g», behind a switch until the QA decides. Off, the heading is only the moment. */
 function groupHeading(label: string, meals: NutritionDayMeal[]) {
@@ -128,7 +131,7 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
       {/* A long name wraps to a second line instead of being cut; the detail keeps the whole description. */}
       <AppText numberOfLines={2} variant="headline">{mealTitle(meal)}</AppText>
       <AppText muted numeric numberOfLines={1} variant="caption">{meta}</AppText>
-      {share !== null ? <View style={styles.share} testID="nutrition-meal-share"><View style={[styles.shareFill, { width: `${share * 100}%`, backgroundColor: colors.primary }]} /></View> : null}
+      {share !== null ? <View style={styles.share} testID="nutrition-meal-share"><ProgressFill fraction={share} style={[styles.shareFill, { backgroundColor: colors.primary }]} /></View> : null}
     </View>
     {/* The unit is in the section total; the spoken label keeps it. */}
     <AppText numeric variant="subheadline" style={styles.kcal}>{meal.calories === null ? '—' : number(meal.calories)}</AppText>
@@ -143,7 +146,9 @@ function MealRow({ meal, target, divider, highlighted, removing, removed, action
   </Animated.View>;
 }
 
-export function NutritionDayContent({ data, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, planned, plannedActions, onCopy, onActivity, onContext, onMetric }: {
+export function NutritionDayContent({ data, pending = false, direction = 0, onAdd, addChoices, addControl, highlightedMeal, removal, mealActions = {}, planned, plannedActions, onCopy, onActivity, onContext, onMetric }: {
+  /** `pending`: another day is being read and `data` is still the previous one. Only the frame of the screen stays; nothing of it is readable. */
+  pending?: boolean; /** Which side the day comes from. */ direction?: -1 | 0 | 1;
   data: MobileNutritionDayResponse; onAdd?: () => void; addChoices?: ReactNode; addControl?: ReactNode; highlightedMeal?: string; removal?: MealRemoval; mealActions?: MealActions;
   /** What is planned and was not eaten; undefined while it has not been read. Never part of any total. */
   planned?: PlannedMeal[]; plannedActions?: PlannedActions;
@@ -158,6 +163,17 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   const [gone, setGone] = useState<string | null>(null);
   const hide = useCallback((id: string) => setGone(id), []);
   const [openMeal, setOpenMeal] = useState<string | null>(null);
+  // The screen stays mounted from one day to another: nothing open or hidden belongs to the next one.
+  const [shownDate, setShownDate] = useState(data.date);
+  if (shownDate !== data.date) { setShownDate(data.date); setDetail(false); setProtein(false); setGone(null); setOpenMeal(null); }
+  // Another day: its totals move first and its rows come in when they settle, so building the rows never stops the count. Until then
+  // their place stays empty at the same height: never the other day's meals, and the scroll does not move.
+  const [listed, setListed] = useState(data.date), [rowsHeight, setRowsHeight] = useState(0), reduced = useReduceMotion();
+  useEffect(() => {
+    if (pending || listed === data.date) return;
+    const timer = setTimeout(() => setListed(data.date), reduced ? 0 : TOTALS_COUNT);
+    return () => clearTimeout(timer);
+  }, [data.date, listed, pending, reduced]);
   const nutrition = data.nutrition.status === 'ok' ? data.nutrition.data : null;
   const recorded = nutrition?.dayState === 'recorded' ? nutrition : null;
   const confirmedEmpty = nutrition?.dayState === 'missing' && data.date <= data.today;
@@ -165,20 +181,22 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
   const plan = planned ?? [], groups = dayGroups(eaten, plan), projected = withPlanned(recorded?.summary.calories ?? null, plan);
   const ahead = data.date > data.today && plannable(data.date, data.today);
   return <>
-    <NutritionDaySummary data={data} onProtein={recorded ? () => setProtein(true) : undefined} />
+    <NutritionDaySummary data={data} pending={pending} onProtein={recorded ? () => setProtein(true) : undefined} />
     {addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}
     {addChoices}
-    {!nutrition ? <AppText accessibilityRole="alert">Nutrición no disponible. No pudimos consultar el resumen ni las comidas de esta fecha. Deslizá para reintentar.</AppText>
+    {pending ? null : !nutrition ? <AppText accessibilityRole="alert">Nutrición no disponible. No pudimos consultar el resumen ni las comidas de esta fecha. Deslizá para reintentar.</AppText>
       : recorded || confirmedEmpty || plan.length ? null : ahead ? planned ? <AppText muted>Todavía no previste nada para este día.</AppText> : null
       : <View style={styles.section}><AppText variant="headline">Sin día registrado</AppText><AppText muted>Esta fecha todavía no tiene un registro nutricional. No hay resumen ni objetivos guardados.</AppText></View>}
-    <NutritionDayPanel data={data} onDetail={() => setDetail(true)} onMetric={onMetric} />
-    {recorded || confirmedEmpty || plan.length ? <View style={styles.section}>
+    <NutritionDayPanel data={data} pending={pending} onDetail={() => setDetail(true)} onMetric={onMetric} />
+    {pending ? <View style={styles.section}><NutritionSectionHeading>Comidas</NutritionSectionHeading><Skeleton label="Cargando comidas" testID="nutrition-meals-pending"><SkeletonRows count={3} /></Skeleton></View>
+      : recorded || confirmedEmpty || plan.length ? <View style={styles.section}>
       <View style={styles.heading}><NutritionSectionHeading>Comidas</NutritionSectionHeading>
         {recorded ? <AppText muted numeric variant="caption">{recorded.summary.entryCount} · {recorded.summary.entryCount > 0 && recorded.summary.calories.missingCount === recorded.summary.entryCount ? 'Sin dato' : `${number(recorded.summary.calories.knownTotal)} kcal${recorded.summary.calories.missingCount > 0 ? ' · parcial' : ''}`}</AppText> : confirmedEmpty ? <AppText muted numeric variant="caption">0 · 0 kcal</AppText> : null}
       </View>
       {nutrition && plan.length ? <AppText muted numeric variant="footnote" testID="nutrition-with-planned">{`Con lo previsto: ${number(projected.calories)} kcal${projected.partial ? ' · parcial' : ''}`}</AppText> : null}
       {recorded?.meals.length === 0 || confirmedEmpty ? <AppText muted>Sin comidas registradas</AppText> : null}
-      {groups.map(group => <View key={group.key} style={styles.group}>
+      <ContentSwap direction={direction} id={listed === data.date ? listed : 'next'}>{listed !== data.date ? <View style={{ minHeight: rowsHeight }} testID="nutrition-meals-next" />
+      : <View onLayout={event => setRowsHeight(event.nativeEvent.layout.height)} style={styles.section}>{groups.map(group => <View key={group.key} style={styles.group}>
         {group.label ? <View style={styles.groupHeading}>
           <AppText muted variant="footnote" numeric style={styles.groupLabel}>{group.meals.length ? groupHeading(group.label, group.meals) : group.label}</AppText>
           {onCopy && copyable(group.meals).length ? <PressFeedback variant="control" radius={radius.full} accessibilityRole="button" accessibilityLabel={`Copiar ${group.label} a…`} hitSlop={8}
@@ -186,7 +204,7 @@ export function NutritionDayContent({ data, onAdd, addChoices, addControl, highl
         </View> : null}
         {group.meals.map((meal, index) => <MealRow key={meal.id} meal={meal} target={recorded?.context.calorieTarget ?? null} divider={index > 0} highlighted={meal.id === highlightedMeal} removing={meal.id === removal?.removing} removed={meal.id === removal?.removed} actions={mealActions} onOpen={m => setOpenMeal(m.id)} onShaken={hide} />)}
         {group.planned.map((meal, index) => <PlannedRow key={meal.id} meal={meal} divider={group.meals.length + index > 0} actions={plannedActions} />)}
-      </View>)}
+      </View>)}</View>}</ContentSwap>
     </View> : null}
     {protein && recorded ? <ProteinDaySheet day={recorded} date={data.date} today={data.today} onClose={() => setProtein(false)} /> : null}
     {(meal => meal && recorded ? <MealDetailSheet meal={meal} calories={recorded.summary.calories} protein={recorded.summary.proteinG} entries={recorded.summary.entryCount}

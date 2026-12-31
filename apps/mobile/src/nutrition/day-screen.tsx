@@ -22,7 +22,7 @@ import { useIntegrationRequest } from '@/integrations/use-integration-request';
 import { useDomainDate } from '@/history/use-domain-date';
 import { useMobileApi } from '@/api';
 import { useMobileAuth } from '@/auth';
-import { AppText, BlockError, Button, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme, GlassGroup } from '@/design-system';
+import { AppText, BlockError, Button, ContentSwap, Heading, NoticeOutlet, ScrollScreen, Skeleton, SkeletonRows, SkeletonSection, SkeletonText, UnavailableState, brandTokens, spacing, usePullRefresh, useOwnlevelTheme, GlassGroup } from '@/design-system';
 import { nutritionToday } from './day-format';
 import { NutritionMonthSheet, prefetchCalendarMonth } from './day-calendar';
 import { headerDate } from '@/home/home-day';
@@ -30,6 +30,7 @@ import { NutritionGlassButton } from './day-controls';
 import { NutritionDayMenu } from './day-menu';
 import { nutritionWeek } from './day-home-model';
 import { NutritionWeek } from './day-week';
+import { useDirection } from './use-direction';
 import { NutritionDayContent, type MealActions, type MealRemoval } from './day-content';
 import { prefetchNutritionWeek, useNutritionDayResource } from './day-resource';
 import { compactBarEnabled } from '@/training/compact-bar';
@@ -65,6 +66,9 @@ import type { PlannedActions } from './planned-row';
 import { CopySheet } from './copy-sheet';
 import { copyable, type CopyRequest } from './copy-model';
 
+/** «27 de diciembre de 2025» → «27 dic 2025». VoiceOver keeps the long one. */
+const shortDayTitle = (title: string) => title.replace(/ de (\p{L}{3})\p{L}*/u, ' $1').replace(' de ', ' ');
+
 function NutritionDaySkeleton() {
   return <Skeleton testID="nutrition-day-skeleton" label="Cargando día nutricional">
     <View style={styles.header}>
@@ -97,12 +101,22 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
   const [supplementsOpen, setSupplementsOpen] = useState(false);
   useSupplementNutritionSync(useCallback(() => { void reload(); }, [reload]));
   const [refreshRevision, setRefreshRevision] = useState(0);
+  // The screen stays mounted from one day to another, so its drawing can move; what belonged to the other day is let go here.
+  const [viewed, setViewed] = useState(date), direction = useDirection(date);
+  if (viewed !== date) { setViewed(date); setRefreshRevision(0); setSupplementsOpen(false); }
   const [selector, setSelector] = useState(false);
   const current = state.status === 'ready' ? state.current
     : state.status === 'unavailable' ? state.previous : undefined;
+  // Another day not read yet: the last confirmed one keeps the frame of the screen, covered and announced as loading. Never after a
+  // failure or a denial, and never as that day's reading: every action below still depends on `current`.
+  const [held, setHeld] = useState<MobileNutritionDayResponse | null>(null);
+  const keep = current?.data ?? (state.status === 'loading' ? held : null);
+  if (keep !== held) setHeld(keep);
+  const pending = !current && keep !== null;
   const serverToday = current?.data.today;
   useEffect(() => { if (serverToday) onServerToday(serverToday); }, [serverToday, onServerToday]);
   const selectedLabel = `${headerDate(date)}${date.slice(0, 4) !== today.slice(0, 4) ? ` de ${date.slice(0, 4)}` : ''}`;
+  const dayTitle = selectedLabel.split(' ').slice(1).join(' ');
   // Only what is confirmed on screen now is copied, with its versions.
   const day = state.status === 'ready' && state.current.data.nutrition.status === 'ok' && state.current.data.nutrition.data.dayState === 'recorded' ? state.current.data.nutrition.data.meals : [];
   const runRefresh = useCallback(() => { setRefreshRevision(v => v + 1); return Promise.all([refresh(), refreshPlan()]).then(() => {}); }, [refresh, refreshPlan]);
@@ -117,6 +131,7 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
     if (loaded) return prefetchCalendarMonth(client, date, today);
   }, [client, date, loaded, today]));
   const pull = usePullRefresh(runRefresh);
+  const supplementCard = <NutritionSupplements key={date} surface={supplements} openFromPill={supplementsOpen} onClosePill={() => setSupplementsOpen(false)} onManage={() => router.push('/nutrition/supplements' as never)} />;
   // Like every other tab: the native Liquid Glass bar and its own scroll edge effect, no backing layer of ours (#348).
   return <ScrollScreen scrollEdge minimizesTabBar={compactBarEnabled()} testID="nutrition-day-screen"
     contentContainerStyle={bottomClearance ? { paddingBottom: brandTokens.layout.screenPadding + bottomClearance } : undefined} refreshControl={
@@ -129,10 +144,11 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
       <ReturnToNutritionChart />
       <ReturnToInsights />
       <View style={styles.topBar}>
-        <View style={styles.title}>
+        {/* One line each, whatever the day: the short month keeps the page from moving a line down between «Hoy» and another date. */}
+        <ContentSwap direction={direction} id={date} style={styles.title}>
           <AppText muted variant="footnote">{selectedLabel}</AppText>
-          <Heading>{date === today ? 'Hoy' : selectedLabel.split(' ').slice(1).join(' ')}</Heading>
-        </View>
+          <Heading accessibilityLabel={date === today ? 'Hoy' : dayTitle}>{date === today ? 'Hoy' : shortDayTitle(dayTitle)}</Heading>
+        </ContentSwap>
         {/* Part of the header: they scroll away with the page, never float over the numbers. */}
         <GlassGroup style={styles.controls} testID="nutrition-day-controls">
           <NutritionSupplementsPill surface={supplements} onPress={() => setSupplementsOpen(true)} />
@@ -142,19 +158,20 @@ function NutritionDayView({ revision, date, today, bottomClearance, onSelect, on
       </View>
     </View>
     <NutritionWeek refreshRevision={refreshRevision + revision} date={date} today={today} data={current?.data} onSelect={onSelect} />
-    {!current ? state.status === 'loading' ? <NutritionDaySkeleton />
+    {pending ? <><NutritionDayContent key="day" data={keep} pending addControl={addControl} addChoices={addChoices} onAdd={onAdd} />{supplementCard}</>
+      : !current ? state.status === 'loading' ? <NutritionDaySkeleton />
       : <UnavailableState title="No pudimos cargar este día"
         description={state.status === 'auth_required' || state.status === 'unauthorized' ? 'No pudimos confirmar tu sesión.' : 'Revisá la conexión e intentá nuevamente.'}
         action={<Button label="Reintentar" onPress={runRefresh} />} />
       : <>
         {state.status !== 'ready' ? <BlockError message="No pudimos actualizar. Mostramos la última lectura de esta fecha." onRetry={runRefresh} testID="nutrition-day-stale" /> : null}
         {plan.failed ? <BlockError message={plan.meals ? 'No pudimos actualizar lo previsto. Mostramos la última lectura.' : 'No pudimos leer lo previsto de este día.'} onRetry={() => void refreshPlan()} testID="nutrition-plan-failed" /> : null}
-        <NutritionDayContent data={current.data} planned={plan.meals} plannedActions={plan.fresh ? plannedActions : undefined} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
+        <NutritionDayContent key="day" data={current.data} direction={direction} planned={plan.meals} plannedActions={plan.fresh ? plannedActions : undefined} onAdd={onAdd} addChoices={addChoices} addControl={addControl} highlightedMeal={highlightedMeal} removal={removal} mealActions={state.status === 'ready' ? mealActions : undefined}
           onCopy={onCopy && state.status === 'ready' ? (meals, moment) => onCopy({ sourceDate: date, title: `Copiar ${moment.toLocaleLowerCase('es-AR')}`, meals }) : undefined}
           onMetric={state.status === 'ready' ? onMetric : undefined} onActivity={state.status === 'ready' ? onActivity : undefined} onContext={state.status === 'ready' ? onContext : undefined} />
-        <NutritionSupplements surface={supplements} openFromPill={supplementsOpen} onClosePill={() => setSupplementsOpen(false)} onManage={() => router.push('/nutrition/supplements' as never)} />
+        {supplementCard}
       </>}
-    {!current ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
+    {!current && !pending ? <>{addControl ?? <NutritionGlassButton icon="plus" label="Agregar comida" wide onPress={onAdd} />}{addChoices}</> : null}
     {selector ? <NutritionMonthSheet date={date} today={today} range={{ to: planRange(today).to }} onClose={() => setSelector(false)} onSelect={onSelect} /> : null}
   </ScrollScreen>;
 }
@@ -325,7 +342,7 @@ function NutritionUserDayScreen({ userId }: { userId: string }) {
   ]);
   const showTodayControl = date !== today && !tickets.length;
   return <>
-    <NutritionDayView key={`${userId}:${date}`} revision={revision} date={date} today={today}
+    <NutritionDayView revision={revision} date={date} today={today}
       bottomClearance={showTodayControl ? todayPillHeight + spacing.sm : 0}
       onSelect={setSelected} onServerToday={setToday}
       addControl={date > today ? plannable(date, today) ? <NutritionGlassButton icon="plus" label="Prever comida" wide onPress={editable ? () => openSearch(date) : undefined} /> : <></> : <NutritionAddMenu onSearch={ready.quick ? () => openSearch(date) : undefined} onManual={ready.meals ? () => meals?.controller.open(date) : undefined} onQuick={ready.quick ? () => quick?.controller.open(date) : undefined} onFood={ready.quick ? () => foods?.controller.open(date) : undefined} onPlate={ready.plate ? () => plate?.controller.open(date) : undefined} />}
