@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import type { HistoryRange } from '@/api/history';
 import type { NutritionReport } from '@/api/nutrition-report';
 import type { ProgressDestination, ProgressOverview } from '@/api/progress';
-import { AppIcon, AppText, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useFieldSurface } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, DrawIn, PressFeedback, brandTokens, radius, spacing, useOwnlevelTheme, useFieldSurface } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { exactPeriodDate, exactPeriodRange } from '@/insights/period-model';
 import { formatValue } from './progress-format';
@@ -29,10 +29,10 @@ function WeightLine({ data }: { data: ProgressOverview }) {
   const [width, setWidth] = useState(160);
   const points = data.sparks?.weight?.current ?? [], geometry = panoramaWeightGeometry(points, width, 64);
   return <View onLayout={e => setWidth(Math.max(16, e.nativeEvent.layout.width))} style={styles.plot} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Svg width="100%" height={64}>
+    <View style={styles.drawing}><DrawIn id={`${points[0]?.start}:${points.at(-1)?.end}`} from="left"><Svg width="100%" height={64}>
       {geometry.map((p, i) => p ? <Circle key={`p${i}`} cx={p.x} cy={p.y} r={3} fill={colors.primary} /> : null)}
       {geometry.map((p, i) => p && geometry[i - 1] ? <Line key={`l${i}`} x1={geometry[i - 1]!.x} y1={geometry[i - 1]!.y} x2={p.x} y2={p.y} stroke={colors.primary} strokeWidth={2} /> : null)}
-    </Svg>
+    </Svg></DrawIn></View>
   </View>;
 }
 
@@ -44,9 +44,9 @@ function CalorieStrip({ days }: { days: NonNullable<ReturnType<typeof panoramaCa
   const ordered = [...days].sort((a,b)=>a.date.localeCompare(b.date));
   const step = width / Math.max(1,days.length);
   return <View onLayout={e=>setWidth(Math.max(32,e.nativeEvent.layout.width))} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-    <Svg width="100%" height={64}>
+    <View style={styles.drawing}><DrawIn id={`${ordered[0]?.date}:${ordered.at(-1)?.date}`} from="base" origin={y(0) / 64}><Svg width="100%" height={64}>
       {ordered.map((d,i)=><Rect key={i} x={i*step} y={Math.min(y(d.value),y(0))} width={Math.max(1,step-1)} height={d.value===0?1:Math.max(1,Math.abs(y(d.value)-y(0)))} fill={colors.primary} opacity={d.partial?scheme.partial:1} />)}
-    </Svg>
+    </Svg></DrawIn></View>
   </View>;
 }
 
@@ -80,7 +80,7 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
     <View testID="panorama-training" style={[styles.hero, surface]}>
       <Area title="Entrenamiento" label="Ver actividad y ejercicios" hint={trainingHint} onPress={() => onOpen({ kind: 'training' })}>
         <View style={[styles.heroBody, stacked && styles.stacked]}>
-          <View style={styles.number}><AppText numeric variant="heroNumber" style={{ color: ink.text }}>{t ? t.sessions : '—'}</AppText>
+          <View style={styles.number}><AnimatedNumber value={t ? t.sessions : null} format={String} variant="heroNumber" style={{ color: ink.text }} />
             <AppText variant="footnote" style={[styles.sessionLabel, { color: ink.textMuted, maxWidth: fontScale > 1.3 ? '100%' : brandTokens.layout.minTouch * 2 + spacing.sm }]}>sesiones finalizadas</AppText></View>
           <View style={styles.calendar} testID="panorama-calendar" accessible accessibilityLabel={calendarText}>
             <View style={styles.week}>{['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d, i) => <AppText key={i} variant="caption" style={[styles.weekday, { color: ink.textMuted }]}>{d}</AppText>)}</View>
@@ -98,7 +98,8 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
     <View style={[styles.pair, stacked && styles.stacked]}>
       <View testID="panorama-body" style={styles.half}>
         <Area title="Cuerpo" label="Ver peso y medidas" hint={weightHint} onPress={() => onOpen({ kind: 'body' })}>
-          <AppText numeric variant="title1">{data.body.status !== 'ok' ? '—' : w?.last ? value(w.last.value, 'kg') : w === undefined ? 'Sin lectura' : 'Sin pesajes'}</AppText>
+          {data.body.status === 'ok' && w?.last ? <AnimatedNumber value={w.last.value} format={n => value(n, 'kg')} variant="title1" />
+            : <AppText numeric variant="title1">{data.body.status !== 'ok' ? '—' : w === undefined ? 'Sin lectura' : 'Sin pesajes'}</AppText>}
           {data.body.status !== 'ok' ? <AppText muted variant="footnote">No pudimos leer Cuerpo.</AppText> : w === undefined ? <AppText muted variant="caption">La fecha exacta y cobertura de peso no están disponibles en esta versión.</AppText> : w?.last ? <>
             <WeightLine data={data} />
           </> : <AppText muted variant="caption">Sin pesajes válidos en esta ventana.</AppText>}
@@ -107,7 +108,7 @@ export function PanoramaAtlas({ data, daily, onOpen }: { data: ProgressOverview;
       <View style={[styles.divider, { backgroundColor: colors.border }, stacked && styles.horizontalDivider]} />
       <View testID="panorama-nutrition" style={styles.half}>
         <Area title="Nutrición" label="Ver alimentación y objetivos" hint={nutritionHint} onPress={() => onOpen({ kind: 'nutrition' })}>
-          <View style={[styles.nutritionNumber, fontScale > 1.3 && styles.stacked]}><AppText numeric variant="title1">{!n ? '—' : n.averageKcal === null ? 'Sin promedio' : formatValue(n.averageKcal, null, 'integer')}</AppText>{n ? <View><AppText muted variant="caption">kcal/día</AppText><AppText muted variant="caption">promedio</AppText></View> : null}</View>
+          <View style={[styles.nutritionNumber, fontScale > 1.3 && styles.stacked]}><AnimatedNumber value={n?.averageKcal ?? null} format={kcal => formatValue(kcal, null, 'integer')} empty={n ? 'Sin promedio' : '—'} variant="title1" />{n ? <View><AppText muted variant="caption">kcal/día</AppText><AppText muted variant="caption">promedio</AppText></View> : null}</View>
           {!n ? <AppText muted variant="footnote">No pudimos leer Nutrición.</AppText> : <>
             {days?.length ? <CalorieStrip days={days} /> : <View style={styles.plot}><AppText muted variant="caption">{daily?.reportLoading ? 'Distribución pendiente' : days ? 'Sin días con calorías conocidas.' : 'Distribución diaria no disponible.'}</AppText></View>}
             <AppText numeric variant="footnote" style={styles.protein}>Proteína {n.averageProteinG === null ? 'sin promedio' : `${value(n.averageProteinG, 'g')}/día`}</AppText>
@@ -130,5 +131,5 @@ const styles = StyleSheet.create({
   cells: { flexDirection: 'row', flexWrap: 'wrap' }, cellSlot: { width: `${100 / 7}%`, padding: spacing.xs / 2 }, cell: { aspectRatio: 1, borderRadius: brandTokens.space.xxs },
   calendarPlaceholder: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', alignItems: 'center' }, pair: { flexDirection: 'row', gap: spacing.lg, paddingVertical: spacing.lg },
   half: { flex: 1, minWidth: 0 }, divider: { width: StyleSheet.hairlineWidth }, horizontalDivider: { width: '100%', height: StyleSheet.hairlineWidth },
-  stacked: { flexDirection: 'column', alignItems: 'stretch' }, plot: { minHeight: 64, justifyContent: 'center' },
+  stacked: { flexDirection: 'column', alignItems: 'stretch' }, plot: { minHeight: 64, justifyContent: 'center' }, drawing: { height: 64 },
 });

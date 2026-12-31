@@ -7,7 +7,7 @@ import type { MobileApiClient } from '@/api/client';
 import { fetchProgressViews, influenceDefinitionOf, isInfluenceView, PROGRESS_VIEWS_MAX, type ExploreViewDefinition, type ProgressViewsRead } from '@/api/progress-views';
 import { progressRequestKey, type ProgressQuery } from '@/api/progress';
 import { isDeniedRead } from '@/api/resource';
-import { AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, brandTokens, radius, spacing, useOwnlevelTheme, PreviousReading, Skeleton } from '@/design-system';
+import { DrawIn, AppIcon, AppText, BlockError, Heading, InlineUnavailable, PressFeedback, SkeletonBlock, brandTokens, radius, spacing, useOwnlevelTheme, PreviousReading, Skeleton } from '@/design-system';
 import { haptics } from '@/platform/haptics';
 import { aggregationText } from './explore-model';
 import { valueText } from './explore-screen';
@@ -78,9 +78,11 @@ function BreakdownBars({ groups, top, ordered }: { groups: { key: string; value:
   if (!high) return null;
   const width = Math.max(2, (BAR_W - 2 * (shown.length - 1)) / shown.length);
   return <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.bars}>
+    <DrawIn id={shown.map(g => g.key).join()} from="base" style={styles.barsDrawing}>
     {shown.map(g => <View key={g.key} style={{ width, height: BAR_H, justifyContent: 'flex-end' }}>
       {g.value !== null && g.value > 0 ? <ChartBar compact height={Math.max(2, (g.value / high) * BAR_H)} color={colors.primary} style={{ opacity: g.key === top ? 1 : 0.35 }} /> : null}
     </View>)}
+    </DrawIn>
   </View>;
 }
 
@@ -164,7 +166,7 @@ const styles = StyleSheet.create({
   lead: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
   figure: { flexShrink: 1 },
   breakdown: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
-  bars: { width: BAR_W, height: BAR_H, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  bars: { width: BAR_W, height: BAR_H }, barsDrawing: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   grow: { flex: 1 },
   add: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
 });

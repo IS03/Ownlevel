@@ -100,3 +100,14 @@ it('shows weight scale references and highlights the last recorded dot, while a 
   expect(view.getByTestId('trend-2026-11-05-mark').findAllByProps({ testID: 'trend-last' })).not.toHaveLength(0);
   dimensions.mockRestore();
 });
+
+it('draws again for another range or unit, never for a selection, a refresh or a new value of the same period', () => {
+  const tree = (unit: string, values: number[], selectedKey: string | null = null) => <OwnlevelThemeProvider><FittedChart unit={unit} mode="bars" testID="again" selectedKey={selectedKey} onSelect={jest.fn()}
+    points={values.map((v, i) => point(`2026-11-0${i + 1}`, v))} range={{ start: '2026-11-01', end: '2026-11-03' }} /></OwnlevelThemeProvider>;
+  const view = render(tree('kcal', [2000, 1800, 2100])), drawing = () => view.getByTestId('again-drawing');
+  const first = drawing();
+  view.rerender(tree('kcal', [2000, 1800, 2100], '2026-11-01')); view.rerender(tree('kcal', [2000, 1900, 2100]));
+  expect(drawing()).toBe(first);
+  view.rerender(tree('g', [120, 130, 140]));
+  expect(drawing()).not.toBe(first);
+});

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import type { ProgressSpark, ProgressSparkPoint } from '@/api/progress';
-import { AppText, brandTokens, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { AppText, brandTokens, radius, spacing, useOwnlevelTheme, useMarkEntrance } from '@/design-system';
+import Animated from 'react-native-reanimated';
 import { ChartBar, ChartSelectionRule } from './chart-marks';
 import { ChartScrub } from './chart-scrub';
 import { ChartReadout, type ChartReading } from './chart-reading';
@@ -24,7 +25,7 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
   format?: (value: number) => string; detail?: string; empty?: { current: string; reference: string };
 }) {
   const { colors } = useOwnlevelTheme(), { fontScale } = useWindowDimensions();
-  const [width, setWidth] = useState(280);
+  const [width, setWidth] = useState(280), entrance = useMarkEntrance();
   const { low, high, position } = comparisonGeometry(spark, mode);
   const lanes = [{ key: 'reference', label: 'Referencia', range: reference, points: spark.reference ?? [], color: colors.textMuted },
     { key: 'current', label: 'Período elegido', range: current, points: spark.current, color: colors.primary }];
@@ -76,7 +77,7 @@ export function ComparisonChart({ spark, current, reference, mode, unit, testID,
                 onPress={() => { haptics.selection(); onSelect(key === selection ? null : key); }}
                 style={[styles.target, { left, height: plotHeight }]}>
                 <ChartSelectionRule selected={key === selection} />
-                {p.value === null ? null : mode === 'dots' ? <View style={[styles.dot, { bottom: spacing.xs + y * (plotHeight - spacing.lg), backgroundColor: lane.color }]} />
+                {p.value === null ? null : mode === 'dots' ? <Animated.View entering={entrance.dot(left / plotWidth)} style={[styles.dot, { bottom: spacing.xs + y * (plotHeight - spacing.lg), backgroundColor: lane.color }]} />
                   : <ChartBar height={p.value === 0 ? 1 : Math.max(1, Math.abs(position(p.value) - position(0)) * (plotHeight - spacing.xs))} zero={p.value === 0} negative={p.value < 0} color={lane.color}
                     style={{ position: 'absolute', bottom: Math.min(position(0), position(p.value)) * (plotHeight - spacing.xs), width: spacing.xl }} />}
               </Pressable>;

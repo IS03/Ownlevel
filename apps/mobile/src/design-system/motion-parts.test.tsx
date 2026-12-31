@@ -5,6 +5,8 @@ import { fireEvent, render } from '@testing-library/react-native';
 import { withSpring, withTiming } from 'react-native-reanimated';
 import { ContentSwap, DrawIn, ProgressFill, SlidingSelection } from './motion-parts';
 import { motionTiming } from './motion';
+import { PreviousReading } from './loaded-fade';
+import { OwnlevelThemeProvider } from './theme';
 
 let mockReduced = false;
 jest.mock('./motion', () => ({ ...jest.requireActual<object>('./motion'), useReduceMotion: () => mockReduced }));
@@ -51,6 +53,14 @@ it.each<[string, boolean, boolean]>([['Reduce Motion', true, true], ['a still ch
   const view = render(<DrawIn enabled={enabled} from="base" id="dic" testID="draw"><Probe name="marks" /></DrawIn>);
   expect(style(view.getByTestId('draw')).transform).toEqual([{ scaleY: 1 }]);
   expect(timing).not.toHaveBeenCalled();
+});
+it('a previous reading kept on screen is not drawn again; the one that replaces it is', () => {
+  const reading = (active: boolean, id: string) => <OwnlevelThemeProvider><PreviousReading active={active}><DrawIn from="base" id={id} testID="draw"><Probe name={id} /></DrawIn></PreviousReading></OwnlevelThemeProvider>;
+  const view = render(reading(true, 'nov'));
+  expect(style(view.getByTestId('draw')).transform).toEqual([{ scaleY: 1 }]);
+  expect(timing).not.toHaveBeenCalled();
+  view.rerender(reading(false, 'dic'));
+  expect(timing).toHaveBeenCalledTimes(1);
 });
 it('swapped content comes in only when its id changes', () => {
   const day = (id: string) => <ContentSwap direction={1} id={id} testID="swap"><Probe name={id} /></ContentSwap>;

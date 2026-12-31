@@ -246,8 +246,12 @@ describe('Training Trends', () => {
     expect(parseProgressTraining(t)).toBeDefined();
     mockTraining.mockResolvedValue(ok(t));
     const view = wrap(<TrainingTrendsScreen />, comparing); await flush();
-    fireEvent.press(view.getByRole('radio', { name: 'Más tiempo' }));
     const routines = within(view.getByTestId('training-routines'));
+    const fill = (id: string) => StyleSheet.flatten(routines.getByTestId(`routine-fill-${id}`).props.style).width;
+    expect([fill('push'), fill('pull')]).toEqual(['100%', '50%']);
+    fireEvent.press(view.getByRole('radio', { name: 'Más tiempo' }));
+    // Each bar measures the chosen order against its own maximum: 40 of 70 min.
+    expect(fill('pull')).toBe('100%'); expect(parseFloat(String(fill('push')))).toBeCloseTo(40 / 70 * 100);
     expect(routines.getAllByTestId(/^training-routine-/)[0].props.testID).toBe('training-routine-pull');
     fireEvent.press(view.getByTestId('training-routine-pull'));
     expect(view.getByText('Sin ejercicios comparables dentro de esta rutina.')).toBeTruthy();

@@ -147,7 +147,7 @@ function TopicChartPanel({ series, title, chartID, unit, bounds, color }: {
       candidates={series.data.map(item => item.reading)} onClear={inspected ? () => setSelected(null) : undefined} />
     <FittedChart testID={chartID} label={title} mode="bars" points={series.data.map(item => item.point)} color={color}
       range={series.range} selectedKey={selected} onSelect={key => setSelected(current => current === key ? null : key)}
-      unit={unit} bounds={bounds} showScale={!bounds} animateBars={false} />
+      unit={unit} bounds={bounds} showScale={!bounds} />
   </>;
 }
 

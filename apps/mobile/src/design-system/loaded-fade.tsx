@@ -4,6 +4,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 
 import { layout, motion } from './brand';
 import { useReduceMotion } from './motion';
+import { HeldDrawing } from './motion-parts';
 import { useOwnlevelTheme } from './theme';
 
 /** Opacity of a reading that stands in for the one being asked for (interaction polish, «Esperar»). */
@@ -36,7 +37,7 @@ export function PreviousReading({ active, children, label = 'Cargando el períod
   const { colors } = useOwnlevelTheme();
   return <View accessible={active} accessibilityLabel={active ? label : undefined} accessibilityState={active ? { busy: true } : undefined}
     pointerEvents={active ? 'none' : 'auto'} style={[styles.region, active && !veil && styles.previous, style]} testID={testID}>
-    {children}
+    <HeldDrawing.Provider value={active}>{children}</HeldDrawing.Provider>
     {active && veil ? <View style={[styles.veil, { backgroundColor: colors.background }]} testID="previous-veil" /> : null}
   </View>;
 }
