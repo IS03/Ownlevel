@@ -10,7 +10,7 @@ import { SessionDraftRepository } from './active-session-storage';
 import { activeSessionStorage } from './active-session-native-storage';
 import { SessionPresenceProvider, useSessionPresenceStore } from './session-presence-provider';
 import { SessionReturnDock } from './session-return-dock';
-import { useSessionNavigation } from './use-session-navigation';
+import { hasNativeSessionNavigation, supportsNativeSessionNavigation, useSessionNavigation } from './use-session-navigation';
 import type { SessionPresenceStore } from './session-presence-store';
 import { EXERCISE_ID, SESSION_ID, testDetail } from './active-session-test-fixtures';
 import TabsLayout from '../../app/(tabs)/_layout';
@@ -43,7 +43,12 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('@react-native-async-storage/async-storage', () => jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'));
 const mockSyncLiveActivity = jest.fn((_state: unknown, _force?: boolean) => Promise.resolve());
 jest.mock('./live-activity-sync', () => ({ syncLiveActivity: (state: unknown, force?: boolean) => mockSyncLiveActivity(state, force) }));
-jest.mock('./use-session-navigation', () => ({ ...jest.requireActual<typeof import('./use-session-navigation')>('./use-session-navigation'), supportsNativeSessionNavigation: true }));
+// The version of the iPhone where #1011 came back. The real detection runs on it: forcing the flag here is what hid the regression.
+jest.mock('./use-session-navigation', () => {
+  const { Platform: platform } = jest.requireActual<typeof import('react-native')>('react-native');
+  Object.defineProperty(platform, 'Version', { configurable: true, get: () => '27.3.1' });
+  return jest.requireActual<typeof import('./use-session-navigation')>('./use-session-navigation');
+});
 jest.mock('expo-router/unstable-native-tabs', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   const { Pressable, Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -121,6 +126,20 @@ describe('#814 (2 y 4) · barra compacta', () => {
     fireEvent.press(view.getByRole('button', { name: 'Descanso de PRESS: 02:00. Volver a la rutina en curso' }));
     expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/(tabs)/train/session/[id]', params: { id: SESSION_ID } });
     mockPlacement = 'regular'; view.rerender(view.screen()); expect(view.getByText('· PRESS')).toBeTruthy(); view.end();
+  });
+});
+describe('native session navigation by system version (#1011)', () => {
+  it.each([26, 27, 27.3, '26', '26.0', '26.1.2', '27.0', '27.2', '27.3.1', '28.0', '100.0.1'])('iOS %p uses the detached tab', version => {
+    expect(hasNativeSessionNavigation('ios', version)).toBe(true);
+  });
+  it.each([18, 25.9, '15.1', '18.7', '18.7.2', '25.9.9', '', 'beta', undefined])('iOS %p keeps the dock', version => {
+    expect(hasNativeSessionNavigation('ios', version)).toBe(false);
+  });
+  it('Android keeps the dock whatever its API level', () => {
+    expect([26, 36, '36'].map(version => hasNativeSessionNavigation('android', version))).toEqual([false, false, false]);
+  });
+  it('the app resolves the running three-part version', () => {
+    expect(Platform.Version).toBe('27.3.1'); expect(supportsNativeSessionNavigation).toBe(true);
   });
 });
 describe('global session return dock', () => {
