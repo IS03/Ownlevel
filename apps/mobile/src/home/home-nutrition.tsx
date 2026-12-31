@@ -3,7 +3,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 
 import type { MobileHomeResponse } from '@/api/home';
 import type { HistoryDay } from '@/api/history';
-import { AppIcon, AppText, BlockError, LoadedFade, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant, Skeleton } from '@/design-system';
+import { AnimatedNumber, AppIcon, AppText, BlockError, LoadedFade, PressFeedback, brandTokens, SkeletonBlock, spacing, useOwnlevelTheme, useReduceMotion, useTweenedNumber, type AppTextVariant, Skeleton } from '@/design-system';
 
 import { HomeAddMenu } from './home-add-menu';
 import { formatDecimal, formatInteger } from './format';
@@ -60,10 +60,12 @@ function Legend({ band, carbsG, complete, fatG, proteinG }: { band: BandColors; 
   const { band: rhythm } = useHomeLayout();
   const split = complete && proteinG !== null ? calorieSplit(proteinG, carbsG, fatG) : null;
   const grams = (value: number | null | undefined) => (value === undefined ? null : value === null ? '—' : `${formatDecimal(Math.round(value))} g`);
+  // The grams count to a confirmed total; a missing one is «—» at once.
+  const whole = (value: number | null | undefined) => typeof value === 'number' ? Math.round(value) : null;
   const items = [
-    { key: 'protein', label: 'Proteína', share: split?.protein, value: grams(proteinG) },
-    { key: 'carbs', label: 'Carbos', share: split?.carbs, value: grams(carbsG) },
-    { key: 'fat', label: 'Grasas', share: split?.fat, value: grams(fatG) },
+    { key: 'protein', label: 'Proteína', share: split?.protein, value: grams(proteinG), amount: whole(proteinG) },
+    { key: 'carbs', label: 'Carbos', share: split?.carbs, value: grams(carbsG), amount: whole(carbsG) },
+    { key: 'fat', label: 'Grasas', share: split?.fat, value: grams(fatG), amount: whole(fatG) },
   ];
   return (
     <View style={[styles.legend, { borderTopColor: band.hairline, marginTop: rhythm.barToLegend, paddingTop: rhythm.legendPaddingTop }]} testID="home-calorie-split">
@@ -72,7 +74,8 @@ function Legend({ band, carbsG, complete, fatG, proteinG }: { band: BandColors; 
           accessible={item.value !== null} key={item.key} style={styles.legendItem} testID={`home-split-${item.key}`}>
           <AppText style={{ color: band.textMuted }} variant="footnote">{item.label}</AppText>
           {item.value === null ? <Skeleton><SkeletonBlock height={18} style={{ backgroundColor: band.track }} width={64} /></Skeleton> : (
-            <AppText numeric variant="headline">{item.share !== undefined ? `${item.value} · ${percent(item.share)}` : item.value}</AppText>
+            <AnimatedNumber value={item.amount} variant="headline"
+              format={amount => `${grams(amount)}${item.share !== undefined ? ` · ${percent(item.share)}` : ''}`} />
           )}
         </View>
       ))}
@@ -163,14 +166,14 @@ function CountingSwitch({ alternate, format, value, ...text }: Omit<ComponentPro
  */
 function Balance({ partial, value }: { partial: boolean; value: number | null }) {
   const { band: rhythm } = useHomeLayout();
-  const size = value === null ? null : `${formatInteger(Math.abs(value))} kcal`;
+  const magnitude = (value: number) => `${formatInteger(Math.abs(value))} kcal`, size = value === null ? null : magnitude(value);
   const note = partial ? ' · parcial' : '';
   return (
     <View accessible accessibilityLabel={size === null ? 'Balance estimado: sin datos suficientes'
       : `Balance estimado: ${size}${value! < 0 ? ' menos que' : value! > 0 ? ' más que' : ', igual a'} tu gasto estimado del día${partial ? ', parcial' : ''}`} style={{ marginTop: rhythm.barToBalance }} testID="home-balance">
       <View style={styles.balanceRow}>
         <AppText variant="subheadline">Balance estimado</AppText>
-        <AppText numeric testID="home-balance-value" variant="headline">{size === null ? '—' : `${value! < 0 ? '↘ ' : value! > 0 ? '↗ ' : ''}${size}${note}`}</AppText>
+        <AnimatedNumber places={0} testID="home-balance-value" value={value} format={value => `${value < 0 ? '↘ ' : value > 0 ? '↗ ' : ''}${magnitude(value)}${note}`} variant="headline" />
       </View>
       {size === null ? <AppText muted variant="footnote">Faltan datos para estimarlo.</AppText> : null}
     </View>

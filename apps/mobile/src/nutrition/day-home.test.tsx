@@ -87,7 +87,7 @@ describe('Nutrition Home data truth and rings', () => {
     expect(view.queryByTestId('nutrition-rings-calories-base', { includeHiddenElements: true })).toBeNull();
     expect(view.queryByTestId('nutrition-rings-protein-base', { includeHiddenElements: true })).toBeNull();
   });
-  it('toggles exact remaining values, keeps negative excess and dims macros', () => {
+  it('toggles exact remaining values, keeps negative excess and dims macros', async () => {
     jest.spyOn(Animated, 'timing').mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() });
     const data = nutritionFixture();
     if (data.nutrition.status === 'ok' && data.nutrition.data.dayState === 'recorded') {
@@ -105,7 +105,8 @@ describe('Nutrition Home data truth and rings', () => {
     fireEvent.press(view.getByTestId('nutrition-summary'));
     expect(view.getByText('Llevás')).toBeTruthy();
     view.rerender(wrap(<NutritionDaySummary data={{ ...data, today: '2026-12-14' }} />));
-    expect(view.UNSAFE_queryAllByType(LinearGradient)).toHaveLength(0);
+    // The color leaves with the arc, not in one frame.
+    await waitFor(() => expect(view.UNSAFE_queryAllByType(LinearGradient).length).toBe(0), { timeout: 3000 });
     jest.restoreAllMocks();
   });
   it('uses logical dates across month/year and leap-year boundaries', () => {

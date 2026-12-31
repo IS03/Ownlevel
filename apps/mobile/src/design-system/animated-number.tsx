@@ -7,6 +7,8 @@ import { AppText, type AppTextVariant } from './primitives';
 
 /** Rings and the totals that move with them; a number on its own is shorter (`AnimatedNumber`). */
 const DURATION = motion.duration.slow + 150;
+/** A frame longer than this was a pause, not a frame. */
+const LONGEST_FRAME = 64;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 /** Frames in between keep the target's precision (1.674 never reads as 1.674,37 mid-count). */
 const decimals = (n: number) => Math.min(2, (String(n).split('.')[1] ?? '').length);
@@ -51,9 +53,12 @@ export function useTweenedNumber(target: number | null, duration = DURATION, { f
       setShown({ to: target, value: target });
       return;
     }
-    const began = Date.now() + delay;
+    // Time the thread spent on something else (mounting a day's list) is not part of the count: it goes on from where it was.
+    let last = Date.now(), elapsed = -delay;
     let frame = requestAnimationFrame(function step() {
-      const t = Math.max(0, Math.min(1, (Date.now() - began) / duration));
+      const now = Date.now();
+      elapsed += Math.min(now - last, LONGEST_FRAME); last = now;
+      const t = Math.max(0, Math.min(1, elapsed / duration));
       const value = t >= 1 ? target : t === 0 ? from : frameValue(from, to, t, places ?? decimals(draining ? from : to));
       onScreen.current = value;
       setShown({ to: target, value });
