@@ -1,23 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, PanResponder, Platform, StyleSheet, View } from 'react-native';
-import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Animated, PanResponder, StyleSheet, View } from 'react-native';
+import { GlassView } from 'expo-glass-effect';
 
 import { PressFeedback, radius, useOwnlevelTheme, useReduceMotion } from '@/design-system';
+import { useGlassTint, useLiquidGlass } from '@/design-system/glass';
 import type { HomePageControlProps } from './home-page-control.types';
 
 /** Android/web retain the existing control; iOS resolves the UIKit-specific file. */
 export function HomePageControl({ labels, offset, onScrub, onSelect, page, width }: HomePageControlProps) {
   const { colors, isDark } = useOwnlevelTheme();
   const reduceMotion = useReduceMotion();
-  const supported = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
-  const [reduceTransparency, setReduceTransparency] = useState(true);
-  useEffect(() => {
-    if (!supported) return;
-    let alive = true;
-    void AccessibilityInfo.isReduceTransparencyEnabled().then(value => { if (alive) setReduceTransparency(value); }).catch(() => undefined);
-    const subscription = AccessibilityInfo.addEventListener('reduceTransparencyChanged', value => { if (alive) setReduceTransparency(value); });
-    return () => { alive = false; subscription.remove(); };
-  }, [supported]);
+  const glass = useLiquidGlass({ confirmed: true }), glassTint = useGlassTint();
   const currentPage = useRef(page);
   useEffect(() => { currentPage.current = page; }, [page]);
   const dragStart = useRef(0);
@@ -43,8 +36,8 @@ export function HomePageControl({ labels, offset, onScrub, onSelect, page, width
   }), [beginScrub, moveScrub, endScrub]);
   return <View {...gesture.panHandlers} style={styles.capsule} testID="home-week-pagination-control">
     <View pointerEvents="none" style={styles.backplate} testID="home-week-pagination-backplate">
-      {supported && !reduceTransparency
-        ? <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle="regular" isInteractive={false}
+      {glass
+        ? <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle="regular" isInteractive={false} tintColor={glassTint}
           style={StyleSheet.absoluteFill} testID="home-week-pagination-glass" />
         : <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }]} testID="home-week-pagination-fallback" />}
     </View>

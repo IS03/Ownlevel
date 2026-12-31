@@ -3,7 +3,7 @@ import { Button, HStack, Image, LazyVStack, ProgressView, Rectangle, ScrollView,
 import { BrandHost } from '@/design-system/brand-host';
 import { useNativeFont } from '@/design-system/native-font';
 import { accessibilityAddTraits, accessibilityHidden, accessibilityLabel, background, buttonStyle, glassEffect, scrollClipDisabled, scrollDismissesKeyboard, tint, contentShape, disabled, fixedSize, foregroundStyle, frame, onTapGesture, padding, shapes, submitLabel } from '@expo/ui/swift-ui/modifiers';
-import { isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useGlassTint, useLiquidGlass } from '@/design-system/glass';
 import type { MobileTrainingExercise } from '@/api/exercises';
 import { brandTokens, useOwnlevelTheme } from '@/design-system';
 import { MUSCLE_GROUP_OPTIONS, exerciseSummary } from './exercise-library-model';
@@ -64,7 +64,7 @@ function EmptyRow({ children }: { children: string }) {
 
 export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps) {
   const { colors } = useOwnlevelTheme(), text = useNativeState(props.query);
-  const glass = isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+  const glass = useLiquidGlass(), glassTint = useGlassTint();
   // Tapping anywhere outside the field (or scrolling) drops the keyboard.
   const field = useRef<TextFieldRef>(null), focused = useRef(false);
   const blur = () => { if (focused.current) void field.current?.blur(); };
@@ -78,7 +78,7 @@ export function RoutineExercisePickerBody(props: RoutineExercisePickerBodyProps)
   return <BrandHost style={{ flex: 1 }}>
     {/* eslint-disable-next-line react-hooks/refs -- the tap handler reads refs only when it runs, never during render */}
     <VStack spacing={12} modifiers={[frame({ maxWidth: Infinity, maxHeight: Infinity, alignment: 'top' }), contentShape(shapes.rectangle()), onTapGesture(blur)]}>
-      <HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 12 }), glass ? glassEffect({ glass: { variant: 'regular', interactive: true }, shape: 'capsule' }) : background(colors.surfaceRaised, shapes.roundedRectangle({ cornerRadius: 12 })), padding({ horizontal: 16 })]}>
+      <HStack spacing={8} modifiers={[padding({ horizontal: 16, vertical: 12 }), glass ? glassEffect({ glass: { variant: 'regular', interactive: true, tint: glassTint }, shape: 'capsule' }) : background(colors.surfaceRaised, shapes.roundedRectangle({ cornerRadius: 12 })), padding({ horizontal: 16 })]}>
         <Image systemName="magnifyingglass" color={colors.textMuted} size={20} />
         <TextField ref={field} onFocusChange={onFocusChange} text={text} placeholder="Buscar ejercicio" onTextChange={props.onQuery} modifiers={[accessibilityLabel('Buscar ejercicio'), disabled(props.disabled), submitLabel('search')]} />
       </HStack>

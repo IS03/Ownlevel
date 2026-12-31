@@ -85,10 +85,10 @@ export function Heading({ level = 1, style, onTextLayout, ...props }: HeadingPro
  * a hard edge. Extending it under headers needs transparent headers (follow-up PR).
  */
 export function ScreenGlow() {
-  const { scheme } = useOwnlevelTheme();
+  const { appearance, scheme } = useOwnlevelTheme();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
   if (headerHeight > 0) return null;
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: screenGlow(scheme) }]} testID="screen-glow" />;
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { experimental_backgroundImage: screenGlow(scheme, appearance.depth) }]} testID="screen-glow" />;
 }
 
 type ScreenProps = PropsWithChildren<{

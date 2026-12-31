@@ -48,7 +48,7 @@ export const palettes: Record<PaletteId, { name: string; grounds: Record<ColorSc
       dark: {
         bg: '#0C100B', surface: '#1D231A', elevated: '#2C3426', border: 'rgba(255,255,255,0.08)', text: '#F3F5F0', textMuted: '#B0B7A4',
         error: '#F4A298', errorSoft: 'rgba(244,162,152,0.12)', field: '#2C3426', fieldBorder: 'rgba(255,255,255,0.06)', zero: '#1D231A',
-        glow: '46,57,39', low: '30,38,26', band: '26,32,23', partial: 0.6, outline: 'rgba(176,183,164,0.6)',
+        glow: '43,53,36', low: '30,38,26', band: '26,32,23', partial: 0.6, outline: 'rgba(176,183,164,0.6)',
         fieldLight: { sheen: '53,63,46', base: '44,52,38', deep: '38,45,33' },
       },
       light: {

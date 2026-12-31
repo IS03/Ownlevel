@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Button as NativeButton, HStack, Image, Menu, Text } from '@expo/ui/swift-ui';
 import { BrandHost } from '@/design-system/brand-host';
+import { useGlassTint, useLiquidGlass } from '@/design-system/glass';
 import { useNativeFont } from '@/design-system/native-font';
-import { accessibilityLabel, disabled as nativeDisabled, foregroundStyle, frame, glassEffect, padding } from '@expo/ui/swift-ui/modifiers';
+import { accessibilityLabel, background, disabled as nativeDisabled, foregroundStyle, frame, glassEffect, padding, shapes } from '@expo/ui/swift-ui/modifiers';
 import { AppText, GlassSurface, PressFeedback, radius, useOwnlevelTheme } from '@/design-system';
 import { MealClockModal } from './meal-clock-modal';
 import { mealMoments, mealTimingPresentation, type MealTimingProps } from './meal-timing-model';
 export function MealTiming({ date, value, reference, disabled, onClear, onChange }: MealTimingProps) {
-  const font = useNativeFont();
+  const font = useNativeFont(), liquid = useLiquidGlass(), glassTint = useGlassTint();
   const { colors } = useOwnlevelTheme();
   const [clockOpen, setClockOpen] = useState(false);
   const [clock, setClock] = useState('12:00');
@@ -24,7 +25,7 @@ export function MealTiming({ date, value, reference, disabled, onClear, onChange
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
         {/* A fixed 44 pt row: the SwiftUI host measured taller than its capsule and sat above the time beside it. */}
         <BrandHost matchContents={{ horizontal: true }} style={{ height: 44 }}>
-          <Menu label={<HStack spacing={6} modifiers={[padding({ horizontal: 14 }), frame({ height: 44 }), glassEffect({ glass: { variant: 'regular' }, shape: 'capsule' })]}>
+          <Menu label={<HStack spacing={6} modifiers={[padding({ horizontal: 14 }), frame({ height: 44 }), liquid ? glassEffect({ glass: { variant: 'regular', tint: glassTint }, shape: 'capsule' }) : background(colors.surfaceRaised, shapes.capsule())]}>
             <Text modifiers={[font({ textStyle: 'subheadline', weight: 'semibold' }), foregroundStyle(colors.text)]}>{presentation.moment}</Text>
             <Image systemName="chevron.up.chevron.down" size={11} color={colors.textMuted} />
           </HStack>} modifiers={[accessibilityLabel('Elegir momento'), nativeDisabled(disabled)]}>

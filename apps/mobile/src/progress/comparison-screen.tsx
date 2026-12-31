@@ -54,7 +54,7 @@ function Pair({ label, comparison, current, previous, unit, type = 'decimal', de
 }
 
 export function PeriodComparisonContent({ data, view, onView, onOpen }: { data: ProgressOverview; view: ViewState; onView: (next: ViewState) => void; onOpen: (destination: ProgressDestination) => void }) {
-  const { state, today, compare } = useProgressRange(), { colors, scheme } = useOwnlevelTheme(), reduced = useReduceMotion();
+  const { state, today, compare } = useProgressRange(), { appearance, colors, scheme } = useOwnlevelTheme(), reduced = useReduceMotion();
   const current = progressRange(state, today);
   const { topic, more, points } = view;
   const point = (chart: string) => ({ selection: points[chart] ?? null, onSelect: (key: string | null) => onView({ ...view, points: { ...points, [chart]: key } }) });
@@ -84,7 +84,7 @@ export function PeriodComparisonContent({ data, view, onView, onOpen }: { data: 
     {show('training') ? <View style={styles.area} testID="comparison-training">
       {areaHeader('Entrenamiento', { kind: 'training' })}
       {t ? <>
-        <View style={[styles.band, { backgroundColor: colors.surfaceRaised, experimental_backgroundImage: bandGlow(scheme) }]}>
+        <View style={[styles.band, { backgroundColor: colors.surfaceRaised, experimental_backgroundImage: bandGlow(scheme, appearance.depth) }]}>
           <Pair onBand label="Sesiones registradas" current={t.sessions} comparison={t.comparisons.sessions} unit="sesiones" type="integer" />
           <Pair onBand label="Tiempo, con descansos" current={t.minutes} comparison={t.comparisons.minutes} unit={null} type="duration" />
         </View>

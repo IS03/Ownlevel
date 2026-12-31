@@ -10,8 +10,9 @@ function liquidGlassSupported(): boolean {
   return Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
 }
 
-export function useReduceTransparency(): boolean {
-  const [reduced, setReduced] = useState(false);
+/** iOS's Reduce Transparency; null until it is read, and when it could not be. */
+function useSystemReduction(): boolean | null {
+  const [reduced, setReduced] = useState<boolean | null>(null);
   useEffect(() => {
     let alive = true;
     AccessibilityInfo.isReduceTransparencyEnabled?.().then(value => { if (alive) setReduced(value); }).catch(() => undefined);
@@ -19,6 +20,34 @@ export function useReduceTransparency(): boolean {
     return () => { alive = false; subscription?.remove(); };
   }, []);
   return reduced;
+}
+
+/** Solid instead of see-through: iOS's Reduce Transparency, or the person's own choice for this app (Ajustes → Apariencia). */
+export function useReduceTransparency(): boolean {
+  const { glass } = useOwnlevelTheme().appearance, system = useSystemReduction();
+  return system === true || glass === 'solida';
+}
+
+/**
+ * Whether a control drawn natively (SwiftUI, `GlassView`) may use Liquid Glass now. `confirmed` waits for iOS to say that
+ * transparency is allowed, and stays solid if it cannot be read (the controls of Inicio).
+ */
+export function useLiquidGlass({ confirmed = false }: { confirmed?: boolean } = {}): boolean {
+  const { glass } = useOwnlevelTheme().appearance, system = useSystemReduction();
+  return liquidGlassSupported() && glass !== 'solida' && (confirmed ? system === false : system !== true);
+}
+
+/** The tint a glass carries. With reduced transparency it is the surface, with the control's own tint on it, and little shows through. */
+export function useGlassTint(tint?: string): string | undefined {
+  const { appearance, colors, isDark } = useOwnlevelTheme();
+  // On light, the raised surface is the greyer one: the white surface is what a denser glass looks like.
+  return appearance.glass === 'reducida' ? denseTint(isDark ? colors.surfaceRaised : colors.surface, tint) : tint;
+}
+const DENSE = 0.82;
+export function denseTint(surface: string, tint?: string): string {
+  const base = [1, 3, 5].map(i => parseInt(surface.slice(i, i + 2), 16));
+  const [r, g, b, a = 1] = !tint ? [0, 0, 0, 0] : tint.startsWith('#') ? [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16)) : tint.replace(/rgba?\(|\)/g, '').split(',').map(Number);
+  return `rgba(${[r, g, b].map((c, i) => Math.round(c! * a + base[i]! * (1 - a))).join(',')},${a === 1 ? 1 : DENSE})`;
 }
 
 /**
@@ -36,11 +65,11 @@ export function GlassSurface({ children, style, testID, tint, visible = true, in
   outlined?: boolean;
 }>) {
   const { colors, isDark, scheme } = useOwnlevelTheme();
-  const reduceTransparency = useReduceTransparency();
-  if (liquidGlassSupported() && !reduceTransparency) {
+  const glass = useLiquidGlass(), glassTint = useGlassTint(tint);
+  if (glass) {
     return (
       <GlassView colorScheme={isDark ? 'dark' : 'light'} glassEffectStyle={{ animate: true, animationDuration: 0.2, style: visible ? 'regular' : 'none' }}
-        style={style} testID={testID} tintColor={tint} isInteractive={interactive}>
+        style={style} testID={testID} tintColor={glassTint} isInteractive={interactive}>
         {children}
       </GlassView>
     );
@@ -61,7 +90,6 @@ export function GlassSurface({ children, style, testID, tint, visible = true, in
  * created when a spacing is given. Elsewhere, and with Reduce Transparency, a plain view with the same layout. Controls only.
  */
 export function GlassGroup({ children, style, testID }: PropsWithChildren<{ style?: StyleProp<ViewStyle>; testID?: string }>) {
-  const reduceTransparency = useReduceTransparency();
-  if (liquidGlassSupported() && !reduceTransparency) return <GlassContainer spacing={spacing.xs} style={style} testID={testID}>{children}</GlassContainer>;
+  if (useLiquidGlass()) return <GlassContainer spacing={spacing.xs} style={style} testID={testID}>{children}</GlassContainer>;
   return <View style={style} testID={testID}>{children}</View>;
 }
