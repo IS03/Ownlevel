@@ -144,6 +144,8 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
   previewKind: SparkKind; onPreviewKind: (kind: SparkKind) => void; points: SparkPoints; onPoint: (kind: SparkKind, key: string | null) => void}) {
     const { client } = useMobileApi(), router = useRouter(), { today, state: rangeState, setState } = useProgressRange();
     const [comparing, setComparing] = useState(false);
+    // The portada stays mounted behind other tabs and details: its sheet never does.
+    useFocusEffect(useCallback(() => () => setComparing(false), []));
     const reduced = useReduceMotion();
     const { query, summary, history, report } = usePanoramaReads(client, today);
     const views = useMyViewsRead(client, query);
@@ -214,22 +216,27 @@ function OverviewContent({selected, onSelect, contextOpen, onContextToggle, poin
       </ProgressScroll>
  {comparing ? <CompareSheet proposal={{start: from, end: today}} onClose={() => setComparing(false)} onApplied={() => router.push('/(tabs)/progress/compare')} /> : null}</>;
 }
-/** Unmount this reading while the tab/route is hidden; confirmed cache restores it synchronously on return. */
+/**
+ * #1050 · Mounted on its first visit and kept from then on, like the other tabs. Unmounting it on blur left the bare page colour, without
+ * the glow or the title, until the whole portada was built again: the screen darkened and lit up on every entry. Before that first visit,
+ * or if the account or the day changed while hidden, only its frame is there, so a hidden portada never starts a read.
+ */
 export function ProgressOverviewScreen() {
     const {client} = useMobileApi(), {today} = useProgressRange();
-    const [visible, setVisible] = useState(false);
+    const [opened, setOpened] = useState<{client: typeof client; window: string} | null>(null);
     // Only local state survives the trip (open finding, context, inspected spark points). Readings stay in the
     // existing account-scoped cache. A new account or a new window (another day) retires all of it.
     const [selection, setSelection] = useState<{client: typeof client; window: string; id: string | null; contextOpen: boolean; previewKind: SparkKind; points: SparkPoints}>({client, window: today, id: null, contextOpen: false, previewKind: 'training', points: {}});
     const current = selection.client === client && selection.window === today;
     if (!current) setSelection({client, window: today, id: null, contextOpen: false, previewKind: 'training', points: {}});
-    useFocusEffect(useCallback(() => {setVisible(true); return () => setVisible(false);}, []));
-    return visible ? <OverviewContent selected={current ? selection.id : null}
+    useFocusEffect(useCallback(() => setOpened({client, window: today}), [client, today]));
+    return opened?.client === client && opened.window === today ? <OverviewContent selected={current ? selection.id : null}
       previewKind={current ? selection.previewKind : 'training'} onPreviewKind={previewKind => setSelection(s => ({ ...s, previewKind }))}
       contextOpen={current && selection.contextOpen} points={current ? selection.points : {}}
       onSelect={id => setSelection(s => ({...s, id}))}
       onContextToggle={() => setSelection(s => ({...s, contextOpen: !s.contextOpen}))}
-      onPoint={(kind, key) => setSelection(s => ({...s, points: {...s.points, [kind]: key}}))}/> : null;
+      onPoint={(kind, key) => setSelection(s => ({...s, points: {...s.points, [kind]: key}}))}/>
+      : <ProgressScroll root periodControls={false} title="Progreso" testID="progress-overview">{null}</ProgressScroll>;
 }
 const styles = StyleSheet.create({
   pointsControl: { borderRadius: radius.button, overflow: 'hidden', marginVertical: spacing.sm },
