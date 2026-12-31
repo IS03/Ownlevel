@@ -39,6 +39,23 @@ No depender de memoria de un chat ni de recordar un prompt largo. Los agentes de
 
 **Build Diario vigente (30/12/2026):** `main` `f7cde67e` compilado, firmado e instalado en el iPhone, encima de la anterior y con los frentes 01 a 05 ter. Firma hasta el 05/01/2027 23:52 Córdoba. Flag de Biblioteca apagado: reemplaza en el teléfono a la build B del gate de catálogo, sin medición A/B. **La QA física sigue pendiente completa:** [registro y recorrido por pantalla](docs/product/qa-2026-12-30-build-diario.md).
 
+### Reanudación autorizada por el PO — 30/12/2026
+
+Recopilación de observaciones terminada. GitHub main verificado `cace09f95e305fb2ed8503ddd5794e01be319729`; único PR abierto #1048, documental. Se prioriza una sola intervención de código a la vez. La agenda anterior queda como historial de los frentes 01–05 ter; este orden operativo prevalece:
+
+| Orden nuevo | Frente | Issue | Gate |
+| --- | --- | --- | --- |
+| A1 | Regresión de mancuerna nativa | #1011 | **Activo: diagnóstico focalizado y corrección si se confirma la causa.** Validar selección nativo/fallback y composición de la fila; PR sin fusionar, QA física de Diario pendiente hasta build autorizada. |
+| A2 | Parpadeo de Progreso | #1050 | Diagnóstico y corrección focalizados; eliminar flash global antes de animar gráficos. No iniciado. |
+| A3 | Inicio de rutina continuo | #1049 | Coordinar carga y navegación sin intermedio vacío. No iniciado. |
+| B | Biblioteca 2.0 | #1018 | Gate Release A/B y preflight de identidad/historial; bloqueado para implementación hasta GO. Si sigue bloqueado, continuar C sin activar catálogo. |
+| C | Apariencia personalizable (05 quater) | #1046 | Investigación y matriz de tokens/contraste; paleta, acento, tipografía y difuminado. No iniciado. |
+| D | Movimiento integral y gráficos | #1047 | Sistema de movimiento y piloto de gráficos; después de estabilizar navegación y tokens. No iniciado. |
+
+QA transversal #1020 y deuda #1019 siguen abiertas; QA no equivale a integración. No se autorizan mezclas de frentes, migraciones, publicación, nuevas dependencias nativas, merge, build, firma ni instalación por esta reanudación. La secuencia B/C puede ajustarse si el gate físico está bloqueado.
+
+**Pista técnica A1 (lectura de main):** `apps/mobile/src/training/use-session-navigation.ts` calcula `supportsNativeSessionNavigation = Platform.OS === 'ios' && Number(Platform.Version) >= 26`. Si la versión llega como cadena con varios puntos, p.ej. `27.3.1`, `Number` devuelve NaN. `app/(tabs)/_layout.tsx` selecciona entonces `SessionReturnDock`, que está posicionado arriba de la barra. Es una hipótesis reproducible en lógica JS, no confirmada en el dispositivo. Comprobar valor real, patches y rutas de render en Diario antes de cambiar arquitectura; añadir regresión para versiones con patch y conservar descanso, cápsula de guardado y flag de compactación.
+
 ### Agenda ejecutiva (orden propuesto)
 
 | Orden | Frente | Issues | Resultado / gate |
@@ -133,7 +150,7 @@ Siguiente paso: QA física en el iPhone con la build `f7cde67e`.
 
 ### Decisiones de Dirección para los próximos frentes (30/12/2026)
 
-El Frente 05 ter está integrado; los frentes 05 quater y 06 no están iniciados ni autorizados a programarse. La regresión física #1011 tiene prioridad alta frente al pulido visual; #1050 (parpadeo en Progreso), #1049 y #1047 quedan agendados. No implementar hasta cerrar la recopilación del PO. El alcance completo y la aceptación viven en cada issue.
+El Frente 05 ter está integrado. Recopilación cerrada por el PO: el orden de reanudación A1–D prevalece. Solo A1 (#1011) activo; los demás no iniciados, con gate y alcance en cada issue.
 
 - **Frente 05 ter, [#1041](https://github.com/IS03/Ownlevel/issues/1041).** Tabla de series más compacta, con la serie actual, las hechas y las pendientes distinguibles sin depender del color. Calculadora de discos con total, barra y composición por lado, sin inventar discos ni redondear en silencio. Fila elevada ligera al reordenar y acción «Quitar» compacta al deslizar, sin borrados ni reordenamientos accidentales. Diagnosticar primero los controles que se ven vacíos en modo claro.
 - **Frente 05 quater, [#1046](https://github.com/IS03/Ownlevel/issues/1046).** Temas elegibles dentro de la app, no una única identidad impuesta. Azul nocturno sigue predeterminado. Ampliación PO: personalizar también acentos y gráficos, ofrecer 2–3 tipografías y permitir ajustar o quitar el difuminado ambiental; evaluar control de Liquid Glass por separado, respetando Reducir transparencia. Reutilizar las propuestas cromáticas y tokens compartidos; preservar marca, estado de navegación, borradores y datos. Pendiente de completar la recopilación de observaciones y priorizar; no implementar todavía.
