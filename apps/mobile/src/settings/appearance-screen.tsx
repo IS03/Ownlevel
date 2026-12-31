@@ -1,10 +1,11 @@
-import { useState, type PropsWithChildren, type ReactNode } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { startTransition, useOptimistic, useState, type PropsWithChildren, type ReactNode } from 'react';
+import { Alert, Platform, ScrollView, StyleSheet, View, useColorScheme, useWindowDimensions } from 'react-native';
 import {
   AppIcon, AppText, Button, PressFeedback, ThemeScope, accentOf, accents, appIconSize, brandTokens, defaultAppearance, depths, fonts, glassLevels, paletteAccents, palettes,
   radius, spacing, useOwnlevelTheme, type AccentId, type Appearance, type DepthId, type FontId, type GlassId, type PaletteId, type ThemeMode,
 } from '@/design-system';
 import { useSystemReduction } from '@/design-system/glass';
+import { resolveThemeMode } from '@/design-system/theme';
 import { haptics } from '@/platform/haptics';
 import { AppearancePreview, PaletteMiniature } from './appearance-preview';
 import { EditorialScreen, ScreenTitle } from './editorial';
@@ -54,16 +55,34 @@ function Swatch({ selected }: { selected: boolean }) {
 /**
  * Ajustes → Apariencia (#1046, C5). Every choice applies at once in the whole app and is saved on this device; nothing is reloaded or
  * remounted, so a running workout, its rest and what was being written stay as they were.
+ *
+ * This screen answers the tap in the same frame; the tabs mounted behind it follow in a transition, so repainting all of them never
+ * holds the finger.
  */
 export function AppearanceSettingsScreen() {
-  const { appearance, colors, mode, setMode, setAppearance, persistenceFailed } = useOwnlevelTheme();
+  const { appearance, mode, setAppearance, setMode } = useOwnlevelTheme(), system = useColorScheme();
+  const [shown, show] = useOptimistic({ appearance, mode }, (current, next: { appearance?: Partial<Appearance>; mode?: ThemeMode }) =>
+    ({ appearance: { ...current.appearance, ...next.appearance }, mode: next.mode ?? current.mode }));
+  const choose = (next: { appearance?: Partial<Appearance>; mode?: ThemeMode }) => startTransition(() => {
+    show(next);
+    if (next.appearance) setAppearance(next.appearance);
+    if (next.mode) setMode(next.mode);
+  });
+  return <ThemeScope appearance={shown.appearance} mode={resolveThemeMode(shown.mode, system)}>
+    <Choices mode={shown.mode} setMode={next => choose({ mode: next })} setAppearance={next => choose({ appearance: next })}
+      reset={() => choose({ appearance: defaultAppearance, mode: 'system' })} />
+  </ThemeScope>;
+}
+
+function Choices({ mode, setMode, setAppearance, reset: restore }: { mode: ThemeMode; setMode: (mode: ThemeMode) => void; setAppearance: (patch: Partial<Appearance>) => void; reset: () => void }) {
+  const { appearance, colors, persistenceFailed } = useOwnlevelTheme();
   const { fontScale } = useWindowDimensions(), large = fontScale > 1.3, tile = large ? 168 : 112;
   const systemSolid = useSystemReduction() === true;
   const accent = accentOf(appearance);
   const chooseAccent = (id: AccentId) => setAppearance({ accents: { ...appearance.accents, [appearance.palette]: id } });
   const reset = () => Alert.alert('¿Restaurar la apariencia?', 'Vuelven Azul nocturno con Champagne, el modo del sistema, la tipografía Sistema, el fondo Normal y el vidrio del sistema. Tus datos no cambian.', [
     { text: 'Cancelar', style: 'cancel' },
-    { text: 'Restaurar', onPress: () => { setAppearance(defaultAppearance); setMode('system'); } },
+    { text: 'Restaurar', onPress: restore },
   ]);
   return <EditorialScreen>
     <ScreenTitle>Apariencia</ScreenTitle>
@@ -92,7 +111,7 @@ export function AppearanceSettingsScreen() {
         </Option>)}
       </View>
     </Section>
-    <Section title="Profundidad del fondo"><SettingsSegmented accessibilityLabel="Profundidad del fondo" options={depthOptions} value={appearance.depth} onChange={depth => setAppearance({ depth })} /></Section>
+    <Section title="Profundidad del fondo" note="El entrenamiento en curso conserva un fondo liso."><SettingsSegmented accessibilityLabel="Profundidad del fondo" options={depthOptions} value={appearance.depth} onChange={depth => setAppearance({ depth })} /></Section>
     {/* Only iOS draws glass and blur; elsewhere the controls are already solid. */}
     {Platform.OS === 'ios' ? <Section title="Transparencia de los controles"
       note={systemSolid ? 'Tenés activada «Reducir transparencia» en iOS: los controles se ven sólidos con cualquier opción.' : 'La barra de pestañas la dibuja iOS y sigue su ajuste «Reducir transparencia».'}>
