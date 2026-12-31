@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import type { MobileHomeResponse } from '@/api/home';
 import type { TrainingHistorySession } from '@/api/training-history';
 import { OwnlevelThemeProvider } from '@/design-system';
+import { sessionStartCover } from './session-start-cover';
 import { TrainingScreen } from './training-screen';
 
 const mockHome = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -17,7 +18,7 @@ const mockRoutines = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockStart = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockTrainingDay = jest.fn<(client: unknown, date: string) => Promise<unknown>>();
 const mockPush = jest.fn(); const mockReplace = jest.fn(); const mockHaptic = jest.fn();
-const mockClient = {};
+const mockClient = { request: async () => ({ status: 'unavailable', reason: 'network', meta: {} }) };
 const mockFocus: (() => (() => void) | void)[] = [];
 // The integration hook's own focus effect runs as a plain effect: `mockFocus` stays the hub's focus effects only.
 let mockIntegrationHook = false;
@@ -121,6 +122,7 @@ function renderScreen(at = now) {
 let appStateListeners: ((state: string) => void)[] = [];
 describe('Training native hub', () => {
   beforeEach(() => {
+    sessionStartCover.reset();
     // The shared /home reading is retained per client (#303 C2): every test starts from an empty cache.
     clearConfirmedReads(mockClient as never);
     mockFocus.length = 0;
@@ -458,7 +460,7 @@ describe('Training native hub', () => {
     mockTraining.mockImplementation(async (_client, month) => ok({ activeSession: { status: 'ok', data: active }, calendar: { status: 'ok', data: { month, days: [] } } }));
     const view = renderScreen(); await play(view);
     await waitFor(() => expect(lastAlert()?.title).toBe('Ya tenés una sesión en curso')); expect(mockStart).not.toHaveBeenCalled();
-    pressAlert('Continuar'); expect(mockReplace).toHaveBeenCalledWith(`/(tabs)/train/session/${sessionId}`);
+    pressAlert('Continuar'); await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(`/(tabs)/train/session/${sessionId}`));
   });
   it('handles ACTIVE_SESSION_EXISTS from play with the continue choice, no retry', async () => {
     mockStart.mockResolvedValue({ status: 'conflict', code: 'ACTIVE_SESSION_EXISTS', data: { status: 'active', code: 'ACTIVE_SESSION_EXISTS', session: active }, message: 'active', meta });

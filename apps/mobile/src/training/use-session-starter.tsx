@@ -1,38 +1,23 @@
-import { useBlocksExternalEntry } from '@/integrations/open-surfaces';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Modal, StyleSheet, View } from 'react-native';
+import { Alert } from 'react-native';
 
-import { AppText, GlassSurface, radius, spacing, useOwnlevelTheme } from '@/design-system';
+import { useMobileApi } from '@/api';
 
+import { sessionStartCover } from './session-start-cover';
 import { useWorkoutStart } from './use-workout-start';
 
 export type SessionStartRequest = { free?: boolean; routineId?: string };
 
 const AMBIGUOUS = 'No pudimos iniciar el entrenamiento. Revisá la conexión e intentá nuevamente.';
 
-/** Small "Iniciando…" HUD on glass; it also blocks touches so a second tap can't start twice. */
-function StartingHud() {
-  useBlocksExternalEntry();
-  const { colors } = useOwnlevelTheme();
-  return (
-    <Modal animationType="fade" statusBarTranslucent transparent visible>
-      <View accessibilityLabel="Iniciando entrenamiento" accessibilityRole="progressbar" style={styles.backdrop} testID="session-starting">
-        <GlassSurface style={styles.hud}>
-          <ActivityIndicator color={colors.primary} />
-          <AppText variant="subheadline">Iniciando…</AppText>
-        </GlassSurface>
-      </View>
-    </Modal>
-  );
-}
-
 /**
  * Starts the chosen session with no chooser UI: the same shared flow as before (active
  * session check, idempotency key, explicit retry with the same key, conflicts), with native
  * alerts for the cases that need a decision.
  */
-function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onSession: (id: string) => void; request: SessionStartRequest }) {
-  const flow = useWorkoutStart({ initialFree: request.free, initialRoutineId: request.routineId, onClose: onDone, onStarted: onSession });
+function HeadlessStart({ attempt, onDone, onSession, request }: { attempt: number; onDone: () => void; onSession: (id: string) => void; request: SessionStartRequest }) {
+  const isCurrent = () => sessionStartCover.isStarting(attempt);
+  const flow = useWorkoutStart({ initialFree: request.free, initialRoutineId: request.routineId, isCurrent, onClose: onDone, onStarted: onSession });
   const submitted = useRef(false);
   const alerted = useRef<string | null>(null);
   const activeState = flow.active.state;
@@ -42,6 +27,7 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
   const routineGone = !!request.routineId && flow.routineConfirmed && flow.selected === null;
 
   useEffect(() => {
+    if (!isCurrent()) return;
     const once = (key: string, show: () => void) => { if (alerted.current !== key) { alerted.current = key; show(); } };
     if (flow.activeSession) {
       const active = flow.activeSession;
@@ -54,7 +40,7 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
     if (activeUnknown && !submitted.current) {
       once('verify', () => Alert.alert('No pudimos verificar tu sesión', 'No sabemos si tenés una sesión en curso. Revisá la conexión e intentá nuevamente.', [
         { onPress: onDone, style: 'cancel', text: 'Cancelar' },
-        { onPress: () => { alerted.current = null; void flow.active.refresh(); }, text: 'Reintentar' },
+        { onPress: () => { if (!isCurrent()) return; alerted.current = null; void flow.active.refresh(); }, text: 'Reintentar' },
       ]));
       return;
     }
@@ -76,20 +62,34 @@ function HeadlessStart({ onDone, onSession, request }: { onDone: () => void; onS
       void flow.submit();
     }
   });
-  return <StartingHud />;
+  return null;
 }
 
-/** One start at a time; `start` is safe to call from a confirmation or after a sheet closes. */
+/**
+ * One start at a time in the whole app; `start` is safe to call from a confirmation or after a sheet closes. "Iniciando…" stays from here
+ * until the session is complete on screen (#1049): `onSession` navigates once that cover is opaque.
+ */
 export function useSessionStarter({ onSession }: { onSession: (id: string) => void }): { element: ReactNode; start: (request: SessionStartRequest) => void } {
-  const [request, setRequest] = useState<(SessionStartRequest & { id: number }) | null>(null);
-  const counter = useRef(0);
+  const { client } = useMobileApi();
+  const [request, setRequest] = useState<(SessionStartRequest & { attempt: number }) | null>(null);
+  const starting = useRef<number | null>(null);
+  // Its screen left before the start had an answer: nobody else would take "Iniciando…" away.
+  useEffect(() => () => { if (starting.current !== null) sessionStartCover.cancel(starting.current); }, []);
+  // An answer or an alert button may arrive when its attempt is long gone, with another start on its way: then it does nothing.
+  const end = (attempt: number, finish: () => void) => {
+    if (!sessionStartCover.isStarting(attempt)) return;
+    starting.current = null;
+    setRequest(null);
+    finish();
+  };
   const element = request ? (
-    <HeadlessStart key={request.id} onDone={() => setRequest(null)} onSession={id => { setRequest(null); onSession(id); }} request={request} />
+    <HeadlessStart attempt={request.attempt} key={request.attempt} onDone={() => end(request.attempt, () => sessionStartCover.cancel(request.attempt))}
+      onSession={id => end(request.attempt, () => sessionStartCover.open(request.attempt, client, id, () => onSession(id)))} request={request} />
   ) : null;
-  return { element, start: next => setRequest(current => current ?? { ...next, id: ++counter.current }) };
+  return { element, start: next => {
+    const attempt = sessionStartCover.begin();
+    if (attempt === null) return;
+    starting.current = attempt;
+    setRequest({ ...next, attempt });
+  } };
 }
-
-const styles = StyleSheet.create({
-  backdrop: { alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.08)', flex: 1, justifyContent: 'center' },
-  hud: { alignItems: 'center', borderRadius: radius.card, gap: spacing.sm, justifyContent: 'center', minWidth: 140, paddingHorizontal: spacing.xl, paddingVertical: spacing.lg },
-});

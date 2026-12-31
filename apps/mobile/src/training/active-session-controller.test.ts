@@ -31,6 +31,33 @@ function setup(now: () => number = () => 10000) {
 }
 describe('native active-session controller', () => {
   beforeEach(() => { jest.useFakeTimers(); }); afterEach(() => { jest.useRealTimers(); });
+  // #1049: publishing the detail before its local records showed "0/0 series" and then the exercises one at a time.
+  it('publishes a session just opened only when every exercise and the clocks are ready', async () => {
+    const { controller, storage } = setup();
+    const read = storage.getItem;
+    storage.getItem = async key => { await new Promise(resolve => setTimeout(resolve, 100)); return read(key); };
+    const seen: { exercises: number; missing: number; refreshing: boolean }[] = [];
+    controller.subscribe(() => { void Promise.resolve().then(() => {
+      const { detail, refreshing } = controller.getSnapshot();
+      if (detail) seen.push({ exercises: controller.getProgress().exercises, missing: detail.exercises.filter(row => !controller.getExercise(row.id)?.storageReady).length, refreshing });
+    }); });
+    const flight = controller.refresh();
+    await jest.advanceTimersByTimeAsync(2_000); await flight; await settle();
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.filter(row => row.missing || !row.exercises || row.refreshing)).toEqual([]);
+    controller.dispose();
+  });
+  it('an unreadable clock keeps the session usable and is read again next time', async () => {
+    const { controller, repository } = setup();
+    const timer = jest.spyOn(repository, 'readTimer').mockRejectedValueOnce(new Error('unreadable'));
+    await controller.refresh();
+    expect(controller.getSnapshot()).toMatchObject({ status: 'ready', refreshing: false, storageError: true });
+    expect(controller.canEdit(EXERCISE_ID)).toBe(true);
+    await controller.refresh();
+    expect(timer).toHaveBeenCalledTimes(2);
+    expect(controller.getSnapshot().storageError).toBe(false);
+    controller.dispose();
+  });
   it('measures edit availability independently of a controlled five-second foreground read', async () => {
     const { controller, api } = setup(() => Date.now()); await controller.refresh(); controller.suspend();
     const log = jest.spyOn(console, 'info');

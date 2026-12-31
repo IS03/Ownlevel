@@ -3,7 +3,7 @@ import { AccessibilityInfo, Alert, AppState, Keyboard, Platform, RefreshControl,
 import Animated, { useAnimatedProps, useAnimatedRef, scrollTo, useAnimatedScrollHandler, useSharedValue, runOnJS } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { usePreventRemove } from 'expo-router/build/react-navigation/core/usePreventRemove';
 import type { MobileApiClient } from '@/api/client';
 import { prefetchSessionSummary, readSessionSummary } from '@/api/session-summary';
@@ -23,6 +23,7 @@ import { SessionRestClock } from './session-rest-clock';
 import { SessionExercisePicker, SessionQuickHistory } from './active-session-sheets';
 import { ExerciseEditorModal } from './exercise-editor-modal';
 import { useActiveSession } from './use-active-session';
+import { sessionStartCover, useSessionStartCover } from './session-start-cover';
 import { NativeReorderItem, NativeReorderList, SessionDragScrollContext, closeSwipeOnScroll } from './session-native-interactions';
 import { FinishSessionSheet } from './finish-session-sheet';
 import { ScrollBottomFade } from '@/design-system/scroll-bottom-backdrop';
@@ -67,9 +68,18 @@ function ReceiptExitCover({ onLayout }: { onLayout: () => void }) {
 export function ActiveSessionScreen({ client, userId, sessionId }: { client: MobileApiClient; userId: string; sessionId: string }) {
   const { controller, state } = useActiveSession(client, userId, sessionId);
   const configurations = useExerciseConfigurations(client, userId, sessionId);
-  return <ActiveSessionView controller={controller} state={state} client={client} configurations={configurations} />;
+  // Started just now: "Iniciando…" covers this screen until it is complete, or has something to say (#1049).
+  const covered = useSessionStartCover().sessionId === sessionId;
+  // The same session may already be mounted under another tab: only the one in front uncovers.
+  const settled = useIsFocused() && state.status !== 'loading' && !state.refreshing;
+  useEffect(() => {
+    if (!covered || !settled) return;
+    const frame = requestAnimationFrame(() => sessionStartCover.reveal(sessionId));
+    return () => cancelAnimationFrame(frame);
+  }, [covered, sessionId, settled]);
+  return <ActiveSessionView controller={controller} covered={covered} state={state} client={client} configurations={configurations} />;
 }
-export function ActiveSessionView({ controller, state, client, configurations }: { controller: ActiveSessionController; state: ReturnType<ActiveSessionController['getSnapshot']>; client: MobileApiClient;
+export function ActiveSessionView({ controller, covered = false, state, client, configurations }: { covered?: boolean; controller: ActiveSessionController; state: ReturnType<ActiveSessionController['getSnapshot']>; client: MobileApiClient;
   /** #367: optional. Without it the session works exactly as before. */
   configurations?: ExerciseConfigurationJournal }) {
   const { colors } = useOwnlevelTheme();
@@ -180,7 +190,7 @@ export function ActiveSessionView({ controller, state, client, configurations }:
       { text: 'Seguir entrenando', style: 'cancel', onPress: () => setDialog(false) }, { text: 'Cancelar entrenamiento', style: 'destructive', onPress: () => { setDialog(false); actions.cancelWindow(); void controller.cancel(); } },
     ]);
   }, [actions, controller]);
-  const fallbackHeader = !detail || state.status === 'not_found';
+  const fallbackHeader = (!detail && !(covered && state.status === 'loading')) || state.status === 'not_found';
   useLayoutEffect(() => {
     navigation.setOptions({ headerShown: (!!closedStatus || fallbackHeader) && (!finishOpen || finishTransitionDone) && !leavingReceipt,
       headerLeft: fallbackHeader ? () => <PressFeedback variant="text" accessibilityRole="button" accessibilityLabel="Volver a Entrenar" onPress={returnToTraining} style={{ minHeight: sizes.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.sm }}><AppIcon name="chevronLeft" size={20} color={colors.textMuted} /><AppText>Entrenar</AppText></PressFeedback> : undefined, headerRight: undefined,

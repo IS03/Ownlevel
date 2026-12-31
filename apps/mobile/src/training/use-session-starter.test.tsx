@@ -6,8 +6,12 @@ import type { MobileTrainingResponse } from '@/api/training';
 import type { MobileTrainingRoutinesResponse } from '@/api/routines';
 import { OwnlevelThemeProvider } from '@/design-system';
 
+import { sessionStartCover } from './session-start-cover';
+import { SessionStartCoverHost } from './session-start-cover-host';
 import { useSessionStarter, type SessionStartRequest } from './use-session-starter';
 
+const mockDetail = jest.fn<(request: { path: string }) => Promise<unknown>>();
+const mockClient = { request: (request: { path: string }) => mockDetail(request) };
 const mockTraining = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockRoutines = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockStart = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -21,7 +25,7 @@ jest.mock('expo-symbols', () => ({ SymbolView: () => null }));
 jest.mock('expo-glass-effect', () => ({ GlassView: () => null, isGlassEffectAPIAvailable: () => false, isLiquidGlassAvailable: () => false }));
 jest.mock('@/api', () => ({
   useApiResource: (jest.requireActual('@/api/resource') as typeof import('@/api/resource')).useApiResource,
-  useMobileApi: () => ({ client: {} }),
+  useMobileApi: () => ({ client: mockClient }),
   fetchMobileTraining: (...args: unknown[]) => mockTraining(...args),
   fetchMobileTrainingRoutines: (...args: unknown[]) => mockRoutines(...args),
   startMobileTrainingSession: (...args: unknown[]) => mockStart(...args),
@@ -48,7 +52,7 @@ function Harness({ onSession, request }: { onSession: (id: string) => void; requ
 }
 function renderStarter(request: SessionStartRequest) {
   const onSession = jest.fn();
-  const view = render(<OwnlevelThemeProvider initialMode="light"><Harness onSession={onSession} request={request} /></OwnlevelThemeProvider>);
+  const view = render(<OwnlevelThemeProvider initialMode="light"><Harness onSession={onSession} request={request} /><SessionStartCoverHost /></OwnlevelThemeProvider>);
   return { ...view, onSession };
 }
 type AlertButton = { text?: string; onPress?: () => void };
@@ -62,6 +66,7 @@ const press = (label: string) => act(() => { lastAlert()!.buttons.find(button =>
 describe('Session starter (no chooser)', () => {
   beforeEach(() => {
     [mockTraining, mockRoutines, mockStart].forEach(mock => mock.mockReset());
+    mockDetail.mockReset().mockResolvedValue({ status: 'unavailable', reason: 'network', meta });
     mockTraining.mockResolvedValue(training());
     mockRoutines.mockResolvedValue(routines());
     jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -76,8 +81,51 @@ describe('Session starter (no chooser)', () => {
     await waitFor(() => expect(view.onSession).toHaveBeenCalledWith(sessionId));
     expect(mockStart).toHaveBeenCalledTimes(1);
     expect(mockStart.mock.calls[0]?.[1]).toMatchObject({ routineId: pushId, idempotencyKey: expect.any(String) });
-    expect(view.queryByTestId('session-starting')).toBeNull();
     expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  // #1049: before, "Iniciando…" left with the confirmation, over the screen that had started it, and nothing covered the way.
+  it('stays covered from the tap until the session reports it is complete, and navigates once', async () => {
+    mockStart.mockResolvedValue({ status: 'ok', data: { status: 'started', session }, meta });
+    const view = renderStarter({ routineId: pushId });
+    fireEvent.press(view.getByText('start'));
+    expect(view.queryByTestId('session-starting-opaque')).toBeNull();
+    await waitFor(() => expect(view.getByTestId('session-starting-opaque')).toBeTruthy());
+    // The detail is already being read while the cover closes: navigation adds no wait of its own to it.
+    expect(view.onSession).not.toHaveBeenCalled();
+    expect(mockDetail.mock.calls.map(([request]) => request.path)).toEqual([expect.stringContaining(`/training/sessions/${sessionId}?`)]);
+    await waitFor(() => expect(view.onSession).toHaveBeenCalledTimes(1));
+    expect(view.getByTestId('session-starting-opaque')).toBeTruthy();
+    // Nothing starts behind it, from this or any other screen.
+    fireEvent.press(view.getByText('start again'));
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    act(() => sessionStartCover.reveal('another-session'));
+    expect(view.getByTestId('session-starting')).toBeTruthy();
+    act(() => sessionStartCover.reveal(sessionId));
+    expect(view.queryByTestId('session-starting')).toBeNull();
+    expect(view.onSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('a root that goes away while it opens neither navigates nor stays covered', async () => {
+    mockStart.mockResolvedValue({ status: 'ok', data: { status: 'started', session }, meta });
+    const view = renderStarter({ routineId: pushId });
+    fireEvent.press(view.getByText('start'));
+    await waitFor(() => expect(view.getByTestId('session-starting-opaque')).toBeTruthy());
+    view.unmount();
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+    expect(view.onSession).not.toHaveBeenCalled();
+    expect(sessionStartCover.getSnapshot().phase).toBe('idle');
+  });
+
+  it('the screen that starts leaves before any answer: the cover goes with it, and the next start works', async () => {
+    mockTraining.mockImplementation(() => new Promise(() => undefined));
+    const tree = (shown: boolean) => <OwnlevelThemeProvider initialMode="light">{shown ? <Harness onSession={jest.fn()} request={{ routineId: pushId }} /> : null}<SessionStartCoverHost /></OwnlevelThemeProvider>;
+    const view = render(tree(true));
+    fireEvent.press(view.getByText('start'));
+    expect(view.getByTestId('session-starting')).toBeTruthy();
+    view.rerender(tree(false));
+    expect(view.queryByTestId('session-starting')).toBeNull();
+    expect(sessionStartCover.getSnapshot().phase).toBe('idle');
   });
 
   it('a free session starts with no routine', async () => {
@@ -94,7 +142,8 @@ describe('Session starter (no chooser)', () => {
     fireEvent.press(view.getByText('start'));
     await waitFor(() => expect(lastAlert()?.title).toBe('Ya tenés una sesión en curso'));
     press('Continuar');
-    expect(view.onSession).toHaveBeenCalledWith(sessionId);
+    await waitFor(() => expect(view.onSession).toHaveBeenCalledWith(sessionId));
+    expect(view.getByTestId('session-starting-opaque')).toBeTruthy();
     expect(mockStart).not.toHaveBeenCalled();
   });
 

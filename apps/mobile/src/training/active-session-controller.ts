@@ -390,6 +390,12 @@ export class ActiveSessionController {
       catch { this.update({ storageError: true }); }
       if (this.disposed) return;
     }
+    // Everything local is read before publishing, so the session never shows up empty and then one card at a time (#1049).
+    const clocks = this.initialized ? null : Promise.all([this.repository.readTimer(), this.repository.readAutomaticRest(), this.repository.readStopwatch()]).catch(() => null);
+    const drafts = new Map(await Promise.all(detail.exercises.filter(exercise => !this.entries.get(exercise.id)?.snapshot.storageReady).map(async exercise =>
+      [exercise.id, await this.repository.readDraft(exercise.id).then(stored => ({ ok: true as const, stored }), () => ({ ok: false as const }))] as const)));
+    const storedClocks = await clocks;
+    if (this.disposed) return;
     this.update({ status: 'ready', detail, fenced: detail.session.status !== 'in_progress' || !this.intentHydrated, notice: this.snapshot.intent ? 'Hay una operación pendiente de confirmación.' : null });
     for (const exercise of detail.exercises) {
       let entry = this.entries.get(exercise.id);
@@ -400,8 +406,9 @@ export class ActiveSessionController {
         this.entries.set(exercise.id, entry);
       }
       if (!entry.snapshot.storageReady) {
-        try {
-          const stored = await this.repository.readDraft(exercise.id);
+        const read = drafts.get(exercise.id);
+        if (read?.ok) {
+          const { stored } = read;
           if (stored) {
             entry.writeId = stored.writeId;
             if (stored.serverUpdatedAt === exercise.updatedAt && detail.session.status === 'in_progress') {
@@ -414,7 +421,7 @@ export class ActiveSessionController {
             }
           }
           this.publish(entry, { storageReady: true });
-        } catch { this.update({ storageError: true }); this.publish(entry, { error: 'No pudimos leer el borrador local. Reintentá antes de editar.' }); }
+        } else { this.update({ storageError: true }); this.publish(entry, { error: 'No pudimos leer el borrador local. Reintentá antes de editar.' }); }
       } else if (detail.session.status === 'in_progress' && !entry.stale) {
         if (!entry.snapshot.dirty) {
           const draft = sameExercisePayload(entry.base, exercise.payload) ? entry.snapshot.draft : exerciseDraft(exercise.payload);
@@ -439,15 +446,14 @@ export class ActiveSessionController {
       entry.paused = true; this.publish(entry, { phase: 'removed', error: 'El ejercicio fue quitado de la sesión. Su borrador se conserva.' });
     }
     if (!this.initialized) {
-      try {
-        const [storedTimer, automaticRest, storedWatch] = await Promise.all([this.repository.readTimer(), this.repository.readAutomaticRest(), this.repository.readStopwatch()]);
+      if (storedClocks) {
+        const [storedTimer, automaticRest, storedWatch] = storedClocks;
         this.automaticRest = automaticRest;
         const restored = restoreRestDeadline(storedTimer, ids, this.now());
         this.setRest(restored, false);
         this.setStopwatch(restoreSetStopwatch(storedWatch, ids, this.now()), false);
         this.initialized = true;
-      }
-      catch { this.update({ storageError: true }); }
+      } else this.update({ storageError: true });
     }
     if (this.rest && (!ids.has(this.rest.exerciseId) || detail.session.status !== 'in_progress')) this.setRest(null);
     const watch = this.stopwatch;
