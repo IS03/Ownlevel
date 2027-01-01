@@ -1,25 +1,26 @@
-# OWNLEVEL Diario: build del 31/12/2026 y QA física de A y D
+# OWNLEVEL Diario: build del 31/12/2026 y QA física de A, D y C
 
-Fuente: `main` **`720d354129d56c6697881c44af512fb7941d63b2`**.
+Fuente: `main` **`eb3ced28e9c0fad5f1aa90ee6a96cb5e16553331`**.
 
 **Estado de la QA física: pendiente completa.** Ninguna casilla está aprobada; todo se vio solo en simulador y con datos inventados.
 
 ## Compilación, firma e instalación
 
-**Compilada y firmada; todavía no instalada.** El iPhone 15 Pro Max no estaba disponible para la Mac. En el teléfono sigue `f7cde67e`.
+**Instalada en el iPhone 15 Pro Max el 31/12/2026 a las 21:10 (Córdoba)**, encima de `f7cde67e` y sin desinstalar. La app arrancó y quedó en ejecución; eso no es QA física.
 
 | Dato | Resultado |
 | --- | --- |
-| Integración | D en cuatro commits de fusión, con los SHA validados. El árbol de `720d3541` es idéntico al de `05970b55`, el que pasó las 5.600 pruebas (`2491add8`). |
+| Código | El de `f88d2bd6`, idéntico al validado con 6.060 pruebas Mobile (`c9f1611e`). Después solo cambió ROADMAP.md. |
 | Variante | Diario, Release, JavaScript embebido. Xcode 27.3. |
-| Compilada | 31/12/2026, 13:36 (Córdoba) |
-| Tamaño | 76.880 KB |
+| Compilada | 31/12/2026, 21:10 (Córdoba) |
+| Tamaño | 76.904 KB |
 | `build` y `verify` | OK. El perfil incluye el iPhone. |
-| Firma | App y extensión hasta el **05/01/2027, 23:52 (Córdoba)**. No se renovó: la cuenta de Xcode pide iniciar sesión, así que se usó el perfil vigente. |
+| Firma | **Renovada.** App y extensión hasta el **07/01/2027, 21:08 (Córdoba)**. |
 | Proyecto nativo | Sin cambios desde `f7cde67e`: no hizo falta regenerarlo. |
-| Servidor | Sin cambios de servidor, Web ni base desde `f7cde67e`. |
+| Servidor | Sin cambios de servidor ni base desde `f7cde67e`. |
 | Biblioteca | `F4_CATALOG_ENABLED` apagado. |
-| Instalación | **Pendiente.** Va encima de la anterior, sin desinstalar, para conservar datos, cuenta, configuración y sesiones. |
+
+La build anterior, `720d3541` (A y D, 13:36), nunca se instaló: esta la reemplaza.
 
 ## Qué trae respecto de `f7cde67e`
 
@@ -33,15 +34,20 @@ Fuente: `main` **`720d354129d56c6697881c44af512fb7941d63b2`**.
 | D2 | Nutrición e Inicio ([#1060](https://github.com/IS03/Ownlevel/pull/1060)) | `00e64493` |
 | D3 | Gráficos de Progreso ([#1061](https://github.com/IS03/Ownlevel/pull/1061)) | `85455afd` |
 | D4 | Lectura táctil ([#1062](https://github.com/IS03/Ownlevel/pull/1062)) | `720d3541` |
+| C1 | Cuatro paletas ([#1064](https://github.com/IS03/Ownlevel/pull/1064)) | `0d45ea18` |
+| C2 | Acentos por paleta ([#1065](https://github.com/IS03/Ownlevel/pull/1065)) | `3dead256` |
+| C3 | Tres tipografías ([#1066](https://github.com/IS03/Ownlevel/pull/1066)) | `bf8f5e94` |
+| C4 | Fondo y vidrio ([#1067](https://github.com/IS03/Ownlevel/pull/1067)) | `a593bc9a` |
+| C5 | Ajustes → Apariencia ([#1068](https://github.com/IS03/Ownlevel/pull/1068)) | `f88d2bd6` |
 
-No trae apariencia (C), Biblioteca (B) ni [#1056](https://github.com/IS03/Ownlevel/issues/1056), que sigue pendiente con prioridad alta.
+No trae Biblioteca (B) ni [#1056](https://github.com/IS03/Ownlevel/issues/1056), que sigue pendiente con prioridad alta.
 
 ## Cómo usarla
 
 - Anotá en cada caso: **bien**, **mal** o **no probado**. Si falla: qué tocaste antes, modo claro u oscuro y tamaño de texto.
 - Es tu cuenta real. No cargues datos inventados; **[uso real]** marca lo que guarda algo.
 - No publiques capturas con tus datos.
-- Orden sugerido: 0 a 2 al instalar, 3 en tu próximo entrenamiento, 4 a 7 durante el día.
+- Orden sugerido: 0 a 2 al instalar, 3 en tu próximo entrenamiento, 4 a 7 durante el día y 10 al final.
 
 ## 0. Al abrir (3 min)
 
@@ -133,6 +139,24 @@ No trae apariencia (C), Biblioteca (B) ni [#1056](https://github.com/IS03/Ownlev
 - [ ] Dos minutos después de dejar de alternar.
 
 No hay medición de memoria de `f7cde67e` para comparar, ni un límite aprobado: con los números decide Dirección.
+
+## 10. Apariencia (C)
+
+Conviene hacer primero 0 a 9 con la apariencia predeterminada.
+
+- [ ] Al instalar, la app se ve como antes: Azul nocturno con Champagne.
+- [ ] Ajustes → Apariencia: cada cambio se ve al tocar, sin saltos.
+- [ ] Las cuatro paletas en claro y oscuro, con brillo bajo y al sol. En oscuro, mirar negros y bandas en la luz del fondo.
+- [ ] Modo Sistema: sigue el cambio automático de iOS.
+- [ ] Acentos en gráficos, anillos, barra de pestañas y botones. Prestar atención a Perla en claro.
+- [ ] Redondeada y Serif en la sesión activa, Nutrición y Progreso; también con texto grande.
+- [ ] Fondo Desactivado, Suave, Normal e Intenso.
+- [ ] Controles en Sistema, Reducida y Sólida; repetir con Reducir transparencia de iOS.
+- [ ] Con entrenamiento, descanso y un peso sin confirmar: cambiar la apariencia y volver. Todo sigue igual [uso real].
+- [ ] Cerrar y reabrir la app: la apariencia se mantiene.
+- [ ] Restaurar apariencia predeterminada.
+- [ ] VoiceOver: cada opción se anuncia con su nombre y si está elegida.
+- [ ] **Ya sabido:** la barra de pestañas, los títulos de las barras de iOS, los menús y los segmentados siguen en la tipografía del sistema; la barra de pestañas no sigue el ajuste de transparencia, y la sesión activa conserva fondo liso.
 
 ## Lo que sigue pendiente de la lista anterior
 
