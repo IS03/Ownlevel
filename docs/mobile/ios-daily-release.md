@@ -170,9 +170,15 @@ Evidencia para [#805](https://github.com/IS03/Ownlevel/issues/805). Sin identifi
 - `verify`: OK. Perfil de app y extensión hasta el 05/01/2027, 23:52 de Córdoba (2027-01-06 02:52 UTC).
 - Comprobado: instaló y abrió. La QA física está pendiente: [registro y recorrido](../product/qa-2026-12-30-build-diario.md).
 
-## Build compilada `720d3541` (31/12/2026), sin instalar
+## Build compilada `720d3541` (31/12/2026), sin instalar; reemplazada por `eb3ced28`
 
 - Fuente: `main` en `720d3541`, variante **Diario** Release. Suma los bloques A y D.
 - `verify`: OK, 76.880 KB. Perfil de app y extensión hasta el 05/01/2027, 23:52 de Córdoba (2027-01-06 02:52 UTC).
 - Se intentó renovar la firma apartando los dos perfiles de Diario: Xcode contestó «No Accounts». Se devolvieron a su lugar y se compiló con ellos. Para renovar, iniciar sesión en Xcode → Settings → Accounts.
 - **Instalada: no.** El iPhone no estaba disponible. [Registro y QA física](../product/qa-2026-12-31-build-diario.md).
+
+## Build instalada `eb3ced28` (31/12/2026)
+
+- Fuente: `main` en `eb3ced28`, variante **Diario** Release. Bloques A, D y C. Instalada a las 21:10 encima de `f7cde67e`; Dev no se tocó.
+- `verify`: OK, 76.904 KB. **Firma renovada:** perfil de app y extensión hasta el 07/01/2027, 21:08 de Córdoba (2027-01-08 00:08 UTC).
+- QA física pendiente: [lista de A, D y C](../product/qa-2026-12-31-build-diario.md).
